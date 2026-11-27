@@ -1,0 +1,40 @@
+{
+  "name": "tamiz",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "preparar": "bun scripts/preparar-assets.mjs && bun scripts/sincronizar-vendor.mjs && bun scripts/construir-workers.mjs",
+    "predev": "bun run preparar",
+    "prebuild": "bun run preparar",
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "next start -p 3100",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@jg-stevan/dla-onnx": "workspace:*",
+    "@jg-stevan/layout-core": "workspace:*",
+    "@molde-suite/scanner-core": "workspace:*",
+    "framer-motion": "^14.14.0",
+    "jspdf": "^4.2.1",
+    "next": "^16.1.1",
+    "onnxruntime-web": "1.31.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tesseract.js": "^7.0.0",
+    "zustand": "^5.0.6",
+    "zxing-wasm": "^3.1.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^26",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tailwindcss": "^4",
+    "typescript": "^5.9.3",
+    "eslint": "^10",
+    "eslint-config-next": "^16.1.1"
+  }
+}
