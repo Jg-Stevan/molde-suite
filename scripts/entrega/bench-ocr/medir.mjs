@@ -465,6 +465,41 @@ async function correrDispositivo() {
   let st = await esperarListo(cdp);
   console.log(`\nArnés listo: ${st.total} corridas`);
 
+  // Modo ruta (cabeza a cabeza Tesseract+pase2 vs LiteRT): una sola página,
+  // worker caliente, coste del recorte medido por separado.
+  if (process.argv.includes("--ruta")) {
+    const reps = parseInt(opcion("--reps") ?? "5", 10);
+    const lado = parseInt(opcion("--lado") ?? "1600", 10);
+    const id = maestra || "A56-limpia3";
+    const sampler = new MuestreadorMemoria(serial);
+    sampler.start();
+    // En equipos donde convivir dos runtimes en la misma página mata el
+    // worker (A13: litert WORKER_TERMINATED tras tess), se corre un bloque
+    // por carga: --bloques litert y se fusiona el JSON a mano.
+    const sel = (opcion("--bloques") ?? "tess,litert").split(",");
+    const bloques = {};
+    for (const bloque of sel) {
+      sampler.reset();
+      const t = Date.now();
+      bloques[bloque] = await cdp.evaluar(`window.__ARNES.ruta(${JSON.stringify({ maestra: id, lado, reps, bloque })})`);
+      bloques[bloque].pssPicoMB = sampler.picoPssMB;
+      bloques[bloque].memLibreMinMB = sampler.memLibreMinMB;
+      console.log(`  ${bloque}: ${((Date.now() - t) / 1000).toFixed(1)} s — PSS pico ${sampler.picoPssMB} MB`);
+    }
+    const sufijo = sel.length === 2 && sel[0] === "tess" && sel[1] === "litert" ? "" : `-${sel.join("-")}`;
+    const salida = join(dir, `ruta-cabeza-${lado}${sufijo}.json`);
+    writeFileSync(salida, JSON.stringify({ equipo: nombre, dispositivo: info, hilosWasm: hilos, ...bloques }, null, 1));
+    console.log(`ruta guardada: ${salida}`);
+    sampler.stop();
+    await cdp.enviar("Page.navigate", { url: "about:blank" }).catch(() => {});
+    servidor.stop();
+    restaurarTimeout(serial, timeoutPrevio);
+    // El WebSocket de CDP mantiene vivo el event loop: cerrar y salir para no
+    // dejar procesos colgados entre corridas (visto el 2026-11-28).
+    try { cdp.ws.close(); } catch { /* ya cerrado */ }
+    process.exit(0);
+  }
+
   const pss = [];
   const parcial = join(dir, "resultados-parcial.json");
   const idxReanudar = process.argv.indexOf("--reanudar");
@@ -547,6 +582,8 @@ async function correrDispositivo() {
   servidor.stop();
   restaurarTimeout(serial, timeoutPrevio);
   analizar(salida, dir);
+  try { cdp.ws.close(); } catch { /* ya cerrado */ }
+  process.exit(0);
 }
 
 let yaHechos = 0;
