@@ -611,6 +611,92 @@ async function ejecutarLote(n: number): Promise<{ hechos: number; total: number;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Ruta cabeza a cabeza (2026-11-28): Tesseract página + segundo pase de banda
+// fina, medidos DENTRO de la misma página con el worker ya caliente y el canvas
+// rectificado en memoria. La matriz corre cada config en corrida suelta y allí
+// el recorte infló a ~4,4-5,3 s sin causa confirmada; esta ruta separa crop /
+// recognize / suma, que es lo que pagaría la app.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const BANDA_CABECERA: [number, number, number, number] = [0.6, 0.135, 0.95, 0.195];
+const BANDA_ESCALA = 3;
+
+function palabrasDe(r: { palabras: { texto: string; x0: number; y0: number; x1: number; y1: number; conf: number }[] }): LineaSalida[] {
+  return r.palabras.map((p) => ({
+    texto: p.texto,
+    conf: Math.round(p.conf) / 100,
+    box: [{ x: p.x0, y: p.y0 }, { x: p.x1, y: p.y0 }, { x: p.x1, y: p.y1 }, { x: p.x0, y: p.y1 }],
+  }));
+}
+
+async function rutaCabeza(o: { maestra: string; lado: number; reps: number; bloque: "tess" | "litert" }) {
+  const m = estado.maestrasPorId.get(o.maestra);
+  if (!m) throw new Error(`maestra no cargada: ${o.maestra}`);
+  const canvas = await canvasPara(m, o.lado);
+  const base = { maestra: o.maestra, lado: o.lado, W: canvas.width, H: canvas.height, reps: o.reps, bloque: o.bloque };
+  if (o.bloque === "litert") {
+    const tInit = performance.now();
+    await litertInit();
+    await litertReconocer(canvas);
+    const initMs = Math.round(performance.now() - tInit);
+    const ms: number[] = [];
+    let texto = "";
+    let lineas: LineaSalida[] = [];
+    let conf = 0;
+    for (let i = 0; i < o.reps; i++) {
+      const t = performance.now();
+      const r = await litertReconocer(canvas);
+      ms.push(Math.round(performance.now() - t));
+      if (i === 0) {
+        texto = r.texto;
+        lineas = r.lineas;
+        conf = r.conf100;
+      }
+    }
+    return { ...base, initMs, ms, texto, lineas, conf };
+  }
+  const tInit = performance.now();
+  const worker = await tessInit("fast", "spa");
+  const initMs = Math.round(performance.now() - tInit);
+  await tessReconocer(worker, canvas, "tess_fast", "3");
+  const ox = Math.round(canvas.width * BANDA_CABECERA[0]);
+  const oy = Math.round(canvas.height * BANDA_CABECERA[1]);
+  const pagMs: number[] = [];
+  const cropMs: number[] = [];
+  const bandMs: number[] = [];
+  const sumaMs: number[] = [];
+  let pag: LineaSalida[] = [];
+  let band: LineaSalida[] = [];
+  let pagTexto = "";
+  let bandTexto = "";
+  for (let i = 0; i < o.reps; i++) {
+    const tp = performance.now();
+    const rp = await tessReconocer(worker, canvas, "tess_fast", "3");
+    const uno = Math.round(performance.now() - tp);
+    const tc = performance.now();
+    const banda = recorteCanvas(canvas, BANDA_CABECERA, BANDA_ESCALA);
+    const dos = Math.round(performance.now() - tc);
+    const tb = performance.now();
+    const rb = await tessReconocer(worker, banda, "tess_hdr_par", "6");
+    const tres = Math.round(performance.now() - tb);
+    pagMs.push(uno);
+    cropMs.push(dos);
+    bandMs.push(tres);
+    sumaMs.push(uno + dos + tres);
+    if (i === 0) {
+      pagTexto = rp.texto;
+      bandTexto = rb.texto;
+      pag = palabrasDe(rp);
+      band = palabrasDe(rb).map((l) => ({
+        ...l,
+        box: l.box.map((p) => ({ x: ox + p.x / BANDA_ESCALA, y: oy + p.y / BANDA_ESCALA })),
+      }));
+    }
+  }
+  return { ...base, initMs, pagMs, cropMs, bandMs, sumaMs, pag, band, pagTexto, bandTexto };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Init: inventario, motores, warmup medido
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -795,6 +881,7 @@ declare global {
       iniciar: () => Promise<void>;
       estado: () => { listo: boolean; error: string; idx: number; total: number };
       ejecutar: (n: number) => Promise<{ hechos: number; total: number; listo: boolean; errores: number; heapMB: number }>;
+      ruta: (o: { maestra: string; lado: number; reps: number; bloque: "tess" | "litert" }) => Promise<unknown>;
       resultado: () => unknown;
       inyectar: (previos: unknown) => void;
       limpia: (id: string, lado: number) => Promise<string>;
@@ -807,6 +894,7 @@ window.__ARNES = {
   iniciar,
   estado: () => ({ listo: estado.listo, error: estado.error, idx: estado.idx, total: estado.corridas.length }),
   ejecutar: ejecutarLote,
+  ruta: (o: { maestra: string; lado: number; reps: number; bloque: "tess" | "litert" }) => rutaCabeza(o),
   resultado,
   inyectar: (previos: unknown) => {
     const arr = previos as ResultadoCorrida[];

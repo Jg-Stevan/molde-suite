@@ -711,8 +711,23 @@ function cajaDe(b: any): [number, number, number, number] | null {
 }
 
 export async function litertReconocer(img: HTMLCanvasElement): Promise<ReconExterno> {
+  // En ≤4 GB el warmup de la página puede crear el worker y él muere después
+  // (E19 comparte dirección de 32 bits con los ORT): el cache queda muerto y
+  // toda llamada lanza WORKER_TERMINATED. Un worker nuevo por llamada lo salva.
+  const reconocer = async () => {
+    const { data } = await litertWorker!.recognize(img, {}, { blocks: true });
+    return data;
+  };
   await litertInit();
-  const { data } = await litertWorker!.recognize(img, {}, { blocks: true });
+  let data: any;
+  try {
+    data = await reconocer();
+  } catch (e) {
+    if ((e as { code?: string })?.code !== "WORKER_TERMINATED") throw e;
+    litertWorker = null;
+    await litertInit();
+    data = await reconocer();
+  }
   // Una línea por renglón: data.lines → blocks[].paragraphs[].lines → bloque.
   // Si el build solo expone el bloque, su texto (con \n) queda como lectura cruda.
   let items: any[] = data.lines ?? [];

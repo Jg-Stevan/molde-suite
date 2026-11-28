@@ -7,12 +7,17 @@
  *   bun extraer-campos.mjs <crudo.json> [--motor tess_fast] [--maestra A56-limpia3]
  *
  * Sin dependencias. Valores personales se muestran redactados o enmascarados.
+ *
+ * Importado como módulo exporta norm/CAMPOS/evaluarCampo/agruparRenglones (el
+ * conductor `cabeza-a-cabeza.mjs` evalúa con esta misma lógica rutas combinadas
+ * de dos pasadas); sin argumento <crudo.json> no corre el CLI.
  */
 import { readFileSync } from "node:fs";
 
 const args = process.argv.slice(2);
 const crudo = args[0];
-if (!crudo) {
+const ES_CLI = /extraer-campos\.mjs$/.test(process.argv[1] ?? "");
+if (ES_CLI && !crudo) {
   console.error("uso: bun extraer-campos.mjs <crudo.json> [--motor M] [--maestra X]");
   process.exit(1);
 }
@@ -24,7 +29,7 @@ const MOTOR = op("motor", "tess_fast");
 const MAESTRA = op("maestra", "A56-limpia3");
 const CABECERA = args.includes("--cabecera");
 
-const norm = (s) =>
+export const norm = (s) =>
   s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
 /** normaliza a minúsculas sin acentos conservando un mapa al texto original. */
@@ -58,7 +63,7 @@ function restoTrasAncla(linea, palabras) {
   return linea.slice(finOriginal + 1).replace(/^[\s:;._\-]+/, "").trim();
 }
 
-const CAMPOS = [
+export const CAMPOS = [
   { id: "titulo", anclas: [["recibo", "de", "pago"]], patron: /recibo\s+de\s+pago/i, todo: true },
   {
     id: "fecha_emision",
@@ -85,12 +90,12 @@ const CAMPOS = [
   { id: "firma_pagador", tinta: true },
 ];
 
-function caja(l) {
+export function caja(l) {
   const xs = l.box.map((p) => p.x), ys = l.box.map((p) => p.y);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
-function enmascarar(r) {
+export function enmascarar(r) {
   let v = r.valor ?? "";
   if (r.campo.redactar) {
     const dni = /(\d{2})\.\d{3}\.(\d{3})/.exec(v);
@@ -103,7 +108,7 @@ function enmascarar(r) {
   return v;
 }
 
-function evaluarCampo(campo, lineas, W, H) {
+export function evaluarCampo(campo, lineas, W, H) {
   if (campo.tinta) return { campo, estado: "requiere_tinta", valor: "medición de tinta no disponible en este prototipo" };
   const candidatos = [];
   for (const l of lineas) {
@@ -148,10 +153,10 @@ function evaluarCampo(campo, lineas, W, H) {
   return { campo, estado: "ok", valor };
 }
 
-const EMOJI = { ok: "OK", parcial: "PARCIAL", sin_ancla: "NO VERIF.", ancla_descartada: "NO VERIF.", sin_lectura: "NO VERIF.", requiere_tinta: "TINTA" };
+export const EMOJI = { ok: "OK", parcial: "PARCIAL", sin_ancla: "NO VERIF.", ancla_descartada: "NO VERIF.", sin_lectura: "NO VERIF.", requiere_tinta: "TINTA" };
 
 /** El crudo guarda PALABRAS con caja; reconstruye renglones por línea base. */
-function agruparRenglones(palabras) {
+export function agruparRenglones(palabras) {
   const ws = palabras.map((w) => {
     const [x0, y0, x1, y1] = caja(w);
     return { t: w.texto, x0, y0, x1, y1, cy: (y0 + y1) / 2, h: y1 - y0 };
@@ -174,6 +179,9 @@ function agruparRenglones(palabras) {
   });
 }
 
+if (!ES_CLI) {
+  // Importado como módulo: solo expone la lógica de extracción.
+} else {
 const snap = JSON.parse(readFileSync(crudo, "utf8"));
 const runs = (snap.resultados ?? []).filter((r) => r.motor === MOTOR && r.maestra === MAESTRA && !r.error);
 if (runs.length === 0) throw new Error(`sin corridas de ${MOTOR}/${MAESTRA} en ${crudo}`);
@@ -231,4 +239,6 @@ for (const lado of lados) {
     console.log(`    ${x.campo.id.padEnd(15)} ${estado.padEnd(9)} ${valor}${estables && delLado.length > 1 ? ` (${estables}/${delLado.length} reps)` : ""}`);
   }
   console.log("");
+}
+
 }
