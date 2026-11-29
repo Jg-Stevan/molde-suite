@@ -13,8 +13,14 @@ import type { LineaOcr, ProveedorOcr } from '@molde-suite/scanner-core/molde/ocr
 import { lineasDesdeBlocksTesseract } from '@molde-suite/scanner-core/molde/ocr-mapeo';
 import { getWorker, marcarReconocimientoTesseract } from '../bridge/ocr-worker';
 
-/** OCR de página completa con líneas/palabras y bboxes (px del canvas). */
-export async function ocrLines(canvas: HTMLCanvasElement): Promise<{
+/** OCR de página completa con líneas/palabras y bboxes (px del canvas).
+ *  v3.4.0 (plan §O fase 5): `opts.psm` permite el PSM 6 del segundo pase de
+ *  banda fina; el worker se restaura a PSM AUTO ('3') al terminar (mismo
+ *  cierre que ocrTextoUnico para no envenenar la página siguiente). */
+export async function ocrLines(
+  canvas: HTMLCanvasElement,
+  opts?: { psm?: '6' | '7' | '8' | '13' },
+): Promise<{
   lines: LineaOcr[];
   conf: number | null;
 }> {
@@ -23,9 +29,19 @@ export async function ocrLines(canvas: HTMLCanvasElement): Promise<{
   marcarReconocimientoTesseract(1);
   try {
     const worker = await getWorker();
-    const ret = await worker.recognize(canvas, {}, { text: true, blocks: true, hocr: false, tsv: false });
-    const data = ret.data as unknown as Parameters<typeof lineasDesdeBlocksTesseract>[0];
-    return lineasDesdeBlocksTesseract(data);
+    const cambio = Boolean(opts?.psm);
+    if (cambio) {
+      await worker.setParameters({ tessedit_pageseg_mode: opts!.psm!, tessedit_char_whitelist: '' });
+    }
+    try {
+      const ret = await worker.recognize(canvas, {}, { text: true, blocks: true, hocr: false, tsv: false });
+      const data = ret.data as unknown as Parameters<typeof lineasDesdeBlocksTesseract>[0];
+      return lineasDesdeBlocksTesseract(data);
+    } finally {
+      if (cambio) {
+        await worker.setParameters({ tessedit_pageseg_mode: '3', tessedit_char_whitelist: '' });
+      }
+    }
   } finally {
     marcarReconocimientoTesseract(-1);
   }
@@ -73,4 +89,10 @@ export async function ocrTextoUnico(
 }
 
 /** El proveedor completo que la app host registra en scanner-core. */
-export const proveedorOcrTamiz: ProveedorOcr = { ocrLines, ocrTextoUnico };
+export const proveedorOcrTamiz: ProveedorOcr = {
+  ocrLines,
+  ocrTextoUnico,
+  // Plan §O fase 5: el segundo pase de banda fina necesita líneas con cajas
+  // del RECORTE (PSM 6), no texto suelto — mismo worker caliente.
+  ocrLinesPsm: (canvas, opts) => ocrLines(canvas, { psm: opts.psm }),
+};

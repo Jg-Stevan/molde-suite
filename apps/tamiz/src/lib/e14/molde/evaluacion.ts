@@ -25,8 +25,8 @@ import type {
   ResultadoUniversal,
 } from '@molde-suite/scanner-core/molde/universal-types';
 import { configurarProveedorOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
-import { lineasDesdeRapid } from '@molde-suite/scanner-core/molde/ocr-mapeo';
 import { canvasDesdeDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen';
+import { evaluarIdentificacion } from '@molde-suite/scanner-core/molde/identificacion-molde';
 import type { MoldeUniversal } from '@molde-suite/scanner-core/molde/universal-types';
 import type { ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import { proveedorOcrTamiz, ocrLines } from './ocr-proveedor';
@@ -47,6 +47,11 @@ import { sembrarCatalogo } from './catalogo';
 import { moldePorNombre } from './almacen';
 
 let proveedorRegistrado = false;
+
+/** Lado mayor del canvas de evaluación: el 1600 decidido por el scorecard (§N.7).
+ *  El `ancho: 1000` anterior (≈ lado 1333 en un vertical) identificaba lo mismo
+ *  pero leía 24 de los 28 campos del corpus impreso; el coste medido es +40 % OCR. */
+const LADO_EVALUACION = 1600;
 function asegurarProveedor(): void {
   if (!proveedorRegistrado) {
     configurarProveedorOcr(proveedorOcrTamiz);
@@ -98,6 +103,10 @@ function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): Re
       // Fase 3 (multipágina): página del campo — la UI filtra la verificación
       // a la página capturada (aditivo; sin declaración = una sola página).
       ...(def?.pagina !== undefined ? { pagina: def.pagina } : {}),
+      // v3.4.0: procedencia del valor (lectura / respaldo / operador) — el
+      // checklist puede marcar «derivado de …» sin confundirlo con OCR.
+      ...(c.origen ? { origen: c.origen } : {}),
+      ...(c.respaldo_de && c.respaldo_de.length > 0 ? { respaldo_de: c.respaldo_de } : {}),
     };
   });
 }
@@ -192,8 +201,6 @@ export async function evaluarMoldeEnActa(
    */
   opciones?: {
     fotoOriginal?: string;
-    lineasRapid?: Array<{ texto: string; conf: number; box: Array<{ x: number; y: number }> }>;
-    anchoOcr?: number;
   },
 ): Promise<ResumenMoldeActa | null> {
   if (!leerFlags().evaluacionMolde) return null;
@@ -207,28 +214,16 @@ export async function evaluarMoldeEnActa(
   if (moldes.length === 0) return null;
 
   const t0 = performance.now();
-  const canvas = await canvasDesdeDataUrl(fotoProcesada, { ancho: 1000 });
+  const canvas = await canvasDesdeDataUrl(fotoProcesada, { maxLado: LADO_EVALUACION });
   const renderMs = Math.round(performance.now() - t0);
 
   // UNA pasada de OCR de página (la del router): alimenta el prefilo por
   // anclas, la telemetría de ratios y —vía opts.lineas— al motor, que ya NO
   // lanza un segundo Tesseract de página completa (Fase 4: menos latencia).
-  // F2: si ocrRouterReusado y hay líneas Rapid del cascade, se mapean y se
-  // usan en vez de lanzar ocrLines (elimina el 2.º Tesseract de página).
+  // Plan 2026-11-29: el reuso de líneas del cascade RapidOCR se retiró con el
+  // motor único — el router lee con SU Tesseract (mismo motor, worker caliente).
   const tOcr = performance.now();
-  let ocr: { lines: import('@molde-suite/scanner-core/molde/ocr-tipos').LineaOcr[]; conf: number | null };
-  let lineasReusadas = false;
-  if (leerFlags().ocrRouterReusado && opciones?.lineasRapid && opciones.lineasRapid.length > 0 && opciones.anchoOcr) {
-    const factor = canvas.width / opciones.anchoOcr;
-    ocr = lineasDesdeRapid(opciones.lineasRapid, factor);
-    lineasReusadas = true;
-    logger.info('[molde] router reusado: líneas Rapid del cascade', {
-      lineas: ocr.lines.length,
-      factor: factor.toFixed(3),
-    });
-  } else {
-    ocr = await ocrLines(canvas);
-  }
+  const ocr = await ocrLines(canvas);
   const ocrRouterMs = Math.round(performance.now() - tOcr);
 
   // Telemetría de ratios ANTES de elegir: así se ve por qué la identificación
@@ -260,6 +255,16 @@ export async function evaluarMoldeEnActa(
   logger.info(identificado ? '[molde] candidato del router' : '[molde] sin candidato: se usa el molde activo', {
     nombre: molde.nombre,
     ratioAnclas: candidato ? Math.round(candidato.ratioAnclas * 100) / 100 : null,
+    // v3.4.0: identificación por anclas EXCLUSIVAS del documento (contadas en
+    // el OCR, no por ratio de campos). Con `null` el molde no declara
+    // `identificacion` y se usó la ruta legacy.
+    identificacion: candidato?.identificacion
+      ? {
+          hits: candidato.identificacion.hits,
+          minimo: candidato.identificacion.minimo,
+          encontradas: candidato.identificacion.encontradas,
+        }
+      : null,
   });
 
   let resultado = await evaluarDocumentoUniversal(
@@ -268,7 +273,7 @@ export async function evaluarMoldeEnActa(
     molde.nombre,
     undefined,
     renderMs,
-    { previews: false, lineas: ocr.lines, ocrConf: ocr.conf ?? undefined, rescatePresupuesto: leerFlags().ocrRescatePresupuesto, htrConfDictamen: leerFlags().htrConfDictamen },
+    { previews: false, lineas: ocr.lines, ocrConf: ocr.conf ?? undefined, rescatePresupuesto: leerFlags().ocrRescatePresupuesto, htrConfDictamen: leerFlags().htrConfDictamen, segundoPaseBanda: leerFlags().segundoPaseBanda },
   );
   // Tiempos honestos del resumen: el OCR del router corre una sola vez; sus
   // ms suman al ocr_ms que el motor ya no mide (usó las líneas reutilizadas).
@@ -280,6 +285,9 @@ export async function evaluarMoldeEnActa(
   // obligatorios. Una variante manuscrita pierde con texto impreso (sus
   // lecturas nacen «requiere revisión») y una impresa pierde con manuscrito.
   // Sin diferencia ESTRICTA se queda el del router (desempate del activo).
+  // v3.4.0: un hermano también entra por IDENTIFICACIÓN EXCLUSIVA propia —
+  // con la ruta nueva el ratio de anclas puede ser 0 y aun así ser el molde
+  // correcto del mismo papel.
   let moldeFinal = molde;
   let ratioFinal = candidato?.ratioAnclas ?? null;
   if (identificado && molde.documento) {
@@ -288,7 +296,8 @@ export async function evaluarMoldeEnActa(
         (m) =>
           m.nombre !== molde.nombre &&
           m.documento === molde.documento &&
-          (ratios.find((r) => r.nombre === m.nombre)?.ratio ?? 0) >= UMBRAL_RUTA_ANCLAS,
+          ((ratios.find((r) => r.nombre === m.nombre)?.ratio ?? 0) >= UMBRAL_RUTA_ANCLAS ||
+            evaluarIdentificacion(m, ocr.lines)?.identificado === true),
       )
       .sort(
         (a, b) =>
@@ -310,7 +319,7 @@ export async function evaluarMoldeEnActa(
           hermano.nombre,
           undefined,
           renderMs,
-          { previews: false, lineas: ocr.lines, ocrConf: ocr.conf ?? undefined, rescatePresupuesto: leerFlags().ocrRescatePresupuesto, htrConfDictamen: leerFlags().htrConfDictamen },
+          { previews: false, lineas: ocr.lines, ocrConf: ocr.conf ?? undefined, rescatePresupuesto: leerFlags().ocrRescatePresupuesto, htrConfDictamen: leerFlags().htrConfDictamen, segundoPaseBanda: leerFlags().segundoPaseBanda },
         );
         alt.tiempos.ocr_ms = Math.round(alt.tiempos.ocr_ms + ocrRouterMs);
         const okA = obligatoriosOk(molde, resultado);
@@ -337,20 +346,17 @@ export async function evaluarMoldeEnActa(
   // A/B MEDIDO (Fase 4): binarizada sin NINGUNA lectura → reintento sobre la
   // geometría original (`fotoOcr`). Solo se adopta si mejora; la comparación
   // queda en consola. Sin tocar umbrales de enrutado.
-  // F3: si las líneas Rapid ya se reusaron (leyeron el original) y ok_count=0,
-  // el documento realmente no tiene campos → el A/B es redundante.
   let canvasFuente = canvas;
-  const skipAB = leerFlags().ocrSkipABSiCascadeLee && lineasReusadas;
-  if (opciones?.fotoOriginal && resultado.ok_count === 0 && !skipAB) {
+  if (opciones?.fotoOriginal && resultado.ok_count === 0) {
     try {
-      const canvasAlt = await canvasDesdeDataUrl(opciones.fotoOriginal, { ancho: 1000 });
+      const canvasAlt = await canvasDesdeDataUrl(opciones.fotoOriginal, { maxLado: LADO_EVALUACION });
       const alt = await evaluarDocumentoUniversal(
         [canvasAlt],
         moldeFinal,
         moldeFinal.nombre,
         undefined,
         renderMs,
-        { previews: false, rescatePresupuesto: leerFlags().ocrRescatePresupuesto, htrConfDictamen: leerFlags().htrConfDictamen },
+        { previews: false, rescatePresupuesto: leerFlags().ocrRescatePresupuesto, htrConfDictamen: leerFlags().htrConfDictamen, segundoPaseBanda: leerFlags().segundoPaseBanda },
       );
       const elegido = alt.ok_count > resultado.ok_count || alt.score > resultado.score ? 'original' : 'binarizada';
       logger.info('[molde] A/B binarizada vs original', {
@@ -378,6 +384,14 @@ export async function evaluarMoldeEnActa(
   // VERIFICACIÓN DOCUMENTAL listar los campos del molde y al banner nombrarlo.
   resumen.identificado = identificado;
   if (ratioFinal != null) resumen.ratioAnclas = ratioFinal;
+  if (candidato?.identificacion) {
+    resumen.identificacionAnclas = {
+      hits: candidato.identificacion.hits,
+      minimo: candidato.identificacion.minimo,
+      encontradas: candidato.identificacion.encontradas,
+      faltantes: candidato.identificacion.faltantes,
+    };
+  }
   resumen.paginasDelMolde = paginasEsperadasDe(moldeFinal);
   // Telemetría honesta del puente (visible en consola DEV): qué leyó el
   // motor universal y por qué estado va cada campo.
@@ -438,7 +452,7 @@ export async function evaluarMoldeMultipagina(
   if (!molde || fotosProcesadas.length === 0) return null;
   const t0 = performance.now();
   const canvases = await Promise.all(
-    fotosProcesadas.map((foto) => canvasDesdeDataUrl(foto, { ancho: 1000 })),
+    fotosProcesadas.map((foto) => canvasDesdeDataUrl(foto, { maxLado: LADO_EVALUACION })),
   );
   const renderMs = Math.round(performance.now() - t0);
   const resultado = await evaluarDocumentoUniversal(
@@ -447,7 +461,7 @@ export async function evaluarMoldeMultipagina(
     molde.nombre,
     undefined,
     renderMs,
-    { previews: false, htrConfDictamen: leerFlags().htrConfDictamen },
+    { previews: false, htrConfDictamen: leerFlags().htrConfDictamen, segundoPaseBanda: leerFlags().segundoPaseBanda },
   );
   const resumen = resumir(molde, resultado);
   resumen.enrutado = true;

@@ -1,85 +1,80 @@
 'use client';
 
-// Cliente Tesseract.js v7 para el navegador: OCR de pagina completa con
-// lineas/palabras (equivale a ocr_lines del motor Python) + re-OCR del ID
-// amplificado con whitelist de digitos (fuente ocr_relectura).
+// Cliente OCR del navegador: LiteRT.js (PP-OCRv6-Small) con la API de
+// tesseract.js — lineas/palabras (equivale a ocr_lines del motor Python) y
+// re-OCR del ID amplificado con whitelist de digitos (fuente ocr_relectura).
 //
-// FIX P1 (diagnostico 2026-11-21, seccion 2): el core se carga AUTO-HOSPEDADO
-// (public/tesseract/, misma origen) y con variante FIJADA por probe SIMD —
-// nunca la variante relaxedsimd defectuosa que jsDelivr reparte por defecto
-// (abort "missing function: DotProductSSE"). Ver ocr-core-resolver.ts.
+// MOTOR = LiteRT (litert-ocr 0.2.2, PP-OCRv6-Small sobre LiteRT.js), el mas
+// preciso del scorecard de motores (10/10 etiquetas, 9/9 campos en A56) y el
+// elegido por el dueño para Molde Studio (2026-11-29). Un solo modelo lee
+// latin/griego/CJK; 'spa' solo valida el codigo — el modelo es el mismo.
 //
-// FIX P1 (recuperacion): ante abort/error del worker, se termina, se recrea y
-// se reintenta UNA vez re-aplicando los parametros (PSM/whitelist). Si el
-// reintento falla, el error propagado describe la causa real (antes: toast
+// RESOLUCION: el canvas que ve el motor tiene lado mayor EXACTAMENTE 1600 px
+// (ancho ~1240 en papel vertical; agranda si el original es menor). El editor
+// decodifica el ORIGINAL y lo escala con canvasMotor1600; la evaluacion del
+// Studio escala su render y reescala las bboxes a sus dims (ocrLinesMotor).
+//
+// PRIVACIDAD: la imagen se lee dentro de la pestaña (Web Worker). Solo se
+// descargan una vez ~34 MB de pesos/runtime (CDN/HuggingFace, cacheados por
+// sha256); ningun documento, foto o molde sale del equipo.
+//
+// RECUPERACION (heredada del cliente tesseract): ante error del worker se
+// termina, se recrea y se reintenta UNA vez con las opciones por llamada. Si
+// el reintento falla, el error propagado describe la causa real (antes: toast
 // generico "Error procesando ..." sin detalle y corrida colgada en "Cargando").
 //
-// FIX P3 (logger): los mensajes informativos del core llegan al logger junto
-// con el progreso; solo los estados del ciclo de vida alimentan la UI. Todo lo
-// demas se degrada a console.debug (antes: ruido tipo "Estimating resolution
-// as N" / "Error in boxClipToRectangle" ensuciaba la consola como error).
-// El ruido stderr que emite el DENTRO del worker se filtra en el propio
-// worker.min.js auto-hospedado (patch print/printErr — ver docs/FIX-OCR-P1.md).
+// LOGGER: solo los estados del ciclo de vida alimentan la barra de progreso;
+// 'notice' y cualquier otro mensaje se degradan a console.debug.
 
-import type { Worker as TesseractWorker } from 'tesseract.js';
+import type { Worker as OcrWorker } from 'litert-ocr';
 import { canvasGrayscale, otsuThreshold } from '@/lib/molde/imageproc';
 // Fase 3 (migración scanner-core): mapeo OCR compartido con Tamiz (D3).
 import { lineasDesdeBlocksTesseract } from '@molde-suite/scanner-core/molde/ocr-mapeo';
-import { tesseractWorkerOptions } from '@/lib/ocr/ocr-core-resolver';
 import type { LineaOcr, PalabraOcr } from '@/lib/molde/types';
 
 type ProgressCb = (info: { status: string; progress: number }) => void;
 
-// Estados del ciclo de vida de tesseract.js v7 que la UI muestra con barra de
-// progreso. Cualquier otro mensaje que llegue al logger es ruido del core.
+// Estados del ciclo de vida de litert-ocr que la UI muestra con barra de
+// progreso. Cualquier otro mensaje ('notice', bytes de un archivo) es ruido.
 const ESTADOS_CICLO = new Set([
-  'loading tesseract core',
-  'initializing tesseract',
-  'loading language traineddata',
-  'initializing api',
+  'loading runtime',
+  'loading model',
+  'initializing model',
+  'initialized',
   'recognizing text',
+  'caching model',
 ]);
 
 let progressCb: ProgressCb | null = null;
-let workerPromise: Promise<TesseractWorker> | null = null;
+let workerPromise: Promise<OcrWorker> | null = null;
 
 export function setOcrProgress(cb: ProgressCb | null): void {
   progressCb = cb;
 }
 
-/** Logger propio (P3): filtra el ruido del core y alimenta la barra de progreso. */
-function loggerTesseract(m: { status: string; progress: number }): void {
+/** Logger propio: filtra el ruido del motor y alimenta la barra de progreso. */
+function loggerOcr(m: { status?: unknown; progress?: unknown }): void {
   if (typeof m.status !== 'string') return;
   if (ESTADOS_CICLO.has(m.status)) {
-    if (progressCb) progressCb(m);
+    if (progressCb) progressCb({ status: m.status, progress: Number(m.progress) || 0 });
     return;
   }
-  // Ruido del core (p. ej. mensajes reflejados del binario): nivel debug.
-  console.debug('[tesseract]', m.status);
+  console.debug('[litert-ocr]', m.status);
 }
 
-async function crearWorker(): Promise<TesseractWorker> {
-  const { createWorker, PSM } = await import('tesseract.js');
-  // Benchmark de motores (scripts/benchmark-motores-anclas.ts): 'spa' OEM 1
-  // (LSTM) es ~25% más rápido y descarga ~3x menos datos que 'spa+eng' con el
-  // MISMO recall de anclas. Mejor para celulares.
-  const worker = await createWorker('spa', 1, {
-    // P1: assets auto-hospedados con variante fijada (nunca relaxedsimd) y sin
-    // dependencia de CDN en runtime (core, worker y traineddata same-origin).
-    ...tesseractWorkerOptions(),
-    logger: loggerTesseract,
-    // P1: sin errorHandler, un reject del worker se relanza como excepción no
-    // controlada en la página (throw Error(data) dentro de onMessage). Con
-    // errorHandler el fallo queda capturado y la recuperación decide.
+async function crearWorker(): Promise<OcrWorker> {
+  const { createWorker } = await import('litert-ocr');
+  // oem=1 (LSTM) se acepta por compatibilidad y se ignora: LiteRT tiene un
+  // solo engine. 'spa' valida el codigo; el modelo PP-OCRv6-Small es unico.
+  return createWorker('spa', 1, {
+    logger: loggerOcr,
+    // Sin errorHandler, un reject del worker se relanza como excepción no
+    // controlada en la página. Con errorHandler el fallo queda capturado y la
+    // recuperación decide.
     errorHandler: (err: unknown) => {
-      console.debug('[tesseract] error de worker capturado:', err);
+      console.debug('[litert-ocr] error de worker capturado:', err);
     },
   });
-  await worker.setParameters({
-    tessedit_pageseg_mode: PSM.SINGLE_COLUMN, // psm 4: columna única, ideal para el acta
-    preserve_interword_spaces: '1',
-  });
-  return worker;
 }
 
 /** Termina el worker actual (si existe) y fuerza su recreación en el próximo uso. */
@@ -94,10 +89,10 @@ export function resetOcrWorker(): void {
   workerPromise = null;
 }
 
-async function getWorker(): Promise<TesseractWorker> {
+async function getWorker(): Promise<OcrWorker> {
   if (!workerPromise) {
     workerPromise = crearWorker();
-    // Si la creación falla (p. ej. core ausente), limpiar para permitir reintento.
+    // Si la creación falla (p. ej. modelo no disponible), limpiar para permitir reintento.
     workerPromise.catch(() => {
       workerPromise = null;
     });
@@ -106,13 +101,13 @@ async function getWorker(): Promise<TesseractWorker> {
 }
 
 /**
- * Ejecuta una operación OCR con recuperación ante abort del worker (P1):
+ * Ejecuta una operación OCR con recuperación ante abort del worker:
  * 1. intento con el worker vivo;
- * 2. si falla → terminate + recrear + UN reintento (la op re-aplica sus
- *    parámetros, pues el worker nuevo nace con los parámetros base);
+ * 2. si falla → terminate + recrear + UN reintento (las opciones de cada
+ *    llamada viajan en recognize, así que el worker nuevo no necesita estado);
  * 3. si el reintento también falla → error explícito con la causa real.
  */
-async function conRecuperacion<T>(op: (worker: TesseractWorker) => Promise<T>): Promise<T> {
+async function conRecuperacion<T>(op: (worker: OcrWorker) => Promise<T>): Promise<T> {
   let worker = await getWorker();
   try {
     return await op(worker);
@@ -129,6 +124,26 @@ async function conRecuperacion<T>(op: (worker: TesseractWorker) => Promise<T>): 
       throw new Error(`El OCR falló tras reintentar con un worker nuevo. Causa: ${msg2}`);
     }
   }
+}
+
+/** Lado mayor del render que ve el motor (1600 px, decisión del dueño). */
+export const LADO_MOTOR = 1600;
+
+/** Escala un canvas a lado mayor EXACTAMENTE 1600 px (agranda si es menor). */
+export function canvasMotor1600(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const lado = Math.max(canvas.width, canvas.height);
+  if (lado === LADO_MOTOR) return canvas;
+  const escala = LADO_MOTOR / lado;
+  const w = Math.max(1, Math.round(canvas.width * escala));
+  const h = Math.max(1, Math.round(canvas.height * escala));
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const ctx = out.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(canvas, 0, 0, w, h);
+  return out;
 }
 
 /** OCR de una pagina -> lineas con palabras y bbox (misma estructura que ocr_lines en Python). */
@@ -149,33 +164,57 @@ export async function ocrLines(
   });
 }
 
-/** OCR de una sola línea/valor (psm 7 por defecto) sobre un recorte — motor universal v3.
+/** OCR a 1600 px para el MOTOR UNIVERSAL (Studio): escala el canvas recibido
+ *  al lado 1600 y devuelve las bboxes en las dims del canvas ORIGINAL — el
+ *  motor recorta tinta sobre ese mismo canvas y las coordenadas deben coincidir. */
+export async function ocrLinesMotor(
+  canvas: HTMLCanvasElement,
+): Promise<{ lines: LineaOcr[]; conf: number | null }> {
+  const prep = canvasMotor1600(canvas);
+  const res = await ocrLines(prep);
+  if (prep === canvas) return res;
+  const fx = canvas.width / prep.width;
+  const fy = canvas.height / prep.height;
+  const escala = (b: [number, number, number, number]): [number, number, number, number] => [
+    Math.round(b[0] * fx),
+    Math.round(b[1] * fy),
+    Math.round(b[2] * fx),
+    Math.round(b[3] * fy),
+  ];
+  return {
+    conf: res.conf,
+    lines: res.lines.map((l) => ({
+      texto: l.texto,
+      bbox: escala(l.bbox),
+      palabras: l.palabras.map((w) => ({ texto: w.texto, conf: w.conf, bbox: escala(w.bbox) })),
+    })),
+  };
+}
+
+/** OCR de una sola línea/valor sobre un recorte — motor universal v3.
  * opts.whitelist restringe los caracteres reconocidos (ej. dígitos para manuscritos).
- * conf es null cuando Tesseract no reporta confianza (antes se inventaba 0.6). */
+ * Las opciones viajan EN la llamada (RecognizeOptions): no dejan estado en el
+ * worker compartido, así una relectura de línea no afecta el OCR de página.
+ * conf es null cuando el motor no reporta confianza (antes se inventaba 0.6). */
 export async function ocrTextoUnico(
   canvas: HTMLCanvasElement,
   opts?: { whitelist?: string; psm?: '6' | '7' | '8' | '13' },
 ): Promise<{ texto: string; conf: number | null }> {
   return conRecuperacion(async (worker) => {
-    const { PSM } = await import('tesseract.js');
-    try {
-      await worker.setParameters({
-        tessedit_pageseg_mode: (opts?.psm ?? '7') as Parameters<TesseractWorker['setParameters']>[0]['tessedit_pageseg_mode'],
+    const ret = await worker.recognize(
+      canvas,
+      {
+        tessedit_pageseg_mode: opts?.psm ?? '7',
         tessedit_char_whitelist: opts?.whitelist ?? '',
-      });
-      const ret = await worker.recognize(canvas, {}, { text: true, blocks: false });
-      const texto = (ret.data.text ?? '').trim();
-      const conf = (ret.data as unknown as { confidence?: number }).confidence;
-      return {
-        texto,
-        conf: typeof conf === 'number' && conf >= 0 ? conf / 100 : null,
-      };
-    } finally {
-      await worker.setParameters({
-        tessedit_pageseg_mode: PSM.SINGLE_COLUMN,
-        tessedit_char_whitelist: '',
-      });
-    }
+      },
+      { text: true, blocks: false },
+    );
+    const texto = (ret.data.text ?? '').trim();
+    const conf = ret.data.confidence;
+    return {
+      texto,
+      conf: typeof conf === 'number' && conf >= 0 ? conf / 100 : null,
+    };
   });
 }
 
@@ -200,8 +239,8 @@ export async function relecturaId(
   const [x0, y0, x1, y1] = objetivo.bbox;
   const padx = Math.round((x1 - x0) * 0.08);
   const pady = Math.round((y1 - y0) * 0.35);
-  // Clamp (P1 del diagnóstico): el recorte del ID nunca sale de los límites
-  // del canvas — cajas fuera de bounds corrompen el pipeline del core.
+  // Clamp: el recorte del ID nunca sale de los límites del canvas — cajas
+  // fuera de bounds corrompen el pipeline del motor.
   const cx0 = Math.max(0, x0 - padx);
   const cy0 = Math.max(0, y0 - pady);
   const cx1 = Math.min(canvas.width, x1 + padx);
@@ -238,23 +277,15 @@ export async function relecturaId(
   bctx.putImageData(binImg, 0, 0);
 
   return conRecuperacion(async (worker) => {
-    const { PSM } = await import('tesseract.js');
-    try {
-      await worker.setParameters({
-        tessedit_pageseg_mode: '7' as Parameters<TesseractWorker['setParameters']>[0]['tessedit_pageseg_mode'],
-        tessedit_char_whitelist: '0123456789',
-      });
-      for (const prep of [binCanvas, grayCanvas]) {
-        const ret = await worker.recognize(prep, {}, { text: true, blocks: false, hocr: false, tsv: false });
-        const txt = (ret.data.text ?? '').trim().replace(/\s+/g, '');
-        if (/^\d{15}$/.test(txt)) return txt;
-      }
-      return null;
-    } finally {
-      await worker.setParameters({
-        tessedit_pageseg_mode: PSM.SINGLE_COLUMN,
-        tessedit_char_whitelist: '',
-      });
+    const opciones = {
+      tessedit_pageseg_mode: '7',
+      tessedit_char_whitelist: '0123456789',
+    };
+    for (const prep of [binCanvas, grayCanvas]) {
+      const ret = await worker.recognize(prep, opciones, { text: true, blocks: false, hocr: false, tsv: false });
+      const txt = (ret.data.text ?? '').trim().replace(/\s+/g, '');
+      if (/^\d{15}$/.test(txt)) return txt;
     }
+    return null;
   });
 }

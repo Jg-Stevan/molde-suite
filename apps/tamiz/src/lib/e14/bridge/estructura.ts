@@ -4,9 +4,9 @@
 // regiones detectadas por PP-DocLayout (@jg-stevan/dla-onnx).
 // Lema del gate: «un documento equivocado no debe gastar un OCR completo».
 //
-// Patrón defensivo de ocr-dinamico.ts (FASE B3): flag + env + detector
-// null-safe y try/catch TOTAL — NUNCA lanza: null = etapa saltada y el
-// escaneo continúa (retrocompatible con moldes sin `layout`, v3.0.0).
+// Patrón defensivo B3: flag + env + detector null-safe y try/catch TOTAL —
+// NUNCA lanza: null = etapa saltada y el escaneo continúa (retrocompatible
+// con moldes sin `layout`, v3.0.0).
 
 import { evaluarEstructura, normalizarClase } from '@jg-stevan/layout-core';
 import type { CajaLayout } from '@jg-stevan/layout-core';

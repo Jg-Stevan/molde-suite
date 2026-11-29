@@ -1,6 +1,7 @@
 // CUERPO del pipeline de escaneo (FASE F — move-only del original, versión
 // mínima D8 opción B). Ejecuta: decode → detección de bordes → warp →
-// calidad → OCR (escalonado/cascada + bandas) → clasificación → gate, con
+// calidad → OCR (UNA pasada de Tesseract fast PSM 3 @1600, plan motor único
+// 2026-11-29) → clasificación → gate, con
 // inyección de los pasos que comparte con RealCoreBridge (PasosPipelineL2).
 // Todo el tiempo medido cae en `parcial.msParciales` (el watchdog lo lee).
 
@@ -22,15 +23,10 @@ import type { EntradaPipeline } from './bridge/captura';
 // biblioteca (documento no electoral reconocido por el motor universal).
 import { veredictoDeResumen } from './molde/enrutamiento';
 import { logger } from '../logger';
-import { probeOrientacion, rotarDataUrl } from './orientacion';
-import type { ProbeOrientacion } from './orientacion';
 import { decodificarQrCapa0Camara } from '@molde-suite/scanner-core/qr/capa0-qr.client';
-// KIT e14-ocr-cascada-v1: con `ocrCascada` ON el OCR es la CASCADA de
-// digielect (intento 1 → GATE → core → rescate); OFF = escalonado de siempre.
-import { cascadaActiva } from '@molde-suite/scanner-core/orquestacion/cascada';
 import { leerFlags } from './flags';
-import { presupuestoEscaneoEfectivo } from './adaptacion/plan';
-import type { CfgOcr } from './bridge/ocr';
+// Plan 2026-11-29 (motor único): la cascada RapidOCR y la sonda de orientación
+// se retiraron del escaneo — el OCR es UNA pasada de Tesseract fast PSM 3.
 // Detección del quad de la foto: worker OpenCV (la misma vía del visor en
 // vivo) con la heurística del core como respaldo.
 import { detectarQuadDeFoto } from './bridge/deteccion-quad';
@@ -116,10 +112,6 @@ export async function correrPipelineL2(
   emitir: (p: ProgresoAnalisis) => void,
   pasos: PasosPipelineL2,
 ): Promise<Acta> {
-  // Base del PRESUPUESTO del OCR (el timeout existente del pipeline manda —
-  // §3 del kit escalonado): cuenta desde el arranque del pipeline, como en
-  // digielect14.
-  const tInicioPipeline = performance.now();
   // ---- CAPTURA: decode + warm-up ----
   let t0 = performance.now();
   emitir(pasos.conRampa('DETECTANDO', 0));
@@ -200,29 +192,21 @@ export async function correrPipelineL2(
     });
     throw new Error('PROCESADO DE IMAGEN SIN SALIDA (data URL vacío)');
   }
-  let fotoOcr = warpOcr.processed;
-  let fotoProcesada = warp.processed;
+  const fotoOcr = warpOcr.processed;
+  const fotoProcesada = warp.processed;
   marcar(parcial, 'proceso', t0);
 
-  // ---- ORIENTACIÓN ----
+  // ---- QR (capa 0 de cámara, en paralelo desde la captura) ----
+  // Plan 2026-11-29: la sonda de ORIENTACIÓN (RapidOCR sobre crops girados,
+  // 4 081 ms en el A56) se eliminó — la posición de la página la fijan el
+  // EXIF (aplicado por el navegador) y el quad; una foto de costado queda en
+  // revisión humana, nunca en falso rechazo, y el editor conserva la rotación
+  // manual (aplicarRecorte(quad, rotacion)).
   t0 = performance.now();
   emitir(pasos.conRampa('RECORTANDO', 0.9));
-  let probeOri: ProbeOrientacion | null = null;
   const qrCam = await qrCamPromesa;
   if (qrCam) parcial.qrCam = qrCam;
-  if (opciones.fuente !== 'SIMULACION') {
-    try {
-      probeOri = await probeOrientacion(fotoOcr);
-    } catch {
-      probeOri = null;
-    }
-    if (probeOri?.aplicado) {
-      fotoOcr = await rotarDataUrl(fotoOcr, probeOri.rot);
-      fotoProcesada = await rotarDataUrl(fotoProcesada, probeOri.rot);
-    }
-  }
-  if (probeOri != null) parcial.probeMsOrientacion = probeOri.ms;
-  marcar(parcial, 'orientacion', t0);
+  marcar(parcial, 'qr', t0);
 
   // ---- CALIDAD ----
   t0 = performance.now();
@@ -273,44 +257,21 @@ export async function correrPipelineL2(
     });
   }
 
-  // ---- OCR ----
+  // ---- OCR ---- Plan 2026-11-29 (motor único): UNA pasada de Tesseract
+  // fast PSM 3 con la página escalada a lado mayor 1600 (≈ ancho 1240 en
+  // papel 3:4). La cascada RapidOCR y las bandas 16 %/20 % se retiraron: el
+  // texto de la página completa ya contiene cabecera y pie. SIM corre igual
+  // (mismo worker), sin trazas especiales.
   t0 = performance.now();
   emitir(pasos.conRampa('OCR', 0.15));
-  // KIT e14-ocr-cascada-v1 — `ocrCascada` ON: CASCADA de digielect (intento 1
-  // Tesseract best / RapidOCR según `ocrPrimeraPasadaRapida` → GATE entre
-  // motores → core RapidOCR escalonado → rescate ROI/motor). OFF: escalonado
-  // de siempre byte a byte. SIM: una pasada completa, 0 trazas (§3).
-  const cfgOcr: CfgOcr = {
-    simular: opciones.fuente === 'SIMULACION',
-    presupuestoMs: opciones.timeoutMs ?? presupuestoEscaneoEfectivo(),
-    inicioMs: tInicioPipeline,
-    orientacionDecidida: false, // la brújula QR aún no se cablea al pipeline
-    corteIncompleta: false,
-  };
   const onProgresoOcr = (p: number): void =>
     emitir(pasos.conRampa('OCR', Math.min(1, 0.15 + 0.85 * Math.max(0, p))));
-  // F2: capturar las líneas Rapid del cascade para reuso en el router/molde.
-  let lineasRapidCascade: Array<{ texto: string; conf: number; box: Array<{ x: number; y: number }> }> | undefined;
-  const ocrTexto = cascadaActiva(leerFlags().ocrCascada, cfgOcr.simular)
-    ? await pasos.reconocerRapidOcrCascada(fotoOcr, onProgresoOcr, cfgOcr).then((r) => {
-        lineasRapidCascade = r.lineasRapid;
-        return r.texto;
-      })
-    : await pasos.reconocerRapidOcrEscalonado(fotoOcr, onProgresoOcr, cfgOcr);
-  // FASE B3 (blueprint DLA): banda DINÁMICA desde regiones de layout cuando
-  // el paso inyectado la provee (flag + modelo); caída a las bandas fijas
-  // 16%/20% de siempre sin señal (Nivel 1 intacto).
-  const banda =
-    (await pasos.ocrBandaDinamica?.(fotoOcr, "sup")) ??
-    (await pasos.ocrBanda(fotoOcr));
-  const bandaInf =
-    (await pasos.ocrBandaDinamica?.(fotoOcr, "inf")) ??
-    (await pasos.ocrBandaInferior(fotoOcr));
+  const ocrTexto = (await pasos.reconocerTesseractPagina(fotoOcr, onProgresoOcr)).texto;
   marcar(parcial, 'ocr', t0);
   emitir(pasos.conRampa('OCR', 1));
 
   // ---- CLASIFICACIÓN + completitud ----
-  const textoCompleto = `${banda}\n${ocrTexto}\n${bandaInf}`;
+  const textoCompleto = ocrTexto;
   const clasificacionBase = clasificarDesdeOcr(textoCompleto);
   const esquinas = await pasos.esquinasDeActa(warp.processed);
   const tinta = await razonTinta(warp.processed);
@@ -372,10 +333,9 @@ export async function correrPipelineL2(
       fotoProcesada,
       { esE14: (clasificacionBase?.tipo ?? null) !== null },
       // Fase 4 (plan primera ola): la geometría SIN binarizar ya existe
-      // (`fotoOcr`, la que leyó RapidOCR) — el molde la usa como A/B cuando
+      // (`fotoOcr`, la que leyó el OCR) — el molde la usa como A/B cuando
       // la imagen bw no produce ninguna lectura.
-      // F2: líneas Rapid del cascade para reuso en el router (flag-gated).
-      { fotoOriginal: fotoOcr, lineasRapid: lineasRapidCascade, anchoOcr: warpOcr.width },
+      { fotoOriginal: fotoOcr },
     );
   } catch (e) {
     logger.warn('[pipeline] paso de molde falló (el escaneo sigue sin él)', {

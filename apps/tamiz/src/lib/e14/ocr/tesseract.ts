@@ -1,5 +1,5 @@
-// Precalentamiento del OCR de cascada (segundo motor — mismo Tesseract con
-// parámetros de página distintos).
+// Precalentamiento del ÚNICO motor del escaneo (Tesseract fast PSM 3,
+// plan motor único 2026-11-29): worker compartido `ocr-worker`.
 
 let caliente = false;
 

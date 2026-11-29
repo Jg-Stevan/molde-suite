@@ -26,15 +26,21 @@ import {
 import { sha256HexDeTexto } from '@molde-suite/scanner-core/core/hash';
 import { BASE_PATH } from '../../rutas';
 import { logger } from '../../logger';
-import { guardarMolde, listarMoldes } from './almacen';
+import { guardarMolde, borrarMolde, listarMoldes } from './almacen';
 
 /**
  * BUMP MANUAL: súbelo cuando cambie un `.molde.json` de `public/moldes/` para
  * que los dispositivos vuelvan a sembrar. No se siembra por fecha ni por hash
  * de build — el costo de un bump olvidado es bajo (un fetch por molde), el de
  * sembrar en cada escaneo es red y latencia en el flujo de campo.
+ *
+ * v2 (plan §O fase 4, 2026-11-28): la política de ACTUALIZACIÓN cambia — un
+ * molde con marca `meta.origen='catalogo'` (o heredado sin marca) se
+ * re-siembra al subir versión, para que las correcciones de los moldes
+ * empaquetados lleguen al dispositivo. Uno importado por el OPERADOR
+ * (`meta.origen='operador'`) nunca se pisa.
  */
-export const CATALOGO_VERSION = 1;
+export const CATALOGO_VERSION = 2;
 
 const CLAVE_MARCA = 'tamiz.catalogoMoldes.v1';
 
@@ -53,26 +59,47 @@ export const CATALOGO_NOMBRES = [
 export interface DecisionSiembra {
   /** ¿Hace falta tocar la red? (falso = catálogo ya aplicado en el dispositivo) */
   falta: boolean;
-  /** Nombres del catálogo que aún NO están en la biblioteca. */
+  /** Nombres del catálogo a (re)sembrar. */
   nombres: string[];
+  /** Nombres presentes con `meta.origen='operador'` — el humano manda. */
+  bloqueados: string[];
+}
+
+/** Fila existente para la decisión (nombre + origen declarado en el molde). */
+export interface ExistenteCatalogo {
+  nombre: string;
+  origen?: 'catalogo' | 'operador';
 }
 
 /**
  * Decisión PURA (sin `window`, sin IndexedDB, sin fetch) — el criterio de
  * siembra se prueba aquí y la capa de I/O de abajo no tiene lógica.
  *
+ * v2: un nombre del catálogo presente en la biblioteca se RE-SIEMBRA salvo
+ * que su fila declare `origen:'operador'` (importada/editada por el humano).
+ * Las filas heredadas (sin marca, sembradas con el catálogo v1) cuentan como
+ * del catálogo: la corrección de los moldes empaquetados debe llegar al
+ * dispositivo (fallos E14/E17 medidos en campo).
+ *
  * @param marcaGuardada valor de `tamiz.catalogoMoldes.v1` (null si nunca se sembró)
  * @param nombres lista del catálogo (`CATALOGO_NOMBRES`)
- * @param existentes nombres ya presentes en la biblioteca IndexedDB
+ * @param existentes filas ya presentes en la biblioteca IndexedDB
  */
 export function decidirSiembra(
   marcaGuardada: string | null,
   nombres: readonly string[],
-  existentes: readonly string[],
+  existentes: readonly (string | ExistenteCatalogo)[],
 ): DecisionSiembra {
-  if (marcaGuardada === String(CATALOGO_VERSION)) return { falta: false, nombres: [] };
-  const tienen = new Set(existentes);
-  return { falta: true, nombres: nombres.filter((n) => !tienen.has(n)) };
+  if (marcaGuardada === String(CATALOGO_VERSION)) return { falta: false, nombres: [], bloqueados: [] };
+  const filas: ExistenteCatalogo[] = existentes.map((e) =>
+    typeof e === 'string' ? { nombre: e } : e,
+  );
+  const operador = new Set(filas.filter((f) => f.origen === 'operador').map((f) => f.nombre));
+  return {
+    falta: true,
+    nombres: nombres.filter((n) => !operador.has(n)),
+    bloqueados: nombres.filter((n) => operador.has(n)),
+  };
 }
 
 export interface ResultadoSiembra {
@@ -103,7 +130,38 @@ export function urlDelMolde(nombre: string): string {
 }
 
 /**
- * Siembra el catálogo empaquetado en la biblioteca. NUNCA lanza: si la red
+ * Identidad de una fila de la biblioteca: `almacen.ts` guarda `nombre` DEL MOLDE
+ * («Recibo de pago»), que NO es la clave de archivo del catálogo (`recibo_pago`).
+ * Comparar las dos cosas nunca coincide, así que la protección del operador y la
+ * limpieza de versiones viejas quedan en esta función, no en `CATALOGO_NOMBRES`.
+ */
+export interface FilaCatalogo {
+  id: string;
+  nombre: string;
+  origen?: 'catalogo' | 'operador';
+}
+
+/**
+ * Ids duplicados a borrar: una sola fila por nombre visible. Gana la del
+ * operador (el humano manda sobre el empaquetado); entre filas del catálogo la
+ * más reciente (las filas de `listarMoldes` vienen ordenadas por `guardadoEn`
+ * descendente). PURA para poder probar el criterio sin IndexedDB.
+ */
+export function planDeDuplicados(filas: readonly FilaCatalogo[]): string[] {
+  const ganadora = new Map<string, FilaCatalogo>();
+  for (const f of filas) {
+    const actual = ganadora.get(f.nombre);
+    if (!actual || (f.origen === 'operador' && actual.origen !== 'operador')) ganadora.set(f.nombre, f);
+  }
+  return filas.filter((f) => ganadora.get(f.nombre)?.id !== f.id).map((f) => f.id);
+}
+
+/** Nombres visibles que pertenecen al operador: el catálogo no los pisa. */
+export function nombresDeOperador(filas: readonly FilaCatalogo[]): Set<string> {
+  return new Set(filas.filter((f) => f.origen === 'operador').map((f) => f.nombre));
+}
+
+/** Siembra el catálogo empaquetado en la biblioteca. NUNCA lanza: si la red
  * falla, IndexedDB no está disponible o un JSON viene malformado, se registra
  * el error y el escaneo sigue con lo que haya (comportamiento de siempre).
  */
@@ -111,14 +169,34 @@ export async function sembrarCatalogo(): Promise<ResultadoSiembra> {
   const resultado: ResultadoSiembra = { sembrados: [], omitidos: [], errores: [], intocada: false };
   if (typeof window === 'undefined') return resultado;
   let decision: DecisionSiembra;
+  let filas: Awaited<ReturnType<typeof listarMoldes>>;
+  let duplicados = 0;
+  const origen = (f: (typeof filas)[number]) => f.json.meta?.origen;
   try {
-    const filas = await listarMoldes();
-    decision = decidirSiembra(await leerMarca(), CATALOGO_NOMBRES, filas.map((f) => f.nombre));
-    resultado.omitidos = CATALOGO_NOMBRES.filter((n) => filas.some((f) => f.nombre === n));
+    filas = await listarMoldes();
+    decision = decidirSiembra(
+      await leerMarca(),
+      CATALOGO_NOMBRES,
+      filas.map((f) => ({ nombre: f.nombre, origen: origen(f) })),
+    );
+    resultado.omitidos = decision.bloqueados;
+    // Barrido de duplicados heredados: las versiones anteriores a la política de
+    // actualización dejaron varias filas del mismo molde conviviendo (medido en
+    // el banco del corpus impreso: v1.4.1 y v1.4.0 junto a v1.5.0).
+    const aBorrar = planDeDuplicados(filas.map((f) => ({ id: f.id, nombre: f.nombre, origen: origen(f) })));
+    duplicados = aBorrar.length;
+    for (const id of aBorrar) {
+      try {
+        await borrarMolde(id);
+      } catch {
+        /* best-effort: una fila vieja no bloquea el escaneo */
+      }
+    }
   } catch (e) {
     logger.warn('[catalogo] biblioteca legible no disponible', { mensaje: (e as Error).message });
     return resultado;
   }
+  const delOperador = nombresDeOperador(filas.map((f) => ({ id: f.id, nombre: f.nombre, origen: origen(f) })));
   if (!decision.falta) {
     resultado.intocada = true;
     return resultado;
@@ -138,9 +216,21 @@ export async function sembrarCatalogo(): Promise<ResultadoSiembra> {
         continue;
       }
       const texto = await respuesta.text();
-      const molde: unknown = JSON.parse(texto);
+      const crudo: unknown = JSON.parse(texto);
+      // Marca de procedencia ANTES de guardar: es la que decide en el próximo
+      // bump si esta fila se puede re-sembrar (operador nunca).
+      const molde: unknown =
+        crudo && typeof crudo === 'object'
+          ? { ...(crudo as Record<string, unknown>), meta: { ...((crudo as { meta?: object }).meta ?? {}), origen: 'catalogo' } }
+          : crudo;
       if (!esMoldeUniversal(molde)) {
         resultado.errores.push(`${nombre}: ${erroresMolde(molde).join('; ')}`);
+        continue;
+      }
+      // Protección real del operador: por nombre visible, que es la identidad
+      // que usa la biblioteca (la clave de archivo no coincide con `fila.nombre`).
+      if (delOperador.has(molde.nombre)) {
+        resultado.omitidos.push(nombre);
         continue;
       }
       // `idDe` (almacen.ts) sin checksum genera id con Date.now() → cada
@@ -148,8 +238,20 @@ export async function sembrarCatalogo(): Promise<ResultadoSiembra> {
       // determinista por contenido. Sin crypto.subtle (contexto inseguro) se
       // usa una semilla estable por nombre+versión: sigue sin duplicar.
       const checksum = (await sha256HexDeTexto(texto)) ?? `cat-v${CATALOGO_VERSION}-${nombre}-${molde.version}`;
-      await guardarMolde(molde, checksum);
+      const fila = await guardarMolde(molde, checksum);
       resultado.sembrados.push(nombre);
+      // Limpieza de filas del catálogo ANTERIORES del mismo molde (id viejo por
+      // checksum distinto): sin esto la biblioteca acumula copias y
+      // `moldePorNombre` depende del orden por fecha. Las del operador no.
+      for (const vieja of filas) {
+        if (vieja.nombre === fila.nombre && vieja.id !== fila.id && vieja.json.meta?.origen !== 'operador') {
+          try {
+            await borrarMolde(vieja.id);
+          } catch {
+            /* best-effort: la nueva ya quedó guardada */
+          }
+        }
+      }
     } catch (e) {
       resultado.errores.push(`${nombre}: ${(e as Error).message}`);
     }
@@ -158,6 +260,8 @@ export async function sembrarCatalogo(): Promise<ResultadoSiembra> {
   logger.info('[catalogo] siembra de moldes empaquetados', {
     version: CATALOGO_VERSION,
     sembrados: resultado.sembrados,
+    omitidos: resultado.omitidos,
+    duplicados,
     errores: resultado.errores,
   });
   // La marca SOLO se sella si no quedó ningún hueco: con errores se reintenta

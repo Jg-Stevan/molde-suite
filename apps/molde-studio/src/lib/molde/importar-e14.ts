@@ -172,7 +172,7 @@ export function importarMoldeE14(m: MoldeE14): MoldeUniversal {
     tipo: 'universal',
     version: MOLDE_UNIVERSAL_VERSION,
     nombre: `E-14 (importado ${m.version})`,
-    descripcion: `Importado de e14.schema v${m.version}. Zonas fila/banda conservan x absoluto; ejecuta "Alinear anclas (OCR)" para capturar las posiciones de referencia y refina en el editor.`,
+    descripcion: `Importado de e14.schema v${m.version}. Zonas fila/banda conservan x absoluto; usa "Reconocer texto" y el modo Mapear para capturar las posiciones de referencia y refina en el editor.`,
     documento: 'acta_e14',
     idioma: 'spa',
     campos,

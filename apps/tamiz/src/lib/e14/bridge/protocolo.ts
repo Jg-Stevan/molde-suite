@@ -32,12 +32,7 @@ import { TECHO_SIN_SENAL, TECHO_ESCUDO_FONDO } from "../politica/umbrales";
 import { decodeArchivoMemo, esperarWorkerCaliente } from "./captura";
 import { conRampa } from "./progreso";
 import { calidadDeActa, contrasteEfectivoDe, scoreDeCalidad } from "./calidad";
-import {
-  ocrBanda,
-  ocrBandaInferior,
-  reconocerRapidOcrCascada,
-  reconocerRapidOcrEscalonado,
-} from "./ocr";
+import { reconocerTesseractPagina } from "./ocr";
 
 /** Techos/labels del mapeo §4 y el gate §4.2. */
 export const DETALLE_ILEGIBLE = "CÓDIGO DE BARRAS Y CABECERA NO DETECTADOS";
@@ -227,21 +222,10 @@ export type PasosCalidad = {
   scoreDeCalidad: typeof scoreDeCalidad;
   contrasteEfectivoDe: typeof contrasteEfectivoDe;
 };
-/** Etapa OCR: escalonado + cascada + banda del sello (§4, PROD-1/PROD-2). */
+/** Etapa OCR: pasada única de Tesseract sobre la página (plan 2026-11-29). */
 export type PasosOcr = {
-  reconocerRapidOcrEscalonado: typeof reconocerRapidOcrEscalonado;
-  reconocerRapidOcrCascada: typeof reconocerRapidOcrCascada;
-  ocrBanda: typeof ocrBanda;
-  ocrBandaInferior: typeof ocrBandaInferior;
-  /**
-   * FASE B3 (blueprint DLA): banda OCR DINÁMICA desde regiones de layout
-   * (PP-DocLayout ONNX). Opcional: null/ausente = bandas fijas 16%/20% de
-   * siempre (Nivel 1). Devuelve el texto de la banda o null sin señal.
-   */
-  ocrBandaDinamica?: (
-    fotoProcesada: string,
-    parte: "sup" | "inf",
-  ) => Promise<string | null>;
+  /** ÚNICO motor del escaneo — Tesseract fast PSM 3 @1600. */
+  reconocerTesseractPagina: typeof reconocerTesseractPagina;
 };
 /** Etapa GATE: señales, clasificación y desenlace (§4.2 — la política vive
  *  además en politica/gate.ts desde 7.2; estas piezas llegan inyectadas). */
@@ -283,13 +267,9 @@ export type PasosMolde = {
     fotoProcesada: string,
     contexto?: { esE14: boolean },
     /** Plan primera ola (Fase 4): misma geometría sin binarizar (`fotoOcr`)
-     *  para el A/B medido cuando la binarizada no produce lecturas.
-     *  F2: líneas RapidOCR del cascade para reuso en el router. */
+     *  para el A/B medido cuando la binarizada no produce lecturas. */
     opciones?: {
       fotoOriginal?: string;
-      lineasRapid?: Array<{ texto: string; conf: number; box: Array<{ x: number; y: number }> }>;
-      /** F2: ancho natural del warp OCR (para escalar líneas Rapid al canvas). */
-      anchoOcr?: number;
     },
   ) => Promise<import("@molde-suite/scanner-core/dominio/types").ResumenMoldeActa | null>;
 };

@@ -104,6 +104,12 @@ export function notaDelBanner(acta: Acta): string | null {
       const nombres = [...new Set(desenlace.regla)].slice(0, 3).map((n) => n.toUpperCase());
       return `REGLA DEL MOLDE INCUMPLIDA · ${nombres.join(' · ')}`;
     }
+    if (desenlace && desenlace.firmasPendientes.length > 0) {
+      const nombres = [...new Set(desenlace.firmasPendientes.map((c) => c.etiqueta))]
+        .slice(0, 3)
+        .map((n) => n.toUpperCase());
+      return `FIRMAS PENDIENTES · ${nombres.join(' · ')}`;
+    }
     const faltan = desenlace ? desenlace.ausentes.length : ev!.obligatoriosFaltantes.length;
     if (faltan === 0) {
       return ev!.requiereRevision

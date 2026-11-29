@@ -25,6 +25,10 @@
 
 import type { MoldeUniversal } from '@molde-suite/scanner-core/molde/universal-types';
 import { buscarAncla } from '@molde-suite/scanner-core/molde/universal-engine';
+import {
+  moldesIdentificados,
+  type HitIdentificacionMolde,
+} from '@molde-suite/scanner-core/molde/identificacion-molde';
 import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import type { ActaStatus, RechazoActa, ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/types';
 import { guardarMolde, listarMoldes } from './almacen';
@@ -226,15 +230,44 @@ export function ratioAnclasDe(
 export interface CandidatoMolde {
   molde: MoldeUniversal;
   ratioAnclas: number;
+  /** v3.4.0 (plan §O): identificación por anclas EXCLUSIVAS del documento
+   *  (molde.identificacion). Presente cuando ese camino eligió el molde. */
+  identificacion?: HitIdentificacionMolde | null;
 }
 
-/** Elige el mejor candidato de la biblioteca contra el OCR ya calculado. */
+/**
+ * Elige el mejor candidato de la biblioteca contra el OCR ya calculado.
+ *
+ * v3.4.0 (plan §O) — orden de decisión:
+ *  1. IDENTIFICACIÓN POR ANCLAS EXCLUSIVAS: los moldes que declaran
+ *     `identificacion` y alcanzan `minimo` frases de su especificación ganan
+ *     sobre el ratio de campos (la cabecera identifica aunque una zona del
+ *     cuerpo sea ilegible). Desempate: más hits → mayor ratio de campos →
+ *     orden de la biblioteca (el molde activo ya viene primero).
+ *  2. LEGACY (moldes v3.0-3.3, E-14 incluido): mejor ratio de anclas de campo
+ *     con el umbral de siempre — intacto.
+ */
 export function elegirCandidato(
   moldes: MoldeUniversal[],
   lineas: LineaOcr[],
   canvasW: number,
   canvasH: number,
 ): CandidatoMolde | null {
+  const identificados = moldesIdentificados(moldes, lineas);
+  if (identificados.length > 0) {
+    let mejorId: CandidatoMolde | null = null;
+    for (const hit of identificados) {
+      const ratio = ratioAnclasDe(hit.molde, lineas, canvasW, canvasH) ?? 0;
+      if (
+        !mejorId ||
+        hit.hits > (mejorId.identificacion?.hits ?? 0) ||
+        (hit.hits === (mejorId.identificacion?.hits ?? 0) && ratio > mejorId.ratioAnclas)
+      ) {
+        mejorId = { molde: hit.molde, ratioAnclas: ratio, identificacion: hit };
+      }
+    }
+    if (mejorId) return mejorId;
+  }
   let mejor: CandidatoMolde | null = null;
   for (const molde of moldes) {
     const ratio = ratioAnclasDe(molde, lineas, canvasW, canvasH);
@@ -286,8 +319,16 @@ export function veredictoDeResumen(r: ResumenMoldeActa): VeredictoMolde {
     }
     if (desenlace.inciertos.length > 0 || desenlace.sinFila.length > 0) {
       // Hay obligatorios que el OCR no resolvió: no se puede afirmar que
-      // falten. Decide un humano, no un veredicto inventado.
+      // falten. Decide un humano, no un veredicto inventado. Va ANTES de las
+      // firmas pendientes: la incertidumbre de un obligatorio manda sobre la
+      // archivabilidad de una firma en blanco (nunca un falso ok).
       return { status: 'EN_REVISION_HUMANA', score: scoreActa, rechazo: null };
+    }
+    if (desenlace.firmasPendientes.length > 0) {
+      // v3.4.0 (plan §O fase 3): firmas obligatorias EN BLANCO en un
+      // formulario por lo demás válido → advertencia archivable (el papel se
+      // entrega para firmar); jamás RECHAZADA.
+      return { status: 'ADVERTENCIA', score: scoreActa, rechazo: null };
     }
     if (r.requiereRevision || r.score < UMBRAL_RUTA_SCORE) {
       return { status: 'ADVERTENCIA', score: scoreActa, rechazo: null };

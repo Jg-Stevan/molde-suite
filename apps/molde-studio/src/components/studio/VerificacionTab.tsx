@@ -223,6 +223,7 @@ export default function VerificacionTab() {
   const [procesando, setProcesando] = useState(false);
   const [progresoMsg, setProgresoMsg] = useState<string | null>(null);
   const [guardandoBanner, setGuardandoBanner] = useState(false);
+  const [arrastrandoArchivos, setArrastrandoArchivos] = useState(false);
   const inputArchivoRef = useRef<HTMLInputElement>(null);
   /** Corrida en re-ejecución (guarda anti doble-disparo entre efectos/handlers). */
   const reejecutandoRef = useRef<string | null>(null);
@@ -642,6 +643,28 @@ export default function VerificacionTab() {
     e.target.value = '';
   };
 
+  // Arrastrar y soltar: misma vía que el + (correrArchivos), sin depender del
+  // diálogo nativo del sistema. Acepta varias imágenes a la vez; con un molde
+  // multipágina y solo fotos, forman UNA corrida (mismo criterio del input).
+  const onDragOverArchivos = (e: React.DragEvent<HTMLDivElement>) => {
+    if (procesando || !molde || !moldeId) return;
+    if (!Array.from(e.dataTransfer.types ?? []).includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    setArrastrandoArchivos(true);
+  };
+  const onDragLeaveArchivos = (e: React.DragEvent<HTMLDivElement>) => {
+    const destino = e.relatedTarget as Node | null;
+    if (destino && e.currentTarget.contains(destino)) return;
+    setArrastrandoArchivos(false);
+  };
+  const onDropArchivos = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setArrastrandoArchivos(false);
+    if (procesando) return;
+    if (e.dataTransfer.files?.length) void correrArchivos(e.dataTransfer.files);
+  };
+
   // Re-ejecuta una corrida EXISTENTE contra el molde actual SIN pedir archivos:
   // descarga el documento fuente persistido en el servidor, corre el mismo
   // pipeline (render → OCR → motor universal) y ACTUALIZA la corrida en sitio
@@ -883,7 +906,22 @@ export default function VerificacionTab() {
     }`;
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 py-4 sm:px-6">
+    <div
+      className={`relative mx-auto w-full max-w-[1600px] px-4 py-4 sm:px-6 ${
+        arrastrandoArchivos ? 'rounded-2xl ring-2 ring-inset ring-indigo-500/60' : ''
+      }`}
+      onDragOver={onDragOverArchivos}
+      onDragLeave={onDragLeaveArchivos}
+      onDrop={onDropArchivos}
+    >
+      {arrastrandoArchivos && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-indigo-950/70 p-8">
+          <div className="flex flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-indigo-400 px-10 py-8 text-center">
+            <span className="font-mono text-sm font-bold text-indigo-200">Suelta las imágenes o el PDF aquí</span>
+            <span className="font-mono text-[11px] text-indigo-300/80">Varias a la vez: cada archivo genera su corrida</span>
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         {/* ================= Inspección forense (izquierda) ================= */}
         <section className="flex flex-col overflow-hidden rounded-xl bg-surface-lowest shadow-sm lg:col-span-5">
@@ -1390,7 +1428,7 @@ export default function VerificacionTab() {
                 <Circle className="h-10 w-10 text-outline-dim" aria-hidden />
                 <p className="font-medium">Sin corridas todavía</p>
                 <p className="max-w-md text-sm text-on-surface-variant">
-                  Usa el botón + de la barra “Comparar Molde” para subir fotos o PDFs reales y verificar el molde contra el ground truth.
+                  Usa el botón + de la barra “Comparar Molde” (o suelta las imágenes aquí) para subir fotos o PDFs reales y verificar el molde contra el ground truth.
                 </p>
                 <Button size="sm" variant="outline" onClick={anadirFoto} disabled={procesando}>
                   <Upload className="mr-2 h-4 w-4" aria-hidden /> Subir foto o PDF

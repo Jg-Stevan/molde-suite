@@ -6,9 +6,13 @@
  *
  *  · Cabecera: «PLANTILLAS» + chip MODO LOCAL (+ tuerca de diagnóstico).
  *  · Tarjeta CARGAR MOLDE .JSON (borde punteado): input de archivo REAL con
- *    drag & drop — el molde pasa por la MISMA puerta que PanelMoldes
- *    (importarMoldeDesdeTexto → activarMolde en el registry + guardado en
- *    IndexedDB); los metadatos (nombre, tamaño, fecha) quedan en localStorage.
+ *    drag & drop + ruta PEGAR (el JSON de un chat de IA se pega directo, sin
+ *    pasar por el gestor de archivos del celular) + descarga de la GUÍA
+ *    (public/guia/molde-universal-chat.md) para que un chat externo arme el
+ *    molde con 2 fotos — ambas entradas pasan por la MISMA puerta que
+ *    PanelMoldes (importarMoldeDesdeTexto → activarMolde en el registry +
+ *    guardado en IndexedDB); los metadatos (nombre, tamaño, fecha) quedan en
+ *    localStorage.
  *  · MOLDE VINCULADO AL DISPOSITIVO: la plantilla ACTIVA leída del registry
  *    (el mismo molde que ejecuta el pipeline) o la base integrada, con chips
  *    de estado, tamaño en caché, PREVIEW (campos reales de la plantilla) y
@@ -47,6 +51,7 @@ import { DocLineIcon, StitchDocIcon } from "../icons";
 import { importarMoldeDesdeTexto } from "@/lib/e14/molde/importar";
 import { activarMolde, desactivarMolde, moldeActivo } from "@/lib/e14/molde/registry";
 import { guardarMolde } from "@/lib/e14/molde/almacen";
+import { rutaPublica } from "@/lib/rutas";
 
 /** Registro LOCAL del molde personalizado (localStorage del dispositivo). */
 interface MoldeLocal {
@@ -93,6 +98,7 @@ export function ResumenView() {
   // Molde personalizado registrado en el dispositivo (REAL: localStorage).
   const [moldeLocal, setMoldeLocal] = useState<MoldeLocal | null>(null);
   const [feedbackMolde, setFeedbackMolde] = useState<string | null>(null);
+  const [textoPegadoMold, setTextoPegadoMold] = useState("");
   const inputArchivo = useRef<HTMLInputElement>(null);
 
   // KIT e14-observabilidad-v1 (agente 2 · C4): el panel SOLO se abre desde
@@ -207,35 +213,58 @@ export function ResumenView() {
   // (importarMoldeDesdeTexto valida el sobre/checksum del contrato). Antes
   // solo se guardaba nombre/tamaño/fecha en localStorage y el JSON se
   // descartaba: el motor nunca veía el molde y Tamiz seguía en la base E-14.
-  const registrarArchivo = async (file: File): Promise<void> => {
-    if (!file.name.toLowerCase().endsWith(".json")) {
-      setFeedbackMolde("Archivo inválido: se espera un .json de definición.");
-      return;
-    }
+  // El texto puede venir de un archivo .json o PEGADO desde un chat de IA —
+  // mismo camino, mismos rechazos, mismo registro en el dispositivo.
+  const registrarMolde = async (
+    texto: string,
+    nombreArchivo: string,
+    tamanoKb: number,
+  ): Promise<boolean> => {
     try {
-      const r = await importarMoldeDesdeTexto(await file.text());
+      const r = await importarMoldeDesdeTexto(texto);
       if (!r.ok) {
         setFeedbackMolde(`Molde rechazado: ${r.errores.join(" · ")}`);
-        return;
+        return false;
       }
       const act = activarMolde(r.molde);
       if (!act.ok) {
         setFeedbackMolde(`Molde inválido: ${act.errores.join(" · ")}`);
-        return;
+        return false;
       }
-      await guardarMolde(r.molde, r.checksum);
+      await guardarMolde(
+        { ...r.molde, meta: { ...r.molde.meta, origen: 'operador' as const } },
+        r.checksum,
+      );
       const registro: MoldeLocal = {
-        nombre: file.name,
-        tamanoKb: Math.max(0.1, Math.round((file.size / 1024) * 10) / 10),
+        nombre: nombreArchivo,
+        tamanoKb: Math.max(0.1, Math.round(tamanoKb * 10) / 10),
         fecha: new Date().toLocaleString("es-CO"),
       };
       window.localStorage.setItem(CLAVE_MOLDE, JSON.stringify(registro));
       setMoldeLocal(registro);
       const avisos = r.avisos.length > 0 ? ` Avisos: ${r.avisos.join(" · ")}` : "";
       setFeedbackMolde(`MOLDE ACTIVO: ${act.nombre} (${registro.tamanoKb} KB).${avisos}`);
+      return true;
     } catch (err) {
       setFeedbackMolde(`No se pudo cargar el molde: ${(err as Error).message}`);
+      return false;
     }
+  };
+
+  const registrarArchivo = async (file: File): Promise<void> => {
+    if (!file.name.toLowerCase().endsWith(".json")) {
+      setFeedbackMolde("Archivo inválido: se espera un .json de definición.");
+      return;
+    }
+    await registrarMolde(await file.text(), file.name, file.size / 1024);
+  };
+
+  const registrarPegado = async (): Promise<void> => {
+    const texto = textoPegadoMold.trim();
+    if (!texto) return;
+    const kb = new TextEncoder().encode(texto).length / 1024;
+    const ok = await registrarMolde(texto, "JSON pegado", kb);
+    if (ok) setTextoPegadoMold("");
   };
 
   const eliminarMolde = (): void => {
@@ -313,13 +342,54 @@ export function ResumenView() {
               e.target.value = ""; // permite re-cargar el mismo archivo
             }}
           />
+          {/* Guía descargable: la persona la lleva a su chat de IA junto con
+              DOS fotos del mismo documento; el chat pregunta qué campos son
+              obligatorios y devuelve el .molde.json para cargar aquí. */}
+          <a
+            href={rutaPublica("/guia/molde-universal-chat.md")}
+            download="molde-universal-chat.md"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-700 bg-[#090d12] font-mono text-[9.5px] font-bold text-slate-300 uppercase tracking-wider hover:border-[#10b981]/50 hover:text-[#10b981] transition min-h-[36px]"
+          >
+            <DocLineIcon className="w-3 h-3" />
+            Descargar guía para el chat (.md)
+          </a>
+          <p className="font-mono text-[9.5px] text-slate-500 leading-relaxed">
+            Pásale la guía + 2 fotos del mismo documento (datos distintos) a tu
+            chat de IA. Te preguntará qué campos son obligatorios y devolverá el
+            .molde.json para cargar aquí.
+          </p>
+          {/* Ruta PEGAR: el molde lo genera un chat de IA (Gemini, Copilot,
+              Claude) a partir de una foto; en el celular copiar/pegar es más
+              simple que salvar un archivo. Misma puerta de importación. */}
+          <details className="w-full text-left">
+            <summary className="cursor-pointer select-none text-center font-mono text-[10px] font-bold text-slate-400 uppercase tracking-wider hover:text-[#10b981] transition">
+              o pega el JSON (generado por un chat de IA)
+            </summary>
+            <textarea
+              value={textoPegadoMold}
+              onChange={(e) => setTextoPegadoMold(e.target.value)}
+              placeholder={'Pega aquí el JSON del molde: { "tipo": "universal", … }'}
+              aria-label="Pegar JSON del molde"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              rows={6}
+              className="mt-2 w-full rounded-lg border border-slate-700 bg-[#090d12] p-2.5 font-mono text-[10px] leading-relaxed text-slate-200 placeholder:text-slate-600 focus:border-[#10b981]/60 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => void registrarPegado()}
+              disabled={!textoPegadoMold.trim()}
+              className="mt-1.5 w-full px-4 py-2.5 rounded-lg border border-[#10b981]/40 bg-[#10b981]/10 font-mono text-[10px] font-bold text-[#10b981] uppercase tracking-wider hover:bg-[#10b981]/20 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer min-h-[44px]"
+            >
+              Usar JSON pegado
+            </button>
+          </details>
           {feedbackMolde && (
             <p
               role="status"
               className={`font-mono text-[10px] leading-relaxed ${
-                feedbackMolde.startsWith("Archivo inválido") || feedbackMolde.startsWith("El archivo")
-                  ? "text-amber-400"
-                  : "text-[#10b981]"
+                feedbackMolde.startsWith("MOLDE ACTIVO") ? "text-[#10b981]" : "text-amber-400"
               }`}
             >
               {feedbackMolde}

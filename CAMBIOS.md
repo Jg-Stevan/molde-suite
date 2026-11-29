@@ -1,3 +1,264 @@
+# Cambios — Motor único: Tesseract fast PSM 3 a 1600 px, sin cascada, sonda ni RapidOCR (2026-11-29)
+
+- Fecha: 2026-11-29
+- Orden del dueño (verbatim): «solo quiero, corriendo tessract fast a 1240px y 1600, me entiendes?» — «tenemos que eliminar lo que tenemos de antes e implementar lo que probamos». Decisiones de la sesión: **sonda de orientación → eliminar**; **rescate de banda fina PSM 6 → mantener**.
+- Rama: `feat/e14-desenlaces-honestos` → merge a `main` y despliegue en GitHub Pages con autorización explícita del dueño (2026-11-29, §2.12).
+- Plan: `C:\Users\JG\.qoder\plans\endless-dale-dory.md` (copia en `C:\Users\JG\Downloads\Plan-motor-unico-tess.md`).
+
+## 1. Por qué
+
+El scorecard §N.7 ya había elegido **Tesseract `4.0.0_fast`** como motor (1.º en los tres equipos: 93,9 A56 · 94,3 A12 · 94,4 A13; LiteRT más preciso pero 1,86-2,92× más caro, no adoptado). El problema no era el motor sino que el escaneo seguía pagando la ruta vieja: cascada RapidOCR (11 782 ms medidos en el A56), sonda de orientación en RapidOCR (4 081 ms), bandas en RapidOCR y canvas del molde a 1000 px contra el 1600 decidido. «1240 px de ancho» y «1600 px de lado mayor» son el mismo punto en papel vertical 3:4.
+
+## 2. Qué se cambió
+
+### 2.1 Una pasada Tesseract para el OCR del pipeline (Fase 1)
+- `apps/tamiz/src/lib/e14/bridge/ocr.ts`: `LADO_OCR_PAGINA = 1600` y `reconocerTesseractPagina(foto, onProgress, {lado})` — decodifica, escala a **lado mayor 1600** (calidad alta, sin agrandar) y llama al worker compartido con `blocks: true` → `{texto, lineas, conf, ms}`. Log `[e14] ocr-pagina motor=tesseract psm=3 lado=…`.
+- `pipeline.ts` y `pipeline-recorte.ts`: `reconocerTesseractPagina` sustituye cascada/escalonado; `textoCompleto = ocrTexto` (las bandas ya no son lectura aparte).
+- El **rescate de banda fina PSM 6** se conserva (mismo Tesseract, condicionado a que la identificación no salga).
+
+### 2.2 Sonda de orientación eliminada (Fase 2)
+`probeOrientacion`/`rotarDataUrl` fuera del pipeline; `orientacionDecidida` fijo. La orientación depende ahora del **EXIF** (las 9 fotos del corpus y los originales de cámara del A56 traen `Orientation=6`; el navegador lo aplica al decodificar) y de la geometría del quad. Una página de costado sin EXIF cae en «NO SE PUDO VERIFICAR» (revisión humana), **nunca en falso rechazo**; la rotación manual del editor (`aplicarRecorte(quad, rotacion)`) sigue disponible.
+
+### 2.3 Lo muerto, borrado (Fase 3)
+- App: `bridge/ocr-dinamico.ts`, `ocr/rapidocr.ts`, `orientacion.ts` y sus flags (`ocrCascada`, `ocrPrimeraPasadaRapida`, `ocrRouterReusado`, `ocrSkipABSiCascadeLee`, `ocrBandaRapida`, `probeMiniLado`, `qrBrujulaWarpPases`).
+- `packages/scanner-core`: `orquestacion/cascada.ts`, `ocr/rapidocr.ts`, `ocr/turno-fifo.ts`, `ocr/crop-geometria.ts`, `ocr/db-postprocess*.ts`, `workers/db-postprocess.worker.ts`, `scripts/build-db-postprocess-worker.mjs`, `geom/orientacion.ts`, `dominio/ocr-escalonado.ts`, `dominio/plan.ts` y los tests de los módulos caídos.
+- Assets: modelos RapidOCR PP-OCRv4 + `ppocr_keys.txt` fuera de `assets.lock.json`, de `public/models/rapidocr/` y de `scripts/entrega/bench-ocr/materializar.mjs`; `sw.js` deja de precachear `db-postprocess.worker.js` y `ppocr_keys.txt`; `construir-workers.mjs` compila **3** IIFE. `public/vendor/onnxruntime` se **conserva**: lo usa el flag `dlaOnnx` (layout-core Fase B), que sigue por defecto en OFF.
+- `packages/scanner-core/core/canvas-imagen.ts` y `bridge/estructura.ts`: comentarios que citaban módulos borrados, reescritos en pasado.
+
+### 2.4 Chip «VER LO LEÍDO» siempre visible (orden del dueño, 2026-11-29)
+`TopBar.tsx` mostraba `BotonConversionDev` solo con `tamiz.dev` o si el acta estaba RECHAZADA. Ahora se muestra con **cualquier acta, en cualquier estado y sin modo dev**: abre el visor con el HTML renderizado y el `.md`/`.json`/html-fuente en texto plano, es decir, lo que el motor leyó en crudo. No cambia el flujo de producto ni el autoguardado; el visor sigue siendo un documento blob local que muere con la pestaña (no descarga, no sale del dispositivo). Typecheck, lint y suite (233 pass) verdes.
+
+Verificado en el A56 con `scripts/entrega/visor-a56.mjs` (nuevo arnés CDP crudo; bypass de SW de sesión, sin borrar cachés ni IndexedDB): `imp-recibo-impreso-01.jpg` → veredicto en 17 s (EN_REVISION_HUMANA), chip «VER LO LEÍDO» visible sin modo dev, visor abierto al primer toque con **18,8 KB html · 1,0 KB md · 32,8 KB json** y el texto crudo del OCR (título «RECIBO DE PAGO», fecha, DNI, importe, firma como recorte). Evidencia: `scripts/resultados/visor-a56-imp-recibo-impreso-01-2026-11-29T15-22-12-706Z.{md,json,html-fuente.html}` + capturas `a56-visor-chip-*.png` y `a56-visor-doc-*.png`.
+
+### 2.5 Palabras seleccionables sobre la imagen capturada (orden del dueño, 2026-11-29)
+El visor añade la sección «Imagen capturada · N palabras selectables»: la foto procesada con una **caja por palabra del OCR** (`chandra-bridge.ts` ahora devuelve `capturas` con foto + palabras `{texto, conf, bbox}`). Tocar una caja la marca (verde) y su entrada aparece en la lista de selección con **texto, confianza y coordenadas** `[x0, y0, x1, y1]` en píxeles de la foto; todas las cajas son iguales (orden del dueño 2026-11-29: sin borde ámbar para baja confianza — el valor se ve en el listado), y «Ampliar ×2» (o pellizco) agranda la imagen para tacar palabras pequeñas. Sin JS a propósito: el blob hereda el CSP del deploy, así que la interacción es `label` + checkbox + `:has()` — cero `<script>`, cero recursos externos (lo fija el test `visor-conversion.test.ts`). La pureza de `armarDocumentoVisorConv` se mantiene.
+
+Verificado en el A56 (misma fixture, veredicto en 16 s): 120 palabras selectables sobre la foto de 1410×1817; los 3 toques marcan `RECIBO` (96 %, [579,158,694,179]), `DE` (95 %, [704,159,743,179]) y `PAGO` (96 %, [753,159,834,180]). Evidencia: `scripts/resultados/visor-a56-…-2026-11-29T15-29-25-521Z.md` y captura `a56-visor-doc-1795966166877.png`. Repetido tras quitar el ámbar (veredicto 17 s, 3 marcadas, captura `a56-visor-doc-1795966943327.png`, evidencia `…-2026-11-29T15-42-21-830Z.md`): las cajas sin marcar ya no se ven y no queda ningún borde ámbar. El arnés conserva las pestañas del visor que el operador tenga abiertas (solo captura la pestaña nueva que él mismo abre). Nota de espacio: el visor usa el canvas de la foto procesada (1410×1817); el pipeline escala a lado 1600 — factor 1600/1817 ≈ 0,880 para pasar a coordenadas de la pasada OCR.
+
+### 2.6 Resumen «Lo importante» al inicio del visor (orden del dueño, 2026-11-29)
+El visor abre ahora con un bloque **«Lo importante · resumen de lo leído»** antes de la imagen capturada: **Fecha** (`fecha_emision` del molde), **Recibe** (`datos_emisor`/receptor), **DNI** (extraído del texto del receptor y normalizado sin separadores — `48.221.907` → `48221907`) y **Firma receptor / Firma pagador** como **imagen JPEG recortada del propio documento** (los recortes que ya produce el serializador para `data-bbox`, reutilizados como data URL local). El resto de campos del molde queda en un `<details>` «Otros campos» colapsado. Doctrina intacta: los valores salen **solo** del resumen del molde (nada inventado), sin molde se declara («no trajo campos de molde») y las firmas se validan con regex `^data:image/jpeg;base64,…$` antes de ir al `src` (CSP `img-src data:`, cero script, cero red). Puente: `chandra-bridge.ts` devuelve `campos` (id, etiqueta, tipo, estado, valor, imagen) sin tocar el JSON/MD datalab; visor: `seccionLoImportante` en `visor-conversion.ts`. Tests puros en `visor-conversion.test.ts` (fecha/receptor/DNI/firmas, escape, data URL inválida, sin molde). El arnés `visor-a56.mjs` ahora captura `a56-visor-top-*.png` y escribe el resumen en el `.md` de evidencia.
+
+Verificado en el A56 (misma fixture, veredicto 16 s): **Fecha 02 Febrero 2026** (del texto OCR), **Recibe Lucía Torres Medina**, **DNI 48221907**, **Firma receptor** y **Firma pagador** como imagen recortada (estados `requiere_revision` / `no_encontrado` visibles), y «Otros campos del molde (8)» colapsado; debajo la imagen capturada con 120 palabras. Dos correcciones nacidas de esa corrida: el campo `fecha_emision` del molde devolvió `PAGOREQUIERE_REVISION` (su zona cayó sobre el sello «PAGO REQUIERE REVISIÓN») → si el campo no está `ok` se usa la fecha del texto OCR con la nota «del texto OCR»; y el DNI se emitía como `48221907E` (la «e» de «en» tomada como letra) → regex estricta de 8 cifras con letra solo si va pegada. Evidencia: `scripts/resultados/visor-a56-…-2026-11-29T15-57-21-321Z.md` y captura `a56-visor-top-1795967841800.png`.
+
+### 2.7 Molde Studio — «Reconocer texto» a 1600 px y palabras señalables (orden del dueño, 2026-11-29)
+Mandato: «eliminar el botón "alinear anclas con OCR" y agregar un botón reconocer texto (con el motor 100% preciso), y que se pueda señalar el texto en la imagen» + «en molde studio quiero que corra literal a 1600 px».
+
+- **Retirado**: botón «Alinear anclas con OCR», `alinearOCR`, estado `alineando` y el import `alinearAnclas` del editor (el motor compartido sigue exportándolo para Tamiz; el Studio ya no lo usa). Los textos que lo citaban pasan a «Reconocer texto» + modo Mapear; `importar-e14.ts` ídem.
+- **Motor**: el cliente OCR del Studio (`src/lib/ocr/ocr-client.ts`) pasa de PSM 4 (columna única) a **PSM 3 (AUTO)** — el mismo del motor único medido en Tamiz (banco 9/9). `canvasMotor1600()` fija el **lado mayor a 1600 px EXACTOS** (ancho ~1240 en vertical; agranda si el original es menor). La capa del editor decodifica el ORIGINAL y lo escala a 1600; la evaluación del Studio (proveedor inyectable) usa `ocrLinesMotor`, que escala el render de 1000 px del pipeline a 1600 y **devuelve las bboxes en las dims originales** (el motor recorta tinta sobre su propio canvas: sin desajuste de coordenadas).
+- **Selección**: «Reconocer texto» corre (o reutiliza) la capa y activa el modo señalar: **una caja por palabra** del OCR sobre la imagen (clic marca/desmarca en verde), barra con contador, confianza media, chips para quitar, «Copiar» (texto en orden de lectura, un renglón por línea OCR), «Limpiar» y «Cerrar». Modos Mapear y Señalar son excluyentes; ocultar la capa sale del modo.
+- **Límites honestos**: Tesseract se alimenta a 1600 px en ambos caminos, pero la evaluación parte del render de 1000 px del pipeline (upscale sin información nueva); la capa del editor parte siempre del original. No se re-midió en el A56 para Studio (no es el escaneo de Tamiz) y no se tocaron moldes ni pruebas del usuario.
+
+Verificado en Chrome (editor de «Recibo de Pago - este si es», referencia PNG): «Reconocer texto» → **12 líneas, conf 91 %**, toast «Tesseract PSM 3 a **1600 px**» (8360 ms con el worker recién creado, 2732-3237 ms en recálculos calientes); **100 cajas de palabra**; señaladas `RECIBO`/`DE`/`PAGO` → barra «3 palabras señaladas · conf media 96 %» y `SEÑALAR · 3`. Typecheck y lint del Studio limpios. Evidencia: `scripts/resultados/evidencia-studio-ocr-1600-{panel,toast,final,senalado,barra}.png`.
+
+- `bun run test` (tamiz): **237 pass / 0 fail** (17 archivos). `bun test` (scanner-core): **114 pass / 0 fail** (bajan de 136 porque los tests de cascada, turno-fifo y escalonado caen con su módulo).
+- `bun run typecheck` y `bun run lint` limpios tras los últimos cambios. `bun run agent:map` regenerado.
+- Corpus impreso real (9 fotos, arnés node, fuera del repo): **9/9 identificadas · 0 rechazos · 0 falsos `ok` · 0 errores**, 106,8 s totales (OCR 1,95-3,84 s/página). El arnés detecta **2 `firma_pendiente`**.
+- Escritorio (Chrome, 2 fotos reales): OCR de página **2,7-2,8 s**; consola con solo `motor=tesseract psm=3` y **cero peticiones a modelos ONNX** durante el escaneo; veredictos honestos (EN_REVISION_HUMANA), sin auto-guardado.
+
+### 2.8 Molde Studio — el motor pasa a LiteRT (corrección del dueño, 2026-11-29)
+Mandato: «no bro que motor que debe de correr es "LiteRT" me entiendes?» + «en molde studio quiero que corra literal a 1600 px». **Sustituye el motor de 2.7**: el Studio ya no corre Tesseract, corre **LiteRT**.
+
+- **Paquete**: `litert-ocr@0.2.2` (PP-OCRv6-Small sobre LiteRT.js), API compatible con tesseract.js, añadido a `apps/molde-studio` (`bun add`; lockfile). Los ~34 MB de pesos/runtime se descargan una vez (CDN/HuggingFace, sha256 fijado por el paquete), quedan cacheados y el OCR corre en un Web Worker de la pestaña: **ningún documento, foto o molde sale del equipo**.
+- **Cliente** (`src/lib/ocr/ocr-client.ts`): `createWorker('spa', 1, {logger, errorHandler})` de `litert-ocr`; estados de progreso mapeados (`loading runtime/model`, `initializing model`, `initialized`, `recognizing text`, `caching model`). OCR de página con `{text, blocks}` → mismas líneas/palabras (`words` con conf 0-100 y `bbox`) que entrega el mapeo compartido `lineasDesdeBlocksTesseract`. La relectura de campo/ID pasa PSM `'7'` + whitelist **en la propia llamada** (`RecognizeOptions`), sin dejar estado en el worker compartido.
+- **Resolución intacta**: `canvasMotor1600()` fija el lado mayor **EXACTAMENTE 1600 px** (agranda si el original es menor). La capa del editor decodifica el ORIGINAL; la evaluación usa `ocrLinesMotor` (escala el render de 1000 px del pipeline a 1600 y devuelve las bboxes a las dims originales).
+- **Tesseract** queda fuera del camino del Studio (el paquete sigue instalado para los scripts de benchmark; `ocr-core-resolver.ts` queda sin consumidores en `src`).
+- **Límites honestos**: primera corrida de cada pestaña = descarga ~34 MB + init (medido **28,3 s fríos**, después solo reconocimiento); en `next dev` la página no está cross-origin isolated → LiteRT avisa y usa **WASM en 1 hilo** («several times slower»); con COOP/COEP se podría multihilo (no se aplicó: rompería el worker de pdf.js servido por CDN). En el A56 del bench a 1600 (canvas 1236×1600): **15 líneas, conf 100, ~1,8 s caliente** (init 2,0 s); A12 (3,7 GB, 1 hilo) 17,2 s; A13 `MODEL_COMPILE_FAILED`. La evaluación universal por recortes de campo usa el mismo cliente y pasa typecheck, pero no se midió en este ciclo.
+
+Verificado en Chrome (editor del molde «Recibo de pago», prueba de diciembre 2026): «Reconocer texto» → **19 líneas, confianza media 100 %**, **110 cajas de palabra**, toast «LiteRT PP-OCRv6 a **1600 px**»; señaladas `RECIBO`/`DE`/`PAGO` → «3 palabras señaladas» y chip `SEÑALAR · 3`; «Copiar» → toast «Texto señalado copiado». Typecheck y lint del Studio limpios. Evidencia: `scripts/resultados/evidencia-litert-1600-{panel,senalado}.png`. Consola: solo el aviso de 1 hilo y los reintentos HMR del reinicio del dev server (cero errores del motor).
+
+### 2.9 Molde Studio — «Resumen del documento» a la izquierda de «Probar Plantilla» (orden del dueño, 2026-11-29)
+Mandato: «ahora quiero ver a la izquierda de "probar plantilla" ver resumen del documento como en tamiz me entiende?».
+
+- **Botón y panel**: `Resumen del documento` queda inmediatamente a la izquierda de `Probar Plantilla`; al abrirlo aparece, bajo el sub-header, una tarjeta con la ÚLTIMA corrida real del molde (archivo y fecha). Réplica de «Lo importante · resumen de lo leído» del visor de Tamiz: Fecha, Recibe, DNI y firmas receptor/pagador como IMAGEN recortada (`crop` JPEG del propio resultado), con chip de estado cuando no es `ok`; el resto en «Otros campos del molde (N)» colapsado.
+- **Sin inventar valores**: la lógica vive en `src/lib/molde/resumen-corrida.ts` (pura; la pinta `ResumenCorridaPanel`) y usa SOLO `ResultadoUniversal.paginas[].campos[]`. Mismas reglas que Tamiz: `dniDe` estricto (8 cifras con separadores opcionales; la letra solo si va pegada), `nombreDe` (sin tratamiento ni «, con DNI …»), `RE_DATA_JPEG` valida el data URL antes de pintarlo. No hay fallback de texto OCR: si un campo vino `no_encontrado`, la fila lo dice («— · sin lectura»).
+- **Carga perezosa y honesta**: el detalle de la corrida (crops pesados) se pide con `repo.obtenerPrueba` solo al abrir el panel y se cachea por molde+prueba. Sin corridas el botón está deshabilitado con la razón en el `title`; corrida sin `resultados` → aviso explícito. Cambiar de molde cierra el panel por clave (sin efectos) y no se borra ninguna caché ni historial: el resumen solo LEE.
+- **Verificado en Chrome** (molde «Recibo de pago»): corrida nueva en Verificación con LiteRT a 1600 (score **58,3 % · 7/12** campos `ok`; la evaluación universal por recortes, pendiente de medir en 2.8, corre completa) → panel: Fecha «— · sin lectura», Recibe «Lucía Torres Medina», DNI «48221907», Firma receptor con recorte + chip «revisar», Firma pagador con recorte + «falta firma», y **8 campos** en «Otros campos del molde» (título, N.º, pagador, importes, concepto, forma de pago, fecha de pago). Typecheck y lint del Studio limpios. Evidencia: `scripts/resultados/evidencia-resumen-documento.png`.
+
+### 2.10 Molde Studio — molde nuevo desde las 54 palabras señaladas y resumen ampliado: recibe/entrega/DNI, fechas, forma de pago, n.º de recibo y firmas en imagen (orden del dueño, 2026-11-29)
+Mandato: «puedes identificar los campos que señale?, quiero en el el resumen del documento muestre, quien recibe el dinero, quien lo entrega, fechas, la forma de pago cuenta el numero de recibo y las imagenes de las firmas dime si me entendiste, (ojo cree un nuevo molde trabajemos desde este)» + libertad explícita «podemos modificar molde estudio porque aun esta en desarrollo».
+
+- **Molde nuevo**: «Recibo de Pago - este si es» (slug `recibo_de_pago`, el molde donde el dueño señaló 54 palabras). Las palabras señaladas se leyeron del DOM del editor (coordenadas normalizadas de las cajas OCR) antes de recargar, porque la selección es estado local del editor.
+- **10 campos creados por API** (PUT 200, persistidos en el molde): `titulo` (ancla «RECIBO DE PAGO»), `fecha_emision` («Fecha:»), `numero_recibo` («N.ºRecibo:», patrón `REC-\d{4}-\d{4}`), `datos_receptor` y `datos_pagador` (ancla «con DNI» repetida, desambiguada por el `rect` esperado distinto; banda con `x_absoluto: true` y patrón DNI), `importe` («La suma de:»), `forma_pago` («Forma de pago:»), `fecha_pago` («Fecha de pago:»), `firma_receptor` y `firma_pagador` (ancla «Firma» repetida, desambiguada por `rect` x≈0,293/0,670). **Sin zonas hardcodeadas en código**: anclas y zonas son datos del molde (restricción «sin memorizar ni hardcodear zonas» respetada); el motor sigue siendo LiteRT PP-OCRv6 a 1600 px.
+- **Resumen ampliado** (`src/lib/molde/resumen-corrida.ts`, orden nuevo): Recibe (+DNI receptor) → Entrega (+DNI pagador) → Fechas (emisión antes que pago; «Fecha de emisión»/«Fecha de pago» legibles) → Forma de pago → N.º de recibo → Firmas receptor/pagador como `<img>` del `crop` real → otros en `<details>`. Detección por id/etiqueta (`recibe|receptor|datos_emisor|datos_receptor`, `entrega|pagador`, `forma de pago`, `numero_recibo|n.º de recibo`, `fecha`), así también soporta el molde viejo. Dos pulidos de presentación: `nombreDe` quita el rótulo («Recibí de: D. …» → «Andrés Molina Castaño») y `fechaLegible` corrige el espaciado («02 defebrero» → «02 de febrero»); el valor leído del OCR no se altera.
+- **Verificado en Chrome** (corrida real de LiteRT, `recibo-nuevo.png`): **score 80 % · 8/10 campos `ok`** → panel: Recibe «Lucía Torres Medina» · DNI receptor «48221907» · Entrega «Andrés Molina Castaño» · DNI pagador «79554312» · Fecha de emisión «02 de febrero de 2026» · Fecha de pago «05/02/2026» · Forma de pago «Transferencia bancaria — cuenta ES91 2100 04184502 00051332» · N.º de recibo «REC-2026-0157» · Firma receptor y Firma pagador con recorte real y chip «revisar» · «Otros campos del molde (2)». Typecheck y lint del Studio limpios. Evidencia: `scripts/resultados/evidencia-resumen-campos-pedidos.png`.
+- **Límite honesto**: el recibo de prueba no trae rúbricas, así que los recortes de firma muestran la caja con el rótulo «Firma» y quedan en `requiere_revision`; el `<img>` es el `crop` del resultado (no se simula nada) — con un recibo firmado real el recorte mostraría la rúbrica. No se borraron cachés, IndexedDB ni historial; el resumen solo lee.
+
+### 2.11 Molde Studio — «Tipo de documento» e «Importe» en el resumen, y las zonas de firma modificadas sí se reflejan (orden del dueño, 2026-11-29)
+Mandato: «el importa tambien agregalo y el tipo de documeto y ojo porque modifique las zonas de las firmas y no se actualizo».
+
+- **Filas nuevas** (`src/lib/molde/resumen-corrida.ts`): `Tipo de documento` (primera fila, del campo de título — hoy «RECIBO DE PAGO») e `Importe` (entre las fechas y la forma de pago — hoy «1.250,00 € (mil doscientos cincuenta euros)»). Con los 10 campos del molde cubiertos por el resumen principal, «Otros campos del molde» queda vacío y se oculta. Sin inventar: si el campo no está `ok`, la fila muestra «— · sin lectura».
+- **Causa del «no se actualizó»**: una corrida es una INSTANTÁNEA del molde y la re-ejecución actualiza la MISMA fila de prueba en sitio (`repo.actualizarPrueba(corrida.id)`), así que el id no distingue versiones. Dos defectos corregidos:
+  1. La caché del panel en el editor se guardaba por `moldeId+pruebaId`; ahora se guarda también la versión de la corrida (`updatedAt ?? createdAt`) y se recarga si cambió.
+  2. El panel no avisaba cuando el molde era más nuevo que la corrida. Ahora compara `updatedAt` del registro del molde con el de la corrida (más `sucio` si hay cambios sin guardar) y pinta un aviso ámbar: «El molde cambió después de esta corrida…» con botón `Re-ejecutar con el molde actual` que ejecuta el mismo flujo de «Probar Plantilla» (guardar implícito + re-ejecución en Verificación contra el molde vigente).
+- **Verificado en Chrome** (molde «Recibo de Pago - este si es», `recibo-nuevo.png`): mover `Zona y` de `firma_receptor` (−0.0682 → −0.0582) muestra «Sin guardar» y el aviso en el panel; `Re-ejecutar con el molde actual` guarda y re-ejecuta (toast «Corrida re-ejecutada con los cambios guardados») → el resumen pasa a 12:51 y el recorte de «Firma receptor» **cambia de imagen** (data URL 4 731 → 3 851 bytes; pagador intacto en 3 867). Restaurada la zona original (−0.0682) y re-ejecutada: el recorte vuelve a 4 731 bytes, aviso desaparece y el registro quedó `updatedAt` 17:51:43Z del molde con corrida 17:51:49Z. Si la corrida ya está al día, «Probar Plantilla» no re-cuenta CPU (aviso «La corrida ya está al día», N4). Typecheck y lint del Studio limpios. Evidencias: `scripts/resultados/evidencia-resumen-tipo-importe.png` y `evidencia-resumen-molde-desactualizado.png`.
+
+### 2.12 Molde Studio — varias imágenes en el verificador (botón + y arrastrar y soltar), incidente del `next dev` y publicación en GitHub Pages (orden del dueño, 2026-11-29)
+Mandato: «permiteme agregar mas imagenes al verificador la voy a probar con una propia» → «sube los cambios a main y despliegalo en git pages para que lo pueda usar desde alli».
+
+- **Varias imágenes**: el input del verificador ya era `multiple`; `correrArchivos` procesa todos los archivos de una vez (molde multipágina + solo fotos ⇒ una corrida multi-página; si no, cada archivo con su corrida) y sube las fuentes para la re-ejecución. Se añadió **arrastrar y soltar** sobre el verificador (overlay fijo a pantalla completa «Suelta las imágenes o el PDF aquí · Varias a la vez: cada archivo genera su corrida»), porque el diálogo nativo de archivo no se abre en el Chrome automatizado de las pruebas. `dragover/dragleave/drop` con guarda `dataTransfer.types` y sin disparar mientras `procesando`. Evidencia: `scripts/resultados/evidencia-verificador-drag-drop.png`.
+- **Causa del «no me está cargando»**: no era el código — el proceso `next dev` (PID 17508) seguía escuchando en `:3000` pero no respondía (`curl` 000, WebSocket HMR rechazado). Se terminó el proceso y se relanzó `bun run dev`: 200 en 3 s y consola limpia. Sin borrar cachés, IndexedDB ni historial.
+- **Publicación**: con autorización explícita del dueño se sube la rama a `main` y el workflow `.github/workflows/deploy-pages.yml` construye el Studio estático (`NEXT_PUBLIC_STATIC=1 NEXT_PUBLIC_BASE_PATH=/molde-suite/studio`) y Tamiz (`/molde-suite/tamiz`) y los despliega en https://jg-stevan.github.io/molde-suite/. **Límite honesto**: en Pages no hay API Prisma; el Studio usa IndexedDB del navegador (`repo-idb.ts`), así que los moldes/pruebas creados en local **no viajan** — hay que exportar el molde desde el Studio local e importarlo en la Biblioteca desplegada.
+
+## 4. Medición en el A56 (Fase 5, `next dev`, mismo banco de 9 fixtures)
+
+| Corrida | identificadas | rechazos | fallos | tiempo |
+|---|---|---|---|---|
+| Antes del cambio (2026-11-29 03:37, motor doble) | — | — | — | recibo-impreso-01: **39 s frío / 31 s caliente** |
+| **Después (2026-11-29 15:12, motor único)** | **9/9** | 0 | 0 | **13-20 s** (media 16,0 · mediana 15 s) |
+
+- Por fixture: recibo-01 19 s · recibo-02 16 s · recibo-firmas-01 17 s · -02 20 s · -03 13 s · comprobante-01 14 s · -02 15 s · -03 14 s · -04 16 s. Mismo papel, misma foto: **19 s vs 39/31 s** (−39 % caliente).
+- Veredictos: 9/9 **REVISIÓN HUMANA** («NO SE PUDO VERIFICAR»), auto-guardado 0→0; campos ok 3,3-5,0 sobre 10-12; banners con el molde correcto.
+- Recursos: `dumpsys meminfo com.android.chrome` → **TOTAL PSS 237 801 KB (~232 MB)** (gate 4 GB, holgado); `sandboxed_process0` 89-107 % de un núcleo mientras escanea (mismo orden que antes, pero la mitad de tiempo por escaneo).
+
+### Criterio no cumplido, con la causa honesta
+El plan esperaba que «firmas vacías ⇒ ADVERTENCIA archivable» apareciera en el A56. **No ocurrió**: las 9 salen EN_REVISION_HUMANA, igual que antes del cambio de motor. La causa no es el motor: son las reglas del molde (campos obligatorios sin lectura, `relacion_ambigua`, `htr_manual`) y las diferencias de catálogo/versión del dispositivo. En el corpus node sí se marcan 2 `firma_pendiente`. El archivado sigue siendo decisión manual del operador.
+
+## 5. Riesgo aceptado
+Actas de costado sin EXIF pasan de «corregidas solas» a «revisión humana». Aceptado por el dueño; no genera falso rechazo y no borra datos del operador. Cero dependencias nuevas; documentos y fotos nunca salen del equipo; pesos fuera del repo.
+
+---
+
+# Cambios — Corpus impreso en el arnés, identidad del catálogo y latencia medida del A56 (2026-11-28)
+
+- Fecha: 2026-11-28
+- Rama: `feat/e14-desenlaces-honestos` (sin commitear en este ciclo; sin autorización para `main`)
+- Orden del dueño: «por qué tarda tanto el A56? qué motor está utilizando? qué procesos se comen el tiempo?» + autonomía §N.3 para corregir lo que los datos justifiquen.
+
+## 1. Diagnóstico medido de la latencia (A56, recibo impreso 3060×4080, `next dev`)
+
+Motor real por escaneo: **dos**. Tesseract.js 7 `4.0.0_fast` (spa, OEM 1/LSTM, worker único — el log lo llama «tess-best» pero carga fast) **y** la cascada RapidOCR PP-OCRv4 (ONNX) 1280 → 1920 → ROI.
+
+| Fase (telemetría de la app, misma corrida) | ms |
+|---|---|
+| Sonda de orientación (OCR de rotaciones) | 4 081 (6 130 en el banco) |
+| Cascada OCR: Tesseract 4 719 + Rapid@1920 4 244 + ROI 2 819 (`gate1=NO`) | **11 782** |
+| OCR de página del router de moldes (2 × 1 344, canvas 1000 px) | 2 688 |
+| Prechequeo QR | 352 |
+| Decodificar + warp + morfología + motor universal ×2 + rescates | ~12 000 (por sustracción) |
+
+Deltas de `Performance.getMetrics` en el escaneo de 31 s: `ScriptDuration` 2,71 · `TaskDuration` 10,67 · `ThreadTime` 11,56 · **`ProcessTime` 108,59** · `WorkerGlobalScopes` +1. El perfil CDP del renderer sale **68 % `(idle)`**: el coste está en los workers WASM, no en la UI. `dumpsys cpuinfo`: `sandboxed_process0` **107-121 % de un núcleo** (650 087 minor faults, RSS Chrome 213→259 MB) con 8 núcleos disponibles y la cascada serializada (`turnoReconocimiento activo`). Frío 39 s vs caliente 31 s; `ocrReciclarPostEscaneo:true` (`flags.ts:155`) termina los workers tras el veredicto, así que el init se repaga en cada escaneo. En el hilo principal: `gaussianBlurReplicate` 818 ms, `getImageData` 641 ms, `drawImage` 380 ms, `toDataURL` 335 ms, `editDistancePonderada` 132 ms y **React en modo dev** (`jsxDEV` 636 ms, 1 552 recálculos de estilo).
+
+Cuellos por coste: cascada triple por `gate1=NO` (11,8 s) · `ocrRouterReusado:false` + canvas del molde a 1000 px contra el @1600 decidido (§N.7) · `evaluarDocumentoUniversal` dos veces (molde + hermano E14) · `warpCompartido:false` · reciclado de workers · `next dev` en el teléfono.
+
+## 2. Identidad del catálogo corregida (`apps/tamiz/src/lib/e14/molde/catalogo.ts`)
+
+Defecto medido en el banco: v1.4.1 y v1.4.0 conviviendo con v1.5.0 en la biblioteca. Causa: `almacen.ts` guarda `nombre` = **nombre visible del molde** («Recibo de pago»), mientras `CATALOGO_NOMBRES` son **claves de archivo** (`recibo_pago`) — compararlas nunca coincide, así que ni la limpieza de versiones viejas ni la regla «el operador manda» habían funcionado jamás.
+
+- `planDeDuplicados` (puro): una fila por nombre visible; gana la del operador y, entre filas del catálogo, la más reciente. Se barre en cada arranque, también cuando la marca ya está sellada.
+- `nombresDeOperador` (puro) + comprobación **después** de parsear el molde: el catálogo no pisa un molde importado por el humano.
+- La limpieza post-siembra compara `fila.nombre`, no la clave de archivo.
+- Telemetría: el log de siembra añade `omitidos` y `duplicados`.
+- Pruebas: 3 nuevas en `apps/tamiz/tests/catalogo-moldes.test.ts` (incluida la que documenta que la clave de archivo NO protege).
+
+## 3. Banco del corpus impreso real (9 fotos, fuera del repo)
+
+`scripts/verificar-impresos.ts` añadía un solo pase PSM 3; la app además corre banda fina en PSM 6. Con el reintento PSM 6 cuando la identificación no sale: **9/9 identificadas con ≥2 anclas exclusivas** (antes 7/9), **0 rechazos**, **0 falsos `ok`**, **0 errores** en ~74 s. Los dos comprobantes que faltaban tenían las 6 anclas impresas; el PSM 3 les cortaba las líneas (sombra + sesgo de ~2° que aquí no se rectifica).
+
+Verdad de campo verificada a mano sobre las fotos: `recibo-a-impreso-firmas-vacias-01.jpg` tiene las dos firmas **vacías** y `recibo-a-impreso-firmas-vacias-03.jpg` tiene **dos firmas manuscritas** — el nombre del archivo no describe el contenido, así que el caso «firmas vacías ⇒ ADVERTENCIA archivable» queda **sin ejercitar** en el arnés (`firmasPendientes: 0` en las 9) y las 9 salen `EN_REVISION_HUMANA` porque sin warp los rectángulos del molde no cuadran. La decisión de archivado sigue correspondiendo a la app en el dispositivo.
+
+## 3.1 Escalera de resolución medida y canvas de evaluación alineado a 1600
+
+`scripts/verificar-impresos.ts` acepta ahora `--lado <px>` (antes el lado estaba fijo en 1600). Mismo corpus de 9 fotos, mismo motor, misma extracción; solo cambia el lado mayor:
+
+| lado mayor | ≈ `ancho` de la app (vertical 3:4) | identificadas | campos `ok` | anclas vistas | líneas OCR | mediana OCR |
+|---|---|---|---|---|---|---|
+| 1000 | 775 | **6/9** | 10 | 18 | 100 | 1 459 ms |
+| 1300 | **1 007 ← era el canvas actual** | 9/9 | 24 | 24 | 121 | 2 076 ms |
+| 1600 | 1 240 | 9/9 | **28** | **30** | **141** | 2 896 ms |
+
+Lectura: la identificación se cae por debajo de ~1300 px de lado (a 1000 falla el `recibo-impreso-02`, el `recibo-a-impreso-firmas-vacias-03` y el `comprobante-…-04`, con 0-1 anclas), y del lado 1300 al 1600 la subida sigue pagándose en campos leídos (+17 % `ok`, +25 % anclas) a cambio de +40 % de tiempo de OCR. El §N.7 decidió **1600 como resolución del documento**, pero `evaluacion.ts` seguía construyendo el canvas a `ancho: 1000`, es decir, evaluando el papel a una resolución que no es la medida ni la decidida.
+
+**Cambio de producto (autonomía §N.3, justificado por la tabla):** en `apps/tamiz/src/lib/e14/molde/evaluacion.ts` los tres canvas de evaluación pasan de `{ ancho: 1000 }` a `{ maxLado: LADO_EVALUACION }` con `LADO_EVALUACION = 1600`. `maxLado` además **no agranda**: un documento que ya llega por debajo de 1600 se usa a su tamaño natural en vez de inflarse a un ancho fijo (el `ancho: 1000` reescalaba hacia arriba y fabricaba píxeles). Falta el antes/después de latencia y PSS **en el A56 y en el A13**, que es lo que puede revertirlo.
+
+## Verificado
+
+- `bun run test` en `apps/tamiz`: **233 pass / 0 fail** (17 archivos). `bun test` en `packages/scanner-core`: **136 pass / 0 fail**.
+- `bun run agent:map`: `.agent/repo-map.md` regenerado (762 símbolos, 80 archivos).
+- `bun run typecheck` y `bun run lint` limpios **después** del cambio de canvas (§3.1).
+- No se tocó `apps/*` para la medición: `scripts/entrega/perfil-a56.mjs` (nuevo, CDP muestreador) y `scripts/entrega/impresos-a56.mjs` (banco con tiempos/CPU por fixture) viven en `scripts/`; las fotos del corpus siguen fuera del repo (`public/dev-fixtures/` y `scripts/resultados/` están en `.gitignore`).
+
+---
+
+# Cambios — Ciclo cerrado del molde autorizado por chat: G-11, diagnóstico y guía (2026-11-28)
+
+- Fecha: 2026-11-28
+- Rama: `feat/e14-desenlaces-honestos` (NADA commiteado ni pushed; sin autorización para `main`)
+- Orden del dueño: «pruébalo tú mismo… ¿sirvió? qué falló, qué se puede mejorar» → «termínalo»
+
+## Qué se midió (5 fotos reales del recibo, arnés con funciones de producción)
+
+| Molde del chat | papeles identificados | campos `ok` | falsos ok | rechazos |
+|---|---|---|---|---|
+| 1ª entrega (anclas del «formato típico») | 2/5 | 1/8 | 0 | 0 |
+| iteración 2 (anclas transcritas) | 5/5 | 2.2/8 | 0 | 0 |
+| iteración 3 (anclas sin puntuación) | 5/5 | 3.2/8 | 0 | 0 |
+| iteración 4 (faros sobre la línea real del OCR) | 5/5 | 5.4/8 (7/8) | 0 | 0 |
+| molde del agente (12 campos, variantes y geometría) | 5/5 | 4.4/12 | 0 | 0 |
+
+## Cambios
+
+1. **G-11 — `valor_es_rotulo`** (`packages/scanner-core/molde/valor-relacional.ts`,
+   `universal-engine.ts`): un campo de texto sin `patron`/`limpiar_valor` cuyo
+   valor es el trozo que sobra de una línea escrita toda en mayúsculas NO puede
+   ser `ok` (va a revisión). Motivo medido: el ancla `Recibi de` casaba con el
+   título «RECIBO DE PAGO» y el campo se aprobaba al 95 % mostrando `PAGO`.
+   Colateral medida: **0 campos degradados** en las 9 fotos del corpus (los
+   moldes bien autorados llevan `patron`) y **0 cambios** en el molde v4.
+   Pruebas: `tests/g11-valor-es-rotulo.test.ts` (8).
+2. **Botón «COPIAR DIAGNÓSTICO PARA EL CHAT»** (`apps/tamiz/src/lib/e14/molde/
+   diagnostico-chat.ts` + `VerificacionDocumental.tsx`): arma el texto de la
+   segunda ronda (molde, conteo, banderas y valor mostrado) y lo pone en el
+   portapapeles; sin contexto seguro (http en LAN) deja el textarea seleccionable.
+   Privacy: el texto contiene valores leídos — se advierte en el `title` y nada
+   sale del dispositivo por sí solo. Pruebas: `apps/tamiz/tests/diagnostico-chat.test.ts` (4).
+3. **Arnés más fiel** (`scripts/verificar-impresos.ts`): aplica `limpiar_valor`
+   (exportado desde el motor) antes del `patron`, como hace la app; espeja G-11;
+   y declara su frontera (1 pase PSM 3, sin OCR por recorte ni warp) en la
+   cabecera y en el `RESUMEN`. Medido con el v4 en la MISMA foto
+   (`recibo-a-impreso-firmas-vacias-01`): 3/8 en el arnés y 4/8 en la app — el
+   arnés compara moldes entre sí, no aprueba.
+4. **Guía del chat** (`apps/tamiz/public/guia/molde-universal-chat.md`, copia
+   idéntica en `docs/PROMPT-MOLDE-CHAT.md`): reglas 13-18 (anclas sin puntuación,
+   faro = franja del rótulo cubierta por las DOS fotos, `limpiar_valor` + `patron`,
+   todo texto con `patron`, ruido de la raya del formulario, faros estrechos que
+   se rompen) + sección «Segunda ronda: el diagnóstico de Tamiz» con la tabla
+   bandera→causa→arreglo, ahora con las banderas que de verdad emitió la app en
+   el E2E (`relacion_ambigua`, `ancla_colision`, `rescate_fallido`) y su arreglo
+   concreto. La paridad de la copia la vela `apps/tamiz/tests/guia-chat-molde.test.ts`.
+5. **Moldes de ejemplo** del ciclo: `recibo-agente-v2/v3/v4.molde.json` en
+   `apps/tamiz/public/ejemplos/` (v4 = la que llega a 7/8 en arnés).
+6. `docs/MOLDE-UNIVERSAL.md` §6/§7 con las trampas nuevas, el comando aislado
+   `--imagenes/--molde/--sin-control`, la garantía G-11 y el paso 6 «la app
+   manda» (arnés 1 pase PSM 3 vs app con OCR por recorte y warp).
+7. `docs/PROBAR-EN-EL-CEL.md`: el molde v4 servido como atajo para ver la
+   segunda ronda y el paso 6 con el botón del diagnóstico (incluido qué pasa
+   sin contexto seguro).
+
+## Verificado
+
+- `bun test tests/` (raíz): **341 pass / 0 fail** en 23 archivos.
+- `bun test tests/` (`apps/tamiz`): **230 pass / 0 fail** en 17 archivos.
+- `bun run typecheck` (Tamiz): limpio.
+- Paridad de la guía: `cmp` idéntico + `guia-chat-molde.test.ts` en verde tras
+  resincronizar `docs/PROMPT-MOLDE-CHAT.md`.
+- Pruebas nuevas: `tests/g11-valor-es-rotulo.test.ts` (8) y
+  `apps/tamiz/tests/diagnostico-chat.test.ts` (4).
+- Arnés con el v4 sobre las 5 fotos del recibo: 5/5 identificados, media 5,4/8
+  `ok` (mejor 7/8), **0 falsos ok, 0 rechazos, 0 errores**; corpus completo
+  7/9 identificados, 0 falsos ok.
+- E2E en Chromium (headless, catálogo empaquetado congelado en `localStorage`):
+  pegar el JSON del chat → `MOLDE ACTIVO: Recibo de pago (chat · iteración 4…)`
+  → foto real → datos en pantalla y `NO SE PUDO VERIFICAR` cuando toca. El botón
+  respondió `DIAGNÓSTICO COPIADO ✓` y el portapapeles devolvió los 1059
+  caracteres exactos: `4/8 campos ok`, con `quien_entrega` y `concepto` en
+  `relacion_ambigua`, `importe` con `rescate_fallido,valor_limpiado,
+  ancla_colision,respaldo_corroborado` e `importe_letras` en `patron_no_cumple`,
+  y `Sin problemas: numero_recibo, fecha_emision, fecha_pago, firma_recibe`.
+  En la app la misma foto saca 4/8 donde el arnés dijo 3/8 y 7/8: dirección
+  distinta según la foto, otra vez la frontera documentada en §7.
+
+---
+
 # Cambios — Cierre del Benchmark OCR V3: fusión de ramas, informe consolidado, chandra-convert oficial y acciones E1/E2 (2026-11-27)
 
 - Fecha: 2026-11-27

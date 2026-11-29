@@ -102,6 +102,17 @@ export interface ResumenMoldeActa {
   identificado?: boolean;
   /** Ratio de anclas del prefiltro (0-1) con el que el router ganó el molde. */
   ratioAnclas?: number;
+  /**
+   * v3.4.0: identificación por anclas EXCLUSIVAS del documento
+   * (`molde.identificacion`). `null/undefined` = el molde no la declara y se
+   * usó la ruta legacy por ratio de anclas de campo.
+   */
+  identificacionAnclas?: {
+    hits: number;
+    minimo: number;
+    encontradas: string[];
+    faltantes: string[];
+  } | null;
   /** Páginas que DECLARA el molde identificado (huella.paginas / máx campo.pagina). */
   paginasDelMolde?: number;
 }
@@ -111,7 +122,11 @@ export interface ResumenMoldeCampo {
   id: string;
   etiqueta: string;
   tipo: "texto" | "presencia" | "firma" | "checkbox";
-  estado: "ok" | "no_encontrado" | "requiere_revision";
+  /**
+   * `firma_pendiente` (v3.4.0): firma obligatoria SIN tinta en un formulario
+   * válido — advertencia archivable, jamás ausencia/rechazo.
+   */
+  estado: "ok" | "no_encontrado" | "requiere_revision" | "firma_pendiente";
   /** Texto leído (texto) o booleano de diligenciamiento (presencia/firma/checkbox). */
   valor: string | boolean | null;
   /** Confianza 0-1 (null = el OCR no reportó confianza). */
@@ -159,6 +174,14 @@ export interface ResumenMoldeCampo {
    * una sola página / campo sin declaración.
    */
   pagina?: number;
+  /**
+   * v3.4.0: procedencia del VALOR de la fila. `lectura` = OCR del campo;
+   * `respaldo` = derivado por `molde.respaldos` (cruce cifra↔letras, etc.)
+   * y `respaldo_de` lista los campos de los que salió. `operador` = editado a
+   * mano en revisión. Aditivo: sin el campo, la fila es lectura por defecto.
+   */
+  origen?: "lectura" | "respaldo" | "operador";
+  respaldo_de?: string[];
 }
 
 /**

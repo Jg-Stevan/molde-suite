@@ -67,7 +67,7 @@ const nextConfig: NextConfig = {
   // del shell IDE sin COEP en el ancestro → un COEP require-corp fijo aquí
   // bloqueaba la carga completa del frame ("Refused to display"). El
   // middleware los emite SOLO en navegación top-level; embebida no los lleva
-  // y el motor wasm cae a 1 hilo de forma controlada (rapidocr.ts §
+  // y el motor wasm cae a 1 hilo de forma controlada (tesseract-core §
   // ocr:multihilo-entorno). Para el build estático móvil las cabeceras
   // siguen en `public/_headers` (Cloudflare Pages no ejecuta middleware).
   // Monorepo: Turbopack debe resolver desde la raíz del workspace (lockfile),

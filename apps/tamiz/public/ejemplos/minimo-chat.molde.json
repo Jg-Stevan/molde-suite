@@ -1,0 +1,35 @@
+{
+  "tipo": "universal",
+  "version": "3.4.0",
+  "nombre": "Mi documento",
+  "meta": { "origen": "operador" },
+  "identificacion": {
+    "anclas": [
+      { "texto": "N.º Recibo", "variantes": ["No. Recibo"] },
+      { "texto": "Recibí de" }
+    ],
+    "minimo": 2,
+    "pagina": 1
+  },
+  "herencia": {
+    "texto": { "umbral": 0.02 },
+    "presencia": { "umbral": 0.02 },
+    "firma": { "umbral": 0.02 },
+    "checkbox": { "umbral": 0.02 }
+  },
+  "campos": [
+    {
+      "id": "importe",
+      "etiqueta": "Importe",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relacional",
+      "zona": { "x": 0, "y": 0, "w": 0, "h": 0 },
+      "obligatorio": true,
+      "ancla": { "texto": "La suma de" },
+      "zona_busqueda": { "x": 0, "y": 0.1, "w": 1, "h": 0.5 },
+      "relacion": { "direccion": "derecha", "que": "zona", "orden": "mas_cercano" },
+      "extraccion": { "modo": "resto_linea" }
+    }
+  ]
+}

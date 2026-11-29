@@ -29,6 +29,7 @@ import { createPortal } from 'react-dom';
 import type { Acta } from '@/lib/e14/fachada';
 import type { ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import { mandaElMolde } from '@/lib/e14/ui/banner';
+import { textoDiagnosticoChat } from '@/lib/e14/molde/diagnostico-chat';
 import {
   construirChecklist,
   tonoDeStatus,
@@ -278,7 +279,7 @@ function itemDeFilaMolde(c: ResumenMoldeCampo): ItemChecklist {
   const estado: EstadoChecklist =
     c.estado === 'ok'
       ? 'ok'
-      : c.estado === 'requiere_revision'
+      : c.estado === 'requiere_revision' || c.estado === 'firma_pendiente'
         ? 'alerta'
         : c.obligatorio
           ? 'fallo'
@@ -286,6 +287,8 @@ function itemDeFilaMolde(c: ResumenMoldeCampo): ItemChecklist {
   let detalle: string;
   if (c.estado === 'requiere_revision') {
     detalle = 'CONFIRMAR';
+  } else if (c.estado === 'firma_pendiente') {
+    detalle = 'PENDIENTE DE FIRMA';
   } else if (c.estado === 'no_encontrado') {
     detalle = 'SIN LECTURA';
   } else if (typeof c.valor === 'boolean') {
@@ -464,6 +467,32 @@ export function VerificacionDocumental({
   }, [actaId]);
   const hayFilas = filasMolde.length > 0;
 
+  // Segunda ronda del ciclo del chat: el diagnóstico que Tamiz ya sabe es lo
+  // único que hace falta para que el molde mejore. Se arma al pedirlo (no en
+  // cada render) y se queda en el dispositivo: portapapeles o selección manual.
+  const [diagnostico, setDiagnostico] = useState<string | null>(null);
+  const [diagnosticoCopiado, setDiagnosticoCopiado] = useState(false);
+  useEffect(() => {
+    setDiagnostico(null);
+    setDiagnosticoCopiado(false);
+  }, [actaId]);
+  const copiarDiagnostico = async () => {
+    if (!molde) return;
+    const texto = textoDiagnosticoChat(
+      { moldeNombre: molde.moldeNombre, ok: molde.ok, total: molde.total },
+      filasMolde,
+    );
+    setDiagnostico(texto);
+    setDiagnosticoCopiado(false);
+    try {
+      await navigator.clipboard?.writeText(texto);
+      setDiagnosticoCopiado(true);
+    } catch {
+      // Sin contexto seguro (http en la red local) el portapapeles está
+      // cerrado: el textarea select-address gana por Focus, se copia a mano.
+    }
+  };
+
   // P4 — contenido: óptima muestra TODO; el resto SOLO lo faltante.
   // El toggle «mostrar todos» del operador gana (ver comentario arriba).
   const soloFaltantes = tono !== 'ok' && !mostrarTodos;
@@ -597,6 +626,39 @@ export function VerificacionDocumental({
                     ? 'SOLO CAMPOS CON PROBLEMAS'
                     : 'MOSTRAR TODOS LOS CAMPOS LEÍDOS'}
                 </button>
+              )}
+              {hayFilas && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="copiar-diagnostico"
+                    title="Copia lo que Tamiz no pudo leer, para pegarlo en el chat que autoró el molde. Lleva los valores leídos: pégalo solo donde quieras."
+                    onClick={() => void copiarDiagnostico()}
+                    className="w-full rounded-md border border-slate-700 bg-[#0d131a] px-2 py-1 font-mono text-[9.5px] font-bold uppercase tracking-wide text-slate-300 hover:border-slate-500 cursor-pointer shrink-0"
+                  >
+                    {diagnosticoCopiado
+                      ? 'DIAGNÓSTICO COPIADO ✓'
+                      : 'COPIAR DIAGNÓSTICO PARA EL CHAT'}
+                  </button>
+                  {diagnostico !== null && (
+                    <>
+                      <textarea
+                        readOnly
+                        rows={8}
+                        aria-label="Diagnóstico para el chat"
+                        value={diagnostico}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="w-full rounded-md border border-slate-700 bg-[#060a0e] px-2 py-1.5 font-mono text-[10px] leading-snug text-slate-300 shrink-0"
+                      />
+                      {!diagnosticoCopiado && (
+                        <p className="font-mono text-[9px] uppercase tracking-wide text-amber-400 shrink-0">
+                          No se copió solo (http sin contexto seguro): toca el
+                          texto y copia la selección.
+                        </p>
+                      )}
+                    </>
+                  )}
+                </>
               )}
               {gruposTacticos ? (
                 <>
