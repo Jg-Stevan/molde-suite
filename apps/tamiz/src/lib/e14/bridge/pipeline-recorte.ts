@@ -13,7 +13,7 @@ import type { OrigenQuad } from '@molde-suite/scanner-core/core/image-processor'
 import type { ResultadoGate } from './protocolo';
 import { conRampa } from './progreso';
 import { calidadDeActa, contrasteEfectivoDe, esquinasDeActa, scoreDeCalidad } from './calidad';
-import { ocrBanda, ocrBandaInferior, reconocerRapidOcrEscalonado } from './ocr';
+import { reconocerTesseractPagina } from './ocr';
 import { senalDeContenido } from './protocolo';
 import { TECHO_SIN_SENAL } from '../politica/umbrales';
 
@@ -84,15 +84,15 @@ export async function correrPipelineRecorte(
   const calidad = await calidadDeActa(warp.processed);
   const scoreVisual = scoreDeCalidad(calidad);
 
-  // ---- OCR + bandas ----
+  // ---- OCR ----
+  // Plan 2026-11-29 (motor único): misma pasada que el escaneo — Tesseract
+  // fast PSM 3 @1600; las bandas 16 %/20 % (RapidOCR) se retiraron.
   emitir(conRampa('OCR', 0.2));
-  const ocrTexto = await reconocerRapidOcrEscalonado(warpOcr.processed);
-  const banda = await ocrBanda(warpOcr.processed);
-  const bandaInf = await ocrBandaInferior(warpOcr.processed);
+  const ocrTexto = (await reconocerTesseractPagina(warpOcr.processed)).texto;
   emitir(conRampa('OCR', 1));
 
   // ---- CLASIFICACIÓN + completitud ----
-  const textoCompleto = `${banda}\n${ocrTexto}\n${bandaInf}`;
+  const textoCompleto = ocrTexto;
   const clasificacionBase = clasificarDesdeOcr(textoCompleto);
   const esquinas = await esquinasDeActa(warp.processed);
   parcial.recortada = !esquinas.completa;

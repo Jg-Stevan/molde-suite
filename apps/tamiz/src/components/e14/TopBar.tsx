@@ -157,10 +157,10 @@ export function TopBar() {
             </span>
           )}
           {/* TEMPORAL-DEV-CONVERSION — chip espejo (-bottom-2) del badge DEV.
-              Dueño 2026-11-27: en capturas RECHAZADAS está visible SIN modo dev
-              — es cómo se ve qué leyó realmente el OCR cuando el documento se
-              cayó por faltantes. En los demás estados sigue siendo dev-only. */}
-          {acta && (modoDev || acta.status === "RECHAZADA") && <BotonConversionDev />}
+              Dueño 2026-11-29: visible SIEMPRE que haya acta, en cualquier
+              estado y sin modo dev — es cómo se ve qué leyó el motor en crudo
+              (HTML renderizado + .md/.json en texto plano). */}
+          {acta && <BotonConversionDev />}
         </div>
         {nube ? (
           <button

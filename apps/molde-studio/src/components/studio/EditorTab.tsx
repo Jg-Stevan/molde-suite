@@ -27,6 +27,7 @@ import {
   Eye,
   EyeOff,
   FileDown,
+  FileText,
   FileUp,
   GripVertical,
   Link2,
@@ -43,6 +44,7 @@ import {
   Save,
   ScanLine,
   ScanSearch,
+  ScanText,
   ShieldAlert,
   ShieldCheck,
   SquareDashedMousePointer,
@@ -58,6 +60,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import LayoutAssistant from '@/components/studio/LayoutAssistant';
+import ResumenCorridaPanel from '@/components/studio/ResumenCorridaPanel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -85,7 +88,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import {
-  alinearAnclas,
   editDistancePonderada,
   lineasEnFaro,
   normTxt,
@@ -97,7 +99,7 @@ import {
 import type { LineaOcr } from '@/lib/molde/types';
 import { detectarTablaCompleta, type TablaDetectada } from '@/lib/molde/tabla-detect';
 import { auditarCamposPagina, type InformePagina } from '@/lib/molde/auditoria';
-import { ocrLines, setOcrProgress } from '@/lib/ocr/ocr-client';
+import { canvasMotor1600, ocrLines, setOcrProgress } from '@/lib/ocr/ocr-client';
 import { escalarCanvas, renderDocumento } from '@/lib/ocr/pdf-client';
 import {
   MOLDE_UNIVERSAL_VERSION,
@@ -114,12 +116,15 @@ import {
   type TipoCampo,
 } from '@/lib/molde/universal-types';
 import { repo, useUrlResuelta } from '@/lib/repo';
+import { resumenDeCorrida, type ResumenCorrida } from '@/lib/molde/resumen-corrida';
 import { useStudio } from '@/lib/studio-store';
 
 const CLAMP = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 /** Set compartido «sin cajas eliminadas»: identidad estable para memo/deps. */
 const SIN_ELIMINADAS: ReadonlySet<number> = new Set();
+/** Set compartido «sin palabras señaladas»: identidad estable para memo/deps. */
+const SIN_PALABRAS: ReadonlySet<string> = new Set();
 
 /** Rect normalizado (0–1) de la caja de una línea OCR sobre la página. */
 function rectDeLineaOcr(l: LineaOcr, dims: { w: number; h: number }): RectNorm {
@@ -260,6 +265,32 @@ function canvasDe(url: string): Promise<HTMLCanvasElement> {
   return p;
 }
 
+// Render del MOTOR de OCR: se decodifica el ORIGINAL y se escala LITERALMENTE
+// a lado mayor = 1600 px (ancho ~1240 en papel vertical; agranda si el original
+// es menor, reduce si es mayor). El editor sigue calibrando sobre el render de
+// 1000 px; este canvas solo alimenta el motor OCR. Caché por URL inmutable.
+const canvasMotorCache = new Map<string, Promise<HTMLCanvasElement>>();
+async function imagenACanvasMotor(url: string): Promise<HTMLCanvasElement> {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = await repo.resolverUrl(url);
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  c.getContext('2d')!.drawImage(img, 0, 0);
+  return canvasMotor1600(c);
+}
+function canvasMotorDe(url: string): Promise<HTMLCanvasElement> {
+  let p = canvasMotorCache.get(url);
+  if (!p) {
+    p = imagenACanvasMotor(url);
+    canvasMotorCache.set(url, p);
+    p.catch(() => canvasMotorCache.delete(url));
+  }
+  return p;
+}
+
 export default function EditorTab() {
   const {
     moldes,
@@ -269,6 +300,7 @@ export default function EditorTab() {
     setMoldeActual,
     guardarMoldeActual,
     cargarPruebas,
+    pruebas,
     setPruebaId,
     campoSeleccionadoId,
     setCampoSeleccionado,
@@ -278,20 +310,37 @@ export default function EditorTab() {
   const [busqueda, setBusqueda] = useState('');
   const [filtroTipo, setFiltroTipo] = useState<'todos' | TipoCampo>('todos');
   const [pagina, setPagina] = useState(1);
-  const [alineando, setAlineando] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [probando, setProbando] = useState(false);
+  // ---- Resumen del documento (última corrida real del molde) ----
+  // Réplica de «Lo importante» del visor de Tamiz: fecha, receptor con DNI y
+  // firmas como imagen recortada del propio documento. Se carga de forma
+  // perezosa al abrir el panel (el detalle de la corrida trae crops pesados).
+  // «Abierto» se guarda POR MOLDE: al cambiar de molde queda cerrado sin efecto.
+  const [resumenAbiertoPara, setResumenAbiertoPara] = useState<string | null>(null);
+  const [resumenCargando, setResumenCargando] = useState(false);
+  const [resumenError, setResumenError] = useState<string | null>(null);
+  const [resumenCargado, setResumenCargado] = useState<{
+    moldeId: string;
+    pruebaId: string;
+    /** updatedAt de la corrida al momento de cargar — la re-ejecución actualiza
+     *  la MISMA fila en sitio (mismo id), así que el id solo no distingue versiones. */
+    actualizado: string;
+    archivo: string;
+    fecha: string;
+    data: ResumenCorrida;
+  } | null>(null);
   const [jsonAplicar, setJsonAplicar] = useState('');
   const [zoom, setZoom] = useState(78);
   const [verAnclas, setVerAnclas] = useState(true);
   const [verEtiquetas, setVerEtiquetas] = useState(true);
   const [verGrid, setVerGrid] = useState(false);
   // ---- Capa OCR (visualización del reconocimiento sobre el escaneo) ----
-  // El toggle activa la ejecución de OCR de página completa (ocrLines, el MISMO
-  // pipeline que usa "Alinear anclas") y resalta cada línea reconocida sobre
-  // el lienzo (velo de color, SIN cajas): feedback visual de QUÉ ve el OCR y
-  // DÓNDE — imprescindible para calibrar anclas y decidir estrategias.
+  // El toggle activa la ejecución de OCR de página completa (ocrLines, motor
+  // único LiteRT PP-OCRv6-Small a lado EXACTAMENTE 1600) y resalta cada línea reconocida
+  // sobre el lienzo (velo de color, SIN cajas): feedback visual de QUÉ ve el
+  // OCR y DÓNDE — imprescindible para calibrar anclas y decidir estrategias.
   const [verOcr, setVerOcr] = useState(false);
   const [ocrCapa, setOcrCapa] = useState<{
     key: string;
@@ -303,6 +352,13 @@ export default function EditorTab() {
   const [ocrEstado, setOcrEstado] = useState<'inactivo' | 'cargando' | 'listo' | 'error'>('inactivo');
   const [ocrProgreso, setOcrProgreso] = useState(0);
   const [ocrError, setOcrError] = useState<string | null>(null);
+  // Reintento manual de la capa (botón «Reconocer texto» tras un error): cada
+  // incremento vuelve a disparar el efecto de ejecución para la misma clave.
+  const [ocrIntento, setOcrIntento] = useState(0);
+  // ---- Modo señalar texto: cajas por PALABRA clickeables sobre el escaneo,
+  // marca verde por palabra y barra con lo señalado (copiar/limpiar). ----
+  const [senalarTexto, setSenalarTexto] = useState(false);
+  const [palabrasMarcadas, setPalabrasMarcadas] = useState<{ key: string; set: Set<string> } | null>(null);
   // ---- Capa OCR EDITABLE (mapear estructura): modo mapeo con resaltados clicables,
   // menú contextual por línea, lista buscable y sugerencias de ancla. ----
   const [mapearOcr, setMapearOcr] = useState(false);
@@ -352,6 +408,15 @@ export default function EditorTab() {
     () => Boolean(molde && moldeDB && JSON.stringify(molde) !== moldeDB.json),
     [molde, moldeDB],
   );
+  // Última corrida del molde (updatedAt manda: una re-ejecución puede cambiar
+  // el resultado sin crear un registro nuevo en algunas rutas).
+  const ultimaPrueba = useMemo(() => {
+    const orden = pruebas
+      .filter((p) => p.moldeId === moldeId)
+      .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt));
+    return orden[0] ?? null;
+  }, [pruebas, moldeId]);
+  const resumenAbierto = Boolean(moldeId) && resumenAbiertoPara === moldeId;
 
   /** Páginas navegables del molde: donde hay campos, donde hay escaneo de
       referencia (aunque aún no tenga campos) y la página actual. */
@@ -567,12 +632,12 @@ export default function EditorTab() {
   }, []);
 
   // ---- Capa OCR: OCR de página completa + overlay de líneas/palabras ----
-  // Misma fuente de verdad que el motor: ocrLines sobre el canvas de 1000 px
-  // (canvasDe ya aplica escalarCanvas), así que el resaltado del overlay coincide
-  // EXACTAMENTE con lo que verá la verificación. Cacheada por clave
-  // imagen@página: alternar el toggle o cambiar de página no re-ejecuta OCR
-  // salvo que la referencia de esa página cambie (las URLs /uploads son UUID
-  // únicos e inmutables — misma garantía que canvasCache).
+  // El motor ve el ORIGINAL escalado a lado EXACTAMENTE 1600 (LiteRT, el
+  // elegido por el dueño); el editor sigue calibrando sobre el render de
+  // 1000 px y este canvas solo alimenta el motor OCR. Cacheada por clave imagen@página: alternar el toggle o
+  // cambiar de página no re-ejecuta OCR salvo que la referencia de esa página
+  // cambie (las URLs /uploads son UUID únicos e inmutables — misma garantía
+  // que canvasCache).
   const ocrCapaKey = imagenRef ? `${imagenRef}@p${pagina}` : null;
   const ejecutarOcrCapa = useCallback(async () => {
     if (!imagenRef || !moldeId) return;
@@ -584,7 +649,11 @@ export default function EditorTab() {
     });
     const t0 = performance.now();
     try {
-      const canvas = await canvasDe(imagenRef);
+      // Motor único: LiteRT PP-OCRv6-Small (el más preciso del scorecard:
+      // 10/10 etiquetas, 9/9 campos) sobre el ORIGINAL escalado a lado mayor
+      // EXACTAMENTE 1600 (no sobre el render de 1000 px del editor, que sigue
+      // siendo el sistema de coordenadas de calibración).
+      const canvas = await canvasMotorDe(imagenRef);
       const { lines, conf } = await ocrLines(canvas);
       setOcrCapa({
         key: `${imagenRef}@p${pagina}`,
@@ -593,16 +662,19 @@ export default function EditorTab() {
         conf,
         ms: Math.round(performance.now() - t0),
       });
-      // Nueva lectura → índices nuevos: las líneas eliminadas se resetean.
+      // Nueva lectura → índices nuevos: las líneas eliminadas y las palabras
+      // señaladas apuntaban al resultado anterior.
       setOcrExcluidas(null);
+      setPalabrasMarcadas(null);
       setOcrEstado('listo');
       setOcrProgreso(100);
+      const lado = Math.max(canvas.width, canvas.height);
       toast({
         title: `Capa OCR: ${lines.length} línea${lines.length === 1 ? '' : 's'} reconocidas`,
         description:
           conf !== null
-            ? `Confianza media ${(conf * 100).toFixed(0)}% · ${Math.round(performance.now() - t0)} ms. El resaltado es lo que el OCR ve en esta página. Clic en modo Mapear para elegir qué hacer.`
-            : `Confianza no reportada por el core · ${Math.round(performance.now() - t0)} ms.`,
+            ? `Confianza media ${(conf * 100).toFixed(0)}% · ${Math.round(performance.now() - t0)} ms · LiteRT PP-OCRv6 a ${lado} px. El resaltado es lo que el OCR ve en esta página.`
+            : `Confianza no reportada por el motor · ${Math.round(performance.now() - t0)} ms · LiteRT PP-OCRv6 a ${lado} px.`,
       });
     } catch (e) {
       setOcrEstado('error');
@@ -628,12 +700,13 @@ export default function EditorTab() {
 
   // Al activar el toggle (o cambiar página/referencia con la capa activa) se
   // ejecuta el OCR si no hay resultado cacheado para esa clave. Patrón .then
-  // (F5.3): nunca setState síncrono dentro del efecto.
+  // (F5.3): nunca setState síncrono dentro del efecto. ocrIntento permite
+  // reintentar desde «Reconocer texto» tras un error sin cambiar la clave.
   useEffect(() => {
     if (!verOcr || !ocrCapaKey) return;
     if (ocrCapaKeyHecha.current === ocrCapaKey) return;
     void Promise.resolve().then(ejecutarOcrCapa);
-  }, [verOcr, ocrCapaKey, ejecutarOcrCapa]);
+  }, [verOcr, ocrCapaKey, ejecutarOcrCapa, ocrIntento]);
 
   // Capa OCR vigente para la página/referencia actual. NO depende del toggle
   // del overlay: el tab «OCR» y las sugerencias de ancla usan el caché aunque
@@ -652,6 +725,74 @@ export default function EditorTab() {
       0,
     );
   }, [ocrCapaVigente, ocrExcluidasVigentes]);
+
+  // Palabras señaladas de la capa VIGENTE (id = línea:palabra). Igual que las
+  // excluidas, la marca vive por clave imagen@página.
+  const palabrasMarcadasVigentes: ReadonlySet<string> =
+    palabrasMarcadas && ocrCapaKey !== null && palabrasMarcadas.key === ocrCapaKey
+      ? palabrasMarcadas.set
+      : SIN_PALABRAS;
+  const palabrasMarcadasLista = useMemo(() => {
+    if (!ocrCapaVigente || palabrasMarcadasVigentes.size === 0) return [];
+    const out: { id: string; texto: string; conf: number }[] = [];
+    ocrCapaVigente.lines.forEach((l, i) => {
+      if (ocrExcluidasVigentes.has(i)) return;
+      l.palabras.forEach((w, j) => {
+        const id = `${i}:${j}`;
+        if (palabrasMarcadasVigentes.has(id) && w.texto.trim() !== '') {
+          out.push({ id, texto: w.texto, conf: w.conf });
+        }
+      });
+    });
+    return out;
+  }, [ocrCapaVigente, ocrExcluidasVigentes, palabrasMarcadasVigentes]);
+  const confMarcadas = palabrasMarcadasLista.length
+    ? palabrasMarcadasLista.reduce((acc, p) => acc + (p.conf >= 0 ? p.conf : 0), 0) / palabrasMarcadasLista.length
+    : null;
+
+  /** Texto señalado en orden de lectura (una línea por renglón del OCR). */
+  function textoMarcado(): string {
+    if (!ocrCapaVigente) return '';
+    const lineas: string[] = [];
+    ocrCapaVigente.lines.forEach((l, i) => {
+      if (ocrExcluidasVigentes.has(i)) return;
+      const ws = l.palabras
+        .filter((w, j) => palabrasMarcadasVigentes.has(`${i}:${j}`) && w.texto.trim() !== '')
+        .map((w) => w.texto);
+      if (ws.length) lineas.push(ws.join(' '));
+    });
+    return lineas.join('\n');
+  }
+
+  function alternarPalabra(id: string) {
+    if (!ocrCapaKey) return;
+    setPalabrasMarcadas((prev) => {
+      const base = prev && prev.key === ocrCapaKey ? prev.set : new Set<string>();
+      const next = new Set(base);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return { key: ocrCapaKey, set: next };
+    });
+  }
+
+  /** Botón «Reconocer texto»: corre (o reutiliza) la capa OCR del motor único y
+      activa el modo señalar; un segundo clic sale del modo. */
+  function reconocerTexto() {
+    if (!imagenRef) {
+      toast({ title: 'Falta la imagen de referencia', description: 'Sube el escaneo de esta página.', variant: 'destructive' });
+      return;
+    }
+    if (senalarTexto) {
+      setSenalarTexto(false);
+      return;
+    }
+    setMapearOcr(false);
+    setVerOcr(true);
+    setSenalarTexto(true);
+    // Sin capa vigente (o tras un error) fuerza la ejecución aunque verOcr ya
+    // estuviera activo: el efecto depende de ocrIntento además de la clave.
+    if (!ocrCapaVigente && ocrEstado !== 'cargando') setOcrIntento((n) => n + 1);
+  }
 
   // Escape cierra el menú contextual de mapeo y cancela el modo tabla.
   useEffect(() => {
@@ -872,13 +1013,15 @@ export default function EditorTab() {
     if (!ocrCapaVigente || !imagenRef) {
       toast({
         title: 'Falta la capa OCR de la página de referencia',
-        description: 'Activa «Ver OCR» en la toolbar del lienzo y espera a que corra sobre el escaneo de referencia.',
+        description: 'Pulsa «Reconocer texto» en la toolbar del lienzo y espera a que corra sobre el escaneo de referencia.',
         variant: 'destructive',
       });
       return;
     }
     try {
-      const base = await canvasDe(imagenRef);
+      // Mismo canvas que vio el motor (≤1600 px) y dims de la capa: las
+      // bboxes OCR y el rect de referencia deben compartir coordenadas.
+      const base = await canvasMotorDe(imagenRef);
       const vivas = ocrCapaVigente.lines.filter((_, i) => !ocrExcluidasVigentes.has(i));
       const r = resolverRectRelacional(campoSel, vivas, base.width, base.height, base);
       if (!r) {
@@ -1148,8 +1291,8 @@ export default function EditorTab() {
     // desde reglas impresas con las aperturas H/V del motor); las columnas
     // OMR vacías ahora se detectan. Sin señal de bordes, cae a la vía por
     // palabras OCR (columnasPorOcupacion/Voto), intacta. El canvas llega del
-    // caché de referencias (mismo canvas de 1000 px que usa la capa OCR).
-    const canvasZona = imagenRef ? await canvasDe(imagenRef).catch(() => undefined) : undefined;
+    // caché del MOTOR (mismas dims que la capa OCR).
+    const canvasZona = imagenRef ? await canvasMotorDe(imagenRef).catch(() => undefined) : undefined;
     const t = detectarTablaCompleta(
       ocrCapaVigente.lines,
       zona,
@@ -1356,29 +1499,6 @@ export default function EditorTab() {
     }
   }
 
-  // ---- alineación de anclas con OCR ----
-  async function alinearOCR() {
-    if (!molde || !imagenRef) {
-      toast({ title: 'Falta la imagen de referencia', description: 'Sube el escaneo de esta página.', variant: 'destructive' });
-      return;
-    }
-    setAlineando(true);
-    try {
-      const canvas = await canvasDe(imagenRef);
-      const res = await alinearAnclas(molde, canvas, pagina);
-      setMoldeActual(res.molde);
-      const faltantes = Object.entries(res.detalles).filter(([, v]) => v === 'no').length;
-      toast({
-        title: `Anclas alineadas: ${res.encontradas}/${res.total}`,
-        description: faltantes ? `${faltantes} ancla(s) no se encontraron por OCR — revisa su texto.` : 'Todas las anclas de la página fueron localizadas.',
-      });
-    } catch (e) {
-      toast({ title: 'Error al alinear', description: (e as Error).message, variant: 'destructive' });
-    } finally {
-      setAlineando(false);
-    }
-  }
-
   // ---- Fase 2.1 + Fase 8: sugerir umbral a partir de TODAS las corridas ----
   // Fase 8 (variante 4.2, solución de fondo del matiz residual de F4): reúne
   // los ratios del campo en TODAS las corridas del molde y separa ruido/tinta
@@ -1539,7 +1659,96 @@ export default function EditorTab() {
   }
 
   const jsonVivo = JSON.stringify(molde, null, 2);
+
+  async function alternarResumen() {
+    if (resumenAbierto) {
+      setResumenAbiertoPara(null);
+      return;
+    }
+    if (!moldeId) return;
+    setResumenAbiertoPara(moldeId);
+    if (!ultimaPrueba) return;
+    const versionCorrida = ultimaPrueba.updatedAt ?? ultimaPrueba.createdAt;
+    if (
+      resumenCargado?.moldeId === moldeId &&
+      resumenCargado.pruebaId === ultimaPrueba.id &&
+      resumenCargado.actualizado === versionCorrida
+    )
+      return;
+    setResumenCargando(true);
+    setResumenError(null);
+    const r = await repo.obtenerPrueba(ultimaPrueba.id);
+    setResumenCargando(false);
+    if (!r.ok) {
+      setResumenError(`No se pudo leer la corrida: ${r.error}`);
+      return;
+    }
+    if (!r.data.resultados) {
+      setResumenError('La corrida guardada no tiene resultados: re-ejecútala con «Probar Plantilla».');
+      return;
+    }
+    setResumenCargado({
+      moldeId,
+      pruebaId: ultimaPrueba.id,
+      actualizado: versionCorrida,
+      archivo: r.data.archivo || ultimaPrueba.archivo,
+      fecha: r.data.updated_at || r.data.createdAt || ultimaPrueba.createdAt,
+      data: resumenDeCorrida(r.data.resultados as ResultadoUniversal),
+    });
+  }
   const campoSelOtraPagina = Boolean(campoSel && campoSel.pagina !== pagina);
+  // Una corrida es una INSTANTÁNEA del molde: si después se movieron zonas
+  // (sucio) o se guardó una versión nueva (updatedAt del registro > updatedAt
+  // de la corrida), los recortes del resumen son de la versión anterior. La
+  // re-ejecución actualiza la MISMA fila de prueba, así que hay que avisarlo
+  // y ofrecer el re-run — no basta con recargar el detalle.
+  const versionCorridaActual = ultimaPrueba ? ultimaPrueba.updatedAt ?? ultimaPrueba.createdAt : null;
+  const resumenDesactualizado = Boolean(
+    sucio ||
+      (moldeDB &&
+        versionCorridaActual &&
+        new Date(versionCorridaActual).getTime() < new Date(moldeDB.updatedAt).getTime()),
+  );
+
+  // "Probar Plantilla": si hay cambios sin guardar los guarda AHORA y dispara
+  // una re-ejecución en Verificación contra esta versión del molde — sin pedir
+  // volver a subir ninguna foto/PDF.
+  async function probarPlantilla() {
+    setProbando(true);
+    try {
+      // N2 (conversación de mejora): si el guardado implícito FALLA
+      // (ahora valida con erroresMolde), no se prueba nada — correr
+      // contra la versión vieja del molde sería engañoso.
+      if (sucio) {
+        const guardado = await guardarMoldeActual();
+        if (!guardado) return;
+      }
+      await cargarPruebas();
+      // D1: una corrida multi-página es re-ejecutable con el set
+      // completo de páginas (fuente_urls), no solo con fuenteUrl.
+      const reejecutable = useStudio
+        .getState()
+        .pruebas.find((p) => Boolean(p.fuenteUrl) || Boolean(p.fuente_urls && p.fuente_urls.length >= 2));
+      setPruebaId(reejecutable?.id ?? null);
+      setPestana('verificacion');
+      if (reejecutable) {
+        solicitarReejecucion();
+      } else {
+        // N1 (conversación de mejora): antes este caso era un no-op
+        // SILENTE — se navegaba a Verificación mostrando resultados
+        // viejos y el usuario creía haber probado sus cambios. Ahora
+        // se le dice exactamente qué falta para poder re-ejecutar.
+        toast({
+          title: 'No hay ninguna corrida con archivo fuente guardado',
+          description:
+            'Sube un documento en Verificación (botón +) al menos una vez: desde entonces "Probar Plantilla" re-ejecutará automáticamente esa corrida con los cambios del molde.',
+          variant: 'destructive',
+        });
+      }
+    } finally {
+      setProbando(false);
+    }
+  }
   const dimsPx =
     campoSel && imagenRef && !campoSelOtraPagina
       ? cropDims
@@ -1580,47 +1789,29 @@ export default function EditorTab() {
           </div>
           <Button
             type="button"
+            onClick={alternarResumen}
+            disabled={!ultimaPrueba}
+            aria-expanded={resumenAbierto}
+            title={
+              ultimaPrueba
+                ? 'Resumen de la última corrida: tipo de documento, importe, fechas, partes, DNI y firmas del documento'
+                : 'Ejecuta «Probar Plantilla» al menos una vez para poder resumir una corrida'
+            }
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium shadow-2xs ${
+              resumenAbierto
+                ? 'border-indigo-500/60 bg-indigo-500/10 text-indigo-300'
+                : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700/80'
+            }`}
+            variant="outline"
+          >
+            <FileText className="h-4 w-4 text-indigo-400" aria-hidden />
+            Resumen del documento
+          </Button>
+          <Button
+            type="button"
             disabled={probando}
-            onClick={async () => {
-              // "Probar Plantilla" ahora RE-EJECUTA automáticamente: si hay
-              // cambios sin guardar los guarda AHORA, toma la corrida más
-              // reciente con archivo fuente persistido y le dispara una
-              // re-ejecución en Verificación contra esta versión del molde —
-              // sin pedir volver a subir ninguna foto/PDF.
-              setProbando(true);
-              try {
-                // N2 (conversación de mejora): si el guardado implícito FALLA
-                // (ahora valida con erroresMolde), no se prueba nada — correr
-                // contra la versión vieja del molde sería engañoso.
-                if (sucio) {
-                  const guardado = await guardarMoldeActual();
-                  if (!guardado) return;
-                }
-                await cargarPruebas();
-                // D1: una corrida multi-página es re-ejecutable con el set
-                // completo de páginas (fuente_urls), no solo con fuenteUrl.
-                const reejecutable = useStudio
-                  .getState()
-                  .pruebas.find((p) => Boolean(p.fuenteUrl) || Boolean(p.fuente_urls && p.fuente_urls.length >= 2));
-                setPruebaId(reejecutable?.id ?? null);
-                setPestana('verificacion');
-                if (reejecutable) {
-                  solicitarReejecucion();
-                } else {
-                  // N1 (conversación de mejora): antes este caso era un no-op
-                  // SILENTE — se navegaba a Verificación mostrando resultados
-                  // viejos y el usuario creía haber probado sus cambios. Ahora
-                  // se le dice exactamente qué falta para poder re-ejecutar.
-                  toast({
-                    title: 'No hay ninguna corrida con archivo fuente guardado',
-                    description:
-                      'Sube un documento en Verificación (botón +) al menos una vez: desde entonces "Probar Plantilla" re-ejecutará automáticamente esa corrida con los cambios del molde.',
-                    variant: 'destructive',
-                  });
-                }
-              } finally {
-                setProbando(false);
-              }
+            onClick={() => {
+              void probarPlantilla();
             }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 shadow-2xs hover:bg-slate-700/80"
             variant="outline"
@@ -1643,6 +1834,25 @@ export default function EditorTab() {
           </Button>
         </div>
       </div>
+
+      {resumenAbierto && (
+        <ResumenCorridaPanel
+          cargando={resumenCargando}
+          error={resumenError}
+          resumen={resumenCargado?.moldeId === moldeId ? resumenCargado.data : null}
+          archivo={
+            (resumenCargado?.moldeId === moldeId ? resumenCargado.archivo : null) ??
+            ultimaPrueba?.archivo ??
+            null
+          }
+          fecha={resumenCargado?.moldeId === moldeId ? resumenCargado.fecha : null}
+          desactualizado={resumenDesactualizado}
+          onReejecutar={() => {
+            void probarPlantilla();
+          }}
+          onCerrar={() => setResumenAbiertoPara(null)}
+        />
+      )}
 
       {/* ============ Leyenda de colores ============ */}
       <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 border-b border-slate-800 bg-slate-900/80 px-4 py-1.5 font-mono text-[11px] text-slate-300">
@@ -1855,16 +2065,6 @@ export default function EditorTab() {
               >
                 <Maximize2 className="h-4 w-4" aria-hidden />
               </button>
-              <button
-                type="button"
-                title="Alinear anclas con OCR"
-                aria-label="Alinear anclas con OCR"
-                disabled={alineando || !imagenRef}
-                onClick={alinearOCR}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-amber-400 transition hover:bg-slate-800 disabled:opacity-40"
-              >
-                {alineando ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Crosshair className="h-4 w-4" aria-hidden />}
-              </button>
             </div>
             <div className="flex items-center gap-1">
               <button
@@ -1886,6 +2086,27 @@ export default function EditorTab() {
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-3">
+              {/* Motor único: reconoce la página (LiteRT PP-OCRv6-Small, lado
+                  EXACTAMENTE 1600 — el más preciso del scorecard) y habilita
+                  señalar las palabras reconocidas sobre la imagen. Segundo
+                  clic: salir. */}
+              <button
+                type="button"
+                title="Reconocer texto (LiteRT PP-OCRv6, lado 1600) y señalar palabras sobre la imagen"
+                aria-pressed={senalarTexto}
+                disabled={!imagenRef}
+                onClick={reconocerTexto}
+                className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium transition disabled:opacity-40 ${
+                  senalarTexto ? 'bg-emerald-600 text-white' : 'text-emerald-300 hover:bg-slate-800'
+                }`}
+              >
+                {ocrEstado === 'cargando' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <ScanText className="h-3.5 w-3.5" aria-hidden />
+                )}
+                Reconocer texto
+              </button>
               <label className="flex items-center gap-1.5 font-mono text-[11px] text-slate-300">
                 <Checkbox checked={verAnclas} onCheckedChange={(v) => setVerAnclas(Boolean(v))} aria-label="Ver anclas" className="border-slate-600" />
                 Anclas
@@ -1904,7 +2125,12 @@ export default function EditorTab() {
               >
                 <Checkbox
                   checked={verOcr}
-                  onCheckedChange={(v) => setVerOcr(Boolean(v))}
+                  onCheckedChange={(v) => {
+                    setVerOcr(Boolean(v));
+                    // Ocultar la capa también sale del modo señalar (no hay
+                    // cajas de palabra visibles sin capa).
+                    if (!v) setSenalarTexto(false);
+                  }}
                   aria-label="Ver capa OCR"
                   className="border-slate-600 data-[state=checked]:bg-teal-600 data-[state=checked]:border-teal-500"
                 />
@@ -1925,6 +2151,7 @@ export default function EditorTab() {
                   disabled={!ocrCapaVigente}
                   onCheckedChange={(v) => {
                     setMapearOcr(Boolean(v));
+                    if (v) setSenalarTexto(false);
                     if (!v) {
                       setOcrMenu(null);
                       setOcrDestacada(null);
@@ -2128,6 +2355,46 @@ export default function EditorTab() {
                         aria-label={mapearOcr ? `Línea OCR ${i + 1}: ${l.texto.slice(0, 60)} — acciones de mapeo` : undefined}
                       />
                     );
+                  })
+                : null}
+
+              {/* Modo señalar texto — una caja por PALABRA reconocida (bbox del
+                  motor), clic para marcar/desmarcar. Verde = señalada. Va por
+                  encima de zonas y anclas para que el clic siempre la alcance. */}
+              {verOcr && senalarTexto && imagenRef && ocrEstado === 'listo' && ocrCapa && ocrCapa.key === ocrCapaKey
+                ? ocrCapa.lines.flatMap((l, i) => {
+                    if (ocrExcluidasVigentes.has(i)) return [];
+                    return l.palabras.map((w, j) => {
+                      const texto = w.texto.trim();
+                      if (!texto) return null;
+                      const id = `${i}:${j}`;
+                      const marcada = palabrasMarcadasVigentes.has(id);
+                      const [wx0, wy0, wx1, wy1] = w.bbox;
+                      return (
+                        <button
+                          key={`ocr-w-${id}`}
+                          type="button"
+                          title={`${texto}${w.conf >= 0 ? ` · ${Math.round(w.conf * 100)}%` : ''}`}
+                          aria-pressed={marcada}
+                          aria-label={`Palabra ${texto}${marcada ? ' (señalada)' : ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            alternarPalabra(id);
+                          }}
+                          className={`absolute z-[12] rounded-[2px] border transition ${
+                            marcada
+                              ? 'border-emerald-300 bg-emerald-400/40'
+                              : 'border-transparent hover:border-teal-300/80 hover:bg-teal-400/20'
+                          }`}
+                          style={{
+                            left: `${(wx0 / ocrCapa.dims.w) * 100}%`,
+                            top: `${(wy0 / ocrCapa.dims.h) * 100}%`,
+                            width: `${Math.max(2, ((wx1 - wx0) / ocrCapa.dims.w) * 100)}%`,
+                            height: `${Math.max(1.5, ((wy1 - wy0) / ocrCapa.dims.h) * 100)}%`,
+                          }}
+                        />
+                      );
+                    });
                   })
                 : null}
 
@@ -2399,6 +2666,65 @@ export default function EditorTab() {
             </div>
           </div>
 
+          {/* Selección de texto: lo señalado vive pegado al lienzo (contador,
+              confianza media, chips para quitar, copiar, limpiar). */}
+          {verOcr && senalarTexto && ocrCapaVigente ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-emerald-700/40 bg-emerald-950/25 px-3 py-1.5 font-mono text-[11px] text-slate-300">
+              <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                <ScanText className="h-3.5 w-3.5" aria-hidden />
+                {palabrasMarcadasLista.length} palabra{palabrasMarcadasLista.length === 1 ? '' : 's'} señalada
+                {palabrasMarcadasLista.length === 1 ? '' : 's'}
+              </span>
+              {palabrasMarcadasLista.length > 0 ? (
+                <>
+                  {confMarcadas !== null ? (
+                    <span className="text-slate-400">conf media {(confMarcadas * 100).toFixed(0)}%</span>
+                  ) : null}
+                  <div className="flex max-w-[55%] items-center gap-1 overflow-x-auto scroll-fino">
+                    {palabrasMarcadasLista.map((p) => (
+                      <button
+                        key={`chip-${p.id}`}
+                        type="button"
+                        title={`Quitar «${p.texto}» de la selección`}
+                        onClick={() => alternarPalabra(p.id)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-900/70 px-2 py-0.5 text-[10px] text-emerald-200 ring-1 ring-emerald-600/50 transition hover:bg-emerald-800"
+                      >
+                        {p.texto} <span aria-hidden className="text-emerald-400">×</span>
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard
+                        .writeText(textoMarcado())
+                        .then(() => toast({ title: 'Texto señalado copiado' }));
+                    }}
+                    className="inline-flex items-center gap-1 text-emerald-300 transition hover:text-emerald-200"
+                  >
+                    <Copy className="h-3 w-3" aria-hidden /> Copiar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPalabrasMarcadas(null)}
+                    className="inline-flex items-center gap-1 text-slate-400 transition hover:text-rose-300"
+                  >
+                    <Trash2 className="h-3 w-3" aria-hidden /> Limpiar
+                  </button>
+                </>
+              ) : (
+                <span className="text-slate-500">Clic sobre una palabra del lienzo para señalarla.</span>
+              )}
+              <button
+                type="button"
+                onClick={() => setSenalarTexto(false)}
+                className="ml-auto text-slate-400 transition hover:text-slate-200"
+              >
+                Cerrar
+              </button>
+            </div>
+          ) : null}
+
           {/* Barra de estado */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900 px-3 py-1.5 font-mono text-[11px] text-slate-400">
             <div className="flex items-center gap-4">
@@ -2431,6 +2757,14 @@ export default function EditorTab() {
                   title="Modo mapeo: clic sobre los resaltados OCR del lienzo para mapear la estructura"
                 >
                   MAPEO
+                </span>
+              ) : null}
+              {senalarTexto && ocrCapaVigente ? (
+                <span
+                  className="inline-flex items-center gap-1 rounded bg-emerald-950 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300 ring-1 ring-emerald-600/50"
+                  title="Modo señalar: clic sobre una palabra del lienzo para marcarla"
+                >
+                  SEÑALAR · {palabrasMarcadasLista.length}
                 </span>
               ) : null}
               {campoSel ? (
@@ -2745,8 +3079,8 @@ export default function EditorTab() {
                           ) : null}
                           <p className="flex items-start gap-1.5 text-[10px] leading-4 text-slate-500">
                             <GripVertical className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-                            Usa &quot;Alinear anclas (OCR)&quot; en la barra del lienzo para capturar posiciones
-                            automáticamente.
+                            Usa «Reconocer texto» en la barra del lienzo, abre el modo Mapear y elige
+                            «Ancla del campo activo» sobre la línea reconocida.
                           </p>
                         </AccordionContent>
                       </AccordionItem>
@@ -2780,7 +3114,7 @@ export default function EditorTab() {
                                   if (!campoSel.ancla?.rect) {
                                     toast({
                                       title: 'Sin ancla de referencia',
-                                      description: 'Captura primero el ancla (clic sobre la capa OCR o Alinear anclas) para expandir el faro desde ella.',
+                                      description: 'Captura primero el ancla (modo Mapear sobre la capa OCR) para expandir el faro desde ella.',
                                       variant: 'destructive',
                                     });
                                     return;
@@ -2940,7 +3274,7 @@ export default function EditorTab() {
                             </button>
                             {ocrEstado !== 'listo' ? (
                               <p className="font-mono text-[9px] text-slate-500">
-                                Activa «Ver OCR» en la toolbar del lienzo para habilitar la prueba.
+                                Activa «Reconocer texto» en la toolbar del lienzo para habilitar la prueba.
                               </p>
                             ) : null}
                             {pruebaRelacional ? (

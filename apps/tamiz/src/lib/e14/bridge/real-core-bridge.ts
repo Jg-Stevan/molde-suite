@@ -60,8 +60,6 @@ import { presupuestoEscaneoEfectivo } from "../adaptacion/plan";
 import { leerFlags } from "../flags";
 // FASE 0 (blueprint DLA): evaluación del molde activo tras el gate (paso inyectado).
 import { evaluarMoldeEnActa } from "../molde/evaluacion";
-// FASE B3 (blueprint DLA): bandas OCR dinámicas desde regiones de layout (ONNX).
-import { ocrBandaDinamicaSiDisponible } from "./ocr-dinamico";
 // PLAN-AGENTE-LAYOUT F4: gate estructural del molde activo (etapa LAYOUT).
 import { evaluarEstructuraDelActa } from "./estructura";
 // FASE F (plan post-v2.3) — el CUERPO de §5 vive en pipeline.ts (move-only) y
@@ -88,11 +86,7 @@ import {
   scoreDeCalidad,
 } from "./calidad";
 import {
-  ocrBanda,
-  ocrBandaInferior,
-  reconocerRapidOcr,
-  reconocerRapidOcrCascada,
-  reconocerRapidOcrEscalonado,
+  reconocerTesseractPagina,
 } from "./ocr";
 import {
   DETALLE_ILEGIBLE,
@@ -315,10 +309,7 @@ export class RealCoreBridge implements E14Bridge {
       contrasteEfectivoDe,
       senalDeContenido,
       esquinasDeActa,
-      reconocerRapidOcrEscalonado,
-      reconocerRapidOcrCascada,
-      ocrBanda,
-      ocrBandaInferior,
+      reconocerTesseractPagina,
       fmtClasif,
       construirActa: (o, p, c) => this.construirActa(o, p, c),
       evaluarGate: (s, t, c, i, m) => this.evaluarGate(s, t, c, i, m),
@@ -334,9 +325,6 @@ export class RealCoreBridge implements E14Bridge {
       // moldes o con el flag apagado.
       evaluarMolde: (fotoProcesada, contexto, opciones) =>
         evaluarMoldeEnActa(fotoProcesada, contexto, opciones),
-      // FASE B3 (blueprint DLA): bandas OCR dinámicas (PP-DocLayout) cuando
-      // el flag + modelo están; undefined = bandas fijas de siempre.
-      ocrBandaDinamica: ocrBandaDinamicaSiDisponible,
       // PLAN-AGENTE-LAYOUT F4: gate estructural ANTES del OCR (etapa LAYOUT)
       // — null honesto sin molde con layout / flag / modelo (etapa saltada).
       evaluarEstructuraActa: evaluarEstructuraDelActa,
@@ -606,12 +594,12 @@ export class RealCoreBridge implements E14Bridge {
           throw new Error('PROCESADO DE IMAGEN SIN SALIDA (data URL vacío)');
         }
         // PROD-2 (§2-C2): el re-OCR del editor pasa por el ÚNICO motor.
-        return reconocerRapidOcr(r.processed);
+        return (await reconocerTesseractPagina(r.processed)).texto;
       } catch {
         /* cae al fallback de abajo */
       }
     }
-    return reconocerRapidOcr(fotoProcesada); // comportamiento de hoy (fallback)
+    return (await reconocerTesseractPagina(fotoProcesada)).texto; // comportamiento de hoy (fallback)
   }
 
   /** Acta final: seed SOLO cuando la clasificación no está resuelta (§1) + campos reales §3.1. */

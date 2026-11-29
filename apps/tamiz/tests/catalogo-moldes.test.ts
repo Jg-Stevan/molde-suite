@@ -12,6 +12,8 @@ import {
   CATALOGO_NOMBRES,
   CATALOGO_VERSION,
   decidirSiembra,
+  nombresDeOperador,
+  planDeDuplicados,
   urlDelMolde,
 } from "../src/lib/e14/molde/catalogo";
 import { esMoldeUniversal } from "@molde-suite/scanner-core/molde/universal-types";
@@ -62,11 +64,15 @@ describe("catálogo de moldes empaquetados", () => {
   });
 
   test("decidirSiembra: nunca pisa un molde ya importado por el operador", () => {
-    const d = decidirSiembra(null, CATALOGO_NOMBRES, ["recibo_pago", "e14_acta"]);
+    const d = decidirSiembra(null, CATALOGO_NOMBRES, [
+      { nombre: "recibo_pago", origen: "operador" as const },
+      { nombre: "e14_acta", origen: "operador" as const },
+    ]);
     expect(d.falta).toBe(true);
     expect(d.nombres).not.toContain("recibo_pago");
     expect(d.nombres).not.toContain("e14_acta");
     expect(d.nombres).toContain("recibo_real");
+    expect(d.bloqueados).toEqual(["recibo_pago", "e14_acta"]);
   });
 
   test("decidirSiembra: un bump de CATALOGO_VERSION reabre la siembra", () => {
@@ -74,14 +80,49 @@ describe("catálogo de moldes empaquetados", () => {
     expect(decidirSiembra("basura", CATALOGO_NOMBRES, []).falta).toBe(true);
   });
 
-  test("decidirSiembra: catálogo ya completo → sin fetch (lista vacía)", () => {
-    const d = decidirSiembra(null, CATALOGO_NOMBRES, [...CATALOGO_NOMBRES]);
-    expect(d.falta).toBe(true);
-    expect(d.nombres).toEqual([]);
+  test("decidirSiembra v2: filas del catálogo (marcadas o heredadas) se RE-SIEMBRAN al subir versión", () => {
+    // Heredadas sin marca (sembradas con catálogo v1 o importadas antes de
+    // existir meta.origen): la corrección del molde empaquetado debe llegar.
+    const heredadas = decidirSiembra(String(CATALOGO_VERSION - 1), CATALOGO_NOMBRES, [...CATALOGO_NOMBRES]);
+    expect(heredadas.falta).toBe(true);
+    expect(heredadas.nombres).toEqual([...CATALOGO_NOMBRES]);
+    // Marcadas explícitamente como catálogo: mismo criterio (re-siembra).
+    const marcadas = decidirSiembra(
+      String(CATALOGO_VERSION - 1),
+      CATALOGO_NOMBRES,
+      CATALOGO_NOMBRES.map((nombre) => ({ nombre, origen: "catalogo" as const })),
+    );
+    expect(marcadas.nombres).toEqual([...CATALOGO_NOMBRES]);
+    expect(marcadas.bloqueados).toEqual([]);
   });
 
   test("urlDelMolde lleva la versión (el cache-first del SW no puede estancarse)", () => {
     expect(urlDelMolde("recibo_pago")).toContain("/moldes/recibo_pago.molde.json");
     expect(urlDelMolde("recibo_pago")).toContain(`v=${CATALOGO_VERSION}`);
+  });
+
+  test("planDeDuplicados: una fila por nombre visible y gana el operador", () => {
+    // Medido en el banco del corpus impreso: v1.4.1 y v1.4.0 convivían con
+    // v1.5.0 porque la limpieza comparaba la clave de archivo (`recibo_pago`)
+    // contra `fila.nombre`, que es el nombre visible del molde.
+    const ids = planDeDuplicados([
+      { id: "nueva", nombre: "Recibo de pago", origen: "catalogo" as const },
+      { id: "vieja-1", nombre: "Recibo de pago", origen: "catalogo" as const },
+      { id: "vieja-2", nombre: "Recibo de pago" },
+      { id: "humana", nombre: "Comprobante de entrega del producto", origen: "operador" as const },
+      { id: "sembrada", nombre: "Comprobante de entrega del producto", origen: "catalogo" as const },
+      { id: "otra", nombre: "Acta E-14 Exterior" },
+    ]);
+    expect(ids.sort()).toEqual(["sembrada", "vieja-1", "vieja-2"]);
+  });
+
+  test("planDeDuplicados: sin duplicados no propone borrar nada", () => {
+    expect(planDeDuplicados([{ id: "a", nombre: "Acta E-14 Exterior" }, { id: "b", nombre: "Recibo de pago" }])).toEqual([]);
+  });
+
+  test("nombresDeOperador: la clave de archivo no protege (identidad = nombre visible)", () => {
+    const protegidos = nombresDeOperador([{ id: "x", nombre: "Recibo de pago", origen: "operador" as const }]);
+    expect(protegidos.has("recibo_pago")).toBe(false);
+    expect(protegidos.has("Recibo de pago")).toBe(true);
   });
 });

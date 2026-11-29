@@ -26,7 +26,6 @@ import {
   TOPE_HISTORIAL,
 } from '../jornada';
 import { ErrorRescateHeic } from '@molde-suite/scanner-core/core/image-processor';
-import { reiniciarMotorOcrSiInactivo } from '@molde-suite/scanner-core/ocr/rapidocr';
 import { reiniciarWorkerTesseractSiInactivo } from '../bridge/ocr-worker';
 import { leerFlags } from '../flags';
 import { decidirAutoGuardado, procedeArchivadoAutomatico } from '../politica/auto-guardado';
@@ -61,12 +60,12 @@ function tituloDeArchivo(get: E14Get, respaldo?: string | null): string {
   );
 }
 
-/** F4 — reciclado best-effort de workers OCR tras el veredicto. Libera
+/** F4 — reciclado best-effort del worker Tesseract tras el veredicto. Libera
  *  memoria nativa WASM; jamás bloquea la UI ni lanza. Kill-switch:
- *  ocrReciclarPostEscaneo=false ⇒ no-op (comportamiento histórico). */
+ *  ocrReciclarPostEscaneo=false ⇒ no-op (comportamiento histórico).
+ *  Plan 2026-11-29: el motor ONNX (RapidOCR) ya no existe — queda Tesseract. */
 function reciclarWorkersPostEscaneo(): void {
   if (!leerFlags().ocrReciclarPostEscaneo) return;
-  void reiniciarMotorOcrSiInactivo().catch(() => {});
   void reiniciarWorkerTesseractSiInactivo().catch(() => {});
 }
 
@@ -179,23 +178,18 @@ function crearCaptura(
       };
       try {
         // A4 (remediación móvil): el fallo de sesión del motor OCR (familia
-        // bad_alloc de ONNX Runtime) reinicia el runtime REAL y reintenta UNA
-        // vez; si vuelve a fallar, el catch externo monta MEMORIA_AGOTADA
-        // (nunca una cadena de reintentos condenados).
+        // bad_alloc de ONNX Runtime) conserva UN reintento; si vuelve a
+        // fallar, el catch externo monta MEMORIA_AGOTADA (nunca una cadena de
+        // reintentos condenados). Plan 2026-11-29: sin RapidOCR en el camino
+        // no hay runtime ONNX que reiniciar — queda el reintento.
         const acta = await (async (): Promise<Acta> => {
           try {
             return await bridge.escanearActa(opciones);
           } catch (errPrimero) {
             if (!esFalloMemoriaMotor(errPrimero)) throw errPrimero;
-            logger.error('[e14] sesión OCR caída (familia bad_alloc) — reinicio real del motor + 1 reintento', {
+            logger.error('[e14] sesión OCR caída (familia bad_alloc) — 1 reintento', {
               mensaje: errPrimero instanceof Error ? errPrimero.message : String(errPrimero),
             });
-            try {
-              const { rapidOcrReiniciar } = await import('@molde-suite/scanner-core/ocr/rapidocr');
-              await rapidOcrReiniciar();
-            } catch {
-              /* el reinicio es best-effort — el reintento decide */
-            }
             // Desarmar la auto-captura hasta interacción del operador (fin del
             // bucle condenado). La bandera es persistente en la jornada.
             set({ autoCapturaDesarmada: true });

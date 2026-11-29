@@ -81,13 +81,12 @@ import { useE14Store } from "@/lib/e14/store";
 // KIT errores-operador-v1 (plan 3.1): TEXTO_MOTIVO pinta el aviso del store
 // en la franja del visor (bloque de error persistente, 4.3.1).
 import { TEXTO_MOTIVO } from "@/lib/e14/errores";
-import { rapidOcrPrecalentar } from "@/lib/e14/ocr/rapidocr";
 // KIT e14-remediacion-movil-v1 (A2 — P0 #5): Wake Lock del escaneo.
 import { useWakeLock } from "@/lib/e14/core/wake-lock";
-// KIT e14-ocr-tessbest-v1 (GO-B): pre-warm de TESSERACT BEST junto al del
-// motor RapidOCR — la descarga vendida (~19 MB, 1.ª vez) arranca al abrir
-// el visor y el SW la cachea ⇒ la 1.ª captura ya compite con assets
-// calientes. Solo con la cascada ON (kill-switch del mantenedor).
+// KIT e14-ocr-tessbest-v1 (GO-B): pre-warm de TESSERACT — ÚNICO motor del
+// escaneo desde el plan 2026-11-29 (motor único): el worker compartido y sus
+// assets arrancan al abrir el visor y el SW los cachea ⇒ la 1.ª captura ya
+// compite con assets calientes.
 import { tessPrecalentar } from "@/lib/e14/ocr/tesseract";
 import { leerFlags } from "@/lib/e14/flags";
 // KIT e14-simulacion-imagenes-v1: galería «Imágenes simuladas» (icono de
@@ -249,21 +248,12 @@ export function ScanView() {
   useEffect(() => {
     warmUpScannerWorker();
     // KIT e14-prowarm-ocr-v1 (T2b): pre-warm del OCR diferido 2 s (app recién
-    // abierta — no competir con la carga). Idempotente: si el precalentamiento
-    // ya corrió, rapidOcrPrecalentar() resuelve al instante (flag de módulo).
+    // abierta — no competir con la carga). Idempotente (flag de módulo).
     // F4: kill-switch ocrProwarmScanView — OFF ⇒ sin pre-warm al montar.
+    // Plan 2026-11-29: Tesseract es el ÚNICO motor — se calienta de una vez.
     if (!leerFlags().ocrProwarmScanView) return;
     const t = window.setTimeout(() => {
-      void rapidOcrPrecalentar().then(() => {
-        // KIT e14-ocr-tessbest-v1 (GO-B): pre-warm de TESSERACT BEST SOLO
-        // cuando el motor CRÍTICO del pipeline ya está caliente — su
-        // descarga vendida (~19 MB) no debe competir por el enlace con los
-        // modelos del 1.er escaneo (evidencia sim-lowend v6: la descarga
-        // concurrente agotaba el t0 compartido del sondeo de orientación ⇒
-        // warp cortaba la cabecera ⇒ RECHAZADA). Idempotente + silencioso;
-        // con la cascada OFF (kill-switch) jamás se menciona Tess.
-        if (leerFlags().ocrCascada) tessPrecalentar();
-      });
+      tessPrecalentar();
     }, 2000);
     return () => window.clearTimeout(t);
   }, []);

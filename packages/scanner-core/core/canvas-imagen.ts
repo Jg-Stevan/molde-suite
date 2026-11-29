@@ -1,9 +1,9 @@
 // Primitivas de canvas sobre dataURLs (Fase 2a — migración scanner-core).
 //
 // ABSORBE y unifica los helpers triplicados de tamiz (D6 del Plan de
-// Reconciliación): fotoACanvas (evaluacion.ts:51, ocr-dinamico.ts:64),
-// fotoACanvasTope (estructura.ts:103), dataUrlAGris (calidad.ts:7) y el
-// bloque de realce p5-p95 de bridge/ocr.ts:48-89 (D2). Se porta el
+// Reconciliación): fotoACanvas (evaluacion.ts:51), fotoACanvasTope
+// (estructura.ts:103), dataUrlAGris (calidad.ts:7) y el realce p5-p95
+// histórico del pipeline (D2). Se porta el
 // algoritmo EXACTO (mismos redondeos y máximos) para no cambiar
 // comportamiento. Sin dependencias; canvas puro.
 
@@ -63,9 +63,8 @@ export function grisesDesdeCanvas(c: HTMLCanvasElement): { g: Float32Array; w: n
 
 /**
  * Estiramiento de contraste p5-p95 EN EL LUGAR (gris por luma, histograma
- * Uint32Array(256), span = max(8, p95-p5)). Port exacto del bloque de realce
- * de apps/tamiz/src/lib/e14/bridge/ocr.ts (reconocerRapidOcrCascada) y del
- * filtro de core/image-processor.
+ * Uint32Array(256), span = max(8, p95-p5)). Port exacto del realce p5-p95
+ * histórico del pipeline y del filtro de core/image-processor.
  */
 export function estirarContrasteEnCanvas(c: HTMLCanvasElement): void {
   const ctx = c.getContext('2d', { willReadFrequently: true })!;

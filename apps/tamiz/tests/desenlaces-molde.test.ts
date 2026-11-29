@@ -254,6 +254,64 @@ describe("veredictoDeResumen sin filas (compatibilidad)", () => {
   });
 });
 
+describe("firma_pendiente (v3.4.0 — formulario válido con firmas en blanco)", () => {
+  const firmaPendiente = (id: string, etiqueta: string): ResumenMoldeCampo =>
+    fila({
+      id,
+      etiqueta,
+      tipo: "firma",
+      estado: "firma_pendiente",
+      valor: null,
+      conf: null,
+      fuente: "ancla",
+      ancla_rect: RECT,
+      tinta: false,
+    });
+
+  test("se separa de ausentes e inciertos (no es ausencia ni duda de OCR)", () => {
+    const d = clasificarDesenlace(
+      resumen({
+        campos: [
+          firmaPendiente("firma_emisor", "FIRMA DEL EMISOR"),
+          fila({ id: "fecha", etiqueta: "FECHA", valor: "2026-11-03" }),
+        ],
+      }),
+    )!;
+    expect(d.firmasPendientes.map((c) => c.id)).toEqual(["firma_emisor"]);
+    expect(d.ausentes).toEqual([]);
+    expect(d.inciertos).toEqual([]);
+  });
+
+  test("solo firmas pendientes → ADVERTENCIA archivable (jamás RECHAZADA)", () => {
+    const v = veredictoDeResumen(
+      resumen({
+        requiereRevision: true,
+        campos: [
+          fila({ id: "fecha", etiqueta: "FECHA", valor: "2026-11-03" }),
+          firmaPendiente("firma_emisor", "FIRMA DEL EMISOR"),
+          firmaPendiente("firma_pagador", "FIRMA DEL PAGADOR"),
+        ],
+      }),
+    );
+    expect(v.status).toBe("ADVERTENCIA");
+    expect(v.rechazo).toBeNull();
+  });
+
+  test("firma pendiente + obligatorio incierto → EN_REVISION_HUMANA (la duda manda)", () => {
+    const v = veredictoDeResumen(
+      resumen({
+        requiereRevision: true,
+        campos: [
+          firmaPendiente("firma_emisor", "FIRMA DEL EMISOR"),
+          fila({ id: "importe", etiqueta: "IMPORTE", estado: "requiere_revision", rect: RECT }),
+        ],
+      }),
+    );
+    expect(v.status).toBe("EN_REVISION_HUMANA");
+    expect(v.rechazo).toBeNull();
+  });
+});
+
 describe("etiquetasInseguras", () => {
   test("inciertos + sin fila, sin duplicados y con tope", () => {
     const d = clasificarDesenlace(

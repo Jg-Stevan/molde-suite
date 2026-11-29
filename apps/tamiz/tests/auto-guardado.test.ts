@@ -204,6 +204,52 @@ describe('§4 REGLA DE ORO — tests obligatorios del plan', () => {
   });
 });
 
+// v3.4.0 (plan §O fase 3): una firma obligatoria EN BLANCO deja el documento
+// archivable con advertencia (ADVERTENCIA), pero NUNCA habilita el auto-envío:
+// el papel se entrega aún por firmar. La decisión la da el MISMO predicado.
+describe('firma_pendiente — archivable con advertencia, jamás auto-envío', () => {
+  test('ADVERTENCIA con solo firmas pendientes → NO auto-envía y el archivado SÍ procede', () => {
+    const r = resumen([
+      campo({ id: 'importe', etiqueta: 'IMPORTE', obligatorio: true, estado: 'ok', valor: '1.250,00' }),
+      campo({
+        id: 'firma_comprador',
+        etiqueta: 'FIRMA COMPRADOR',
+        tipo: 'firma',
+        obligatorio: true,
+        estado: 'firma_pendiente',
+        valor: null,
+        conf: null,
+        tinta: false,
+      }),
+    ]);
+    const d = decidirAutoGuardado({ status: 'ADVERTENCIA', evaluacionMolde: r }, true);
+    expect(d.autoEnviar).toBe(false);
+    expect(d.motivo).toBe('OBLIGATORIO_FALTANTE');
+    // La evidencia no se pierde: ADVERTENCIA se archiva, solo no se envía.
+    expect(procedeArchivadoAutomatico('ADVERTENCIA')).toBe(true);
+  });
+
+  test('con la firma YA rubricada (tinta) el mismo documento sí se guarda solo', () => {
+    const r = resumen([
+      campo({ id: 'importe', etiqueta: 'IMPORTE', obligatorio: true, estado: 'ok', valor: '1.250,00' }),
+      campo({
+        id: 'firma_comprador',
+        etiqueta: 'FIRMA COMPRADOR',
+        tipo: 'firma',
+        obligatorio: true,
+        estado: 'requiere_revision',
+        valor: null,
+        conf: null,
+        tinta: true,
+      }),
+    ]);
+    // Una firma CON tinta no es faltante para el motor aunque no quede 'ok'.
+    r.obligatoriosFaltantes = [];
+    const d = decidirAutoGuardado({ status: 'ADVERTENCIA', evaluacionMolde: r }, true);
+    expect(d.autoEnviar).toBe(true);
+  });
+});
+
 // T3 (matiz V5, plan PLAN-AGENTE-V6-PRIVACIDAD-Y-PRUEBA-REC-A-2026-11-26):
 // alineación multipágina ↔ una página del ARCHIVADO automático tras un lote
 // sin auto-guardado. El mismo predicado puro gobierna ambos flujos del store.

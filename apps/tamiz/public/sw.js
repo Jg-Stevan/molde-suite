@@ -51,8 +51,6 @@ self.addEventListener('install', (event) => {
           '/scanner/fallback-canvas.worker.js',
           '/scanner/reescalar-import.worker.js',
           '/scanner/capa0-qr.worker.js',
-          '/scanner/db-postprocess.worker.js',
-          '/models/rapidocr/ppocr_keys.txt',
         ].map((url) =>
           cache.add(new Request(rutaPublica(url), { cache: 'reload' })),
         ),

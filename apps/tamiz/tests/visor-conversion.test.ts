@@ -96,6 +96,39 @@ describe("armarDocumentoVisorConv", () => {
     expect(doc).not.toContain("<script");
   });
 
+  test("imagen capturada: cajas por palabra seleccionables sin script ni red", () => {
+    const r = resultado({
+      capturas: [
+        {
+          foto: "data:image/jpeg;base64,AAA",
+          ancho: 1000,
+          alto: 2000,
+          palabras: [
+            { texto: "RECIBO", conf: 0.96, bbox: [100, 200, 300, 240] },
+            { texto: "<b>mal</b>", conf: 0.4, bbox: [0, 0, 50, 10] },
+          ],
+        },
+      ],
+    });
+    const doc = armarDocumentoVisorConv(r, META);
+    expect(doc).toContain("Imagen capturada");
+    expect(doc).toContain("2 palabras selectables");
+    expect(doc).toContain("data:image/jpeg;base64,AAA");
+    // Caja posicionada en % del tamaño real de la foto (10 %/10 % …).
+    expect(doc).toContain("left:10.00%;top:10.00%;width:20.00%;height:2.00%");
+    // Todas las cajas iguales (sin distinción por confianza); la confianza se ve
+    // en el listado de selección.
+    expect([...doc.matchAll(/class="wc"/g)]).toHaveLength(2);
+    expect(doc).not.toContain('class="wc low"');
+    // El texto OCR va escapado en el listado; el bbox va tal cual.
+    expect(doc).toContain("«&lt;b&gt;mal&lt;/b&gt;»");
+    expect(doc).toContain("[0, 0, 50, 10]");
+    // La selección es CSS puro: checkbox + :has (sin <script>).
+    expect(doc).toContain("body:has(#p1w0:checked) #s-p1w0{display:inline-block}");
+    expect(doc).not.toContain("<script");
+    expect(doc).not.toContain("http://");
+  });
+
   test("autochequeo y avisos se muestran; el lote sin molde se declara", () => {
     const doc = armarDocumentoVisorConv(
       resultado({ ok: false, avisos: ["1 recorte de firma no se pudo extraer"] }),
@@ -133,5 +166,94 @@ describe("fotosAConvertir", () => {
     expect(fotosAConvertir({ fotoProcesada: foto } as never, null)).toEqual([foto]);
     expect(fotosAConvertir({ id: "a" } as never, null)).toEqual([]);
     expect(fotosAConvertir(null, null)).toEqual([]);
+  });
+});
+
+describe("resumen «Lo importante» al inicio", () => {
+  const campos = [
+    { id: "fecha_emision", etiqueta: "Fecha de emisión", tipo: "texto", estado: "ok", valor: "02 Febrero 2026" },
+    {
+      id: "datos_emisor",
+      etiqueta: "Datos del receptor/emisor (nombre, DNI, cargo, empresa, CIF)",
+      tipo: "texto",
+      estado: "ok",
+      valor: "D. Lucía Torres Medina, con DNI 48.221.907, en calidad de Administradora",
+    },
+    { id: "firma_emisor", etiqueta: "Firma emisor (receptor)", tipo: "firma", estado: "ok", valor: true, imagen: "data:image/jpeg;base64,AAA" },
+    { id: "firma_pagador", etiqueta: "Firma pagador", tipo: "firma", estado: "firma_pendiente", valor: false },
+    { id: "importe", etiqueta: "Importe numérico", tipo: "texto", estado: "ok", valor: "1.250,00" },
+  ];
+
+  test("fecha, receptor, DNI y firmas como imagen, ANTES de la imagen capturada", () => {
+    const doc = armarDocumentoVisorConv(resultado({ campos }), { ...META, conMolde: true });
+    const inicio = doc.indexOf('<section class="resumen">');
+    expect(inicio).toBeGreaterThan(-1);
+    expect(inicio).toBeLessThan(doc.indexOf("HTML renderizado"));
+    const bloque = doc.slice(inicio, doc.indexOf("Otros campos"));
+    expect(bloque).toContain("Fecha");
+    expect(bloque).toContain("02 Febrero 2026");
+    expect(bloque).toContain("Recibe");
+    expect(bloque).toContain("<dd>Lucía Torres Medina</dd>");
+    expect(bloque).toContain("DNI");
+    expect(bloque).toContain("<dd>48221907</dd>"); // normalizado: ni puntos ni la «e» de «en»
+    expect(bloque).not.toContain("48221907E");
+    expect(bloque).toContain('<img class="firma" src="data:image/jpeg;base64,AAA" alt="Firma">');
+    expect(bloque).toContain("Firma pagador");
+    expect(bloque).toContain("sin recorte"); // la firma del pagador no trajo recorte
+    expect(bloque).toContain("firma_pendiente");
+    // El resto de campos queda colapsado, no arriba.
+    expect(doc.indexOf("Otros campos")).toBeGreaterThan(-1);
+    expect(doc.indexOf("1.250,00")).toBeGreaterThan(doc.indexOf("Otros campos"));
+    expect(doc).not.toContain("<script");
+    expect(doc).not.toContain("http://");
+  });
+
+  test("valores del molde se escapan; sin campos se declara honestamente", () => {
+    const doc = armarDocumentoVisorConv(
+      resultado({
+        campos: [
+          { id: "datos_emisor", etiqueta: "Datos", tipo: "texto", estado: "ok", valor: "<b>Lucía</b> & Cía" },
+        ],
+      }),
+      { ...META, conMolde: true },
+    );
+    expect(doc).toContain("&lt;b&gt;Lucía&lt;/b&gt; &amp; Cía");
+    expect(doc).not.toContain("<b>Lucía</b>");
+    const vacio = armarDocumentoVisorConv(resultado(), META);
+    expect(vacio).toContain("no trajo campos de molde");
+  });
+
+  test("si el molde no resuelve la fecha, se usa la del texto OCR con su nota", () => {
+    const doc = armarDocumentoVisorConv(
+      resultado({
+        md: "# RECIBO\n\nFecha: 02 de febrero de 2026\n",
+        campos: [
+          {
+            id: "fecha_emision",
+            etiqueta: "Fecha de emisión",
+            tipo: "texto",
+            estado: "requiere_revision",
+            valor: "PAGOREQUIERE_REVISION",
+          },
+        ],
+      }),
+      { ...META, conMolde: true },
+    );
+    expect(doc).toContain("02 Febrero 2026");
+    expect(doc).toContain("del texto OCR");
+    expect(doc).not.toContain("PAGOREQUIERE_REVISION");
+  });
+
+  test("una firma con data URL inválida no se pinta", () => {
+    const doc = armarDocumentoVisorConv(
+      resultado({
+        campos: [
+          { id: "firma_pagador", etiqueta: "Firma pagador", tipo: "firma", estado: "ok", valor: true, imagen: 'data:image/jpeg;base64,A<A"' },
+        ],
+      }),
+      { ...META, conMolde: true },
+    );
+    expect(doc).not.toContain('<img class="firma"');
+    expect(doc).toContain("sin recorte");
   });
 });

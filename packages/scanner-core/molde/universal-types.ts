@@ -100,6 +100,82 @@ export const VOTO_CONSENSO_DIST = 0.02;
  *  modelado, no una robustez). */
 export const MAX_ANCLAS_VOTO = 6;
 
+// ---- v3.4.0 (2026-11-28, plan §O): extracción relacional, identificación
+// por anclas exclusivas y respaldos entre campos — TODO aditivo sobre 3.3.0.
+
+/**
+ * Cómo se resuelve el VALOR de un campo de texto a partir de las líneas OCR.
+ * Sin `extraccion` (default) manda el rect resuelto: comportamiento histórico.
+ *  - 'linea_ancla': la línea OCR COMPLETA donde cayó el ancla (el valor puede
+ *    ir antes del rótulo, p. ej. «REC-2026-0157  N.º Recibo:»).
+ *  - 'resto_linea': desde el final del texto del ancla hacia la derecha en su
+ *    MISMA línea (el caso «N.º Recibo: REC-2026-0157»).
+ *  - 'siguiente_linea': la línea OCR más cercana DEBAJO del ancla con solape
+ *    horizontal (formularios donde el valor vive en la línea siguiente).
+ */
+export type ModoExtraccion = 'rect' | 'linea_ancla' | 'resto_linea' | 'siguiente_linea';
+
+export interface ExtraccionCampo {
+  modo: ModoExtraccion;
+  /** 'siguiente_linea': distancia vertical máxima (fracción de página, default
+   *  0.08). 'linea_ancla': tolerancia vertical para aceptar la línea como la
+   *  del ancla (default 0.02). */
+  radio?: number;
+}
+
+/** v3.4.0: ancla EXCLUSIVA del documento (frase de la especificación que sólo
+ *  este papel imprime). `variantes` son grafías alternativas del mismo rótulo
+ *  (p. ej. «N.º Recibo» / «N.9 Recibo» / «No. Recibo»). */
+export interface AnclaIdentificacion {
+  texto: string;
+  variantes?: string[];
+}
+
+/**
+ * v3.4.0: identificación por CONTEO de anclas exclusivas (plan §O, fiel a las
+ * especificaciones: ≥2 anclas presentes ⇒ el documento es de este molde).
+ * Independiente del ratio de anclas de CAMPO: un recibo con una zona de
+ * importe ilegible sigue identificándose por su cabecera.
+ */
+export interface IdentificacionMolde {
+  anclas: AnclaIdentificacion[];
+  /** Anclas distintas que deben aparecer (default 2 — con 1 cualquier papel
+   *  que mencione la frase se identifica). */
+  minimo?: number;
+  /** Página donde buscar (default 1: el escaneo es de una página). */
+  pagina?: number;
+}
+
+/** v3.4.0: transformaciones de respaldo entre campos (plan §O). Cada una es
+ *  una función PURA y determinista sobre las lecturas ya obtenidas. */
+export type TransformacionRespaldo =
+  | 'iban'
+  | 'importe_letras'
+  | 'fecha_mes_anio'
+  | 'nro_desde_calle'
+  | 'identidad_alterna'
+  | 'documento_desde_texto';
+
+/**
+ * v3.4.0: cruce de respaldo. `sustituir_si_falta` completa el destino cuando
+ * su lectura no fue válida (queda `origen:'respaldo'` + `respaldo_de` — se
+ * muestra de dónde salió). `corroborar` NO sustituye: si el destino y el
+ * derivado discrepan, el destino cae a `requiere_revision` con bandera
+ * `respaldo_discrepa` (jamás se escoge un lado en silencio).
+ */
+export interface RespaldoMolde {
+  id: string;
+  /** IDs de campo de donde se deriva (≥1). */
+  origen: string[];
+  /** ID del campo que recibe el valor derivado. */
+  destino: string;
+  transformacion: TransformacionRespaldo;
+  modo: 'sustituir_si_falta' | 'corroborar';
+  /** Si es obligatorio y el respaldo es `sustituir_si_falta`, un destino sin
+   *  lectura NI respaldo se reporta como ausente comprobado (no incierto). */
+  obligatorio?: boolean;
+}
+
 export interface CampoUniversal {
   id: string;
   etiqueta: string;
@@ -237,6 +313,9 @@ export interface CampoUniversal {
   /** FASE 4: índice de lectura (1-based) del campo dentro del documento,
    * derivado del orden de bloques de la salida Chandra. Opcional. */
   orden?: number;
+  /** v3.4.0 (plan §O): resolución RELACIONAL del valor sobre el OCR global
+   *  (ver ExtraccionCampo). Sin él, manda el rect resuelto. */
+  extraccion?: ExtraccionCampo;
   obligatorio: boolean;
   nota?: string;
 }
@@ -476,6 +555,12 @@ export interface MoldeUniversal {
   /** FASE 6 del plan (v3.3.0): huella para la identificación en cascada del
    *  documento (frases clave de cabecera + nº de páginas). Opcional. */
   huella?: HuellaMolde;
+  /** v3.4.0 (plan §O): anclas EXCLUSIVAS del documento para identificarlo por
+   *  CONTEO (≥2 presentes), fieles a la especificación de cada papel. */
+  identificacion?: IdentificacionMolde;
+  /** v3.4.0 (plan §O): cruces de respaldo entre campos (cifra↔letras,
+   *  DNI/CIF, fechas, IBAN↔forma de pago, CALLE↔NRO). Opcional. */
+  respaldos?: RespaldoMolde[];
   /** FASE 9 del plan (v3.3.0, §7): herencia por TIPO de campo (umbral/patrón
    *  default que los campos heredan si no los declaran). Opcional. */
   herencia?: HerenciaMolde;
@@ -504,14 +589,21 @@ export interface MoldeUniversal {
     etiquetaCampos?: string;
     /** Orden de aparición en la Biblioteca (menor = primero; diseño Stitch). */
     orden?: number;
+    /**
+     * v3.4.0 (plan §O fase 4): procedencia de la fila en la biblioteca del
+     * dispositivo. `catalogo` = sembrado por la app (se actualiza al subir
+     * CATALOGO_VERSION); `operador` = importado/editado por el humano (NUNCA
+     * se pisa). Ausente = fila heredada sin marca (se trata como catálogo).
+     */
+    origen?: 'catalogo' | 'operador';
   };
 }
 
-/** v3.3.0 (PLAN-DESARROLLO Fases 3/4/6/9): anclas[] con voto, grupos con
- *  restricciones espaciales, huella de cascada, herencia por tipo, fixtures
- *  de verdad de terreno y schemaVersion — TODO aditivo sobre 3.2.0; los
- *  moldes v3.0/3.1/3.2 quedan intactos. */
-export const MOLDE_UNIVERSAL_VERSION = '3.3.0';
+/** v3.4.0 (plan §O, 2026-11-28): extracción relacional (`campo.extraccion`),
+ *  identificación por anclas exclusivas (`molde.identificacion`) y respaldos
+ *  entre campos (`molde.respaldos`) — TODO aditivo sobre 3.3.0; los moldes
+ *  v3.0/3.1/3.2/3.3 quedan intactos y SCHEMA_VERSION_MOLDE no cambia. */
+export const MOLDE_UNIVERSAL_VERSION = '3.4.0';
 
 /** Colores por tipo de campo (Tailwind) — ontología de visión del diseño Stitch. */
 export const COLOR_TIPO: Record<TipoCampo, string> = {
@@ -546,8 +638,11 @@ export interface ResultadoCampoUniversal {
    * requiere_revision: lectura dudosa (umbral al borde, confianza baja en
    * obligatorio, HTR manuscrito o validación aritmética fallida) — el valor
    * se muestra pero un humano debe confirmarlo.
+   * firma_pendiente (v3.4.0): firma OBLIGATORIA sin tinta en un formulario
+   * por lo demás válido — el papel se entrega para firmar, no es un documento
+   * falsificado. Cuenta como advertencia archivable, nunca como ausencia.
    */
-  estado: 'ok' | 'no_encontrado' | 'requiere_revision';
+  estado: 'ok' | 'no_encontrado' | 'requiere_revision' | 'firma_pendiente';
   /** Texto leído (tipo texto) o booleano de diligenciamiento (presencia/firma/checkbox). */
   valor: string | boolean | null;
   /** Densidad de tinta medida en la zona. */
@@ -566,6 +661,11 @@ export interface ResultadoCampoUniversal {
   /** Dimensiones reales en px del crop generado (G-6: nunca hardcodear DPI). */
   crop_dims?: [number, number] | null;
   fuente?: 'ancla' | 'respaldo' | 'referencia' | 'fija' | 'arnes' | null;
+  /** v3.4.0 (plan §O): procedencia del VALOR — 'lectura' (OCR del campo),
+   *  'respaldo' (derivado de otro campo) u 'operador' (corrección humana). */
+  origen?: 'lectura' | 'respaldo' | 'operador';
+  /** v3.4.0: IDs de los campos fuente cuando `origen: 'respaldo'`. */
+  respaldo_de?: string[];
   banderas: string[];
   /**
    * Fase A2 (blueprint DLA — port checkbox-extractor): clasificación de la
@@ -827,6 +927,8 @@ export function esMoldeUniversal(obj: unknown): obj is MoldeUniversal {
   if (m.huella !== undefined && erroresHuella(m.huella).length > 0) return false;
   if (m.fixtures !== undefined && erroresFixtures(m.fixtures, idsCamposDe(m.campos)).length > 0) return false;
   if (m.layout !== undefined && erroresLayout(m.layout, idsCamposDe(m.campos)).length > 0) return false;
+  if (m.identificacion !== undefined && erroresIdentificacion(m.identificacion).length > 0) return false;
+  if (m.respaldos !== undefined && erroresRespaldos(m.respaldos, idsCamposDe(m.campos)).length > 0) return false;
   return m.campos.every((c) => {
     const f = c as Record<string, unknown>;
     if (
@@ -890,6 +992,7 @@ export function esMoldeUniversal(obj: unknown): obj is MoldeUniversal {
       if (f.relacion !== undefined && !esRelacionValida(f.relacion)) return false;
     }
     if (f.obligatorio !== undefined && typeof f.obligatorio !== 'boolean') return false;
+    if (f.extraccion !== undefined && erroresExtraccion(f.extraccion).length > 0) return false;
     return true;
   });
 }
@@ -925,6 +1028,8 @@ export function erroresMolde(obj: unknown): string[] {
   if (m.huella !== undefined) errores.push(...erroresHuella(m.huella));
   if (m.fixtures !== undefined) errores.push(...erroresFixtures(m.fixtures, ids));
   if (m.layout !== undefined) errores.push(...erroresLayout(m.layout, ids));
+  if (m.identificacion !== undefined) errores.push(...erroresIdentificacion(m.identificacion));
+  if (m.respaldos !== undefined) errores.push(...erroresRespaldos(m.respaldos, ids));
   m.campos.forEach((c, i) => {
     const f = c as Record<string, unknown>;
     const donde = `campo #${i + 1}${typeof f.id === 'string' ? ` (${f.id})` : ''}`;
@@ -1008,6 +1113,9 @@ export function erroresMolde(obj: unknown): string[] {
           `${donde}: relacion inválida (direccion arriba|abajo|izquierda|derecha · que linea|caja|zona · orden mas_cercano|indice · indice >= 1)`,
         );
       }
+    }
+    if (f.extraccion !== undefined) {
+      for (const e of erroresExtraccion(f.extraccion)) errores.push(`${donde}: ${e}`);
     }
   });
   return errores;
@@ -1198,6 +1306,117 @@ function erroresFixtures(fixtures: unknown, idsCampos: Set<string>): string[] {
     }
     if (r.imagen !== undefined && (typeof r.imagen !== 'string' || !r.imagen)) {
       errores.push(`${donde}: imagen debe ser una ruta/URL no vacía`);
+    }
+  });
+  return errores;
+}
+
+const MODOS_EXTRACCION = new Set(['rect', 'linea_ancla', 'resto_linea', 'siguiente_linea']);
+
+/** v3.4.0: extracción relacional — modo válido y radio (si viene) > 0. */
+function erroresExtraccion(extraccion: unknown): string[] {
+  const errores: string[] = [];
+  if (typeof extraccion !== 'object' || extraccion === null) {
+    errores.push('extraccion debe ser un objeto { modo, radio? }');
+    return errores;
+  }
+  const e = extraccion as Record<string, unknown>;
+  if (typeof e.modo !== 'string' || !MODOS_EXTRACCION.has(e.modo)) {
+    errores.push('extraccion.modo debe ser rect|linea_ancla|resto_linea|siguiente_linea');
+  }
+  if (
+    e.radio !== undefined &&
+    (typeof e.radio !== 'number' || !Number.isFinite(e.radio) || e.radio <= 0 || e.radio > 0.5)
+  ) {
+    errores.push('extraccion.radio debe ser un número en (0, 0.5]');
+  }
+  return errores;
+}
+
+/** v3.4.0: identificación — ≥2 anclas exclusivas con texto; variantes válidas. */
+function erroresIdentificacion(identificacion: unknown): string[] {
+  const errores: string[] = [];
+  if (typeof identificacion !== 'object' || identificacion === null) {
+    errores.push('identificacion debe ser un objeto');
+    return errores;
+  }
+  const id = identificacion as Record<string, unknown>;
+  if (!Array.isArray(id.anclas) || id.anclas.length < 2) {
+    errores.push('identificacion.anclas debe tener al menos 2 anclas (con 1 no hay exclusividad)');
+  } else {
+    id.anclas.forEach((a, i) => {
+      const an = a as Record<string, unknown>;
+      if (typeof an !== 'object' || an === null || typeof an.texto !== 'string' || !an.texto.trim()) {
+        errores.push(`identificacion.anclas[${i + 1}]: texto no vacío requerido`);
+      }
+      if (
+        an?.variantes !== undefined &&
+        (!Array.isArray(an.variantes) || !an.variantes.every((v) => typeof v === 'string' && v.trim()))
+      ) {
+        errores.push(`identificacion.anclas[${i + 1}]: variantes debe ser un arreglo de textos no vacíos`);
+      }
+    });
+  }
+  const minimo = id.minimo;
+  if (
+    minimo !== undefined &&
+    (typeof minimo !== 'number' || !Number.isInteger(minimo) || minimo < 1 ||
+      (Array.isArray(id.anclas) && minimo > id.anclas.length))
+  ) {
+    errores.push('identificacion.minimo debe ser un entero entre 1 y el número de anclas');
+  }
+  if (id.pagina !== undefined && (typeof id.pagina !== 'number' || !Number.isInteger(id.pagina) || id.pagina < 1)) {
+    errores.push('identificacion.pagina debe ser un entero >= 1');
+  }
+  return errores;
+}
+
+const TRANSFORMACIONES_RESPALDO = new Set<string>([
+  'iban', 'importe_letras', 'fecha_mes_anio', 'nro_desde_calle',
+  'identidad_alterna', 'documento_desde_texto',
+]);
+
+/** v3.4.0: respaldos — ids existentes, destino distinto del origen, modo y
+ *  transformación válidos, sin deps circulares ni ids duplicados. */
+function erroresRespaldos(respaldos: unknown, idsCampos: Set<string>): string[] {
+  const errores: string[] = [];
+  if (!Array.isArray(respaldos)) {
+    errores.push('respaldos debe ser un arreglo');
+    return errores;
+  }
+  const idsVistos = new Set<string>();
+  respaldos.forEach((r, i) => {
+    const donde = `respaldos #${i + 1}`;
+    const g = r as Record<string, unknown>;
+    if (typeof g !== 'object' || g === null) {
+      errores.push(`${donde}: debe ser un objeto`);
+      return;
+    }
+    if (typeof g.id !== 'string' || !g.id) errores.push(`${donde}: falta id`);
+    else if (idsVistos.has(g.id)) errores.push(`${donde}: id duplicado`);
+    else idsVistos.add(g.id);
+    if (!Array.isArray(g.origen) || g.origen.length === 0) {
+      errores.push(`${donde}: origen debe ser un arreglo con al menos un campo`);
+    } else {
+      for (const o of g.origen) {
+        if (typeof o !== 'string' || !idsCampos.has(o)) {
+          errores.push(`${donde}: origen "${String(o)}" no existe en molde.campos`);
+        }
+      }
+    }
+    if (typeof g.destino !== 'string' || !idsCampos.has(g.destino)) {
+      errores.push(`${donde}: destino "${String(g.destino)}" no existe en molde.campos`);
+    } else if (Array.isArray(g.origen) && g.origen.includes(g.destino)) {
+      errores.push(`${donde}: destino no puede ser también origen (cruce circular)`);
+    }
+    if (typeof g.transformacion !== 'string' || !TRANSFORMACIONES_RESPALDO.has(g.transformacion)) {
+      errores.push(`${donde}: transformacion debe ser iban|importe_letras|fecha_mes_anio|nro_desde_calle|identidad_alterna|documento_desde_texto`);
+    }
+    if (g.modo !== 'sustituir_si_falta' && g.modo !== 'corroborar') {
+      errores.push(`${donde}: modo debe ser sustituir_si_falta|corroborar`);
+    }
+    if (g.obligatorio !== undefined && typeof g.obligatorio !== 'boolean') {
+      errores.push(`${donde}: obligatorio debe ser booleano`);
     }
   });
   return errores;

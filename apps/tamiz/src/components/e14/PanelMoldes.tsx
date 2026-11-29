@@ -240,7 +240,13 @@ export function PanelMoldes({ onCambio }: Props) {
   async function onGuardarPrevia() {
     if (!previa) return;
     try {
-      const fila = await guardarMolde(previa.molde, previa.checksum);
+      // v3.4.0: import del OPERADOR — la fila queda marcada para que el
+      // catálogo empaquetado JAMÁS la pise en un bump de versión.
+      const molde = {
+        ...previa.molde,
+        meta: { ...previa.molde.meta, origen: 'operador' as const },
+      };
+      const fila = await guardarMolde(molde, previa.checksum);
       setEstado(`Guardado en el dispositivo: ${fila.nombre}`);
       void refrescarGuardados();
     } catch (err) {

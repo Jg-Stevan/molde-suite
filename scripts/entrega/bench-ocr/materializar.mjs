@@ -17,14 +17,9 @@ const BENCH = join(RAIZ, "public/_bench");
 const COPIAS = [
   ["apps/tamiz/public/models/tess/4.0.0_fast/spa.traineddata.gz", "models/tess/4.0.0_fast/spa.traineddata.gz",
     "8db1167a8c9bb015ac8e97278384c3b07dfa9bc8271569beea071d9e296b4487"],
-  ["apps/tamiz/public/models/rapidocr/ch_PP-OCRv4_det_infer.onnx", "models/rapidocr/ch_PP-OCRv4_det_infer.onnx",
-    "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9"],
-  ["apps/tamiz/public/models/rapidocr/ch_PP-OCRv4_rec_infer.onnx", "models/rapidocr/ch_PP-OCRv4_rec_infer.onnx",
-    "48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b"],
-  ["apps/tamiz/public/models/rapidocr/ch_ppocr_mobile_v2.0_cls_infer.onnx", "models/rapidocr/ch_ppocr_mobile_v2.0_cls_infer.onnx",
-    "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c"],
-  ["apps/tamiz/public/models/rapidocr/ppocr_keys.txt", "models/rapidocr/ppocr_keys.txt",
-    "a1c84d9bdb9ab29043c58896224d32941783eb821629618416dcb08f12886492"],
+  // Plan 2026-11-29 (motor único): los modelos RapidOCR salieron de la app y
+  // del lock de assets; las corridas `rapidocr` de este arnés histórico ya no
+  // materializan sus pesos (restaurables desde el lock anterior en git).
   ["apps/tamiz/public/vendor/onnxruntime/ort-wasm-simd-threaded.wasm", "vendor/onnxruntime/ort-wasm-simd-threaded.wasm", null],
   ["apps/tamiz/public/vendor/onnxruntime/ort-wasm-simd-threaded.mjs", "vendor/onnxruntime/ort-wasm-simd-threaded.mjs", null],
   ["apps/tamiz/public/vendor/tesseract/worker.min.js", "vendor/tesseract/worker.min.js", null],

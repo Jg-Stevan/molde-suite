@@ -31,6 +31,9 @@ export interface DesenlaceMolde {
   sinFila: string[];
   /** Etiquetas afectadas por una regla del molde que NO se cumple. */
   regla: string[];
+  /** v3.4.0: firmas obligatorias EN BLANCO de un formulario válido —
+   *  archivables con advertencia (no son ausencia ni incertidumbre de OCR). */
+  firmasPendientes: ResumenMoldeCampo[];
 }
 
 /** ¿La zona quedó localizada por un hit REAL del ancla (no por layout)? */
@@ -54,13 +57,18 @@ export function ausenciaComprobada(c: ResumenMoldeCampo): boolean {
 export function clasificarDesenlace(r: ResumenMoldeActa | null | undefined): DesenlaceMolde | null {
   const filas = r?.campos;
   if (!filas) return null;
-  const faltan = filas.filter((c) => c.obligatorio === true && c.estado !== 'ok');
+  const obligatoriosSinOk = filas.filter((c) => c.obligatorio === true && c.estado !== 'ok');
+  // v3.4.0: firma obligatoria en blanco = pendiente de firma (archivable con
+  // advertencia); NO es ausencia ni incertidumbre.
+  const firmasPendientes = obligatoriosSinOk.filter((c) => c.estado === 'firma_pendiente');
+  const faltan = obligatoriosSinOk.filter((c) => c.estado !== 'firma_pendiente');
   const presentes = new Set(filas.map((c) => c.etiqueta));
   return {
     ausentes: faltan.filter(ausenciaComprobada),
     inciertos: faltan.filter((c) => !ausenciaComprobada(c)),
     sinFila: (r?.obligatoriosFaltantes ?? []).filter((e) => !presentes.has(e)),
     regla: filas.filter((c) => c.banderas?.includes('validacion_fallida')).map((c) => c.etiqueta),
+    firmasPendientes,
   };
 }
 

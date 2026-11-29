@@ -17,8 +17,8 @@ import type { NextRequest } from "next/server";
  * Decisión: COOP/COEP solo en navegación TOP-LEVEL (dest `document` o
  * peticiones sin cabecera Sec-Fetch-Dest, p.ej. curl). Para destinos
  * `iframe`/`frame`/`embed` no se emiten: sin crossOriginIsolated el motor
- * wasm cae a 1 hilo de forma controlada (ver `rapidocr.ts` §ocr:multihilo-
- * entorno: "sin SAB el wasm cae a 1 hilo") — degradación ya probada E2E.
+ * wasm cae a 1 hilo de forma controlada (ver `bridge/ocr-worker.ts` §ocr:multi-
+ * hilo-entorno: "sin SAB el wasm cae a 1 hilo") — degradación ya probada E2E.
  *
  * NOTA de despliegue: esto solo gobierna el servidor Next (dev/standalone de
  * esta sandbox). El build estático (BUILD_STATIC=1, móvil Cloudflare Pages)

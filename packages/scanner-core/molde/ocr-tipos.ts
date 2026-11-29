@@ -28,6 +28,14 @@ export interface ProveedorOcr {
     canvas: HTMLCanvasElement,
     opts?: { whitelist?: string; psm?: '6' | '7' | '8' | '13' },
   ) => Promise<{ texto: string; conf: number | null }>;
+  /** v3.4.0 (plan §O fase 5): OCR de un RECORTE con PSM explícito, con
+   *  palabras/bboxes (el segundo pase de banda fina necesita líneas, no solo
+   *  texto). OPCIONAL: sin implementación el segundo pase se omite y el motor
+   *  se comporta como siempre (ningún host se rompe). */
+  ocrLinesPsm?: (
+    canvas: HTMLCanvasElement,
+    opts: { psm: '6' | '7' | '8' | '13' },
+  ) => Promise<{ lines: LineaOcr[]; conf: number | null }>;
 }
 
 let proveedor: ProveedorOcr | null = null;

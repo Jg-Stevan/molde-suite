@@ -6,10 +6,9 @@
  * .md/.json en texto plano). Sustituye a `BotonExportarConversion`, retirado
  * porque su razón de ser era la descarga.
  *
- * Dueño 2026-11-27: en capturas RECHAZADAS el chip se muestra AUN SIN modo dev
- * (label «VER LO LEÍDO») — es la respuesta directa a «¿qué leyó el OCR aquí?»
- * cuando el documento se cayó por faltantes; en el resto de estados sigue
- * siendo una herramienta de desarrollador y requiere `tamiz.dev`.
+ * Dueño 2026-11-29: el chip se muestra SIEMPRE que haya acta («VER LO LEÍDO»),
+ * en cualquier estado y sin modo dev — la respuesta directa a «¿qué leyó el
+ * motor aquí?» con el HTML renderizado y el .md/.json en texto plano.
  *
  * Geometría espejo del badge DEV (`TopBar.tsx`): el badge vive en `-top-2
  * -right-2`, este chip en `-bottom-2 -right-2` — mismo tipografía y borde, cero

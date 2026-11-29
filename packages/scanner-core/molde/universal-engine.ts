@@ -33,6 +33,9 @@ import {
 import { canvasJpeg, proveedorOcr, type LineaOcr } from './ocr-tipos';
 import { ocrTextIsValid } from '../core/ocr';
 import { clasificarMarcaSobreCrop, diferencialSiNo, detectarCajasHuecas, metricasFirma } from './marca';
+import { esFragmentoDeRotulo, lineaDelAncla, valorRelacionalDe } from './valor-relacional';
+import { aplicarRespaldos } from './respaldos';
+import { bboxDeBanda, decidirBandaFina, fusionarLineas, planDeBanda } from './banda-fina';
 import { ajustarAfin, aplicarAfin, type Afin6 } from './homografia';
 import { letrasANumero, repararNumeroAmbiguo } from './letras-numero';
 import {
@@ -1293,7 +1296,7 @@ function compilarPatron(patron: string | undefined, banderas: string[]): RegExp 
  * `limpiar_valor` (G-8): extrae el primer grupo de captura cuando el OCR
  * devuelve basura con etiqueta pegada ("ZONA: 05" con limpiar_valor "(\d{2})").
  */
-function limpiarValor(valor: string, campo: CampoUniversal, banderas: string[]): string {
+export function limpiarValor(valor: string, campo: CampoUniversal, banderas: string[]): string {
   if (!campo.limpiar_valor) return valor;
   try {
     const m = new RegExp(campo.limpiar_valor, 'i').exec(valor);
@@ -1333,7 +1336,9 @@ export function patronEfectivo(campo: CampoUniversal, herencia?: HerenciaMolde):
  * Con `htrConfDictamen` > 0 y conf de lectura >= umbral, la lectura es
  * dictaminable como `ok` (bandera `htr_conf_alta`): cumple el patrón anclado
  * estricto, así que es un valor LEÍDO, no inventado. `relacion_ambigua`
- * (empate relacional) siempre gana: nunca pick silencioso.
+ * (empate relacional) siempre gana: nunca pick silencioso. `valor_es_rotulo`
+ * (G-11) igual: un texto sin patrón que es resto de una línea-rótulo en
+ * mayúsculas jamás se aprueba.
  */
 export function dictaminarCampo(
   htr: boolean,
@@ -1346,6 +1351,9 @@ export function dictaminarCampo(
     return { estado: 'requiere_revision' };
   }
   if (banderas.includes('relacion_ambigua')) {
+    return { estado: 'requiere_revision' };
+  }
+  if (banderas.includes('valor_es_rotulo')) {
     return { estado: 'requiere_revision' };
   }
   if (htr && obligatorio) {
@@ -1488,6 +1496,7 @@ async function evaluarCampo(
     }
     const diligenciado = valorSiNo !== null ? valorSiNo : ratio >= umbralCampo;
     base.valor = diligenciado;
+    base.origen = 'lectura';
     base.conf = confPresencia(ratio, umbralCampo);
     const captura = previews ? cropDataUrl(canvas, resuelto.rect) : null;
     base.crop = captura?.crop ?? null;
@@ -1549,8 +1558,17 @@ async function evaluarCampo(
       firmaDudosa
     ) {
       base.estado = 'requiere_revision';
+    } else if (diligenciado) {
+      base.estado = 'ok';
+    } else if (campo.tipo === 'firma' && campo.obligatorio === true && resuelto.ancla_encontrada) {
+      // v3.4.0 (plan §O fase 3): firma OBLIGATORIA sin trazos en un formulario
+      // por lo demás válido → `firma_pendiente` (advertencia archivable: el
+      // papel se entrega para firmar). Los casos dudosos (trazos al borde,
+      // forma contradictoria) ya cayeron arriba en revisión; sin ancla
+      // localizada la zona no es segura y se queda como incertidumbre.
+      base.estado = 'firma_pendiente';
     } else {
-      base.estado = diligenciado ? 'ok' : 'no_encontrado';
+      base.estado = 'no_encontrado';
     }
     // FASE 2 (v3.2.0): empate relacional ambiguo — la tinta se midió sobre una
     // zona que el motor NO escogió con certeza. Jamás permanece en 'ok'.
@@ -1575,6 +1593,37 @@ async function evaluarCampo(
   const global = textoEnRect(lineas, resuelto.rect, canvas.width, canvas.height);
   let valorFinal = global.texto;
   let confFinal = global.conf;
+  // v3.4.0 (plan §O): EXTRACCIÓN RELACIONAL — el valor se lee respecto al
+  // ANCLA encontrada (resto de su línea, línea siguiente o línea completa;
+  // ver valor-relacional.ts), no de coordenadas memorizadas. Patrón +
+  // confianza primero: la zona resuelta sólo gana si la lectura relacional no
+  // cumple o si el empate es estadístico (bandera relacion_ambigua — nunca un
+  // pick silencioso entre dos lecturas válidas que discrepan).
+  if (campo.extraccion && campo.extraccion.modo !== 'rect' && resuelto.ancla_rect) {
+    const rel = valorRelacionalDe(
+      campo, lineas, resuelto.ancla_rect, canvas.width, canvas.height,
+    );
+    if (rel?.texto) {
+      const norm = (s: string): string =>
+        s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+      const mismaLectura = norm(rel.texto) === norm(valorFinal);
+      const rectCumple = valorFinal ? cumplePatron(valorFinal) : false;
+      const relCumple = cumplePatron(rel.texto);
+      const confRect = confFinal ?? -1;
+      const confRel = rel.conf ?? -1;
+      if (
+        !valorFinal ||
+        (!rectCumple && relCumple) ||
+        (rectCumple === relCumple && !mismaLectura && confRel > confRect + 0.15)
+      ) {
+        valorFinal = rel.texto;
+        confFinal = rel.conf;
+        base.banderas.push('extraccion_relacional');
+      } else if (rectCumple && relCumple && !mismaLectura && Math.abs(confRel - confRect) <= 0.15) {
+        base.banderas.push('relacion_ambigua');
+      }
+    }
+  }
   // CORRECCIÓN post-verificación: rescate de VALOR desde el mapa limpio. Solo
   // cuando el mapa primario no produjo texto en el rect Y la zona tiene tinta
   // real (una zona vacía de verdad — campo opcional en blanco — no paga la
@@ -1694,6 +1743,7 @@ async function evaluarCampo(
   // G-8: extraer subvalor y validar el patrón ANCLADO.
   valorFinal = limpiarValor(valorFinal, campo, base.banderas);
   base.valor = valorFinal;
+  base.origen = 'lectura';
   base.conf = confFinal;
   const confBaja = confFinal === null || confFinal < 0.5;
   if (confBaja) base.banderas.push('conf_baja');
@@ -1703,6 +1753,24 @@ async function evaluarCampo(
     // campo es obligatorio exige revisión explícita.
     if (campo.obligatorio) base.estado = 'requiere_revision';
     return base;
+  }
+  // G-11: sin evidencia de forma, un texto que es el resto de una línea-rótulo
+  // en mayúsculas NO es un dato leído (ver esFragmentoDeRotulo). Con `patron`
+  // (propio o heredado) o `limpiar_valor` el patrón ya responde por la forma.
+  if (
+    campo.tipo === 'texto' &&
+    !patronRe &&
+    !campo.limpiar_valor &&
+    resuelto.ancla_rect &&
+    valorFinal &&
+    campo.extraccion &&
+    campo.extraccion.modo !== 'rect' &&
+    esFragmentoDeRotulo(
+      valorFinal,
+      lineaDelAncla(lineas, resuelto.ancla_rect, canvas.width, canvas.height),
+    )
+  ) {
+    base.banderas.push('valor_es_rotulo');
   }
   // Fase 2.5 (opción C): los manuscritos SIEMPRE pasan por el humano.
   if (campo.htr) base.banderas.push('htr_manual');
@@ -2801,6 +2869,11 @@ export async function evaluarDocumentoUniversal(
     /** Dictamen HTR por confianza (null = regla histórica: htr obligatorio
      *  siempre a revisión). Ver `evaluarCampo`. */
     htrConfDictamen?: number | null;
+    /** v3.4.0 (plan §O fase 5): segundo pase de BANDA FINA — si tras la
+     *  primera pasada quedan ≥2 obligatorios sin ancla o ≥1 con conf < 0.7, se
+     *  recorta esa banda, se relée con PSM 6 (×3) y se fusionan las líneas
+     *  (IoU > 0.6). Requiere `ocrLinesPsm` en el proveedor. Default ON. */
+    segundoPaseBanda?: boolean;
   },
 ): Promise<ResultadoUniversal> {
   const previews = opts?.previews ?? true;
@@ -2879,6 +2952,62 @@ export async function evaluarDocumentoUniversal(
       endurecerFallbackNoVerificado(c, r);
       resultados.push(r);
     }
+    // v3.4.0 (plan §O fase 5): SEGUNDO PASE DE BANDA FINA — solo con disparador
+    // (≥2 obligatorios sin ancla o ≥1 con conf < 0.7). Recorta la unión de sus
+    // zonas, relée con PSM 6 ampliada ×3 y COMPLETA el mapa OCR de la página
+    // (IoU > 0.6: las líneas primarias nunca se pisan). Re-evalúa los campos
+    // de la página con el mapa ampliado; solo los que MEJORAN a 'ok' llevan la
+    // bandera auditable `segundo_pase_banda`. Documento limpio ⇒ coste 0.
+    if (opts?.segundoPaseBanda !== false) {
+      const prov = proveedorOcr();
+      const trigger = decidirBandaFina(camposPagina, resultados);
+      const plan = trigger ? planDeBanda(trigger.zona, pageCanvas.width, pageCanvas.height) : null;
+      if (prov.ocrLinesPsm && trigger && plan) {
+        onProgreso?.(`Página ${p + 1}: segundo pase de banda fina (${trigger.campos.join(', ')})...`);
+        try {
+          const recorte = document.createElement('canvas');
+          recorte.width = plan.ancho;
+          recorte.height = plan.alto;
+          const ctx = recorte.getContext('2d', { willReadFrequently: true })!;
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(pageCanvas, plan.xPx, plan.yPx, plan.wPx, plan.hPx, 0, 0, plan.ancho, plan.alto);
+          const tBanda = performance.now();
+          const extra = await prov.ocrLinesPsm(recorte, { psm: '6' });
+          ocrMs += performance.now() - tBanda;
+          const remapeadas = extra.lines.map((l) => ({
+            texto: l.texto,
+            bbox: bboxDeBanda(l.bbox, plan),
+            palabras: l.palabras.map((w) => ({ ...w, bbox: bboxDeBanda(w.bbox, plan) })),
+          }));
+          const fusion = fusionarLineas(ocr.lines, remapeadas);
+          if (fusion.agregadas > 0) {
+            ocr = { lines: fusion.lineas, conf: ocr.conf };
+            const previos = new Map(resultados.map((r) => [r.id, r.estado]));
+            const nuevos: ResultadoCampoUniversal[] = [];
+            for (const c of camposPagina) {
+              const r = await evaluarCampo(
+                c,
+                pageCanvas,
+                ocr.lines,
+                previews,
+                { obtenerLineas: obtenerMapaRescate },
+                molde.herencia,
+                opts?.rescatePresupuesto,
+                opts?.htrConfDictamen ?? null,
+              );
+              endurecerFallbackNoVerificado(c, r);
+              if (previos.get(c.id) !== 'ok' && r.estado === 'ok') r.banderas.push('segundo_pase_banda');
+              nuevos.push(r);
+            }
+            resultados.length = 0;
+            resultados.push(...nuevos);
+          }
+        } catch {
+          // El segundo pase es ADITIVO: su fallo jamás cambia el resultado.
+        }
+      }
+    }
     // FASE 5 (arnés geométrico): con ≥3 anclas textuales resueltas, los
     // campos que cayeron a referencia se re-ubican por PROYECCIÓN (afín desde
     // las anclas fiables) y se releen del mapa OCR global. Revierte
@@ -2952,6 +3081,11 @@ export async function evaluarDocumentoUniversal(
   // ---- validaciones aritméticas (Fase 2.2) ----
   const todos = paginas.flatMap((p) => p.campos);
   const porId = new Map(todos.map((r) => [r.id, r]));
+  // v3.4.0 (plan §O fase 3): RESPALDOS declarados por el molde ANTES de las
+  // validaciones — cruzan campos (cifra↔letras, IBAN, fecha, DNI/CIF) con
+  // transformaciones deterministas; sustituyen solo si el destino falta y
+  // corroboran dejando bandera/requiere_revision al discrepar.
+  aplicarRespaldos(molde.respaldos, todos);
   const validaciones = evaluarValidaciones(molde, porId);
   for (const v of validaciones) {
     if (v.ok === true) continue;
@@ -2997,6 +3131,7 @@ export async function evaluarDocumentoUniversal(
     obligatoriosFaltantes.length > 0 ||
     validaciones.some((v) => v.ok !== true) ||
     todos.some((r) => r.estado === 'requiere_revision') ||
+    todos.some((r) => r.banderas.includes('respaldo_obligatorio_ausente')) ||
     paginasEquivocadas.length > 0;
 
   // G-13: antes `motor_ms = motorMs + (now - t0 - ocrMs - motorMs)` se

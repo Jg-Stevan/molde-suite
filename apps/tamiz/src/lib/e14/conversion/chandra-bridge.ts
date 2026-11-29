@@ -25,7 +25,7 @@
 //    líneas (jornada persiste filas livianas, KIT L6) — re-correr es el mismo
 //    comportamiento que la evaluación, sin estado nuevo ni contrato tocado.
 
-import type { ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/types';
+import type { ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import { canvasDesdeDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen';
 import {
   convertirTodo,
@@ -56,6 +56,32 @@ export interface ResultadoConversionChandra {
   avisos: string[];
   /** Número de páginas convertidas. */
   paginas: number;
+  /** Fotos procesadas + palabras con caja y confianza (px del canvas de la
+   *  foto). Opcional: la usa el visor para pintar las cajas seleccionables;
+   *  el JSON/MD datalab no cambia. */
+  capturas?: CapturaPagina[];
+  /** Campos del molde tal como los midió el motor, para el resumen inicial del
+   *  visor. Solo lectura/diagnóstico: no altera el JSON/MD datalab. */
+  campos?: CampoResumenVisor[];
+}
+
+/** Un campo del molde listo para el resumen del visor («lo importante»). */
+export interface CampoResumenVisor {
+  id: string;
+  etiqueta: string;
+  tipo: ResumenMoldeCampo['tipo'] | (string & {});
+  estado: ResumenMoldeCampo['estado'] | (string & {});
+  valor: string | boolean | null;
+  /** Solo firmas: JPEG inline (data URL) si el recorte se pudo extraer. */
+  imagen?: string;
+}
+
+/** Una página tal como la ve el OCR: foto procesada + palabras con bbox px. */
+export interface CapturaPagina {
+  foto: string;
+  ancho: number;
+  alto: number;
+  palabras: Array<{ texto: string; conf: number; bbox: [number, number, number, number] }>;
 }
 
 /** Umbral de agrupación: brecha vertical máxima (px) entre líneas de un mismo párrafo. */
@@ -202,6 +228,7 @@ async function paginaDesdeFoto(
   foto: string,
   resumen: ResumenMoldeActa | null,
   avisos: string[],
+  capturas: CapturaPagina[],
 ): Promise<PaginaPipeline> {
   const canvas = await canvasDesdeDataUrl(foto);
   const ancho = canvas.width;
@@ -209,6 +236,14 @@ async function paginaDesdeFoto(
 
   const { lines } = await ocrLines(canvas);
   const lineas = mapLineasAConversion(lines as LineaTamiz[]);
+  capturas.push({
+    foto,
+    ancho,
+    alto,
+    palabras: lines.flatMap((l) =>
+      (l.palabras ?? []).map((p) => ({ texto: p.texto, conf: p.conf, bbox: p.bbox })),
+    ),
+  });
 
   let regiones: RegionLayout[];
   const campos = (resumen?.campos ?? []) as CampoMolde[];
@@ -251,6 +286,49 @@ async function paginaDesdeFoto(
   return pag;
 }
 
+/** Recortes de firma ya extraídos (jpegB64), indexados por la etiqueta del
+ *  campo que los originó — el alt del recorte es el vínculo de vuelta
+ *  (`regionesDesdeCampos` lo construye como `Handwritten signature (<etiqueta>)`). */
+function recortesDeFirma(paginas: PaginaPipeline[]): Map<string, string> {
+  const mapa = new Map<string, string>();
+  for (const pag of paginas) {
+    for (const region of pag.regiones) {
+      for (const rec of region.recortes ?? []) {
+        const m = /^Handwritten signature \((.+)\)$/.exec(rec.alt ?? '');
+        if (m && rec.jpegB64 && !mapa.has(m[1]!)) {
+          mapa.set(m[1]!, `data:image/jpeg;base64,${rec.jpegB64}`);
+        }
+      }
+    }
+  }
+  return mapa;
+}
+
+/** Campos del resumen del molde + recorte de firma para el visor. Nunca
+ *  inventa: sin resumen de molde devuelve [] y el visor lo declara. */
+function camposParaVisor(
+  resumen: ResumenMoldeActa | null,
+  paginas: PaginaPipeline[],
+): CampoResumenVisor[] {
+  const campos = resumen?.campos ?? [];
+  if (campos.length === 0) return [];
+  const firmas = recortesDeFirma(paginas);
+  return campos.map((c) => {
+    const campo: CampoResumenVisor = {
+      id: c.id,
+      etiqueta: c.etiqueta,
+      tipo: c.tipo,
+      estado: c.estado,
+      valor: c.valor ?? null,
+    };
+    if (c.tipo === 'firma') {
+      const imagen = firmas.get(c.etiqueta);
+      if (imagen) campo.imagen = imagen;
+    }
+    return campo;
+  });
+}
+
 /** Punto de entrada del visor dev de conversión (y de cualquier consumidor
  *  futuro del JSON): fotos del acta (1..N) + resumen del molde →
  *  JSON/MD/HTML datalab-convert. */
@@ -260,8 +338,9 @@ export async function convertirActaAChandra(
 ): Promise<ResultadoConversionChandra> {
   const avisos: string[] = [];
   const paginas: PaginaPipeline[] = [];
+  const capturas: CapturaPagina[] = [];
   for (const foto of fotos) {
-    paginas.push(await paginaDesdeFoto(foto, resumen, avisos));
+    paginas.push(await paginaDesdeFoto(foto, resumen, avisos, capturas));
   }
   const { json, jsonTexto, md, html, chequeo } = convertirTodo(
     { paginas },
@@ -277,5 +356,7 @@ export async function convertirActaAChandra(
     ok: chequeo.ok && json.children.length === fotos.length,
     avisos,
     paginas: paginas.length,
+    capturas,
+    campos: camposParaVisor(resumen, paginas),
   };
 }
