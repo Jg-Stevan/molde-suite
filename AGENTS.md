@@ -99,9 +99,13 @@ Reglas de obligado cumplimiento para cualquier cambio en motor, molde o UI:
    El veredicto global solo es negativo si el documento está incompleto o
    ilegible, nunca por geometría de captura.
 2. **Prohibido el falso `ok`:** ningún campo se aprueba sin lectura verificada.
-   Bandera de no-lectura (`fallback_no_verificado`, `ancla_no_encontrada`,
-   `ocr_vacio`, `zona_vacia`, `lectura_degenerada`, `conf_baja`,
-   `ancla_sin_geometria`) ⇒ nunca `ok`.
+   La verdad ya no es esta prosa: son las **nueve** banderas de `BANDERAS_NO_LECTURA`
+   en `packages/scanner-core/molde/veredicto-campo.ts` — las siete históricas
+   (`fallback_no_verificado`, `ancla_no_encontrada`, `ocr_vacio`, `zona_vacia`,
+   `lectura_degenerada`, `conf_baja`, `ancla_sin_geometria`) más `sin_confianza_ocr`
+   y `forma_sin_caja`, que el motor emitía sin que la regla las nombrara. Se consulta
+   con `nuncaOk()` / `lecturaVerificada()` / `motivosContraOk()`. **Nadie mantiene su
+   propia lista de banderas**: había cuatro y ninguna coincidía con la regla.
 3. **Prohibido rechazar por coordenadas:** si el dato está presente en el OCR
    global, el motor debe resolverlo (etiqueta → valor) aunque la foto venga
    recortada, rotada o desplazada. La revisión se justifica por **contenido**
@@ -180,6 +184,12 @@ Cuatro fases cerradas: ≈12.656 líneas versionadas fuera y 397 → 360 archivo
 (TS/TSX/JS). Lo de abajo está **medido el mismo día de tocar**, no inferido del grafo.
 Para reabrir cualquiera hace falta una medición en contra, no una opinión.
 
+Ronda siguiente (2026-11-30, fases A→G): **no sacó líneas**. Sustituyó verdades duplicadas por una
+sola — regla 2 (`molde/veredicto-campo.ts`), escalado (1600/2048 compartidos), descarga de blob,
+presentación de valores (`molde/valores-leidos.ts`) — y dejó el censo de superficie legible: de 68
+exports sin lector fuera de su archivo a 8, y los 8 son librería vendida. Lo que baja es el número
+de sitios donde el programa se contradice a sí mismo.
+
 - **Warp y rotación NO son gemelos fusionables.** `packages/scanner-core/workers/fallback-canvas.ts:144-149`
   toma el **máximo** de los lados opuestos; `molde/homografia.ts:119-124` toma el
   **promedio** (clampeado 16–4000). El muestreo de borde diverge (`u|0` con `x1=x0` frente a
@@ -195,10 +205,44 @@ Para reabrir cualquiera hace falta una medición en contra, no una opinión.
   **local** de abreviaturas de 3 letras indexadas por posición. Unificarlas altera qué fechas
   se parsean. Los parsers siguen siendo distintos a propósito (`transformarFechaMesAnio`
   exige «de» y acepta hasta 2200; `parsearFechaTexto` lo hace opcional y valida 1900–2100).
-- **Tres IoU, tres contratos**: `molde/banda-fina.ts:156` (tuplas normalizadas),
-  `packages/layout-core/src/geom.ts` (`RectXYXY` en píxeles) y `molde/universal-engine.ts:2126`
-  (`RectNorm`, que alimenta `IOU_COLISION = 0.8` en `:2139` y decide campos en `:2433`).
-  Ninguna fundición, y mover la del motor a `layout-core` crearía ciclo entre paquetes.
+- **Cuatro IoU, cuatro contratos (medido 2026-11-30, ya no tres)**: `molde/banda-fina.ts:159`
+  (tuplas normalizadas), `packages/layout-core/src/geom.ts:22` (`RectXYXY` en píxeles),
+  `molde/universal-engine.ts:2126` (`RectNorm`, que alimenta `IOU_COLISION = 0.8` y decide campos)
+  y `packages/dla-onnx/src/worker.ts:429` ( `{x,y,w,h}` en un worker que se carga por URL).
+  La única que se fundió fue la copia de `LayoutAssistant.tsx`, y en la dirección correcta: el
+  barrel ya exporta `iou` (simétrica) y la Fase F-2 le agregó `contenidoEn(a,b) = inter(a,b)/área(a)`
+  (directional). **`geom.contencion` NO es ese predicado**: divide por `Math.min(área)`, así que
+  puede dar > 1 y fundirlos cambiaba decisiones de layout. Paridad fijada en
+  `packages/layout-core/tests/geom.test.ts` (tolerancia 1e-14 por `x2-x1` vs `w*h`, más paridad de
+  *decisión*, que es lo que importa).
+- `apps/tamiz/.../conversion/chandra-bridge.ts:162` tiene un quinto predicado geométrico
+  (`lineaEnRect` sobre tuplas `BBox`, suelo `Math.max(1, área)` y corte 0.6) que **no es una IoU**:
+  decide si una línea de OCR cae dentro de una caja del molde. No se fusiona con nada.
+- **Los tres números de resolución ya no son tres reglas** (Fase E): **1600** es un techo compartido
+  (`scanner-core/molde/escala-ocr`: `LADO_OCR_MOTOR`, `escalaSinAgrandar`, `dimsSinAgrandar`) y
+  **nunca agranda**; **2048** es el techo de layout compartido (`core/canvas-imagen: LADO_LAYOUT`);
+  **1000** quedó solo como lienzo de dibujo del editor, donde las zonas se guardan normalizadas.
+  Consecuencia admitida: todo `umbral` calibrado antes del 2026-11-30 se midió sobre otra imagen.
+- **Dos `clamp` que parecían uno y no lo son** (Fase F-2, renombrados en vez de fundidos):
+  `clampHasta` (techo explícito; sus seis usos piden 0.999 para que una coordenada normalizada no
+  llegue a cerrar contra el borde) y `clampMargen` (recorta a [0.02, 0.98] para que ningún vértice
+  del encuadre caiga en el borde). El `clamp01` del barrel y el del worker sí son el mismo y siguen siendo dos, porque
+  fundirlos exige añadir `layout-core` como dependencia de `dla-onnx` y tocar un worker cargado por
+  URL. Renombrar quitó el falso positivo; la duplicación restante está acotada y es barata.
+- **Pares que el AST agrupa y no son duplicación real**: `pareceChandra` vs `pareceChandraPropio`,
+  `apps/tamiz/.../core/quality.ts` vs `core/calidad.ts`, `useArrastreZonas` vs `QuadEditor`,
+  `fechaDeTexto` (Tamiz, lee el .md) vs `fechaLegible` (Studio, formatea un valor), `veredictoDe`
+  (display de Studio) vs `clasificarDesenlace` (motor de Tamiz), y el cuarto `pedir`
+  (`almacen.ts:35-40`, 6 líneas, radio prohibido). Los tipos Chandra tampoco: `BloqueChandra` /
+  `ConversionChandra` del paquete describen lo que **Tamiz emite**; `BloqueChandra` /
+  `ChandraConvert` de `importar-chandra.ts` describen lo que **el parser del laboratorio acepta**
+  (aridades incompatibles: `number[][][]` vs `Punto[]`). Fundirlos obligaría a tipar como válido lo
+  que el runtime rechaza (Fase F-4).
+- **Falsos positivos del censo de exports (Fase G), para no re-medirlos**: los 8 exports residuales
+  de `apps/molde-studio/src/components/ui/*` son librería vendida por shadcn (`components.json` está
+  en el repo y la CLI regenera esos archivos), no superficie propia. Y `comoXYXY` aparece duplicada
+  entre `LayoutAssistant.tsx` y `packages/layout-core/tests/geom.test.ts` **a propósito**: la copia
+  del test es la fórmula original que fija la paridad de la fundición.
 - **`packages/dla-onnx/src/worker.ts` tiene que seguir sin dependencias**: su `nms` convive
   con `packages/layout-core/src/nms.ts` porque el worker se carga suelto en el navegador.
 - **`bridge/ocr.ts` vs `molde/ocr-proveedor.ts` no están duplicados**: el primero fija y
