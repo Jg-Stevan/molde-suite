@@ -5,7 +5,7 @@
 // El producto promete reconocer cualquier documento (`AGENTS.md`: «recibe
 // documentos de cualquier tipo… reconoce automáticamente a qué molde
 // pertenece»), pero la biblioteca IndexedDB empezaba VACÍA: los 8
-// `.molde.json` de `public/moldes/` solo entraban si un humano los importaba a
+// `.molde.json` de `public/moldes/` (hoy VACÍO, 2026-11-29) solo entraban si un humano los importaba a
 // mano desde el Panel MOLDES. En el dispositivo de campo había 2 candidatos,
 // así que un recibo real no tenía con qué identificarse.
 //
@@ -15,7 +15,7 @@
 //     operador calibró e importó gana sobre el empaquetado.
 //   · `variantes/` y `prueba_2paginas` quedan FUERA a propósito: las variantes
 //     A/B/C empatan en ratio de anclas (mismo papel impreso) y el router
-//     elegiría a ciegas — ver `public/moldes/LEEME.md`.
+//     elegiría a ciegas (lo documentaba `public/moldes/LEEME.md`, retirado con los moldes).
 //
 // Cero dependencias nuevas: fetch + la API cruda de IndexedDB de `almacen.ts`.
 
@@ -44,17 +44,11 @@ export const CATALOGO_VERSION = 2;
 
 const CLAVE_MARCA = 'tamiz.catalogoMoldes.v1';
 
-/** Moldes de referencia empaquetados en `apps/tamiz/public/moldes/`. */
-export const CATALOGO_NOMBRES = [
-  'recibo_pago',
-  'recibo_real',
-  'comprobante_entrega',
-  'comprobante_real',
-  'e14_acta',
-  'e22_resolucion',
-  'e24_cuadro',
-  'e26_acta_parcial',
-] as const;
+// CATÁLOGO VACÍO (2026-11-29): los moldes empaquetados se retiraron del repo
+// porque se rehacen desde cero. La maquinaria de siembra queda viva y probada:
+// al reintroducir un `.molde.json` en `public/moldes/` basta con añadir su
+// nombre aquí y subir CATALOGO_VERSION para que los dispositivos lo siembren.
+export const CATALOGO_NOMBRES = [] as const;
 
 export interface DecisionSiembra {
   /** ¿Hace falta tocar la red? (falso = catálogo ya aplicado en el dispositivo) */

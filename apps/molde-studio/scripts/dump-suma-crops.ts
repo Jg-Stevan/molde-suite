@@ -6,7 +6,9 @@ const PATHS: Record<string, string> = {
   transmision: 'scripts/actas-nuevas/transmision-barcelona-1.png',
   cairo: 'scripts/actas-nuevas/foto-cairo-1.png',
 };
-const molde = JSON.parse(readFileSync('templates/e14/molde-e14.json', 'utf8'));
+// El molde ya NO viaja en el repo (retirado 2026-11-30, se rehace desde cero):
+// pasa su path como argumento.
+const molde = JSON.parse(readFileSync(process.argv[2] ?? 'templates/e14/molde-e14.json', 'utf8'));
 const campo = molde.campos.find((c) => c.id === 'suma_total');
 const ocr = await ocrTodasLasPaginas();
 for (const [DOC, path] of Object.entries(PATHS)) {

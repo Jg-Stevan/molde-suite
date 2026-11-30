@@ -11,7 +11,6 @@
 //   O2  (§6.3)  — comportamiento funcional de desambiguado()/resolverRectCampo.
 
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 
 import {
   buscarAncla,
@@ -21,7 +20,6 @@ import {
   resolverRectCampo,
   sugerirUmbral,
 } from '@/lib/molde/universal-engine';
-import { esMoldeUniversal, type MoldeUniversal } from '@/lib/molde/universal-types';
 import type { LineaOcr } from '@/lib/molde/types';
 
 // Lienzo de referencia del motor: 1000 px de ancho (TARGET_WIDTH), página
@@ -140,94 +138,7 @@ describe('F1 — regresión del matcher ponderado (informe §5.2)', () => {
   });
 });
 
-// ---- O2: molde E-14 con desambiguadores ----
-
-const MOLDE_E14: MoldeUniversal = JSON.parse(
-  readFileSync(new URL('../templates/e14/molde-e14.json', import.meta.url), 'utf8'),
-) as MoldeUniversal;
-
-const centro = (r: { x: number; y: number; w: number; h: number }) => ({
-  cx: r.x + r.w / 2,
-  cy: r.y + r.h / 2,
-});
-const distancia = (
-  a: { x: number; y: number; w: number; h: number },
-  b: { x: number; y: number; w: number; h: number },
-) => {
-  const ca = centro(a);
-  const cb = centro(b);
-  return Math.hypot(Math.abs(ca.cx - cb.cx), Math.abs(ca.cy - cb.cy));
-};
-
-describe('O2 — desambiguadores del molde E-14 (informe §6.3, recomendación 5)', () => {
-  const firmas = MOLDE_E14.campos.filter((c) => c.id.startsWith('firma_jurado_'));
-
-  test('el molde con desambiguadores sigue siendo válido', () => {
-    expect(esMoldeUniversal(MOLDE_E14)).toBe(true);
-  });
-
-  test('las 4 firmas declaran desambiguadores', () => {
-    expect(firmas.length).toBe(4);
-    for (const f of firmas) {
-      expect(f.desambiguadores?.length ?? 0).toBeGreaterThan(0);
-    }
-  });
-
-  test('el contexto exigido SÍ está dentro del radio respecto del rect propio (hit legítimo aceptado)', () => {
-    for (const f of firmas) {
-      for (const texto of f.desambiguadores ?? []) {
-        // "JURADO 3" → firma_jurado_3: el compañero de columna del acta.
-        const numero = texto.match(/(\d+)/)?.[1];
-        const companero = firmas.find((o) => o.id.endsWith(`jurado_${numero}`));
-        expect(companero).toBeDefined();
-        const d = distancia(f.ancla!.rect!, companero!.ancla!.rect!);
-        expect(d).toBeLessThanOrEqual(RADIO_DESAMBIGUACION);
-      }
-    }
-  });
-
-  test('el contexto NO está junto a las etiquetas de la OTRA banda (hit cruzado rechazado)', () => {
-    // J1 (arriba-izquierda) exige "JURADO 3" (abajo-izquierda): esa etiqueta NO
-    // está a ≤0.3 de J2 ni de J4 (banda derecha) — el hit cruzado cae a
-    // respaldo/referencia con desambiguacion_fallida.
-    const j1 = firmas.find((f) => f.id === 'firma_jurado_1')!;
-    const j3 = firmas.find((f) => f.id === 'firma_jurado_3')!;
-    for (const otro of firmas.filter((f) => f.id !== 'firma_jurado_1' && f.id !== 'firma_jurado_3')) {
-      expect(distancia(j3.ancla!.rect!, otro.ancla!.rect!)).toBeGreaterThan(RADIO_DESAMBIGUACION);
-    }
-    // Y simétricamente para J3 → "JURADO 1".
-    for (const otro of firmas.filter((f) => f.id !== 'firma_jurado_1' && f.id !== 'firma_jurado_3')) {
-      expect(distancia(j1.ancla!.rect!, otro.ancla!.rect!)).toBeGreaterThan(RADIO_DESAMBIGUACION);
-    }
-  });
-
-  test('funcional: hit de firma_jurado_1 CON contexto (J3 visible) → fuente ancla', () => {
-    const campo = firmas.find((f) => f.id === 'firma_jurado_1')!;
-    const lineas = [
-      linea('FIRMA JURADO 1:', campo.ancla!.rect!),
-      linea('FIRMA JURADO 3:', firmas.find((f) => f.id === 'firma_jurado_3')!.ancla!.rect!),
-    ];
-    const r = resolverRectCampo(campo, lineas, W, H);
-    expect(r).not.toBeNull();
-    expect(r!.fuente).toBe('ancla');
-    expect(r!.desambiguacion_fallida).toBeUndefined();
-  });
-
-  test('funcional: hit en posición correcta SIN contexto (J3 no aparece por OCR) → cae a referencia con bandera', () => {
-    const campo = firmas.find((f) => f.id === 'firma_jurado_1')!;
-    const lineas = [linea('FIRMA JURADO 1:', campo.ancla!.rect!)];
-    const r = resolverRectCampo(campo, lineas, W, H);
-    expect(r).not.toBeNull();
-    expect(r!.fuente).toBe('referencia');
-    expect(r!.desambiguacion_fallida).toBe(true);
-  });
-
-  test('compatibilidad: campo SIN desambiguadores no exige contexto', () => {
-    const campo = firmas.find((f) => f.id === 'firma_jurado_1')!;
-    const sinDesambiguar = { ...campo, desambiguadores: undefined };
-    const lineas = [linea('FIRMA JURADO 1:', campo.ancla!.rect!)];
-    const r = resolverRectCampo(sinDesambiguar, lineas, W, H);
-    expect(r).not.toBeNull();
-    expect(r!.fuente).toBe('ancla');
-  });
-});
+// O2 (desambiguadores del molde E-14) se retiró el 2026-11-29 junto con
+// `templates/e14/molde-e14.json`: los moldes se rehacen desde cero y ese
+// bloque probaba la calibración de UN molde concreto, no el motor. Las
+// guardas del motor (buscarAncla, umbral 0.72) siguen intactas arriba.

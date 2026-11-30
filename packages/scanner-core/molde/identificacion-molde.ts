@@ -17,6 +17,7 @@
 
 import type { MoldeUniversal } from './universal-types';
 import type { LineaOcr } from './ocr-tipos';
+import { plegarDiacriticos } from './texto';
 
 export interface HitIdentificacionMolde {
   molde: MoldeUniversal;
@@ -31,10 +32,7 @@ export interface HitIdentificacionMolde {
 
 /** Normaliza para comparar: minúsculas, sin acentos, signos → espacio. */
 export function normalizarTextoIdent(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  return plegarDiacriticos(s.toLowerCase())
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

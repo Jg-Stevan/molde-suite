@@ -10,6 +10,8 @@
  * consume el texto YA leído por el pipeline.
  */
 
+import { plegarDiacriticos } from "../molde/texto";
+
 export type NivelLectura = "FUERTE" | "MEDIA" | "DEBIL";
 
 export interface SenalLectura {
@@ -45,10 +47,7 @@ export const ANCLAS_LECTURA: [string, RegExp][] = [
 /** Plegado IDÉNTICO al upstream (pitfall §9.10):
  *  upper → NFD sin diacríticos → [^A-Z0-9]+ → " " → trim. */
 export function norm(s: string): string {
-  return s
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+  return plegarDiacriticos(s.toUpperCase())
     .replace(/[^A-Z0-9]+/g, " ")
     .trim();
 }

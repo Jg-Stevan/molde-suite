@@ -4,7 +4,7 @@ import { calcularVeredicto, paginasEsperadas, esFaltanteDuro } from '../apps/tam
 import type { MoldeUniversal, ResultadoUniversal, ResultadoCampoUniversal, ResultadoPaginaUniversal } from '../packages/scanner-core/molde/universal-types';
 import { readFileSync } from 'node:fs';
 
-const molde: MoldeUniversal = JSON.parse(readFileSync('moldes-finales/e26_acta_parcial.molde.json', 'utf8'));
+const molde: MoldeUniversal = JSON.parse(readFileSync(process.argv[2] ?? 'moldes-finales/e26_acta_parcial.molde.json', 'utf8'));
 
 function campo(pagina: number, id: string, estado: ResultadoCampoUniversal['estado'], banderas: string[] = [], valor: string | boolean | null = null): ResultadoCampoUniversal {
   const def = molde.campos.find(c => c.id === id)!;

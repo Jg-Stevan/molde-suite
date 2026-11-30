@@ -4,6 +4,12 @@
 verificadas, se sube a `AGENTS.md` como restricción dura (antes iba a
 `MOLDE-SPEC.md` §5, retirado el 2026-11-29).
 
+> **2026-11-30:** las fichas describen calibraciones de moldes que ya NO están
+> en el repo (los 36 `.molde.json` y las 52 imágenes del banco se retiraron para
+> rehacerlos desde cero). La causa raíz y el remedio del motor siguen vigentes;
+> los números de versión de plantilla son histórico. Contexto: V6 en
+> `AGENTS.md` y la nota de retiro en `docs/INDICE.md`.
+
 ## P1 — Matcher difuso acepta la etiqueta vecina (F1)
 
 **Patrón:** bloques de etiquetas que difieren SOLO en un dígito ("FIRMA

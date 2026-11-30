@@ -74,17 +74,19 @@ La raíz tiene **solo los cuatro documentos de contrato**; el resto está en
 - **Molde Studio** está completo: se instala y ejecuta como cualquier app Next.js
   (instrucciones en
   [`apps/molde-studio/README.md`](apps/molde-studio/README.md)). La base de datos
-  local y los entornos (`.env`) no se publican en este repositorio. **Sí** se
-  publican 53 imágenes (~7 MB) del banco de pruebas, y todas son **sintéticas** o
-  **documento público**: los recibos de `scripts/resultados/fixtures/` llevan DNI,
-  fechas y firmas inventados, y las actas E-26 de
-  `apps/molde-studio/public/moldes-genericos/` son publicación oficial de la
-  Registraduría. El acta E-14 real que estaba en `public/actas-e14/` y
-  `templates/e14/` se retiró el 2026-11-29 porque llevaba firmas y cédulas de
-  jurados (regla V6 en `AGENTS.md`). Ojo con una trampa: `scripts/resultados/`
-  figura en `.gitignore`, así que las imágenes que ya había entraron con
-  `git add -f` y cualquier fixture **nuevo** en esa ruta se descarta en silencio
-  (misma causa raíz que FIX F2).
+  local y los entornos (`.env`) no se publican en este repositorio. **Tampoco**
+  se publica ninguna imagen de documento (decisión del dueño, 2026-11-30): el
+  banco de pruebas se rehace desde cero y el repo quedó sin PNG/JPG de
+  documentos, **ni sintéticos**. Lo que se versiona es el código que los genera
+  (`scripts/entrega/generar-fixture-mesa.mjs`, `generar-fixture-optimo.mjs`); el
+  banco se produce en `scripts/resultados/fixtures/`, ruta ignorada. Los 36
+  moldes `.molde.json` y las plantillas de `apps/molde-studio/templates/`
+  salieron con las imágenes: la Biblioteca de Studio y el catálogo empaquetado
+  de Tamiz arrancan vacías y cada molde nuevo nace en el Editor y se verifica en
+  Tamiz antes de documentarse. El acta E-14 real (firmas y cédulas de jurados,
+  `public/actas-e14/` y `templates/e14/`) se retiró el 2026-11-29; la guarda
+  `bun run privacidad` rompe el build si reaparece. Regla completa: V6 en
+  `AGENTS.md`.
 - **Tamiz** es **ejecutable** desde el plan de implementación de 2026-11 (decisión D8, opción B): el contrato vive en `packages/scanner-core` y los módulos de runtime (`pipeline`, `captura`, `calidad`, `ocr`, `politica/umbrales`, observabilidad, puente, hooks de cámara…) están implementados en `apps/tamiz/src/lib/e14/`. `typecheck`, `lint` y el build estático están en verde. Los límites del núcleo mínimo (detector sin perspectivas completas, OCR de bandas sin calibrar con el corpus, puente sin hub) están documentados en [`docs/auditoria/03-informe-final.md`](docs/auditoria/03-informe-final.md) y [`apps/tamiz/README.md`](apps/tamiz/README.md).
 
 ## Motor universal compartido + DLA (rama feature/dla-integracion)

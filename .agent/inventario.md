@@ -6,7 +6,7 @@
 
 ## 1. Qué llama cada función
 
-Total: 4139 aristas.
+Total: 4190 aristas.
 
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: DELETE** → `protegerEscritura`
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: PUT** → `esMoldeUniversal`, `protegerEscritura`
@@ -16,25 +16,20 @@ Total: 4139 aristas.
 - **apps/molde-studio/src/app/api/pruebas/route.ts :: GET** → `parseFuenteUrls`
 - **apps/molde-studio/src/app/api/pruebas/route.ts :: POST** → `protegerEscritura`
 - **apps/molde-studio/src/app/api/upload/[file]/route.ts :: GET** → `dirUploads`
-- **apps/molde-studio/src/app/api/upload/route.ts :: POST** → `dirUploads`, `extDeTipo`, `protegerEscritura`
+- **apps/molde-studio/src/app/api/upload/route.ts :: POST** → `dirUploads`, `extDeTipo`, `from`, `protegerEscritura`
 - **apps/molde-studio/src/app/page.tsx :: Home** → `cargarMoldes`, `setPestana`, `setTheme`, `useStudio`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: abrirMenuOcr** → `setOcrDestacada`, `setOcrMenu`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: actualizarCampo** → `setMoldeActual`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: ajustarZonaActivaAOcr** → `actualizarCampo`, `cerrarMenuOcr`, `rectDeLineaOcr`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: alternarModoTabla** → `setArrastreTabla`, `setModoTabla`, `setOcrDestacada`, `setOcrMenu`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: alternarOculto** → `setOcultos`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: alternarPalabra** → `setPalabrasMarcadas`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: alternarResumen** → `obtenerPrueba`, `resumenDeCorrida`, `setResumenAbiertoPara`, `setResumenCargado`, `setResumenCargando`, `setResumenError`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: aplicarJson** → `erroresMolde`, `esMoldeUniversal`, `setJsonAplicar`, `setMoldeActual`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: aplicarSugerenciaAncla** → `actualizarCampo`, `rectDeLineaOcr`, `toast`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: canvasDe** → `imagenACanvas`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: canvasMotorDe** → `imagenACanvasMotor`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: cerrarMenuOcr** → `setOcrMenu`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: coordTabla** → `CLAMP`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: crearCampoDesdeOcr** → `cerrarMenuOcr`, `nuevoIdCampo`, `rectDeLineaOcr`, `setCampoSeleccionado`, `setMoldeActual`, `setPestanaDerecha`, `toast`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: descargarJsonConChecksum** → `crearSobreMolde`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: duplicarCampo** → `nuevoIdCampo`, `setCampoSeleccionado`, `setMoldeActual`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: EditorTab** → `abrirMenuOcr`, `actualizarCampo`, `ajustarZonaActivaAOcr`, `alternarOculto`, `alternarPalabra`, `aplicarSugerenciaAncla`, `auditarCamposPagina`, `cambiarZoom`, `canvasDe`, `canvasMotorDe`, `cerrarMenuOcr`, `CLAMP`, `crearCampoDesdeOcr`, `duplicarCampo`, `editDistancePonderada`, `eliminarCampo`, `eliminarLineaOcr`, `faroDesdeRect`, `fortalecerCampo`, `hexTipo`, `lineasEnFaro`, `normTxt`, `nuevoCampo`, `ocrLines`, `probarFaroRelacional`, `probarPlantilla`, `rectEditor`, `seleccionarCampo`, `setBusqueda`, `setBusquedaOcr`, `setCampoSeleccionado`, `setCoordenadas`, `setCropDims`, `setCropPreview`, `setFiltroTipo`, `setJsonAplicar`, `setMapearOcr`, `setMoldeActual`, `setOcrCapa`, `setOcrDestacada`, `setOcrError`, `setOcrEstado`, `setOcrExcluidas`, `setOcrMenu`, `setOcrProgreso`, `setOcrProgress`, `setPagina`, `setPalabrasMarcadas`, `setPestana`, `setPestanaDerecha`, `setPruebaRelacional`, `setResumenAbiertoPara`, `setSenalarTexto`, `setTablaDetectada`, `setTablaDialog`, `setTablaOpts`, `setVerAnclas`, `setVerEtiquetas`, `setVerGrid`, `setVerOcr`, `setZoom`, `textoMarcado`, `toast`, `umbralEfectivo`, `usarLineaComoAncla`, `useStudio`, `useToast`, `useUrlResuelta`
+- **apps/molde-studio/src/components/studio/EditorTab.tsx :: EditorTab** → `abrirMenuOcr`, `ajustarZonaActivaAOcr`, `alternarOculto`, `alternarPalabra`, `cambiarZoom`, `cerrarMenuOcr`, `CLAMP`, `crearCampoDesdeOcr`, `duplicarCampo`, `editDistancePonderada`, `eliminarCampo`, `eliminarLineaOcr`, `hexTipo`, `lineasEnFaro`, `normTxt`, `nuevoCampo`, `probarPlantilla`, `rectEditor`, `seleccionarCampo`, `setBusqueda`, `setCampoSeleccionado`, `setCoordenadas`, `setFiltroTipo`, `setMapearOcr`, `setOcrDestacada`, `setOcrMenu`, `setPagina`, `setPalabrasMarcadas`, `setPestana`, `setPestanaDerecha`, `setResumenAbiertoPara`, `setSenalarTexto`, `setTablaDetectada`, `setTablaDialog`, `setTablaOpts`, `setVerAnclas`, `setVerEtiquetas`, `setVerGrid`, `setVerOcr`, `setZoom`, `textoMarcado`, `toast`, `usarLineaComoAncla`, `useArrastreZonas`, `useCapaOcr`, `useDiagnostico`, `useRecorteCampo`, `useRectRelacional`, `useReferenciaImagen`, `useStudio`, `useToast`, `useUmbralSugerido`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: eliminarCampo** → `setCampoSeleccionado`, `setMoldeActual`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: eliminarLineaOcr** → `setOcrDestacada`, `setOcrExcluidas`, `setOcrMenu`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: eliminarVaciasOcr** → `setOcrExcluidas`, `toast`
@@ -42,22 +37,27 @@ Total: 4139 aristas.
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: fortalecerTodo** → `setMoldeActual`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: generarCamposTabla** → `nuevoIdCampo`, `setModoTabla`, `setMoldeActual`, `setTablaDetectada`, `setTablaDialog`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: guardar** → `erroresMolde`, `guardarMoldeActual`, `setGuardando`, `toast`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: imagenACanvas** → `escalarCanvas`, `resolverUrl`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: imagenACanvasMotor** → `canvasMotor1600`, `resolverUrl`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: nuevoCampo** → `nuevoIdCampo`, `setCampoSeleccionado`, `setMoldeActual`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: onKey** → `setArrastreTabla`, `setModoTabla`, `setOcrMenu`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: onPointerDownTabla** → `coordTabla`, `setArrastreTabla`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: onPointerMoveTabla** → `coordTabla`, `setArrastreTabla`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: onPointerMoveZona** → `CLAMP`, `setMoldeActual`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: onPointerUpTabla** → `canvasMotorDe`, `detectarTablaCompleta`, `setArrastreTabla`, `setTablaDetectada`, `setTablaDialog`, `setTablaOpts`, `toast`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: probarFaroRelacional** → `canvasMotorDe`, `resolverRectRelacional`, `setPruebaRelacional`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: probarPlantilla** → `cargarPruebas`, `guardarMoldeActual`, `setPestana`, `setProbando`, `setPruebaId`, `solicitarReejecucion`, `toast`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: reconocerTexto** → `setMapearOcr`, `setOcrIntento`, `setSenalarTexto`, `setVerOcr`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: restaurarLineasOcr** → `setOcrExcluidas`, `toast`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: subirImagen** → `renderDocumento`, `setMoldeActual`, `setSubiendo`, `subirArchivo`, `toast`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: sugerirUmbralClick** → `actualizarCampo`, `medicion`, `obtenerPrueba`, `sugerirUmbralClustering`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: usarLineaComoAncla** → `actualizarCampo`, `cerrarMenuOcr`, `rectDeLineaOcr`, `setPestanaDerecha`, `toast`
-- **apps/molde-studio/src/components/studio/EditorTab.tsx :: ZonaCampo** → `onArrastreZona`, `onSeleccion`
+- **apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts :: onPointerMoveZona** → `CLAMP`, `setMoldeActual`
+- **apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts :: useArrastreZonas** → `seleccionarCampo`
+- **apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts :: alternarPalabra** → `setPalabrasMarcadas`
+- **apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts :: reconocerTexto** → `setMapearOcr`, `setOcrIntento`, `setSenalarTexto`, `setVerOcr`, `toast`
+- **apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts :: useCapaOcr** → `canvasMotorDe`, `ocrLines`, `setOcrCapa`, `setOcrError`, `setOcrEstado`, `setOcrExcluidas`, `setOcrProgreso`, `setOcrProgress`, `setPalabrasMarcadas`, `toast`, `useToast`
+- **apps/molde-studio/src/components/studio/hooks/useDiagnostico.ts :: useDiagnostico** → `auditarCamposPagina`
+- **apps/molde-studio/src/components/studio/hooks/useRecorteCampo.ts :: useRecorteCampo** → `canvasDe`, `rectEditor`, `setCropDims`, `setCropPreview`
+- **apps/molde-studio/src/components/studio/hooks/useRectRelacional.ts :: probarFaroRelacional** → `canvasMotorDe`, `resolverRectRelacional`, `setPruebaRelacional`, `toast`
+- **apps/molde-studio/src/components/studio/hooks/useRectRelacional.ts :: useRectRelacional** → `setPruebaRelacional`, `useToast`
+- **apps/molde-studio/src/components/studio/hooks/useReferenciaImagen.ts :: subirImagen** → `renderDocumento`, `setMoldeActual`, `setSubiendo`, `subirArchivo`, `toast`
+- **apps/molde-studio/src/components/studio/hooks/useReferenciaImagen.ts :: useReferenciaImagen** → `useToast`, `useUrlResuelta`
+- **apps/molde-studio/src/components/studio/hooks/useUmbralSugerido.ts :: sugerirUmbralClick** → `medicion`, `obtenerPrueba`, `onUpdate`, `sugerirUmbralClustering`, `toast`
+- **apps/molde-studio/src/components/studio/hooks/useUmbralSugerido.ts :: useUmbralSugerido** → `useToast`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: (módulo)** → `configurarModelo`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: abrirRegla** → `setAbierto`, `setDivCortes`, `setDivEtiquetas`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: anadirReglaManual** → `abrirRegla`, `nuevoIdRegla`, `setBorrador`
@@ -96,6 +96,13 @@ Total: 4139 aristas.
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: procesarReferenciaNueva** → `renderDocumento`, `setProcesandoRef`, `setRefNuevo`, `subirArchivo`, `toast`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: renombrar** → `actualizarMolde`, `cargarMoldes`, `setDialogRenombrar`, `toast`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: reparsearChandra** → `importarChandra`, `pareceChandra`, `setChandraIncluir`, `setChandraOblig`, `setChandraPagina`, `setChandraParse`, `toast`
+- **apps/molde-studio/src/components/studio/TabDiag.tsx :: TabDiag** → `onFortalecerRespaldo`
+- **apps/molde-studio/src/components/studio/TabJson.tsx :: aplicarJson** → `erroresMolde`, `esMoldeUniversal`, `setJsonAplicar`, `setMoldeActual`, `toast`
+- **apps/molde-studio/src/components/studio/TabJson.tsx :: descargarJsonConChecksum** → `crearSobreMolde`, `toast`
+- **apps/molde-studio/src/components/studio/TabJson.tsx :: TabJson** → `setJsonAplicar`, `toast`, `useStudio`, `useToast`
+- **apps/molde-studio/src/components/studio/TabLayout.tsx :: TabLayout** → `setMoldeActual`, `toast`, `useStudio`, `useToast`
+- **apps/molde-studio/src/components/studio/TabOcr.tsx :: TabOcr** → `onAjustarZona`, `onBusqueda`, `onCrearCampo`, `onDestacar`, `onUsarComoAncla`
+- **apps/molde-studio/src/components/studio/TabPropiedades.tsx :: TabPropiedades** → `faroDesdeRect`, `onAplicarSugerencia`, `onEliminar`, `onProbarFaro`, `onSugerirUmbral`, `onUpdate`, `toast`, `umbralEfectivo`, `useStudio`, `useToast`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: cerrar** → `setModalReporte`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: copiarReporte** → `toast`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: correrArchivos** → `cargarPruebas`, `crearPrueba`, `evaluarDocumentoUniversal`, `normalizarCanvases`, `renderArchivos`, `renderDocumento`, `setDeskewPorPagina`, `setOcrProgress`, `setProcesando`, `setProgresoMsg`, `setPruebaId`, `subirFuente`, `toast`
@@ -111,6 +118,7 @@ Total: 4139 aristas.
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: subirFuente** → `setProgresoMsg`, `subirArchivo`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: TarjetaRecorte** → `veredictoDe`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: VerificacionTab** → `actualizarPrueba`, `cargar`, `cargarPruebas`, `chipVeredicto`, `consumirBandera`, `consumirReejecucion`, `crearPrueba`, `detalleObligatorio`, `eliminarCorrida`, `esCorridaDesactualizada`, `evaluarDocumentoUniversal`, `filtroCls`, `idx`, `normalizarCanvases`, `normalizarPagina`, `obtenerPrueba`, `reejecutarCorrida`, `renderArchivos`, `renderDocumento`, `resolverUrl`, `seleccionarCorrida`, `setCargando`, `setDeskewPorPagina`, `setDetalleCargado`, `setModalReporte`, `setNormalizarActivo`, `setOcrProgress`, `setPaginacion`, `setPaginaIdx`, `setPestana`, `setProcesando`, `setProgresoMsg`, `setPruebaId`, `setVista`, `toast`, `useStudio`, `useToast`, `veredictoDe`
+- **apps/molde-studio/src/components/studio/ZonaCampo.tsx :: ZonaCampo** → `onArrastreZona`, `onSeleccion`
 - **apps/molde-studio/src/components/ui/accordion.tsx :: AccordionContent** → `cn`
 - **apps/molde-studio/src/components/ui/accordion.tsx :: AccordionItem** → `cn`
 - **apps/molde-studio/src/components/ui/accordion.tsx :: AccordionTrigger** → `cn`
@@ -179,6 +187,10 @@ Total: 4139 aristas.
 - **apps/molde-studio/src/lib/molde/auditoria.ts :: lineasQueMatchean** → `editDistancePonderada`, `normTxt`
 - **apps/molde-studio/src/lib/molde/auditoria.ts :: quitarLineasDe** → `lineasQueMatchean`
 - **apps/molde-studio/src/lib/molde/auditoria.ts :: sugerirRespaldo** → `lineasQueMatchean`, `normTxt`, `resolverRectCampo`
+- **apps/molde-studio/src/lib/molde/canvas-url.ts :: canvasDe** → `imagenACanvas`
+- **apps/molde-studio/src/lib/molde/canvas-url.ts :: canvasMotorDe** → `imagenACanvasMotor`
+- **apps/molde-studio/src/lib/molde/canvas-url.ts :: imagenACanvas** → `escalarCanvas`, `resolverUrl`
+- **apps/molde-studio/src/lib/molde/canvas-url.ts :: imagenACanvasMotor** → `canvasMotor1600`, `resolverUrl`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: anclaDesdePrefijo** → `limpiarEtiqueta`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: camposDeParrafoMultiValor** → `anclaDesdePrefijo`, `campoBase`, `limpiarEtiqueta`, `nombreCampoDesdePrefijo`, `nuevoIdChandra`, `sugerirObligatorio`, `textoPlano`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: campoSobreEtiqueta** → `campoBase`, `nuevoIdChandra`, `sugerirObligatorio`
@@ -193,7 +205,7 @@ Total: 4139 aristas.
 - **apps/molde-studio/src/lib/molde/importar-e14.ts :: anclaDePatron** → `limpiarRegex`
 - **apps/molde-studio/src/lib/molde/importar-e14.ts :: importarMoldeE14** → `anclaDePatron`, `nuevoIdCampo`, `tipoUniversal`, `zonaARelativa`, `zonaFijaARect`
 - **apps/molde-studio/src/lib/molde/importar-e14.ts :: zonaARelativa** → `num`
-- **apps/molde-studio/src/lib/molde/normalizar.ts :: normalizarPagina** → `anguloDeskew`, `corregirDeskew`, `decodificarCanvas`, `defaultQuad`, `escalarCanvas`, `processImage`, `quadSesgado`
+- **apps/molde-studio/src/lib/molde/normalizar.ts :: normalizarPagina** → `anguloDeskew`, `canvasDesdeDataUrl`, `corregirDeskew`, `defaultQuad`, `escalarCanvas`, `processImage`, `quadSesgado`
 - **apps/molde-studio/src/lib/molde/resumen-corrida.ts :: esFecha** → `esFirma`, `txt`
 - **apps/molde-studio/src/lib/molde/resumen-corrida.ts :: esFormaPago** → `esFirma`, `txt`
 - **apps/molde-studio/src/lib/molde/resumen-corrida.ts :: esImporte** → `esFirma`, `txt`
@@ -219,13 +231,11 @@ Total: 4139 aristas.
 - **apps/molde-studio/src/lib/ocr/pdf-client.ts :: escalarCanvas** → `drawScaled`
 - **apps/molde-studio/src/lib/ocr/pdf-client.ts :: renderArchivos** → `renderDocumento`
 - **apps/molde-studio/src/lib/ocr/pdf-client.ts :: renderDocumento** → `drawScaled`, `loadPdfjs`
-- **apps/molde-studio/src/lib/repo-idb.ts :: (módulo)** → `ahora`, `pedir`, `revocarArchivo`, `seguro`, `sembrarE14SiToca`, `sembrarGenericosSiToca`
+- **apps/molde-studio/src/lib/repo-idb.ts :: (módulo)** → `ahora`, `pedir`, `revocarArchivo`, `seguro`
 - **apps/molde-studio/src/lib/repo-idb.ts :: abrir** → `reject`, `resolve`
 - **apps/molde-studio/src/lib/repo-idb.ts :: pedir** → `abrir`, `fn`, `reject`, `resolve`
 - **apps/molde-studio/src/lib/repo-idb.ts :: revocarArchivo** → `pedir`
 - **apps/molde-studio/src/lib/repo-idb.ts :: seguro** → `fallo`, `fn`
-- **apps/molde-studio/src/lib/repo-idb.ts :: sembrarE14SiToca** → `ahora`, `pedir`
-- **apps/molde-studio/src/lib/repo-idb.ts :: sembrarGenericosSiToca** → `ahora`, `pedir`
 - **apps/molde-studio/src/lib/repo.ts :: actualizarMolde** → `leerError`
 - **apps/molde-studio/src/lib/repo.ts :: actualizarPrueba** → `leerError`
 - **apps/molde-studio/src/lib/repo.ts :: crearMolde** → `leerError`
@@ -399,7 +409,7 @@ Total: 4139 aristas.
 - **apps/tamiz/src/lib/e14/core/wake-lock.ts :: useWakeLock** → `adquirir`, `release`
 - **apps/tamiz/src/lib/e14/dla/config.ts :: (módulo)** → `configurarModelo`
 - **apps/tamiz/src/lib/e14/dla/plusl.ts :: (módulo)** → `rutaPublica`
-- **apps/tamiz/src/lib/e14/dla/plusl.ts :: descargarPlusL** → `aHex`, `combinarTrozos`, `formatearMB`, `onProgreso`, `urlPlusL`
+- **apps/tamiz/src/lib/e14/dla/plusl.ts :: descargarPlusL** → `combinarTrozos`, `formatearMB`, `onProgreso`, `sha256HexDeBytes`, `urlPlusL`
 - **apps/tamiz/src/lib/e14/dla/plusl.ts :: urlPlusL** → `rutaPublica`
 - **apps/tamiz/src/lib/e14/fachada.ts :: detectDocumentEdges** → `detectarQuadDeFoto`
 - **apps/tamiz/src/lib/e14/fachada.ts :: warmUpScannerWorker** → `warmUpScannerWorker`
@@ -539,6 +549,8 @@ Total: 4139 aristas.
 - **packages/scanner-core/conversion/md.ts :: bloqueAMd** → `imgAMd`, `mdDeHtmlInterno`
 - **packages/scanner-core/conversion/md.ts :: exportarMarkdown** → `bloqueAMd`, `tablaAMd`
 - **packages/scanner-core/conversion/md.ts :: tablaAMd** → `celdasDeHtmlTabla`, `expandir`, `renderFila`
+- **packages/scanner-core/conversion/md5.ts :: base64ABytes** → `from`
+- **packages/scanner-core/conversion/md5.ts :: bytesABase64** → `from`, `toString`
 - **packages/scanner-core/conversion/md5.ts :: md5Hex** → `rotl`
 - **packages/scanner-core/conversion/md5.ts :: nombreArchivoImagen** → `md5Hex`
 - **packages/scanner-core/conversion/recortes.ts :: bitmapDesdeBytes** → `reject`, `resolve`
@@ -657,12 +669,14 @@ Total: 4139 aristas.
 - **packages/scanner-core/molde/marca.ts :: metricasFirma** → `binarizeNoLines`, `connectedComponents`, `grayFromImageData`, `inkRatio`
 - **packages/scanner-core/molde/marca.ts :: ratioTintaSubCanvas** → `adaptiveThresholdInv`, `grayFromImageData`
 - **packages/scanner-core/molde/marca.ts :: senalCajaHueca** → `densidadBorde`
+- **packages/scanner-core/molde/numero.test.ts :: (módulo)** → `campo`, `evaluarValidaciones`, `moldeCon`, `numeroDeTexto`, `parsearNumeroEs`, `valorNumerico`
+- **packages/scanner-core/molde/numero.ts :: parsearNumeroEs** → `limpiar`
 - **packages/scanner-core/molde/respaldos.test.ts :: (módulo)** → `aplicar`, `aplicarRespaldos`, `equivalenRespaldo`, `fila`, `numeroDeTexto`
 - **packages/scanner-core/molde/respaldos.test.ts :: aplicar** → `aplicarRespaldos`, `fila`
 - **packages/scanner-core/molde/respaldos.ts :: aplicarRespaldos** → `equivalenRespaldo`, `textoValor`
 - **packages/scanner-core/molde/respaldos.ts :: equivalenRespaldo** → `normAlnum`, `numeroDeTexto`
 - **packages/scanner-core/molde/respaldos.ts :: normAlnum** → `SIN_ACENTOS`
-- **packages/scanner-core/molde/respaldos.ts :: numeroDeTexto** → `letrasANumero`
+- **packages/scanner-core/molde/respaldos.ts :: numeroDeTexto** → `letrasANumero`, `parsearNumeroEs`
 - **packages/scanner-core/molde/respaldos.ts :: transformarFechaMesAnio** → `SIN_ACENTOS`
 - **packages/scanner-core/molde/respaldos.ts :: transformarImporte** → `formatImporte`, `numeroDeTexto`
 - **packages/scanner-core/molde/tabla-detect.ts :: detectarTabla** → `CLAMP01`, `columnasPorOcupacion`, `columnasPorVoto`
@@ -706,6 +720,7 @@ Total: 4139 aristas.
 - **packages/scanner-core/molde/universal-engine.ts :: resolverRectCampo** → `aplicarOffset`, `buscarAncla`, `desambiguado`, `resolverPorVoto`, `resolverRectRelacional`
 - **packages/scanner-core/molde/universal-engine.ts :: resolverRectRelacional** → `aplicarFinura`, `bandaAdyacente`, `buscarAncla`, `clampRect`, `desambiguado`, `detectarCajasHuecas`, `distanciaRelacional`, `elegirCandidatoRelacional`, `fallbackReferencia`, `lineasEnFaro`, `rectsSeSolapan`
 - **packages/scanner-core/molde/universal-engine.ts :: sugerirUmbralClustering** → `brechaMaximaLog`, `kmeans1D`, `mediaLog`, `sugerirUmbral`
+- **packages/scanner-core/molde/universal-engine.ts :: valorNumerico** → `parsearNumeroEs`
 - **packages/scanner-core/molde/universal-engine.ts :: verificarFixture** → `valorNumerico`
 - **packages/scanner-core/molde/universal-engine.ts :: votosCoinciden** → `centroDe`, `iou`
 - **packages/scanner-core/molde/universal-types.ts :: erroresHuella** → `esRectValido`
@@ -785,7 +800,7 @@ Total: 4139 aristas.
 
 ## 2. Cómo se conecta cada botón
 
-Total: 286 elementos con manejador.
+Total: 285 elementos con manejador.
 
 | Archivo | Línea | Componente | Etiqueta | Manejador | Dispara |
 |---|---|---|---|---|---|
@@ -796,92 +811,57 @@ Total: 286 elementos con manejador.
 | `apps/molde-studio/src/app/page.tsx` | 154 | button | Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
 | `apps/molde-studio/src/app/page.tsx` | 217 | Button | Cambiar tema | `onClick=() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')` | `setTheme` |
 | `apps/molde-studio/src/app/page.tsx` | 254 | button | (sin texto) | `onClick=() => setPestana(m.id)` | `setPestana` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 194 | div | 'Zona ${etiqueta}'} | `onClick=(e) => e.stopPropagation()` | — |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 224 | span | Redimensionar zona | `onClick=(e) => e.stopPropagation()` | — |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 907 | Button | Volver a Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1764 | button | Volver a Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1790 | Button | ultimaPrueba
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 418 | Button | Volver a Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 983 | button | Volver a Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1009 | Button | ultimaPrueba
                 ? 'Resumen de la última corrida: tipo de documento, importe, fechas, partes, DNI y firmas del documento'
                 : 'Ejecuta «Probar Plantilla» al menos una vez para poder resumir una corrida'
             } | `onClick=alternarResumen` | `alternarResumen` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1810 | Button | Probar Plantilla | `onClick=() => { void probarPlantilla(); }` | `probarPlantilla` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1826 | Button | Guardar Plantilla | `onClick=guardar` | `guardar` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1906 | input | Filtrar campos | `onChange=(e) => setBusqueda(e.target.value)` | `setBusqueda` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1921 | button | (sin texto) | `onClick=() => setFiltroTipo(f.id)` | `setFiltroTipo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1968 | button | (sin texto) | `onClick=() => setCampoSeleccionado(c.id)` | `setCampoSeleccionado` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1985 | button | oculto ? 'Mostrar zona' : 'Ocultar zona'} | `onClick=() => alternarOculto(c.id)` | `alternarOculto` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2005 | DropdownMenuItem | Editar | `onClick=() => setCampoSeleccionado(c.id)` | `setCampoSeleccionado` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2008 | DropdownMenuItem | Duplicar | `onClick=() => duplicarCampo(c.id)` | `duplicarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2011 | DropdownMenuItem | Eliminar | `onClick=() => eliminarCampo(c.id)` | `eliminarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2036 | DropdownMenuItem | Zona fija | `onClick=() => nuevoCampo('zona_fija')` | `nuevoCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2039 | DropdownMenuItem | Con ancla OCR | `onClick=() => nuevoCampo('ancla_relativa')` | `nuevoCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2043 | DropdownMenuItem | Relacional (faro) | `onClick=() => nuevoCampo('ancla_relacional')` | `nuevoCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2059 | button | Ajustar al 100% | `onClick=() => cambiarZoom(100)` | `cambiarZoom` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2070 | button | Alejar | `onClick=() => cambiarZoom((z) => Math.max(30, z - 10))` | `cambiarZoom` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2079 | button | Acercar | `onClick=() => cambiarZoom((z) => Math.min(220, z + 10))` | `cambiarZoom` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2093 | button | Reconocer texto (LiteRT PP-OCRv6, lado 1600) y señalar palabras sobre la imagen | `onClick=reconocerTexto` | `reconocerTexto` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2168 | button | Detectar tabla: arrastra un rectángulo sobre la tabla en el lienzo; se agrupan renglones y columnas y se generan campos por celda (revisables antes de crear) | `onClick=alternarModoTabla` | `alternarModoTabla` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2182 | button | Recalcular capa OCR para esta página | `onClick=ejecutarOcrCapa` | `ejecutarOcrCapa` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2218 | button | 'Agregar página ${paginas[paginas.length - 1] + 1}'} | `onClick=() => { setPagina(paginas[paginas.length - 1] + 1); setOcrMenu(null); setOcrDestacada(null` | `setOcrDestacada`, `setOcrMenu`, `setPagina` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2236 | div | (sin texto) | `onPointerUp=onPointerUpZona` | `onPointerUpZona` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2236 | div | (sin texto) | `onClick=() => { seleccionarCampo(null); setOcrMenu(null); setOcrDestacada(null); }` | `seleccionarCampo`, `setOcrDestacada`, `setOcrMenu` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2249 | div | (sin texto) | `onPointerUp=onPointerUpTabla` | `onPointerUpTabla` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2270 | Button | Subir escaneo | `onClick=() => inputImagenRef.current?.click()` | — |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2329 | div | mapearOcr
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1029 | Button | Probar Plantilla | `onClick=() => { void probarPlantilla(); }` | `probarPlantilla` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1045 | Button | Guardar Plantilla | `onClick=guardar` | `guardar` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1125 | input | Filtrar campos | `onChange=(e) => setBusqueda(e.target.value)` | `setBusqueda` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1140 | button | (sin texto) | `onClick=() => setFiltroTipo(f.id)` | `setFiltroTipo` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1187 | button | (sin texto) | `onClick=() => setCampoSeleccionado(c.id)` | `setCampoSeleccionado` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1204 | button | oculto ? 'Mostrar zona' : 'Ocultar zona'} | `onClick=() => alternarOculto(c.id)` | `alternarOculto` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1224 | DropdownMenuItem | Editar | `onClick=() => setCampoSeleccionado(c.id)` | `setCampoSeleccionado` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1227 | DropdownMenuItem | Duplicar | `onClick=() => duplicarCampo(c.id)` | `duplicarCampo` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1230 | DropdownMenuItem | Eliminar | `onClick=() => eliminarCampo(c.id)` | `eliminarCampo` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1255 | DropdownMenuItem | Zona fija | `onClick=() => nuevoCampo('zona_fija')` | `nuevoCampo` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1258 | DropdownMenuItem | Con ancla OCR | `onClick=() => nuevoCampo('ancla_relativa')` | `nuevoCampo` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1262 | DropdownMenuItem | Relacional (faro) | `onClick=() => nuevoCampo('ancla_relacional')` | `nuevoCampo` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1278 | button | Ajustar al 100% | `onClick=() => cambiarZoom(100)` | `cambiarZoom` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1289 | button | Alejar | `onClick=() => cambiarZoom((z) => Math.max(30, z - 10))` | `cambiarZoom` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1298 | button | Acercar | `onClick=() => cambiarZoom((z) => Math.min(220, z + 10))` | `cambiarZoom` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1312 | button | Reconocer texto (LiteRT PP-OCRv6, lado 1600) y señalar palabras sobre la imagen | `onClick=reconocerTexto` | `reconocerTexto` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1387 | button | Detectar tabla: arrastra un rectángulo sobre la tabla en el lienzo; se agrupan renglones y columnas y se generan campos por celda (revisables antes de crear) | `onClick=alternarModoTabla` | `alternarModoTabla` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1401 | button | Recalcular capa OCR para esta página | `onClick=ejecutarOcrCapa` | `ejecutarOcrCapa` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1437 | button | 'Agregar página ${paginas[paginas.length - 1] + 1}'} | `onClick=() => { setPagina(paginas[paginas.length - 1] + 1); setOcrMenu(null); setOcrDestacada(null` | `setOcrDestacada`, `setOcrMenu`, `setPagina` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1455 | div | (sin texto) | `onPointerUp=onPointerUpZona` | `onPointerUpZona` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1455 | div | (sin texto) | `onClick=() => { seleccionarCampo(null); setOcrMenu(null); setOcrDestacada(null); }` | `seleccionarCampo`, `setOcrDestacada`, `setOcrMenu` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1468 | div | (sin texto) | `onPointerUp=onPointerUpTabla` | `onPointerUpTabla` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1489 | Button | Subir escaneo | `onClick=() => inputImagenRef.current?.click()` | — |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1548 | div | mapearOcr
                             ? '${l.texto.trim() \|\| '(sin texto)'}${confMedia !== null ? ' · ${Math.round(confMedia * 100)}%' : ''}'
                             : undefined
                         } | `onClick=(e) => { if (!mapearOcr) return; e.stopPropagation(); abrirMenuOcr(i); }` | `abrirMenuOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2374 | button | '${texto}${w.conf >= 0 ? ' · ${Math.round(w.conf * 100)}%' : ''}'} | `onClick=(e) => { e.stopPropagation(); alternarPalabra(id); }` | `alternarPalabra` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2408 | div | Acciones de mapeo para la línea OCR | `onClick=(e) => e.stopPropagation()` | — |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2423 | button | Crear campo (zona fija) | `onClick=() => crearCampoDesdeOcr(l, 'fija')` | `crearCampoDesdeOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2431 | button | Crear campo anclado aquí | `onClick=() => crearCampoDesdeOcr(l, 'anclada')` | `crearCampoDesdeOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2439 | button | Ancla del campo activo | `onClick=() => usarLineaComoAncla(l)` | `usarLineaComoAncla` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2447 | button | Ajustar zona del activo | `onClick=() => ajustarZonaActivaAOcr(l)` | `ajustarZonaActivaAOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2455 | button | Copiar texto | `onClick=() => { navigator.clipboard.writeText(l.texto).then(() => toast({ title: 'Texto OCR copiad` | `cerrarMenuOcr`, `toast` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2466 | button | Eliminar línea OCR | `onClick=() => eliminarLineaOcr(ocrMenu.idx)` | `eliminarLineaOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2685 | button | 'Quitar «${p.texto}» de la selección'} | `onClick=() => alternarPalabra(p.id)` | `alternarPalabra` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2696 | button | Copiar | `onClick=() => { navigator.clipboard .writeText(textoMarcado()) .then(() => toast({ title: 'Texto s` | `textoMarcado`, `toast` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2707 | button | Limpiar | `onClick=() => setPalabrasMarcadas(null)` | `setPalabrasMarcadas` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2718 | button | Cerrar | `onClick=() => setSenalarTexto(false)` | `setSenalarTexto` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2780 | button | Reemplazar escaneo | `onClick=() => inputImagenRef.current?.click()` | — |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2801 | input | (sin texto) | `onChange=subirImagen` | `subirImagen` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2861 | button | Copiar ID | `onClick=() => navigator.clipboard.writeText(campoSel.id).then(() => toast({ title: 'ID copiado' })` | `toast` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2870 | button | Eliminar campo | `onClick=() => eliminarCampo(campoSel.id)` | `eliminarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2896 | Input | (sin texto) | `onChange=(e) => actualizarCampo(campoSel.id, { etiqueta: e.target.value })` | `actualizarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2965 | Input | (sin texto) | `onChange=(e) => actualizarCampo(campoSel.id, { pagina: Math.max(1, Number(e.target.value) \|\| 1) })` | `actualizarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2988 | Textarea | (sin texto) | `onChange=(e) => actualizarCampo(campoSel.id, { nota: e.target.value \|\| undefined })` | `actualizarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3008 | Input | Texto del ancla | `onChange=(e) => actualizarCampo(campoSel.id, { ancla: { texto: e.target.value, rect: campoSel.ancla` | `actualizarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3026 | button | Aplicar este texto como ancla (fija texto + rect de la línea reconocida) | `onClick=() => aplicarSugerenciaAncla(s)` | `aplicarSugerenciaAncla` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3045 | Input | Ancla de respaldo | `onChange=(e) => actualizarCampo(campoSel.id, { ancla_respaldo: e.target.value \|\| undefined })` | `actualizarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3061 | Input | 'Ancla ${k}'} | `onChange=(e) => actualizarCampo(campoSel.id, { ancla: { ...campoSel.ancla!, rect: { ...campoSel.anc` | `actualizarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3111 | button | Expande un faro generoso alrededor del ancla de referencia (el faro es generoso, la caja relativa es fina) | `onClick=() => { if (!campoSel.ancla?.rect) { toast({ title: 'Sin ancla de referencia', description` | `actualizarCampo`, `faroDesdeRect`, `toast` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3135 | Input | 'Faro ${k}'} | `onChange=(e) => actualizarCampo(campoSel.id, { zona_busqueda: { ...campoSel.zona_busqueda!, [k]: pa` | `actualizarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3239 | Input | Índice del candidato | `onChange=(e) => actualizarCampo(campoSel.id, { relacion: { ...campoSel.relacion!, indice: Math.max(` | `actualizarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3266 | button | Corre resolverRectRelacional (LA MISMA función del motor) contra la capa OCR de la página de referencia y pinta el rect resuelto | `onClick=() => void probarFaroRelacional()` | `probarFaroRelacional` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3321 | Input | 'Zona ${k}'} | `onChange=(e) => actualizarCampo(campoSel.id, { zona: { ...campoSel.zona, [k]: parseFloat(e.target.v` | `actualizarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3352 | button | Calcula el umbral a partir de los ratios de tinta medidos en las corridas guardadas (trazo más fino × 0.7) | `onClick=sugerirUmbralClick` | `sugerirUmbralClick` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3374 | Input | (sin texto) | `onChange=(e) => actualizarCampo(campoSel.id, { patron: e.target.value \|\| undefined })` | `actualizarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3402 | Button | (sin texto) | `onClick=() => { setVerOcr(true); void Promise.resolve().then(ejecutarOcrCapa); }` | `setVerOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3461 | Button | Fortalecer campo sin respaldo | `onClick=fortalecerTodo` | `fortalecerTodo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3573 | Button | Usar | `onClick=() => fortalecerCampo(inf.id, sug.texto)` | `fortalecerCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3609 | Button | (sin texto) | `onClick=() => { setVerOcr(true); setMapearOcr(true); void Promise.resolve().then(ejecutarOcrCapa);` | `setMapearOcr`, `setVerOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3634 | Input | Filtrar líneas OCR | `onChange=(e) => setBusquedaOcr(e.target.value)` | `setBusquedaOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3651 | button | Devuelve todas las líneas eliminadas a la capa OCR | `onClick=restaurarLineasOcr` | `restaurarLineasOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3661 | button | Elimina de la capa todas las líneas sin texto reconocido | `onClick=eliminarVaciasOcr` | `eliminarVaciasOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3693 | button | 'Destacar la línea ${i + 1} en el lienzo'} | `onClick=() => { setOcrDestacada(i); setVerOcr(true); }` | `setOcrDestacada`, `setVerOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3721 | button | Crear campo (zona fija) con el rect de esta caja | `onClick=() => crearCampoDesdeOcr(l, 'fija')` | `crearCampoDesdeOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3730 | button | Crear campo anclado a esta línea (ancla_relativa) | `onClick=() => crearCampoDesdeOcr(l, 'anclada')` | `crearCampoDesdeOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3739 | button | Usar esta línea como ancla del campo activo | `onClick=() => usarLineaComoAncla(l)` | `usarLineaComoAncla` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3748 | button | Ajustar la zona del campo activo al rect de esta caja | `onClick=() => ajustarZonaActivaAOcr(l)` | `ajustarZonaActivaAOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3819 | Button | Copiar | `onClick=() => navigator.clipboard.writeText(jsonVivo).then(() => toast({ title: 'JSON copiado' }))` | `toast` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3827 | Button | Descargar | `onClick=descargarJson` | `descargarJson` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3836 | Button | Descargar .molde.json (con checksum) | `onClick=descargarJsonConChecksum` | `descargarJsonConChecksum` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3851 | Textarea | (sin texto) | `onChange=(e) => setJsonAplicar(e.target.value)` | `setJsonAplicar` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3858 | Button | Aplicar al editor | `onClick=aplicarJson` | `aplicarJson` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 3949 | Input | (sin texto) | `onChange=(e) => setTablaOpts((o) => ({ ...o, prefijo: e.target.value }))` | `setTablaOpts` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 4004 | Input | 'Celda renglón ${f + 1} columna ${c + 1}'} | `onChange=(e) => setTablaDialog((d) => d ? { ...d, textos: d.textos.map((rf, i) => i === f ? rf.map(` | `setTablaDialog` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 4033 | Button | Cancelar | `onClick=() => { setTablaDialog(null); setTablaDetectada(null); }` | `setTablaDetectada`, `setTablaDialog` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 4042 | Button | Generar campos de tabla | `onClick=generarCamposTabla` | `generarCamposTabla` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1593 | button | '${texto}${w.conf >= 0 ? ' · ${Math.round(w.conf * 100)}%' : ''}'} | `onClick=(e) => { e.stopPropagation(); alternarPalabra(id); }` | `alternarPalabra` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1627 | div | Acciones de mapeo para la línea OCR | `onClick=(e) => e.stopPropagation()` | — |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1642 | button | Crear campo (zona fija) | `onClick=() => crearCampoDesdeOcr(l, 'fija')` | `crearCampoDesdeOcr` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1650 | button | Crear campo anclado aquí | `onClick=() => crearCampoDesdeOcr(l, 'anclada')` | `crearCampoDesdeOcr` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1658 | button | Ancla del campo activo | `onClick=() => usarLineaComoAncla(l)` | `usarLineaComoAncla` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1666 | button | Ajustar zona del activo | `onClick=() => ajustarZonaActivaAOcr(l)` | `ajustarZonaActivaAOcr` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1674 | button | Copiar texto | `onClick=() => { navigator.clipboard.writeText(l.texto).then(() => toast({ title: 'Texto OCR copiad` | `cerrarMenuOcr`, `toast` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1685 | button | Eliminar línea OCR | `onClick=() => eliminarLineaOcr(ocrMenu.idx)` | `eliminarLineaOcr` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1904 | button | 'Quitar «${p.texto}» de la selección'} | `onClick=() => alternarPalabra(p.id)` | `alternarPalabra` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1915 | button | Copiar | `onClick=() => { navigator.clipboard .writeText(textoMarcado()) .then(() => toast({ title: 'Texto s` | `textoMarcado`, `toast` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1926 | button | Limpiar | `onClick=() => setPalabrasMarcadas(null)` | `setPalabrasMarcadas` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1937 | button | Cerrar | `onClick=() => setSenalarTexto(false)` | `setSenalarTexto` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1999 | button | Reemplazar escaneo | `onClick=() => inputImagenRef.current?.click()` | — |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2020 | input | (sin texto) | `onChange=subirImagen` | `subirImagen` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2204 | Input | (sin texto) | `onChange=(e) => setTablaOpts((o) => ({ ...o, prefijo: e.target.value }))` | `setTablaOpts` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2259 | Input | 'Celda renglón ${f + 1} columna ${c + 1}'} | `onChange=(e) => setTablaDialog((d) => d ? { ...d, textos: d.textos.map((rf, i) => i === f ? rf.map(` | `setTablaDialog` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2288 | Button | Cancelar | `onClick=() => { setTablaDialog(null); setTablaDetectada(null); }` | `setTablaDetectada`, `setTablaDialog` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2297 | Button | Generar campos de tabla | `onClick=generarCamposTabla` | `generarCamposTabla` |
 | `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 233 | div | 'Zona ${b.etiqueta}'} | `onClick=b.onClick` | `onClick` |
 | `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 282 | button | title} | `onClick=onClick` | `onClick` |
 | `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 776 | button | (sin texto) | `onClick=() => setBorrador((b) => ({ ...b, modeloPreferido: m.id }))` | `setBorrador` |
@@ -940,6 +920,39 @@ Total: 286 elementos con manejador.
 | `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1258 | Button | Guardar nombre | `onClick=renombrar` | `renombrar` |
 | `apps/molde-studio/src/components/studio/ResumenCorridaPanel.tsx` | 99 | button | Cerrar resumen | `onClick=onCerrar` | `onCerrar` |
 | `apps/molde-studio/src/components/studio/ResumenCorridaPanel.tsx` | 116 | button | Re-ejecutar con el molde actual | `onClick=onReejecutar` | `onReejecutar` |
+| `apps/molde-studio/src/components/studio/TabDiag.tsx` | 48 | Button | (sin texto) | `onClick=onAnalizar` | `onAnalizar` |
+| `apps/molde-studio/src/components/studio/TabDiag.tsx` | 103 | Button | Fortalecer campo sin respaldo | `onClick=onFortalecerTodo` | `onFortalecerTodo` |
+| `apps/molde-studio/src/components/studio/TabDiag.tsx` | 211 | Button | Usar | `onClick=() => onFortalecerRespaldo(inf.id, sug.texto)` | `onFortalecerRespaldo` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 89 | Button | Copiar | `onClick=() => navigator.clipboard.writeText(jsonVivo).then(() => toast({ title: 'JSON copiado' }))` | `toast` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 97 | Button | Descargar | `onClick=descargarJson` | `descargarJson` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 106 | Button | Descargar .molde.json (con checksum) | `onClick=descargarJsonConChecksum` | `descargarJsonConChecksum` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 121 | Textarea | (sin texto) | `onChange=(e) => setJsonAplicar(e.target.value)` | `setJsonAplicar` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 128 | Button | Aplicar al editor | `onClick=aplicarJson` | `aplicarJson` |
+| `apps/molde-studio/src/components/studio/TabOcr.tsx` | 68 | Button | (sin texto) | `onClick=onAnalizar` | `onAnalizar` |
+| `apps/molde-studio/src/components/studio/TabOcr.tsx` | 88 | Input | Filtrar líneas OCR | `onChange=(e) => onBusqueda(e.target.value)` | `onBusqueda` |
+| `apps/molde-studio/src/components/studio/TabOcr.tsx` | 105 | button | Devuelve todas las líneas eliminadas a la capa OCR | `onClick=onRestaurar` | `onRestaurar` |
+| `apps/molde-studio/src/components/studio/TabOcr.tsx` | 115 | button | Elimina de la capa todas las líneas sin texto reconocido | `onClick=onQuitarVacias` | `onQuitarVacias` |
+| `apps/molde-studio/src/components/studio/TabOcr.tsx` | 147 | button | 'Destacar la línea ${i + 1} en el lienzo'} | `onClick=() => onDestacar(i)` | `onDestacar` |
+| `apps/molde-studio/src/components/studio/TabOcr.tsx` | 172 | button | Crear campo (zona fija) con el rect de esta caja | `onClick=() => onCrearCampo(l, 'fija')` | `onCrearCampo` |
+| `apps/molde-studio/src/components/studio/TabOcr.tsx` | 181 | button | Crear campo anclado a esta línea (ancla_relativa) | `onClick=() => onCrearCampo(l, 'anclada')` | `onCrearCampo` |
+| `apps/molde-studio/src/components/studio/TabOcr.tsx` | 190 | button | Usar esta línea como ancla del campo activo | `onClick=() => onUsarComoAncla(l)` | `onUsarComoAncla` |
+| `apps/molde-studio/src/components/studio/TabOcr.tsx` | 199 | button | Ajustar la zona del campo activo al rect de esta caja | `onClick=() => onAjustarZona(l)` | `onAjustarZona` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 115 | button | Copiar ID | `onClick=() => navigator.clipboard.writeText(campoSel.id).then(() => toast({ title: 'ID copiado' })` | `toast` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 124 | button | Eliminar campo | `onClick=() => onEliminar(campoSel.id)` | `onEliminar` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 150 | Input | (sin texto) | `onChange=(e) => onUpdate(campoSel.id, { etiqueta: e.target.value })` | `onUpdate` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 219 | Input | (sin texto) | `onChange=(e) => onUpdate(campoSel.id, { pagina: Math.max(1, Number(e.target.value) \|\| 1) })` | `onUpdate` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 242 | Textarea | (sin texto) | `onChange=(e) => onUpdate(campoSel.id, { nota: e.target.value \|\| undefined })` | `onUpdate` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 262 | Input | Texto del ancla | `onChange=(e) => onUpdate(campoSel.id, { ancla: { texto: e.target.value, rect: campoSel.ancla?.rect ` | `onUpdate` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 280 | button | Aplicar este texto como ancla (fija texto + rect de la línea reconocida) | `onClick=() => onAplicarSugerencia(s)` | `onAplicarSugerencia` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 299 | Input | Ancla de respaldo | `onChange=(e) => onUpdate(campoSel.id, { ancla_respaldo: e.target.value \|\| undefined })` | `onUpdate` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 315 | Input | 'Ancla ${k}'} | `onChange=(e) => onUpdate(campoSel.id, { ancla: { ...campoSel.ancla!, rect: { ...campoSel.ancla!.rec` | `onUpdate` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 365 | button | Expande un faro generoso alrededor del ancla de referencia (el faro es generoso, la caja relativa es fina) | `onClick=() => { if (!campoSel.ancla?.rect) { toast({ title: 'Sin ancla de referencia', description` | `faroDesdeRect`, `onUpdate`, `toast` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 389 | Input | 'Faro ${k}'} | `onChange=(e) => onUpdate(campoSel.id, { zona_busqueda: { ...campoSel.zona_busqueda!, [k]: parseFloa` | `onUpdate` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 493 | Input | Índice del candidato | `onChange=(e) => onUpdate(campoSel.id, { relacion: { ...campoSel.relacion!, indice: Math.max(1, Math` | `onUpdate` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 520 | button | Corre resolverRectRelacional (LA MISMA función del motor) contra la capa OCR de la página de referencia y pinta el rect resuelto | `onClick=() => void onProbarFaro()` | `onProbarFaro` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 575 | Input | 'Zona ${k}'} | `onChange=(e) => onUpdate(campoSel.id, { zona: { ...campoSel.zona, [k]: parseFloat(e.target.value) \|` | `onUpdate` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 606 | button | Calcula el umbral a partir de los ratios de tinta medidos en las corridas guardadas (trazo más fino × 0.7) | `onClick=() => void onSugerirUmbral()` | `onSugerirUmbral` |
+| `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 628 | Input | (sin texto) | `onChange=(e) => onUpdate(campoSel.id, { patron: e.target.value \|\| undefined })` | `onUpdate` |
 | `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 885 | Button | Ir a la Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
 | `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 931 | button | Volver al Editor | `onClick=() => setPestana('editor')` | `setPestana` |
 | `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 963 | button | FASE 1 — normalizar imágenes antes de evaluar (deskew por REUTILIZACIÓN de scanner-core: processImage + anguloDeskew/corregirDeskew). Apágalo para comparar A/B sin corrección. | `onClick=() => setNormalizarActivo((v) => !v)` | `setNormalizarActivo` |
@@ -967,6 +980,8 @@ Total: 286 elementos con manejador.
 | `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1630 | Button | Copiar al Portapapeles | `onClick=copiarReporte` | `copiarReporte` |
 | `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1637 | Button | Cerrar | `onClick=() => setModalReporte(false)` | `setModalReporte` |
 | `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1651 | input | (sin texto) | `onChange=onArchivosInput` | `onArchivosInput` |
+| `apps/molde-studio/src/components/studio/ZonaCampo.tsx` | 47 | div | 'Zona ${etiqueta}'} | `onClick=(e) => e.stopPropagation()` | — |
+| `apps/molde-studio/src/components/studio/ZonaCampo.tsx` | 77 | span | Redimensionar zona | `onClick=(e) => e.stopPropagation()` | — |
 | `apps/tamiz/src/components/e14/AyudaOverlay.tsx` | 191 | div | Cómo funciona el Digitalizador de Documentos | `onClick=cerrarYRecordar` | `cerrarYRecordar` |
 | `apps/tamiz/src/components/e14/AyudaOverlay.tsx` | 199 | div | (sin texto) | `onClick=(e) => e.stopPropagation()` | — |
 | `apps/tamiz/src/components/e14/AyudaOverlay.tsx` | 323 | button | Entendido — empezar | `onClick=cerrarYRecordar` | `cerrarYRecordar` |
@@ -995,15 +1010,15 @@ Total: 286 elementos con manejador.
 | `apps/tamiz/src/components/e14/PanelModelos.tsx` | 121 | button | BORRAR PLUS-L | `onClick=onBorrar` | `onBorrar` |
 | `apps/tamiz/src/components/e14/PanelModelos.tsx` | 129 | button | (sin texto) | `onClick=onDescargar` | `onDescargar` |
 | `apps/tamiz/src/components/e14/PanelModelos.tsx` | 180 | button | ACTIVAR ALMACENAMIENTO PERSISTENTE | `onClick=onPersistir` | `onPersistir` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 292 | input | (sin texto) | `onChange=onArchivo` | `onArchivo` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 296 | textarea | Pegar JSON del molde | `onChange=(e) => setTextoPegado(e.target.value)` | `setTextoPegado` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 303 | button | APLICAR JSON PEGADO | `onClick=onAplicarPegado` | `onAplicarPegado` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 313 | button | soportaQr ? undefined : 'Requiere Chrome Android'} | `onClick=onEscanearQr` | `onEscanearQr` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 352 | button | CANCELAR ESCANEO | `onClick=onCancelarQr` | `onCancelarQr` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 413 | button | ACTIVAR | `onClick=onActivarPrevia` | `onActivarPrevia` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 420 | button | GUARDAR EN EL DISPOSITIVO | `onClick=onGuardarPrevia` | `onGuardarPrevia` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 449 | button | ACTIVAR | `onClick=() => void onActivarGuardado(g.id, g.nombre)` | `onActivarGuardado` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 456 | button | 'Borrar ${g.nombre}'} | `onClick=() => void onBorrarGuardado(g.id)` | `onBorrarGuardado` |
+| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 295 | input | (sin texto) | `onChange=onArchivo` | `onArchivo` |
+| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 299 | textarea | Pegar JSON del molde | `onChange=(e) => setTextoPegado(e.target.value)` | `setTextoPegado` |
+| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 306 | button | APLICAR JSON PEGADO | `onClick=onAplicarPegado` | `onAplicarPegado` |
+| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 316 | button | soportaQr ? undefined : 'Requiere Chrome Android'} | `onClick=onEscanearQr` | `onEscanearQr` |
+| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 355 | button | CANCELAR ESCANEO | `onClick=onCancelarQr` | `onCancelarQr` |
+| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 416 | button | ACTIVAR | `onClick=onActivarPrevia` | `onActivarPrevia` |
+| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 423 | button | GUARDAR EN EL DISPOSITIVO | `onClick=onGuardarPrevia` | `onGuardarPrevia` |
+| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 452 | button | ACTIVAR | `onClick=() => void onActivarGuardado(g.id, g.nombre)` | `onActivarGuardado` |
+| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 459 | button | 'Borrar ${g.nombre}'} | `onClick=() => void onBorrarGuardado(g.id)` | `onBorrarGuardado` |
 | `apps/tamiz/src/components/e14/primitives.tsx` | 26 | button | ariaLabel} | `onClick=onClick` | `onClick` |
 | `apps/tamiz/src/components/e14/primitives.tsx` | 43 | button | etiqueta} | `onClick=onClick` | `onClick` |
 | `apps/tamiz/src/components/e14/PwaRegister.tsx` | 54 | button | RECARGAR AHORA | `onClick=() => window.location.reload()` | — |
@@ -1042,23 +1057,22 @@ Total: 286 elementos con manejador.
 | `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 828 | ToolbarBtn | (sin texto) | `onClick=esReal && acta.fotoOriginal ? () => setEditando(true) : undefined` | `setEditando` |
 | `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 833 | ToolbarBtn | (sin texto) | `onClick=acta.fotoProcesada ? () => void rotarFoto() : undefined` | `rotarFoto` |
 | `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 838 | ToolbarBtn | Descargar imagen en alta calidad | `onClick=acta.fotoProcesada ? () => void descargarImagen() : undefined` | `descargarImagen` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 963 | div | Ver documento a pantalla completa | `onClick=hayFoto ? () => setVisorAbierto(true) : undefined` | `setVisorAbierto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 995 | div | Ver documento a pantalla completa | `onClick=hayFoto ? () => setVisorAbierto(true) : undefined` | `setVisorAbierto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1150 | PrimaryBtn | (sin texto) | `onClick=onClick` | `onClick` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1197 | button | Guardar la foto original sin verificación | `onClick=async () => { setEnVuelo(true); try { await guardarCruda(); } finally { setEnVuelo(false);` | `guardarCruda`, `setEnVuelo` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1255 | button | (sin texto) | `onClick=siguientePagina` | `siguientePagina` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1266 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1274 | button | (sin texto) | `onClick=cancelarDocumento` | `cancelarDocumento` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1294 | button | (sin texto) | `onClick=() => navegar("escanear")` | `navegar` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1314 | button | (sin texto) | `onClick=() => navegar("escanear")` | `navegar` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1331 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1339 | BtnRevisionHumana | (sin texto) | `onClick=escalarRevisionHumana` | `escalarRevisionHumana` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1343 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1372 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1380 | BtnRevisionHumana | (sin texto) | `onClick=escalarRevisionHumana` | `escalarRevisionHumana` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1384 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1410 | PrimaryBtn | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1422 | PrimaryBtn | (sin texto) | `onClick=() => navegar("escanear")` | `navegar` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 962 | div | Ver documento a pantalla completa | `onClick=hayFoto ? () => setVisorAbierto(true) : undefined` | `setVisorAbierto` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1116 | PrimaryBtn | (sin texto) | `onClick=onClick` | `onClick` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1163 | button | Guardar la foto original sin verificación | `onClick=async () => { setEnVuelo(true); try { await guardarCruda(); } finally { setEnVuelo(false);` | `guardarCruda`, `setEnVuelo` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1221 | button | (sin texto) | `onClick=siguientePagina` | `siguientePagina` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1232 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1240 | button | (sin texto) | `onClick=cancelarDocumento` | `cancelarDocumento` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1260 | button | (sin texto) | `onClick=() => navegar("escanear")` | `navegar` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1280 | button | (sin texto) | `onClick=() => navegar("escanear")` | `navegar` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1297 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1305 | BtnRevisionHumana | (sin texto) | `onClick=escalarRevisionHumana` | `escalarRevisionHumana` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1309 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1338 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1346 | BtnRevisionHumana | (sin texto) | `onClick=escalarRevisionHumana` | `escalarRevisionHumana` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1350 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1376 | PrimaryBtn | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1388 | PrimaryBtn | (sin texto) | `onClick=() => navegar("escanear")` | `navegar` |
 | `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 629 | button | Capturar fotografía del documento | `onClick=alDisparar` | `alDisparar` |
 | `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 652 | input | Importar imagen | `onChange=alElegirArchivo` | `alElegirArchivo` |
 | `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 660 | input | Tomar foto con la cámara del sistema | `onChange=alElegirFotoCamara` | `alElegirFotoCamara` |
@@ -1102,30 +1116,28 @@ Total: 286 elementos con manejador.
 
 ## 3. Funciones repetidas
 
-### 3.1 Cuerpo idéntico (hash exacto): 8 grupos
+### 3.1 Cuerpo idéntico (hash exacto): 7 grupos
 
-- `aHex` en apps/tamiz/src/lib/e14/dla/plusl.ts:51, packages/scanner-core/core/hash.ts:8
 - `clamp01` en apps/tamiz/src/lib/e14/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414
 - `dirUploads` en apps/molde-studio/src/app/api/upload/[file]/route.ts:31, apps/molde-studio/src/app/api/upload/route.ts:54
 - `dist` en packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
 - `pedir` en apps/tamiz/src/lib/e14/jornada.ts:117, packages/scanner-core/obs-base/buffer.ts:70
-- `SIN_ACENTOS` en packages/scanner-core/molde/letras-numero.ts:13, packages/scanner-core/molde/respaldos.ts:40
+- `SIN_ACENTOS` en packages/scanner-core/molde/letras-numero.ts:13, packages/scanner-core/molde/respaldos.ts:41
 - `tri` en apps/tamiz/src/lib/e14/bridge/deteccion-quad.ts:39, packages/scanner-core/core/image-processor.ts:224
 - `vencido` en packages/scanner-core/qr/identidad-qr.ts:360, packages/scanner-core/workers/capa0-qr.worker.ts:253
 
-### 3.2 Copia con nombres cambiados (hash estructural): 14 grupos
+### 3.2 Copia con nombres cambiados (hash estructural): 13 grupos
 
-- {aHex} en apps/tamiz/src/lib/e14/dla/plusl.ts:51, packages/scanner-core/core/hash.ts:8
 - {areaDeQuad, quadArea} en apps/tamiz/src/lib/e14/bridge/deteccion-quad.ts:37, packages/scanner-core/core/image-processor.ts:222
 - {cerrar, onKey} en apps/molde-studio/src/components/studio/VerificacionTab.tsx:317, apps/tamiz/src/components/e14/screens/ReviewView.tsx:473
 - {clamp01, CLAMP01} en apps/tamiz/src/lib/e14/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414, packages/scanner-core/molde/tabla-detect.ts:52
 - {dirUploads} en apps/molde-studio/src/app/api/upload/[file]/route.ts:31, apps/molde-studio/src/app/api/upload/route.ts:54
 - {dist} en packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
 - {getSensorSafeCap, hardKillsQrWorker} en apps/tamiz/src/lib/e14/core/sensor-profiler.ts:22, packages/scanner-core/qr/capa0-qr.client.ts:96
-- {normalizarTextoIdent, normTxt} en packages/scanner-core/molde/identificacion-molde.ts:33, packages/scanner-core/molde/universal-engine.ts:62
+- {normalizarTextoIdent, normTxt} en packages/scanner-core/molde/identificacion-molde.ts:33, packages/scanner-core/molde/universal-engine.ts:63
 - {pedir} en apps/tamiz/src/lib/e14/jornada.ts:117, packages/scanner-core/obs-base/buffer.ts:70
 - {romperFallbackCanvasWorker, romper} en packages/scanner-core/core/image-processor.ts:445, packages/scanner-core/src/captura/reescalo-worker.ts:52
-- {SIN_ACENTOS} en packages/scanner-core/molde/letras-numero.ts:13, packages/scanner-core/molde/respaldos.ts:40
+- {SIN_ACENTOS} en packages/scanner-core/molde/letras-numero.ts:13, packages/scanner-core/molde/respaldos.ts:41
 - {tri} en apps/tamiz/src/lib/e14/bridge/deteccion-quad.ts:39, packages/scanner-core/core/image-processor.ts:224
 - {unionRect, unirRect} en apps/molde-studio/src/components/studio/LayoutAssistant.tsx:169, packages/scanner-core/molde/banda-fina.ts:35
 - {vencido} en packages/scanner-core/qr/identidad-qr.ts:360, packages/scanner-core/workers/capa0-qr.worker.ts:253
@@ -1134,49 +1146,49 @@ Total: 286 elementos con manejador.
 
 - `clamp01` (6×): apps/molde-studio/src/components/studio/LayoutAssistant.tsx:131, apps/molde-studio/src/lib/molde/importar-chandra.ts:84, apps/tamiz/src/lib/e14/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414, packages/layout-core/src/geom.ts:34, packages/scanner-core/core/image-processor.ts:234
 - `GET` (6×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:9, apps/molde-studio/src/app/api/moldes/route.ts:7, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:8, apps/molde-studio/src/app/api/pruebas/route.ts:23, apps/molde-studio/src/app/api/route.ts:3, apps/molde-studio/src/app/api/upload/[file]/route.ts:37
-- `onKey` (6×): apps/molde-studio/src/components/studio/EditorTab.tsx:799, apps/tamiz/src/app/page.tsx:143, apps/tamiz/src/components/e14/AyudaOverlay.tsx:172, apps/tamiz/src/components/e14/QuadEditor.tsx:451, apps/tamiz/src/components/e14/screens/ActasView.tsx:425, apps/tamiz/src/components/e14/screens/ReviewView.tsx:473
+- `onKey` (6×): apps/molde-studio/src/components/studio/EditorTab.tsx:322, apps/tamiz/src/app/page.tsx:143, apps/tamiz/src/components/e14/AyudaOverlay.tsx:172, apps/tamiz/src/components/e14/QuadEditor.tsx:451, apps/tamiz/src/components/e14/screens/ActasView.tsx:425, apps/tamiz/src/components/e14/screens/ReviewView.tsx:473
 - `pedir` (5×): apps/molde-studio/src/lib/repo-idb.ts:55, apps/tamiz/src/lib/e14/jornada.ts:117, apps/tamiz/src/lib/e14/molde/almacen.ts:35, packages/dla-onnx/src/runtime.ts:78, packages/scanner-core/obs-base/buffer.ts:70
-- `iou` (4×): packages/dla-onnx/src/worker.ts:429, packages/layout-core/src/geom.ts:22, packages/scanner-core/molde/banda-fina.ts:156, packages/scanner-core/molde/universal-engine.ts:2117
-- `linea` (4×): apps/tamiz/src/lib/logger.ts:6, packages/scanner-core/molde/arnes-geometrico.test.ts:25, packages/scanner-core/molde/extraccion-relacional.test.ts:24, packages/scanner-core/molde/identificacion-impresos.test.ts:20
+- `iou` (4×): packages/dla-onnx/src/worker.ts:429, packages/layout-core/src/geom.ts:22, packages/scanner-core/molde/banda-fina.ts:156, packages/scanner-core/molde/universal-engine.ts:2131
+- `linea` (4×): apps/tamiz/src/lib/logger.ts:6, packages/scanner-core/molde/arnes-geometrico.test.ts:25, packages/scanner-core/molde/extraccion-relacional.test.ts:24, packages/scanner-core/molde/identificacion-impresos.test.ts:21
 - `abrir` (3×): apps/molde-studio/src/lib/repo-idb.ts:31, apps/tamiz/src/components/e14/hooks/useSesionCamara.ts:214, packages/scanner-core/obs-base/buffer.ts:38
-- `guardar` (3×): apps/molde-studio/src/components/studio/EditorTab.tsx:1578, apps/molde-studio/src/components/studio/LayoutAssistant.tsx:682, apps/tamiz/src/components/e14/PanelClasificacion.tsx:185
+- `campo` (3×): packages/scanner-core/molde/banda-fina.test.ts:16, packages/scanner-core/molde/extraccion-relacional.test.ts:215, packages/scanner-core/molde/numero.test.ts:7
+- `guardar` (3×): apps/molde-studio/src/components/studio/EditorTab.tsx:860, apps/molde-studio/src/components/studio/LayoutAssistant.tsx:682, apps/tamiz/src/components/e14/PanelClasificacion.tsx:185
 - `num` (3×): apps/molde-studio/src/lib/molde/importar-e14.ts:56, apps/tamiz/src/lib/e14/flags.ts:108, packages/scanner-core/dominio/clasificador.ts:110
 - `POST` (3×): apps/molde-studio/src/app/api/moldes/route.ts:16, apps/molde-studio/src/app/api/pruebas/route.ts:66, apps/molde-studio/src/app/api/upload/route.ts:60
-- `recortar` (3×): apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts:348, packages/scanner-core/conversion/recortes.ts:43, packages/scanner-core/molde/universal-engine.ts:1055
+- `recortar` (3×): apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts:348, packages/scanner-core/conversion/recortes.ts:43, packages/scanner-core/molde/universal-engine.ts:1056
 - `tick` (3×): apps/tamiz/src/components/e14/QuadEditor.tsx:219, apps/tamiz/src/components/e14/screens/AnalyzingView.tsx:148, apps/tamiz/src/lib/e14/core/frame-loop.ts:230
-- `aHex` (2×): apps/tamiz/src/lib/e14/dla/plusl.ts:51, packages/scanner-core/core/hash.ts:8
 - `cajas` (2×): packages/layout-core/scripts/spike-s.ts:42, packages/layout-core/tests/evaluar.test.ts:45
-- `campo` (2×): packages/scanner-core/molde/banda-fina.test.ts:16, packages/scanner-core/molde/extraccion-relacional.test.ts:215
 - `dataUrlToBlob` (2×): apps/tamiz/src/components/e14/screens/ReviewView.tsx:61, packages/scanner-core/core/image-processor.ts:606
 - `debug` (2×): apps/tamiz/src/lib/logger.ts:11, packages/scanner-core/dominio/logger.ts:102
 - `DELETE` (2×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:50, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:85
-- `descargarJson` (2×): apps/molde-studio/src/components/studio/EditorTab.tsx:1624, apps/molde-studio/src/components/studio/MoldesTab.tsx:547
+- `descargarJson` (2×): apps/molde-studio/src/components/studio/MoldesTab.tsx:547, apps/molde-studio/src/components/studio/TabJson.tsx:49
 - `dirUploads` (2×): apps/molde-studio/src/app/api/upload/[file]/route.ts:31, apps/molde-studio/src/app/api/upload/route.ts:54
 - `dist` (2×): packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
 - `dniDe` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:45, apps/tamiz/src/lib/e14/conversion/visor-conversion.ts:147
 - `eliminarMolde` (2×): apps/molde-studio/src/lib/repo.ts:100, apps/tamiz/src/components/e14/screens/ResumenView.tsx:270
 - `error` (2×): apps/tamiz/src/lib/logger.ts:20, packages/scanner-core/dominio/logger.ts:115
 - `exportarPdf` (2×): apps/tamiz/src/components/e14/screens/ActasView.tsx:370, apps/tamiz/src/components/e14/screens/ResumenView.tsx:85
-- `fechaLegible` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:66, packages/scanner-core/molde/universal-engine.ts:2095
+- `fechaLegible` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:66, packages/scanner-core/molde/universal-engine.ts:2109
 - `fila` (2×): packages/scanner-core/molde/banda-fina.test.ts:27, packages/scanner-core/molde/respaldos.test.ts:13
 - `fixture` (2×): packages/scanner-core/src/contract/contrato-aditivo.test.ts:12, packages/scanner-core/src/contract/contrato.test.ts:12
 - `getWorker` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:92, apps/tamiz/src/lib/e14/bridge/ocr-worker.ts:29
 - `info` (2×): apps/tamiz/src/lib/logger.ts:14, packages/scanner-core/dominio/logger.ts:106
 - `iniciarPuenteSupervision` (2×): apps/tamiz/src/lib/e14/puente/enganche.ts:3, apps/tamiz/src/lib/e14/puente/envio.ts:74
 - `lado` (2×): packages/scanner-core/core/calidad.ts:85, packages/scanner-core/core/quad-guardas.ts:60
+- `limpiar` (2×): apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts:38, packages/scanner-core/molde/numero.ts:16
 - `listarMoldes` (2×): apps/molde-studio/src/lib/repo.ts:57, apps/tamiz/src/lib/e14/molde/almacen.ts:69
 - `loadImage` (2×): apps/tamiz/src/lib/e14/fachada.ts:26, packages/scanner-core/core/image-processor.ts:37
 - `nombreDe` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:55, apps/tamiz/src/lib/e14/conversion/visor-conversion.ts:156
-- `norm` (2×): packages/scanner-core/dominio/senal-lectura.ts:47, packages/scanner-core/molde/universal-engine.ts:1607
+- `norm` (2×): packages/scanner-core/dominio/senal-lectura.ts:47, packages/scanner-core/molde/universal-engine.ts:1608
 - `obtenerWorker` (2×): packages/scanner-core/qr/capa0-qr.client.ts:105, packages/scanner-core/src/captura/reescalo-worker.ts:68
 - `ocrLines` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:150, apps/tamiz/src/lib/e14/molde/ocr-proveedor.ts:20
 - `ocrTextoUnico` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:199, apps/tamiz/src/lib/e14/molde/ocr-proveedor.ts:51
 - `PUT` (2×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:17, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:57
-- `reconocerTexto` (2×): apps/molde-studio/src/components/studio/EditorTab.tsx:780, apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts:575
-- `rectAPx` (2×): apps/tamiz/src/lib/e14/conversion/chandra-bridge.ts:180, packages/scanner-core/molde/universal-engine.ts:1030
+- `reconocerTexto` (2×): apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts:198, apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts:575
+- `rectAPx` (2×): apps/tamiz/src/lib/e14/conversion/chandra-bridge.ts:180, packages/scanner-core/molde/universal-engine.ts:1031
 - `RootLayout` (2×): apps/molde-studio/src/app/layout.tsx:23, apps/tamiz/src/app/layout.tsx:65
-- `SearchIcon` (2×): apps/molde-studio/src/components/studio/EditorTab.tsx:4052, apps/tamiz/src/components/e14/icons.tsx:506
-- `SIN_ACENTOS` (2×): packages/scanner-core/molde/letras-numero.ts:13, packages/scanner-core/molde/respaldos.ts:40
+- `SearchIcon` (2×): apps/molde-studio/src/components/studio/SearchIcon.tsx:5, apps/tamiz/src/components/e14/icons.tsx:506
+- `SIN_ACENTOS` (2×): packages/scanner-core/molde/letras-numero.ts:13, packages/scanner-core/molde/respaldos.ts:41
 - `tri` (2×): apps/tamiz/src/lib/e14/bridge/deteccion-quad.ts:39, packages/scanner-core/core/image-processor.ts:224
 - `update` (2×): apps/molde-studio/src/hooks/use-toast.ts:148, apps/tamiz/src/components/e14/QuadEditor.tsx:195
 - `valorTexto` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:35, apps/tamiz/src/lib/e14/conversion/visor-conversion.ts:137
@@ -1187,4 +1199,4 @@ Total: 286 elementos con manejador.
 
 ---
 
-Total: 1371 funciones, 4139 aristas de llamada, 286 botones, 243 archivos.
+Total: 1384 funciones, 4190 aristas de llamada, 285 botones, 263 archivos.

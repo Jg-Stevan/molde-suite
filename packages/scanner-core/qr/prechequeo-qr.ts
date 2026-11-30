@@ -33,7 +33,8 @@
  *  · Pase 1 — lado largo ≤ PRECHEQUEO_LADO_LARGO (320): el pase barato
  *    (≤320² ≈ 102k px). Con módulo mínimo 2 px sólo ve QRs ≥ ~13% del ancho
  *    (el QR debe medir ≥ 42 px a 320) — ahí vive el fixture de aceptación
- *    (scripts/resultados/fixtures/qr-test-capa0.png, QR 400×400).
+ *    · scripts/resultados/fixtures/qr-test-capa0.png (QR 400×400): fixture LOCAL
+ *      que se regenera, ya no viaja en el repo.
  *  · Pase 2 (RESCATE de resolución) — SÓLO si el pase 1 encontró <2 patrones
  *    y la fuente tiene más resolución: lado ≤ PRECHEQUEO_RESCATE_LADO (1280).
  *    Un QR del 5% de una captura de cámara de 1280 px mide 64 px → módulo

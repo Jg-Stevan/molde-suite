@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { esMoldeUniversal, erroresMolde, MOLDE_UNIVERSAL_VERSION } from '../src/lib/molde/universal-types';
 
-const dir = join(import.meta.dir, '..', '..', '..', 'moldes-finales');
+const dir = process.argv[2] ?? join(import.meta.dir, '..', '..', '..', 'moldes-finales');
 const archivos = readdirSync(dir).filter((f) => f.endsWith('.molde.json'));
 let ok = 0;
 let fail = 0;

@@ -39,6 +39,7 @@ import { bboxDeBanda, decidirBandaFina, fusionarLineas, planDeBanda } from './ba
 import { ajustarAfin, aplicarAfin, type Afin6 } from './homografia';
 import { letrasANumero, repararNumeroAmbiguo } from './letras-numero';
 import { parsearNumeroEs } from './numero';
+import { plegarDiacriticos } from './texto';
 import {
   hexTipo,
   VOTO_CONSENSO_DIST,
@@ -61,10 +62,7 @@ import {
 // ---- utilidades ----
 
 export function normTxt(s: string): string {
-  return s
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  return plegarDiacriticos(s.toUpperCase())
     .replace(/[^A-Z0-9]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -1606,7 +1604,7 @@ async function evaluarCampo(
     );
     if (rel?.texto) {
       const norm = (s: string): string =>
-        s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+        plegarDiacriticos(s.toLowerCase()).replace(/[^a-z0-9]+/g, ' ').trim();
       const mismaLectura = norm(rel.texto) === norm(valorFinal);
       const rectCumple = valorFinal ? cumplePatron(valorFinal) : false;
       const relCumple = cumplePatron(rel.texto);
@@ -1957,7 +1955,7 @@ export function parsearFechaTexto(valor: string): number | null {
   ];
   m = /(\d{1,2})\s+(?:de\s+)?([a-záéíóúñ]{3,12})\s+(?:de\s+)?(\d{4})/.exec(s);
   if (m) {
-    const mesTxt = m[2].normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 3);
+    const mesTxt = plegarDiacriticos(m[2]).slice(0, 3);
     // Alias del dominio: «setiembre» (variante hispana de septiembre).
     const idx = mesTxt === 'set' ? 8 : MESES.indexOf(mesTxt);
     if (idx >= 0) return fechaUtc(Number(m[3]), idx + 1, Number(m[1]));

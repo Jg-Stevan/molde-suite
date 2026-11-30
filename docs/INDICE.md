@@ -5,6 +5,16 @@ Regla de la casa (2026-11-29): **la raíz solo tiene documentos de contrato**
 [`../ARCHITECTURE.md`](../ARCHITECTURE.md), [`../SECURITY.md`](../SECURITY.md)).
 Todo lo demás vive aquí, y lo cerrado bajo [`historial/`](historial/README.md).
 
+> **Retiro 2026-11-30 (moldes e imágenes, decisión del dueño):** salieron del
+> repo los 36 `.molde.json` y plantillas, las 52 imágenes del banco (sintéticas
+> y públicas), los 223 dumps de `scripts/resultados/`,
+> `docs/investigacion/pp-doclayout/results-banco.jsonl` y
+> `apps/molde-studio/scripts/prueba-nairobi.json` (JPEG base64 de un acta real).
+> Los originales NO están en git: quedaron en `../retirado-moldes-e-imagenes-
+> 2026-11-29/` (fuera del repo). Los informes fechados que citan esas rutas son
+> registro histórico válido: las cifras quedaron transcritas ahí y los dumps se
+> regeneran con los scripts de `scripts/entrega/`.
+
 Estados: **contrato** (norma vigente) · **vivo** (describe el estado actual o instruye
 una tarea abierta) · **referencia** (medición o ficha que sigue citándose) ·
 **cerrado** (registro de una fecha; no se reescribe) · **generado** (se regenera con un

@@ -65,7 +65,9 @@ paquetes; layout-core depende de scanner-core (tipos de reglas). Ver
 - `layout`: reglas estructurales evaluadas por `layout-core` (v3.1+, opcional).
 - Especificación completa: `docs/MOLDE-UNIVERSAL.md` y
   `apps/molde-studio/docs/FORMATO-MOLDE.md`; moldes calibrados:
-  `moldes-finales/` (espejo en `apps/tamiz/public/moldes/`). Ya no hay
+  `moldes-finales/` (espejo en `apps/tamiz/public/moldes/`) — HOY VACÍAS: los 36
+  moldes versionados se retiraron el 2026-11-30 para rehacerlos desde cero y
+  verificados en Tamiz. Ya no hay
   `MOLDE-SPEC.md` ni `TEMPLATES.md`: retirados el 2026-11-29 al rehacer los
   moldes desde cero (ver `AGENTS.md`, regla 4 de «Antes y después de trabajar»).
 

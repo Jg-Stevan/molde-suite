@@ -4,8 +4,8 @@
 // El repo es público. Sobre los archivos RASTREADOS comprueba tres cosas y sale
 // con código 1 si alguna falla:
 //   1. Rutas prohibidas: cualquier archivo que nazca del dataset real.
-//   2. Blobs prohibidos: el contenido exacto del material retirado el 2026-11-29
-//      (acta E-14 real y sus salidas OCR), aunque lo re-añadas con otro nombre.
+//   2. Blobs prohibidos: el contenido exacto del material retirado (2026-11-29
+//      y 2026-11-30)
 //   3. Cédulas reales: las 4 cédulas de los jurados publicados por error. Se
 //      comparan por sha256, nunca por el número, así que esta lista no filtra.
 //
@@ -27,6 +27,11 @@ const RUTAS_PROHIBIDAS = [
   /^apps\/tamiz\/public\/dev-fixtures\//,
   /^scripts\/resultados\/fixtures-reales\//,
   /^herramientas\/informe-calibracion\.json$/,
+  // Retirados el 2026-11-30 (decisión del dueño: ni imágenes ni moldes
+  // versionados). No son el dato de una persona concreta: son DERIVADOS de un
+  // documento real, así que tampoco vuelven al índice.
+  /^apps\/molde-studio\/scripts\/prueba-nairobi\.json$/,
+  /^docs\/investigacion\/pp-doclayout\/results-banco\.jsonl$/,
 ];
 
 // core.autocrlf=true: el blob se guarda con \n y el working tree puede traer
@@ -36,8 +41,9 @@ const sha1Blob = (b) =>
 const blobId = (buf) =>
   new Set([buf, Buffer.from(buf.toString('binary').replace(/\r\n/g, '\n'), 'binary')].map(sha1Blob));
 
-// Contenido exacto de lo retirado el 2026-11-29: las 4 imágenes del acta real y
-// sus 24 salidas OCR (los blob id se sacaron de `git ls-tree HEAD`, no del disco).
+// Contenido exacto de lo retirado: las 4 imágenes del acta real, sus 24
+// salidas OCR (2026-11-29) y prueba-nairobi.json (2026-11-30). Los blob id se
+// sacaron de `git ls-tree HEAD`, no del disco.
 const BLOBS_PROHIBIDOS = new Set([
   '9e068d12b1c9806c2b3a62c1656e8927bf064af9',
   '96f2dea5a8c292ac42ab340871eec97f284ff932',
@@ -65,6 +71,8 @@ const BLOBS_PROHIBIDOS = new Set([
   'af3774511402a89aed6323ec324c9816faea0d12',
   '0a5ac57d2ca84795062084d3ba7e8a7c93dc0d01',
   'ec07c3176fad697aa754778992d1112723ca84b8',
+  // prueba-nairobi.json (2026-11-30): JPEG base64 de un acta real escaneada.
+  'a42a3e4b1a5390362a0104b6b9d3dd615a1b430d',
 ]);
 
 // sha256 de las cédulas tal como se escriben (dígitos sueltos, sin puntos).
