@@ -19,4 +19,4 @@ export {
   DEFAULT_MIN_SCORE,
   DEFAULT_NMS_INTERNO,
 } from './evaluar';
-export { matchVsGt, metricas, metricasVacias, type MetricasMatch } from './matcher';
+export { matchVsGt, metricas, type MetricasMatch } from './matcher';

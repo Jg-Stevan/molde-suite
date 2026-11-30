@@ -49,7 +49,6 @@ self.addEventListener('install', (event) => {
           '/offline.html',
           '/scanner/detection-worker.js',
           '/scanner/fallback-canvas.worker.js',
-          '/scanner/reescalar-import.worker.js',
           '/scanner/capa0-qr.worker.js',
         ].map((url) =>
           cache.add(new Request(rutaPublica(url), { cache: 'reload' })),
