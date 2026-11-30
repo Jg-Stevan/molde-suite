@@ -11,7 +11,7 @@
 
 | Hecho | Fuente |
 |---|---|
-| V2 midió Tesseract spa OEM=1 PSM=3: **recall 0,92**, **1 507 ms/pág**. Variantes psm4/1200 px sin mejora neta; **1200 px PSM3 DEGRADA a 0,84** | `apps/molde-studio/scripts/benchmark-motores-r2.json` |
+| V2 midió Tesseract spa OEM=1 PSM=3: **recall 0,92**, **1 507 ms/pág**. Variantes psm4/1200 px sin mejora neta; **1200 px PSM3 DEGRADA a 0,84** | números transcriptos arriba; el arnés V2 (`apps/molde-studio/scripts/benchmark-motores-*`) se retiró el 2026-11-30 (era irrecorrible: `sharp` nunca fue dependencia y sus insumos ya no están). Para re-medir: `scripts/entrega/bench-ocr` |
 | **Corrección de nomenclatura:** lo etiquetado «tess-best» en logs de V2 era realmente `4.0.0_fast`. V3 re-mide el *best* de verdad | plan V3 §8; `apps/tamiz/scripts/assets.lock.json` sirve `public/models/tess/4.0.0_fast/spa.traineddata.gz` |
 | Motor de producción de Tamiz: **RapidOCR PP-OCRv4** (det+cls+rec ONNX en `onnxruntime-web`), cascada *rapid-first* con fallback a Tesseract | `apps/tamiz/src/lib/e14/ocr/rapidocr.ts`, `docs/DECISION-rapidocr-fallback.md` |
 | El repo ya sirve Tesseract: core SIMD-LSTM **3,7 MB**, worker **109 KB**, `spa.traineddata.gz` **2,0 MB** | `apps/molde-studio/public/tesseract/` |
@@ -202,7 +202,8 @@ del navegador sin cambios.
 
 ## 9. Fuentes
 
-- Repo: `apps/molde-studio/scripts/benchmark-motores-r2.json` (V2),
+- Repo: `scripts/entrega/bench-ocr/` (arnés vivo; el arnés V2
+  `apps/molde-studio/scripts/benchmark-motores-*` se retiró el 2026-11-30, ver §1),
   `apps/tamiz/src/lib/e14/ocr/{tesseract,rapidocr}.ts`, `apps/tamiz/scripts/assets.lock.json`,
   `docs/DECISION-rapidocr-fallback.md`, `docs/investigacion/2026-11-22-pp-doclayout-en-navegador.md`,
   `docs/investigacion/2026-11-22-spike-s-estructura.md`,

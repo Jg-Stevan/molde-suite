@@ -1,4 +1,4 @@
-// Tipos del molde e14.schema.v2.json (el que autorea Studio).
+// Tipos del molde e14.schema.v2 (docs/esquema-molde-e14-v2.json, el que autorea Studio).
 // Port del motor de referencia verify-e14/simular_molde_v2.py a TypeScript (navegador).
 //
 // Los tipos de RESULTADOS del motor ya no viven aquí: son los del paquete

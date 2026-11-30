@@ -7,6 +7,7 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 | # | Entrega | Fecha |
 |---|---|---|
+| 16 | Reducción fase 2: 24 scripts de una sola vez fuera del repo (2.816 líneas); el schema v2 se va a `docs/` | 2026-11-30 |
 | 15 | Reducción fase 1: salidas del benchmark y `detection-worker` de `public/` fuera del índice (8.665 líneas, 73 archivos) | 2026-11-30 |
 | 14 | Retiro total: biblioteca y catálogo vacíos, cero imágenes de documento en el repo, informes fechados a `historial/` | 2026-11-30 |
 | 1 | Motor único Tesseract `4.0.0_fast` PSM 3 @1600 px (sin cascada, sin sonda, sin RapidOCR) | 2026-11-29 |
@@ -25,6 +26,58 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 Para el material analítico cerrado de esas mismas fechas:
 [`docs/historial/`](historial/README.md).
+
+---
+
+# Cambios — Reducción fase 2: los scripts de una sola vez salen del repo (2026-11-30)
+
+- Fecha: 2026-11-30 · Rama: `feat/e14-desenlaces-honestos` · Orden del dueño: «borrar los que
+  ya no referencia nada».
+- 24 archivos de `apps/molde-studio/scripts/` fuera (**2.816 líneas**), `apps/molde-studio/scripts/`
+  queda con 5 archivos. `e14.schema.v2.json` (528) **movido** a `docs/esquema-molde-e14-v2.json`.
+
+## 1. Por qué son historia y no herramientas
+
+Tres hechos medidos el mismo día del borrado (los barridos caducan, dos agentes escriben en el
+mismo worktree):
+
+- **`sharp` no es dependencia de ningún `package.json` del monorepo.** 19 de los 27 scripts la
+  piden; ninguno arranca. Un script que no corre no es una herramienta versionada, es un texto.
+- **Sus insumos ya no existen**: `apps/molde-studio/scripts/actas-nuevas/`, `moldes-finales/` y
+  `templates/e14/molde-e14.json` salieron con el retiro total (entrada #14) y no están en disco.
+- **Ninguno aparece en `package.json` ni en `.github/workflows/`.** El barrido de consumidores
+  resolvió el grafo sobre *todos* los archivos versionados menos `docs/historial/` (congelado) y
+  la propia carpeta de scripts: los 24 no tenían ni una arista entrante.
+
+Borrados: `banco-pruebas-ocr`, `benchmark-motores-anclas`, `benchmark-motores-r2` (+ sus dos
+`.json` de resultados), `calibrar-e14-nuevo` y todo su arrastre (`debug-cand1`, `debug-crops`,
+`dump-suma-crops`, `perfil-filas`, `sweep-suma`, `sweep-zonas`, `sweep-zonas2`, `test-suma-doc`,
+`test-suma-rect`, `validar-zonas`), `calibrar-fotos`, `calibrar-molde`, `calibrar-palabras`,
+`crear-molde-e14`, `diagnostico-ocr-lineas`, `ocr-fotos816`, `smoke-fase8-e2e`,
+`test-retrocompat-auditoria`.
+
+Quedan los 5 con función: `test-faro-relacional.ts` (citado en `lessons/INDEX.md:257` y en la
+lección `recibo_pago/2026-11-27-gitignore-no-desrastrea.md`), `test-motor-unit.ts`,
+`test-importar-e14.ts`, `importar-borrador.ts` (`docs/DLA-INTEGRACION.md`) y `seed-moldes.ts`.
+`scripts/entrega/bench-ocr/` sigue intacto por la razón de la entrada #14 §2: es el ancla de
+`depsArnes()`.
+
+## 2. Las 3 aristas que había que cerrar antes de borrar
+
+| Arista | Cierre |
+|---|---|
+| `docs/benchmark-v3/MOTORES.md` citaba `benchmark-motores-r2.json` como fuente de la fila V2 (§1) y en «Fuentes» (§9) | Reescritas las dos: los números de V2 **ya estaban transcriptos en la tabla**, así que la fila no perdió información; ahora dice que el arnés V2 se retiró, por qué era irrecorrible y que para re-medir se usa `scripts/entrega/bench-ocr` |
+| `apps/molde-studio/src/lib/molde/e14.schema.v2.json` bajo `src/` sin ningún lector de código (0 `readFileSync`/`import`; solo lo nombraban dos comentarios) | Movido a `docs/esquema-molde-e14-v2.json`; los comentarios de `importar-e14.ts:1` y `types.ts:1` apuntan ahora a la ruta nueva. El fixture vivo del motor es `packages/scanner-core/src/contract/__fixtures__/e14_acta.molde.json` (v3.0.0, otro documento) |
+| El arrastre de `calibrar-e14-nuevo.ts` se importaba entre sí | Se borró el componente entero junto: las 10 aristas internas eran entre archivos de la misma tanda |
+
+## 3. Verificación
+
+- `cd apps/molde-studio && bun run typecheck` → limpio · `bun run lint` → limpio.
+- Recuento tras la fase: **93.952 líneas de TS/JS en 374 archivos** (antes 96.360/396),
+  **554 archivos versionados** (antes 578).
+- La reducción acumulada de las dos fases es ~11.100 líneas y 48 archivos, de los cuales
+  **5 son código de producto**; el resto eran dumps regenerables, vendor re-materializable y
+  scripts irrecorribles.
 
 ---
 
