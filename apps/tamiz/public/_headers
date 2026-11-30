@@ -16,8 +16,8 @@
 /models/*
   Cache-Control: public, max-age=86400
 
-# Workers IIFE precompilados (fallback-canvas, reescalar-import, capa0-qr,
-# db-postprocess) — cambian con release del core → revalidan a diario
+# Workers IIFE precompilados (fallback-canvas, capa0-qr, db-postprocess) —
+# cambian con release del core → revalidan a diario
 /scanner/*
   Cache-Control: public, max-age=86400
 

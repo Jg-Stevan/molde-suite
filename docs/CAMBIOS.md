@@ -7,6 +7,7 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 | # | Entrega | Fecha |
 |---|---|---|
+| 17 | Reducción fase 3: trío del reescalado y spike S fuera de los paquetes (741 líneas, 6 archivos) | 2026-11-30 |
 | 16 | Reducción fase 2: 24 scripts de una sola vez fuera del repo (2.816 líneas); el schema v2 se va a `docs/` | 2026-11-30 |
 | 15 | Reducción fase 1: salidas del benchmark y `detection-worker` de `public/` fuera del índice (8.665 líneas, 73 archivos) | 2026-11-30 |
 | 14 | Retiro total: biblioteca y catálogo vacíos, cero imágenes de documento en el repo, informes fechados a `historial/` | 2026-11-30 |
@@ -26,6 +27,76 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 Para el material analítico cerrado de esas mismas fechas:
 [`docs/historial/`](historial/README.md).
+
+---
+
+# Cambios — Reducción fase 3: huérfanos de paquetes (2026-11-30)
+
+- Fecha: 2026-11-30 · Rama: `feat/e14-desenlaces-honestos`
+- **741 líneas y 6 archivos fuera** (4 de TS/JS: 93.952 → 93.512). Consumidores re-verificados
+  el mismo día del borrado, con el grafo sobre todos los archivos versionados.
+
+## 1. El trío del reescalado en worker
+
+`packages/scanner-core/src/captura/reescalo-worker.ts` (129) +
+`packages/scanner-core/workers/reescalar-import.worker.ts` (101) +
+`packages/scanner-core/scripts/build-reescalar-import-worker.mjs`. `reescalarImportEnWorker`
+**no tenía ni un llamador** en el monorepo ni en disco (barrido `grep -r` sobre todo el árbol,
+incluidos los ignorados). Cerradas las 5 aristas que lo conectaban al resto:
+
+| Arista | Qué se hizo |
+|---|---|
+| `packages/scanner-core/package.json:40` (subpath `./src/captura/reescalo-worker`) | Fuera del `exports` map |
+| `apps/tamiz/scripts/construir-workers.mjs:27,33` | Fuera de `IIFE` y `ARCHIVOS_IIFE`; el encabezado dice «2 IIFE» y `preparar` lo confirma: *OK workers · 2 IIFE construidos* |
+| `apps/tamiz/public/sw.js:52` (precache del shell offline) | Fuera de la lista `cache.add` |
+| `apps/tamiz/public/_headers:19` (comentario de la ruta `/scanner/*`) | Actualizado |
+| `.gitignore:77` | Fuera, y el artefacto muerto `public/scanner/reescalar-import.worker.js` salió de disco con ella (no se cuela en el despliegue de Pages). Recupérable: su fuente está en el commit `3e6eebc` |
+
+Es un cambio de **tubería, no de bytes**: el reescalado activo (`image-processor.ts`, escala ×3 y
+clampeo a 4 000 px) no se toca, así que ninguna foto llega al OCR de otra manera.
+
+## 2. Spike S retirado y su prueba de que ya no corría
+
+`packages/layout-core/scripts/spike-s.ts` (148) + `spike-s-result.json` +
+`fixtures/e14-p1-reglas-s-spike.json` + el script npm `spike-s`. `layout-core/src/index.ts:2-3`
+lo declara evidencia de la Fase 0, no producción. La prueba de que no era re-corrible desde un
+clone: su entrada era `results-banco.jsonl`, que vive en `scripts/resultados/` — **ignorado**
+(gobernanza del dataset en `docs/benchmark-v3/GOBERNANZA-DATASET.md`). La capacidad que demostró
+sí queda versionada y ejecutada: `src/evaluar.ts` con sus 14 tests sobre `fixtures/e14-p1-*.json`.
+Se añadió la nota al pie en `docs/investigacion/2026-11-22-spike-s-estructura.md` con esa
+precisión, para que el F1 0,914 siga leyéndose como evidencia histórica y no como resultado
+re-corrible.
+
+## 3. Dos correcciones al plan, halladas al verificar
+
+- **`matchVsGt` NO estaba huérfano**: lo llama `metricas` (`matcher.ts:72`), y `metricas` lo usan
+  los 4 tests de `packages/layout-core/tests/evaluar.test.ts`. Se queda. Lo que sí salió es
+  `metricasVacias` (3 líneas, cero llamadores dentro y fuera del paquete) y `clampPagina`
+  (`geom.ts:40`, cero llamadores: `index.ts` lo re-exportaba por `export *`, nadie lo pedía).
+- **Revisión del `exports` map: se revisó y no se recorta.** De 36 subpaths de `scanner-core`,
+  6 no los pide ningún consumidor externo (`./molde/tabla-imagen`, `./molde/banda-fina`,
+  `./molde/marca`, `./dominio/entorno`, `./dominio/logger`, `./qr/identidad-qr`) — pero los
+  **módulos están vivos**: se importan entre sí por ruta relativa (`image-processor.ts:9` usa
+  `publicBaseEfectivo` de `dominio/entorno`). Borrar la clave del map son 6 líneas de ahorro y
+  una superficie declarada más estrecha que la que documenta `packages/scanner-core/AGENTS.md`; no compensa. Lo que sí se hizo: **verificar
+  que no queda ninguna entrada colgante** (script que contrasta cada destino del map con disco →
+  0 colgantes en los tres paquetes).
+
+## 4. Reclasificación de dependencia
+
+`packages/layout-core` declaraba `@molde-suite/scanner-core` en `dependencies`, pero sus únicos
+usos son `import type` (`evaluar.ts:18`, `tipos.ts:6`, `clases.ts:2`): tipos borrados en
+compilación, cero runtime. Pasó a `devDependencies`. No es dependencia nueva ni quitada; el
+workspace la instala igual y `bun install` salió sin cambios de resolución.
+
+## 5. Verificación
+
+- `packages/scanner-core`: **128 pass / 0 fail** (306 expect, 10 archivos) · `tsc --noEmit` limpio.
+- `packages/layout-core`: **14 pass / 0 fail** (67 expect).
+- `apps/tamiz`: `bun run preparar` OK (2 IIFE, detection-worker md5 `8afc886a…` intacto) ·
+  **238 pass / 0 fail** (630 expect, 17 archivos) · `typecheck` y `lint` limpios.
+- `apps/molde-studio`: `typecheck` y `lint` limpios.
+- Recuento: **93.512 líneas de TS/JS en 370 archivos**, 548 archivos versionados.
 
 ---
 

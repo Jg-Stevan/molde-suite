@@ -34,15 +34,3 @@ export function contencion(a: RectXYXY, b: RectXYXY): number {
 export function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v));
 }
-
-/** Clamp de una caja a los bordes de la página (px) — el escalado del
- *  decodificador puede salir 1-2 px por redondeo. */
-export function clampPagina<T extends RectXYXY>(c: T, w: number, h: number): T {
-  return {
-    ...c,
-    x1: Math.max(0, Math.min(c.x1, w)),
-    y1: Math.max(0, Math.min(c.y1, h)),
-    x2: Math.max(0, Math.min(c.x2, w)),
-    y2: Math.max(0, Math.min(c.y2, h)),
-  };
-}

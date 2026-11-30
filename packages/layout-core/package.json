@@ -13,11 +13,10 @@
     "./evaluar": "./src/evaluar.ts",
     "./matcher": "./src/matcher.ts"
   },
-  "dependencies": {
+  "devDependencies": {
     "@molde-suite/scanner-core": "workspace:*"
   },
   "scripts": {
-    "test": "bun test",
-    "spike-s": "bun run scripts/spike-s.ts"
+    "test": "bun test"
   }
 }

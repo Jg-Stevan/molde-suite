@@ -1,6 +1,7 @@
 # Spike F0 — S vs plus-L con estructura (E-14 p1)
 
-Fecha: 2026-11-22 · Ejecutado con: `bun run spike-s` (`packages/layout-core/scripts/spike-s.ts`)
+Fecha: 2026-11-22 · Ejecutado con: `bun run spike-s` (`packages/layout-core/scripts/spike-s.ts`,
+retirado del repo el 2026-11-30 — ver nota al pie)
 Fuente de datos: detecciones GRABADAS de las corridas reales del banco de
 pruebas (`results-banco.jsonl`) contra el GT de Chandra normalizado
 (`e14-p1-gt.json`, 19 bloques). **Sin modelo, sin red** — el evaluador se
@@ -100,3 +101,15 @@ Matices que el criterio no captura (documentados para el dueño):
   de `Todas reales.pdf` (17/17/19 bloques en portadas) y los reversos deben
   validar la generalización (Fase 7).
 - El GT de Chandra solo cubre la página 1 del PDF de prueba.
+
+---
+
+**Nota (2026-11-30).** El arnés del spike (`scripts/spike-s.ts`, `spike-s-result.json` y
+`fixtures/e14-p1-reglas-s-spike.json`) salió del repo en la reducción de orden. No perdía
+reproducibilidad: su entrada era `results-banco.jsonl`, que vive en `scripts/resultados/`
+(ignorado, según `docs/benchmark-v3/GOBERNANZA-DATASET.md`) — es decir, **en un clone fresco ya
+no corría**. Lo que sí queda versionado y ejecutable es la capacidad que el spike demostró:
+`packages/layout-core/src/evaluar.ts` con sus 14 tests sobre `fixtures/e14-p1-*.json`. Las
+cifras de este informe (S+estructura F1 0,914 · S baseline 0,593 · plus-L 1,000) quedan
+transcriptas aquí como evidencia histórica, no como resultado re-corrible.
+

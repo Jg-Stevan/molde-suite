@@ -83,9 +83,4 @@ export function metricas<P extends RectXYXY & { score?: number }, G extends Rect
   };
 }
 
-/** Utilidad de corpus: sin predicciones el matcher es honesto (0 TP). */
-export function metricasVacias(gt: RectXYXY[]): MetricasMatch {
-  return metricas([], gt.map((g) => ({ ...g, score: 0 })));
-}
-
 void area;
