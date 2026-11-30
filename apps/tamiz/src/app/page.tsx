@@ -66,16 +66,18 @@ import { AyudaOverlay, abrirAyuda } from "@/components/e14/AyudaOverlay";
 // silencioso (§2.4): la app se comporta IDÉNTICA con esto en marcha.
 import { ErrorBoundaryObs, instalarCaptura } from "@/lib/e14/obs/captura";
 import { iniciarBreadcrumbs } from "@molde-suite/scanner-core/obs-base/breadcrumbs";
-import { iniciarUso } from "@/lib/e14/obs/uso";
-import { iniciarMuestreoSalud } from "@/lib/e14/obs/dispositivo";
-import { iniciarDetectorHang } from "@/lib/e14/obs/hang"; // ANEXO Agente C (Pieza 2) — sensor de congelones
-import { iniciarSensorHangEnCurso } from "@/lib/e14/obs/heartbeat.client"; // KIT e14-obs-hang-atribucion-v1 (§C.7) — heartbeat + WAL (idempotente, silencioso, kill-switch hangEnCurso)
-import { iniciarTransporte } from "@/lib/e14/obs/transporte";
-// KIT e14-remediacion-movil-v1 (D3 — #13 · P2): LCP/CLS observables —
-// consume la publicación del script de <head> (o instala observers propios
-// con buffered:true si el script no corrió) y publica el evento obs perf
-// "obs:lcp-cls" al buffer + window.__e14LcpCls. Idempotente y silencioso.
-import { instalarObserverLcpCls } from "@/lib/e14/obs/lcp-cls";
+import {
+  iniciarDetectorHang, // ANEXO Agente C (Pieza 2) — sensor de congelones
+  iniciarMuestreoSalud,
+  iniciarSensorHangEnCurso, // KIT e14-obs-hang-atribucion-v1 (§C.7) — heartbeat + WAL (idempotente, silencioso, kill-switch hangEnCurso)
+  iniciarTransporte,
+  iniciarUso,
+  // KIT e14-remediacion-movil-v1 (D3 — #13 · P2): LCP/CLS observables —
+  // consume la publicación del script de <head> (o instala observers propios
+  // con buffered:true si el script no corrió) y publica el evento obs perf
+  // "obs:lcp-cls" al buffer + window.__e14LcpCls. Idempotente y silencioso.
+  instalarObserverLcpCls,
+} from "@/lib/e14/obs/sensores";
 // KIT e14-puente-supervision-v1 (§7): auto-push de actas ENVIADAS hacia el
 // panel de supervisión (hub Workers) — idempotente, silencioso, con cola
 // propia; jamás rompe el bootstrap (misma regla §2.4 del rastreo).

@@ -4,6 +4,8 @@
 // - componentes conexos con estadisticas (8-conectividad)
 // - ink_ratio con filtro de lineas combadas + medida por componentes
 
+import { percentilesP5P95 } from '../dominio/percentiles';
+
 export interface BinImage {
   w: number;
   h: number;
@@ -378,26 +380,7 @@ export function canvasRealce(src: HTMLCanvasElement, escala = 3): HTMLCanvasElem
   const hist = new Uint32Array(256);
   const n = gray.width * gray.height;
   for (let i = 0, p = 0; i < n; i++, p += 4) hist[d[p]]++;
-  // percentiles p5 y p95
-  let acc = 0;
-  let p5 = 0;
-  let p95 = 255;
-  for (let v = 0; v < 256; v++) {
-    acc += hist[v];
-    if (acc >= n * 0.05) {
-      p5 = v;
-      break;
-    }
-  }
-  acc = 0;
-  for (let v = 0; v < 256; v++) {
-    acc += hist[v];
-    if (acc >= n * 0.95) {
-      p95 = v;
-      break;
-    }
-  }
-  const span = Math.max(8, p95 - p5);
+  const { p5, p95, span } = percentilesP5P95(hist, n);
   const px = new Uint8ClampedArray(d.length);
   for (let p = 0; p < d.length; p += 4) {
     const v = Math.min(255, Math.max(0, ((d[p] - p5) * 255) / span));

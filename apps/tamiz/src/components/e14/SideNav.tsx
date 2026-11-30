@@ -11,19 +11,9 @@
  * «CÓMO FUNCIONA» abre el AyudaOverlay (módulo propio, cero lógica de
  * negocio).
  */
-import { useE14Store, type Vista } from "@/lib/e14/store";
-import {
-  StitchCameraIcon,
-  StitchClockIcon,
-  StitchGridSolidIcon,
-} from "./icons";
+import { useE14Store } from "@/lib/e14/store";
+import { ITEMS_NAV } from "./items-nav";
 import { abrirAyuda } from "./AyudaOverlay";
-
-const ITEMS: { vista: Vista; label: string; hint: string; Icon: typeof StitchCameraIcon }[] = [
-  { vista: "escanear", label: "ESCANEAR", hint: "Cámara · sim · subir", Icon: StitchCameraIcon },
-  { vista: "actas", label: "Historial", hint: "Documentos de la sesión", Icon: StitchClockIcon },
-  { vista: "resumen", label: "Plantillas", hint: "Jornada y análisis", Icon: StitchGridSolidIcon },
-];
 
 /** Marca: documento con brackets de encuadre + línea de escaneo. */
 function MarcaE14() {
@@ -79,7 +69,7 @@ export function SideNav() {
 
       {/* Navegación */}
       <nav className="flex-1 min-h-0 overflow-y-auto thin-scroll px-3 pt-4 pb-3 flex flex-col gap-1.5">
-        {ITEMS.map(({ vista: v, label, hint, Icon }) => {
+        {ITEMS_NAV.map(({ vista: v, label, hint, Icon }) => {
           const activo =
             vista === v ||
             (vista === "revision" && v === "escanear");

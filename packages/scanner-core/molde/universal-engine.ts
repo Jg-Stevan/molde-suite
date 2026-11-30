@@ -39,7 +39,7 @@ import { bboxDeBanda, decidirBandaFina, fusionarLineas, planDeBanda } from './ba
 import { ajustarAfin, aplicarAfin, type Afin6 } from './homografia';
 import { letrasANumero, repararNumeroAmbiguo } from './letras-numero';
 import { parsearNumeroEs } from './numero';
-import { plegarDiacriticos } from './texto';
+import { normalizarSimbolo, plegarDiacriticos } from './texto';
 import {
   hexTipo,
   VOTO_CONSENSO_DIST,
@@ -62,10 +62,7 @@ import {
 // ---- utilidades ----
 
 export function normTxt(s: string): string {
-  return plegarDiacriticos(s.toUpperCase())
-    .replace(/[^A-Z0-9]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return normalizarSimbolo(s);
 }
 
 export function editDistance(a: string, b: string): number {

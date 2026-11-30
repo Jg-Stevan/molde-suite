@@ -4,7 +4,7 @@ import "./globals.css";
 // KIT e14-remediacion-movil-v1 (D3 — #13 · P2): script inline del observer
 // LCP/CLS — IIFE JS plano (sin imports) que corre en <head> ANTES de
 // hidratar (requisito del plan: instalación temprana).
-import { SCRIPT_LCP_CLS } from "@/lib/e14/obs/lcp-cls";
+import { SCRIPT_LCP_CLS } from "@/lib/e14/obs/sensores";
 import { rutaPublica } from "@/lib/rutas";
 
 /** Estructura (SPEC-e14-redesign-stitch §1): Inter (TODO el texto,

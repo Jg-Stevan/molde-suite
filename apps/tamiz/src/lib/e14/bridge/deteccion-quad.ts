@@ -10,6 +10,7 @@
 // sin recortar lo que ya es la página.
 
 import { getScannerWorker } from '@molde-suite/scanner-core/core/detector-client';
+import { loadImageMemo } from '@molde-suite/scanner-core/dominio/image-utils';
 import { detectDocumentEdgesDetail } from '@molde-suite/scanner-core/core/image-processor';
 import type { OrigenQuad } from '@molde-suite/scanner-core/core/image-processor';
 import { defaultQuad, type Quad } from '@molde-suite/scanner-core/core/types';
@@ -73,9 +74,7 @@ export async function detectarQuadDeFoto(
 ): Promise<{ quad: Quad; origen: OrigenQuad }> {
   let img: HTMLImageElement | null = null;
   try {
-    img = new Image();
-    img.src = foto;
-    await img.decode();
+    img = await loadImageMemo(foto);
     if (perimetroEsPapel(img)) return { quad: defaultQuad(), origen: 'identidad' };
   } catch {
     /* decode inválido → el detector/Sobel deciden (o lanza HEIC aguas abajo) */
@@ -83,11 +82,7 @@ export async function detectarQuadDeFoto(
   try {
     const worker = getScannerWorker();
     if (worker && (await conTimeout(worker.waitReady(), false, ESPERA_WORKER_MS))) {
-      if (!img) {
-        img = new Image();
-        img.src = foto;
-        await img.decode();
-      }
+      if (!img) img = await loadImageMemo(foto);
       const out = await conTimeout(
         worker.detect(img, img.naturalWidth, img.naturalHeight),
         null,

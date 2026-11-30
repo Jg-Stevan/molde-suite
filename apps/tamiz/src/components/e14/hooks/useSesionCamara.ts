@@ -16,6 +16,7 @@ import {
 import { TEXTO_MOTIVO } from '@/lib/e14/errores';
 import { leerFlags } from '@/lib/e14/flags';
 import { abrirCamaraTrasera } from '@/lib/e14/core/camara-principal';
+import { ladoProporcional, varianzaLaplaciano } from '@/lib/e14/core/lap-var';
 import { alcanzaMinimo, MINIMO_LADO_CAPTURA, planRefuerzo } from '@/lib/e14/core/captura-refuerzo';
 // P2-D (tarea D): TIPO del bucle del core — la clase se importa DINÁMICAMENTE
 // solo con el flag ON (import type no viaja al bundle; con el flag OFF ni
@@ -145,30 +146,14 @@ interface Config {
 /** Score vivo de un frame (0..1) desde la varianza del Laplaciano. */
 function scoreDeFrame(video: HTMLVideoElement): number {
   const W = 96;
-  const H = Math.max(1, Math.round((video.videoHeight / video.videoWidth) * W));
+  const H = ladoProporcional(video.videoWidth, video.videoHeight, W);
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d', { willReadFrequently: true });
   if (!ctx) return 0;
   ctx.drawImage(video, 0, 0, W, H);
-  const d = ctx.getImageData(0, 0, W, H).data;
-  const g = new Float32Array(W * H);
-  for (let i = 0, p = 0; i < g.length; i++, p += 4) g[i] = (d[p] + d[p + 1] + d[p + 2]) / 3;
-  let suma = 0;
-  let suma2 = 0;
-  let n = 0;
-  for (let y = 1; y < H - 1; y++) {
-    for (let x = 1; x < W - 1; x++) {
-      const i = y * W + x;
-      const l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - W] - g[i + W];
-      suma += l;
-      suma2 += l * l;
-      n++;
-    }
-  }
-  const media = suma / n;
-  const lapVar = suma2 / n - media * media;
+  const lapVar = varianzaLaplaciano(ctx.getImageData(0, 0, W, H).data, W, H);
   return Math.min(1, lapVar / 500);
 }
 

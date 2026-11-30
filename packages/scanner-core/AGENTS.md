@@ -65,11 +65,13 @@ Tamiz (molde/importar) ──verificarSobreMolde──▶ esMoldeUniversal/error
    acoplarse a DOM específico de una app (canvas/WebCrypto estándar sí).
 5. **Normalización de texto**: el plegado de diacríticos se importa de
    `./molde/texto` (`plegarDiacriticos`), nunca se reescribe el par
-   `normalize('NFD')` + marca combinante. Las cadenas que quedan encima —
-   `normTxt` (motor) y `norm` (señal de lectura)— NO son duplicadas: una
-   colapsa espacios y la otra no, y eso cambia qué anclas coinciden. Fusionarlas
-   es cambiar veredictos y exige re-corrida del banco (AGENTS.md raíz, criterio
-   de verificación autónoma).
+   `normalize('NFD')` + marca combinante. El plegado **completo** —mayúsculas →
+   diacríticos → no-alfanumérico a espacio → recorta— es `normalizarSimbolo` del
+   mismo módulo: `normTxt` (motor) y `norm` (señal de lectura) son wrappers suyas.
+   Durante un tiempo este archivo afirmó que no se podían fusionar «porque una
+   colapsa espacios y la otra no»; era falso — un fuzz de 200.000 cadenas dio
+   0 divergencias (2026-11-30). Si alguien necesita **otra orden**, va a
+   `./molde/texto` y se declara, no se copia en el llamador.
 
 ## Verificación
 

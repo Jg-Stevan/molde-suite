@@ -7,6 +7,7 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 | # | Entrega | Fecha |
 |---|---|---|
+| 18 | Reducción fase 4: mecánica de producto — normalizador único, `obs/` en un módulo, upload en una ruta (−452 líneas, −10 archivos) | 2026-11-30 |
 | 17 | Reducción fase 3: trío del reescalado y spike S fuera de los paquetes (741 líneas, 6 archivos) | 2026-11-30 |
 | 16 | Reducción fase 2: 24 scripts de una sola vez fuera del repo (2.816 líneas); el schema v2 se va a `docs/` | 2026-11-30 |
 | 15 | Reducción fase 1: salidas del benchmark y `detection-worker` de `public/` fuera del índice (8.665 líneas, 73 archivos) | 2026-11-30 |
@@ -27,6 +28,143 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 Para el material analítico cerrado de esas mismas fechas:
 [`docs/historial/`](historial/README.md).
+
+---
+
+# Cambios — Reducción fase 4: mecánica de producto (2026-11-30)
+
+- Fecha: 2026-11-30 · Rama: `feat/e14-desenlaces-honestos`
+- **−452 líneas y −10 archivos** de código versionado (93.539 → 93.087 en 370 → 360 archivos;
+  `git diff --numstat`: 498+ / 960−). Es la fase que toca producto, así que cada fusión va
+  acompañada de su prueba de equivalencia, no de su apariencia.
+
+## 1. Un solo normalizador de símbolo (y la corrección de un comentario mío)
+
+`packages/scanner-core/molde/texto.ts` exporta ahora `normalizarSimbolo(s)` con el orden explícito
+`toUpperCase → plegarDiacriticos → [^A-Z0-9]+ → ' ' → trim`. Lo llaman los dos gemelos que había:
+`normTxt` (`molde/universal-engine.ts:64`) y `norm` (`dominio/senal-lectura.ts:49`). El núcleo va en
+`texto.ts` porque `senal-lectura` **no puede** importar `universal-engine` (arrastraría 3.5k líneas a
+la lectura de señales).
+
+**El comentario que escribí el 2026-11-29 en `texto.ts:6-9` y la regla 5 de
+`packages/scanner-core/AGENTS.md` afirmaban que las dos funciones NO eran equivalentes. Era falso.**
+Fuzz diferencial de 200.000 cadenas (acentos compuestos y descompuestos, tab, `\n`, `—–·º½`, espacios
+sin columna, cadena vacía): **0 divergencias** entre `normTxt`↔`norm`, `normTxt`↔`normalizarSimbolo` y
+`norm`↔`normalizarSimbolo`. `[^A-Z0-9]`→' ' seguido de `\s+`→' ' colapsa igual que `[^A-Z0-9]+`→' '.
+Ambos textos corregidos en el mismo commit; la regla 5 ahora dice lo que se midió, admitiendo que la
+afirmación anterior estaba mal. La paridad sigue fija en `apps/tamiz/tests/portados.test.ts:14`.
+
+## 2. Percentiles p5/p95 compartidos
+
+`packages/scanner-core/dominio/percentiles.ts` (33 líneas) con `percentilesP5P95(hist, total)` →
+`{ p5, p95, span }` (`span = max(8, p95-p5)`). Sustituye los dos bloques de ~20 líneas que estaban
+copiados en `core/canvas-imagen.ts:78-100` y `molde/imageproc.ts:378-410`. **No se tocó** la escala ×3
+ni el clampeo a 4 000 px de `imageproc.ts:415-424`, ni los tipos de salida de cada uno (Float32 vs
+Uint8): la unidad es el histograma de percentiles, no la conversión de luma. El encabezado de
+`canvas-imagen.ts` decía «Sin dependencias»; ya no lo es, y el encabezado lo dice.
+
+## 3. Tamiz: los 6 efectos laterales de `obs/` son un módulo
+
+`dispositivo.ts` + `hang.ts` + `heartbeat.client.ts` + `lcp-cls.ts` + `transporte.ts` + `uso.ts`
+(128 líneas, 6 archivos) → `src/lib/e14/obs/sensores.ts` (133 líneas, 1 archivo). Los guards de idempotencia
+se renombraron para que sigan siendo legibles juntos (`hangIniciado`, `latidoIniciado`, `lcpInstalado`,
+`transporteIniciado`, `usoIniciado`). Tres consumidores recalculados: `app/page.tsx` (una sola importación),
+`app/layout.tsx` (`SCRIPT_LCP_CLS`) y `store/envio.ts` (`redActual`). **`obs/captura.tsx` se queda aparte**:
+es un componente React con hooks, no un efecto lateral — mezclarlo obligaría a marcar el módulo entero
+`'use client'` y convertir el `<script>` inyectable de LCP/CLS en algo no serializable.
+
+## 4. Tamiz: items de navegación y nitidez
+
+| Costura | Antes | Después |
+|---|---|---|
+| Lista de ítems y regla de activo | `SideNav.tsx:22-26` y `BottomNav.tsx:35-38` la copiaban | `components/e14/items-nav.ts` (43): `ITEMS_NAV` + `LATERALES`; los **componentes NO se fusionan** (shell lateral vs barra inferior, DOM distinto) |
+| Varianza laplaciana | `useAnilloBestShot.ts:33-55` (W=120) y `useSesionCamara.ts:146-172` (W=96) la replicaban | `lib/e14/core/lap-var.ts` (41): `varianzaLaplaciano(px, W, H)` + `ladoProporcional()`, **W como parámetro**; cada escala y cada retorno se conservan (120 para el best-shot, 96 + `min(1, lapVar/500)` para el score de cámara) |
+| `new Image()` | 5 sitios en 4 archivos | `loadImageMemo` del paquete (`@molde-suite/scanner-core/dominio/image-utils`): `bridge/deteccion-quad.ts` (×2), `pipeline.ts` (`razonTinta`), `store/envio.ts` (`fotoParaLibro`) y `fachada.ts` (`export const loadImage = loadImageMemo`). **Cambio de semántica asumido y dicho:** los sitios que decodificaban un `new Image()` fresco ahora pasan por el LRU tope 2 del paquete, que devuelve **el mismo `<img>`** para la misma URL. Los cinco puntos de uso solo leen (`naturalWidth`/`naturalHeight`/`drawImage`) — nadie muta el elemento, que es lo que envenenaría la caché. `image-utils.ts:40-42` declara la paridad de decode; `QuadEditor.tsx:163` ya exigía precisamente «loadImage UNA vez». |
+| Iconos muertos | 6 en `components/e14/icons.tsx` (`SensorsIcon`, `SlidersIcon`, `ScanTextIcon`, `CopyIcon`, `LoaderIcon`, `StitchGrid2Icon`) | Fuera — verificados a 1 sola ocurrencia (la definición). 538 → 459 líneas, 37 → 31 exportos |
+| `almacen.ts:104 obtenerMolde()` | 0 llamadores | Fuera (12 líneas) |
+
+**Se queda `core/camara-principal.ts:697 reinicioSondeoCamara()`** aunque el plan lo ponía fuera: sí tiene
+consumidor, es la salida de emergencia documentada del sondeo de cámara (escape hatch por campo del store).
+**Y se queda `new Image()` en `core/pdf-export.ts:68`**: lee `naturalWidth` en línea, sin esperar `onload`,
+para estimar el aspecto con fallback 1536×2048 cuando no hay DOM (Node/tests). `loadImageMemo` es `async`
+y memoriza; convertirlo cambiaría la firma de `paginaDe` y la semántica del fallback por una ganancia de
+2 líneas.
+
+## 5. Studio: primitivas huérfanas, ruta muerta y las dos rutas de upload
+
+- Fuera 5 primitivas shadcn sin importador: `ui/sheet.tsx` (139), `ui/toggle.tsx` (47),
+  `ui/tooltip.tsx` (61), `ui/separator.tsx` (28), `ui/skeleton.tsx` (13) — y **3** de los 4
+  `@radix-ui/*` que anunciaba el plan: `react-separator`, `react-toggle`, `react-tooltip`.
+  `@radix-ui/react-dialog` **se queda**: lo consume `ui/dialog.tsx`, vivo desde `page.tsx`,
+  `EditorTab.tsx` y `MoldesTab.tsx`. `bun install` cerró el asunto: *3 packages removed*, 9 líneas
+  de `bun.lock` fuera y 0 cambios de resolución en el resto.
+- Fuera `src/app/api/route.ts` (5 líneas, devolvía `"Hello, world!"` y ninguna llamada) y
+  `src/lib/ocr/ocr-core-resolver.ts` (88, huérfano: solo lo menciona `apps/molde-studio/docs/FIX-OCR-P1.md:33`;
+  `ocr-client.ts` usa `litert-ocr` directamente, que por eso sigue en `dependencies`).
+- **Fusión de `api/upload`**: `route.ts` (112) + `[file]/route.ts` (72) compartían `dirUploads()` y la
+  tabla de tipos → `upload/[[...file]]/route.ts` (165). Las dos URLs del contrato de `docs/API.md`
+  no cambian (`POST /api/upload`, `GET /api/upload/<uuid>.<ext>`); lo único nuevo es que el catch-all
+  también responde dentro del handler, y el GET exige exactamente **un** segmento (`segmentos.length === 1`),
+  así que la regex anti path-traversal y el chequeo de «dentro de `dir`» siguen siendo la única puerta.
+  `MIME_EXT` se deriva de `EXT_MIME` (gana la primera extensión de cada MIME → `image/jpeg` sigue
+  guardándose como `.jpg`) más el alias `image/jpg` que mandan algunos clientes. Único consumidor del
+  endpoint en código: `src/lib/repo.ts`, intacto.
+
+## 6. Reclasificación en Tamiz (decisión del dueño: mencionarlo)
+
+`zxing-wasm` y `onnxruntime-web` pasan de `dependencies` a `devDependencies` en
+`apps/tamiz/package.json`. Evidencia: `zxing-wasm` solo aparece en `tests/portados.test.ts` (el QR de
+producción vive en `packages/scanner-core`, que ya lo declara); `onnxruntime-web` solo en
+`scripts/sincronizar-vendor.mjs`, que copia el vendor a `public/`. No es quitar dependencias: el
+workspace las instala igual y `bun run preparar` salió idéntico (*5 archivos · 21,7 MB · 0 copiados*).
+Revisado que ningún pipeline del repo haga `bun install --production` (no hay Dockerfile ni tal flag en
+`.github/workflows/`), así que `prebuild → preparar` no se queda huérfano.
+
+## 7. Lo que el plan decía mal, y dos precisiones de ejecución
+
+1. **El IoU de `molde/banda-fina.ts:156` NO se muda a `layout-core/src/geom.ts`.** Son dos contratos
+   distintos: el de `geom.ts:22` recibe objetos `RectXYXY` en **píxeles** (`x1,y1,x2,y2`), el de
+   `banda-fina` recibe **tuplas normalizadas** `[x, y, w, h]` (RectNorm). Unificarlos exige un adaptador
+   que es más código que el que ahorra — y además crearía el ciclo: `layout-core` ya importa tipos de
+   `scanner-core` (`evaluar.ts:18`, `tipos.ts:6`), así que importar `geom.ts` desde `banda-fina` mete
+   `scanner-core → layout-core → scanner-core`. El plan lo pedía; hacerlo está mal.
+2. **Los «exportos muertos» de `importar-chandra.ts` no son líneas muertas.** `rectDesdeBbox`,
+   `expandirRect`, `CeldaHtml`, `FilaHtml` y `AvisoChandra` los usa el propio archivo 12 veces; lo único
+   muerto era la palabra `export`. Quitarla ahorra **0 líneas**, así que se deja y se anota. (`test-faro-relacional.ts:27`
+   importa de ese módulo, pero `importarChandra` — no estos cinco.)
+3. **`fachada.ts` no puede renombrar su `loadImage`.** El plan hablaba de «pasarlo a `loadImageMemo`»;
+   la fachada es el contrato upstream que consumen `QuadEditor.tsx:42` y `useDestello.ts:28` **por ese
+   nombre**, así que la conversión se hizo con `export const loadImage = loadImageMemo` (misma función,
+   alias intacto) en lugar de tocar los tres llamadores.
+4. **El typecheck de Studio no puede correr con el `.next` viejo.** Los tipos generados
+   (`.next/types/validator.ts`, `.next/dev/types/validator.ts`) importan las rutas borradas y dan
+   `TS2307` aunque el código esté limpio — es un artefacto de compilación obsoleto, no un error. Como
+   hay un servidor de desarrollo activo en el :3000 (sesión paralela) y `next build` reescribiría
+   `.next/`, **no se forzó un build**; el typecheck se corrió con un tsconfig temporal que excluye
+   `.next` (salida 0 real, comprobada con `$?`, y `--listFiles` confirmando que la ruta nueva sí entra
+   en el programa). El siguiente `next dev`/`next build` regenera los validadores y el gate vuelve a
+   ser `bun run typecheck` a secas.
+
+## 8. Verificación
+
+- `packages/scanner-core`: **128 pass / 0 fail** (306 expect, 10 archivos) · `bun run typecheck` limpio.
+  Suite intacta tras el normalizador único y los percentiles compartidos: el banco no se movió.
+- `packages/layout-core`: **14 pass / 0 fail** (67 expect).
+- `apps/tamiz`: **238 pass / 0 fail** (630 expect, 17 archivos) · `typecheck` limpio · `lint` limpio ·
+  `bun run preparar` OK (2 IIFE, `detection-worker` md5 `8afc886a…`, vendor sin cambios).
+- `apps/molde-studio`: typecheck **0 errores** (ver §7.4) · `eslint .` limpio.
+- Fuzz diferencial del §1: 200.000 cadenas, 0 divergencias en los tres pares.
+- Guarda de privacidad V6: **533 archivos rastreados, 499 de texto revisados, 0 infracciones**.
+- Recuento: **93.087 líneas de TS/JS/JSX en 360 archivos versionados** (antes de la fase: 93.539 / 370).
+  Método: contar los archivos del índice con el mismo criterio en los dos lados. #17 reportó 93.512 para
+  ese árbol usando `git grep -c ''` — 27 líneas de diferencia por archivos sin salto de línea final; la
+  delta de cada fase es lo que se puede comparar.
+- Acumulado de las cuatro fases del plan: 8.665 (fase 1, casi todo JSON/md de salidas) + 2.798 (fase 2,
+  scripts) + 741 (fase 3, paquetes) + 452 (fase 4, producto) ≈ **12.656 líneas versionadas fuera**, de las
+  cuales solo ~450 son código de producto. La cuenta del plan decía ~12.400: dentro del margen.
+- No se regeneraron `.agent/repo-map.md` ni `.agent/inventario.md` en este commit (igual que en las
+  fases 2 y 3): son salidas generadas y su diff barrería el `git revert` de la fase. Quedan caducos
+  hasta que alguien los regenere fuera de estas ramas de reducción.
 
 ---
 
