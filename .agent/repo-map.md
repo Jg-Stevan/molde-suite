@@ -855,6 +855,14 @@
 | `ValorRelacional` | interface | 21 | `any` |
 | `valorRelacionalDe` | function | 181 | `(campo: CampoUniversal, lineas: {}, anclaRect: RectNorm, canvasW: number, canvasH: number) => ValorRelacional` |
 
+### packages/scanner-core/molde/valores-leidos.ts
+
+| Símbolo | Clase | Línea | Firma |
+|---|---|---|---|
+| `dniDe` | function | 32 | `(texto: string) => string` |
+| `RE_DATA_JPEG` | variable | 18 | `{}` |
+| `valorTexto` | function | 22 | `(v: string \| boolean) => string` |
+
 ### packages/scanner-core/molde/veredicto-campo.ts
 
 | Símbolo | Clase | Línea | Firma |
@@ -1106,4 +1114,4 @@
 
 ---
 
-Total: 713 símbolos en 75 archivos de 3 paquetes.
+Total: 716 símbolos en 76 archivos de 3 paquetes.

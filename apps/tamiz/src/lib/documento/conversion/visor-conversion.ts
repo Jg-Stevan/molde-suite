@@ -23,6 +23,8 @@
 //    await, con la app al frente.
 
 import { escapar } from "@molde-suite/scanner-core/conversion";
+// Fase F (dedupe): presentación de valores compartida con el laboratorio (Studio).
+import { dniDe, RE_DATA_JPEG, valorTexto } from "@molde-suite/scanner-core/molde/valores-leidos";
 import type { Acta } from "@molde-suite/scanner-core/dominio/types";
 import type { DocumentoEnCurso } from "@/lib/documento/store/tipos";
 import {
@@ -126,32 +128,6 @@ body:has(.wc input:checked) .sel-vacio{display:none}
 .resumen .otros{margin-top:8px}
 `.trim();
 
-/**
- * Sección «Lo importante»: el resumen que el dueño pidió al inicio (2026-11-29)
- * — fecha, receptor con su DNI, y firmas receptor/pagador como IMAGEN recortada
- * del propio documento. Los valores salen SOLO del resumen del molde (nunca se
- * inventan) y el resto de campos queda en un `<details>` colapsado. Sin JS:
- * las firmas son `img` con data URL JPEG local (CSP `img-src data:`), y la
- * regex de la URL impide emitir cualquier otra cosa en el `src`.
- */
-function valorTexto(v: string | boolean | null): string {
-  if (v === true) return "sí";
-  if (v === false) return "no";
-  const t = (v ?? "").toString().trim();
-  return t || "—";
-}
-
-/** DNI/NIF extraído del texto del receptor, normalizado (sin puntos ni comas).
- *  Estricto: 8 cifras con separadores opcionales y letra final solo si va
- *  pegada (en «48.221.907, en calidad…» la «e» de «en» no es la letra del DNI). */
-function dniDe(texto: string): string | null {
-  const m = /(?:DNI|NIF|NIE)\s*[:.]?\s*((?:\d[.,:\s-]?){7}\d)\s*([A-Za-z])?/.exec(texto);
-  if (!m) return null;
-  const cifras = m[1]!.replace(/\D/g, "");
-  if (cifras.length !== 8) return null;
-  return cifras + (m[2] ? m[2].toUpperCase() : "");
-}
-
 /** Nombre del receptor sin el tratamiento ni la cola «, con DNI …». */
 function nombreDe(texto: string): string {
   const corte = texto.split(/,\s*con\s+DNI\b/i)[0]?.trim() ?? "";
@@ -172,7 +148,6 @@ const RE_FECHA = /fecha_emision|fecha de emisi/i;
 const RE_RECEPTOR = /datos_(emisor|receptor)|recibe/i;
 const RE_FIRMA_RECEPTOR = /receptor/i;
 const RE_FIRMA_PAGADOR = /pagador/i;
-const RE_DATA_JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
 
 function firmaHtml(c: CampoResumenVisor): string {
   if (c.imagen && RE_DATA_JPEG.test(c.imagen)) {
@@ -191,6 +166,14 @@ function filaResumen(et: string, dd: string): string {
   return `<div class="fila"><dt>${et}</dt><dd>${dd}</dd></div>`;
 }
 
+/**
+ * Sección «Lo importante»: el resumen que el dueño pidió al inicio (2026-11-29)
+ * — fecha, receptor con su DNI, y firmas receptor/pagador como IMAGEN recortada
+ * del propio documento. Los valores salen SOLO del resumen del molde (nunca se
+ * inventan) y el resto de campos queda en un `<details>` colapsado. Sin JS:
+ * las firmas son `img` con data URL JPEG local (CSP `img-src data:`), y la
+ * `RE_DATA_JPEG` compartida impide emitir cualquier otra cosa en el `src`.
+ */
 function seccionLoImportante(r: ResultadoConversionChandra): string {
   const campos = r.campos ?? [];
   if (campos.length === 0) {

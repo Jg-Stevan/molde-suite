@@ -11,6 +11,9 @@ import type {
   ResultadoCampoUniversal,
   ResultadoUniversal,
 } from '@/lib/molde/universal-types';
+// Fase F (dedupe): `valorTexto`, `dniDe` y la guarda del data URL de firma son
+// UNA sola vez en el monorepo — Tamiz exporta su acta con los mismos criterios.
+import { dniDe, RE_DATA_JPEG, valorTexto } from '@molde-suite/scanner-core/molde/valores-leidos';
 
 export interface FilaResumenCorrida {
   /** id del campo (clave React). */
@@ -28,26 +31,6 @@ export interface ResumenCorrida {
   filas: FilaResumenCorrida[];
   otros: FilaResumenCorrida[];
   totalCampos: number;
-}
-
-const RE_DATA_JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
-
-export function valorTexto(v: string | boolean | null | undefined): string {
-  if (v === true) return 'sí';
-  if (v === false) return 'no';
-  const t = (v ?? '').toString().trim();
-  return t || '—';
-}
-
-/** DNI/NIF extraído del texto de la parte, normalizado (sin puntos ni comas).
- *  Estricto: 8 cifras con separadores opcionales y letra final solo si va
- *  pegada (en «48.221.907, en calidad…» la «e» de «en» no es la letra del DNI). */
-export function dniDe(texto: string): string | null {
-  const m = /(?:DNI|NIF|NIE)\s*[:.]?\s*((?:\d[.,:\s-]?){7}\d)\s*([A-Za-z])?/.exec(texto);
-  if (!m) return null;
-  const cifras = (m[1] ?? '').replace(/\D/g, '');
-  if (cifras.length !== 8) return null;
-  return cifras + (m[2] ? m[2].toUpperCase() : '');
 }
 
 /** Nombre de la parte sin el tratamiento, sin el rótulo («Recibí de: …») ni la
