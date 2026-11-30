@@ -222,8 +222,19 @@ revisa el `package.json` de cada workspace antes de llamar.
     las cuatro imágenes (`public/actas-e14/`, `templates/e14/`) y las 24 salidas
     OCR del benchmark V3 (`salidas/{bruto,md}/04-ACTA-E14-2PAG/`) salieron del
     repo y la historia local se reescribió con `git filter-repo`. **Falta el
-    `push --force` a `main`, que solo ejecuta el dueño**: mientras no se haga, el
-    dato sigue visible en `origin`.
+    `push --force`, que solo ejecuta el dueño**: mientras no se haga, el
+    dato sigue visible en `origin`. Y forzar solo `main` NO cierra la fuga: las
+    11 ramas remotas siguen llevando el material, más `refs/pull/*` y la caché de
+    GitHub. Procedimiento completo: §7 de la entrada del 30 en
+    [`docs/CAMBIOS.md`](docs/CAMBIOS.md).
+  - **La historia se verifica sobre los refs, no sobre el árbol**:
+    `git rev-list --objects --all` y buscar los ids de blob prohibidos. Un
+    archivo que sale del árbol en un commit *posterior* al último `filter-repo`
+    sigue alcanzable. Tras el tercer barrido (2026-11-30, orden del dueño: «que
+    no quede ni un píxel de documento en la historia»): 0 blobs prohibidos, 0
+    rutas de documento y **una sola imagen alcanzable en toda la historia** — el
+    ícono de la app. Los 18 `.molde.json` históricos sí siguen: son definición
+    de molde, sin cédulas; sacarlos es una línea más de `--invert-paths`.
   Regla permanente: nada de versionar imagen, recorte o salida OCR derivada de un
   documento real; y mientras se rehacen los moldes, tampoco las sintéticas. Nada
   de escribir en docs números de cédula o nombres de particulares (ni como

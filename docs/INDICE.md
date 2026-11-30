@@ -16,6 +16,10 @@ Todo lo demás vive aquí, y lo cerrado bajo [`historial/`](historial/README.md)
 > regeneran con los scripts de `scripts/entrega/`. El mismo día entraron a
 > [`historial/`](historial/README.md) los 11 informes fechados que estaban sueltos
 > entre `docs/` y `apps/tamiz/`: son registro de una fecha, no instrucción vigente.
+> La historia se barrió en tres pases de `git filter-repo`: en
+> `git rev-list --objects --all` no queda **ningún** blob del material retirado y la única
+> imagen alcanzable de todo el historial es el ícono de la app. Medición y procedimiento:
+> §6 y §7 de la entrada del 30 en [`CAMBIOS.md`](CAMBIOS.md).
 
 Estados: **contrato** (norma vigente) · **vivo** (describe el estado actual o instruye
 una tarea abierta) · **referencia** (medición o ficha que sigue citándose) ·

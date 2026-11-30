@@ -345,18 +345,20 @@ Cuenta versionada tras la fase: código TS/JS 96.360 líneas en 396 archivos · 
   despues pruebo manual» y «si tenemos imagenes de test anteriores elimemolos quiero
   dejar lo mas posible el repo, solo lo funcional, quiero comenzar a crear moldel desde
   cero».
-- Rama: `feat/e14-desenlaces-honestos`. Commits: `0d37605` (el acta E-14 real fuera + la
-  guarda V6 en CI) y `6b21258` (moldes, plantillas e imágenes fuera). **Los hashes son los
-  de después del segundo `filter-repo`** (madrugada del 30): el primer barrido sacó las 4
-  imágenes y las 24 salidas del acta real, pero `prueba-nairobi.json` se borró del árbol
-  *después* de esa reescritura, así que su blob seguía alcanzable desde `HEAD` y un push lo
-  habría vuelto a publicar. Tras el segundo pase: **0 de los 27 blobs prohibidos
-  alcanzables** y 0 apariciones de la ruta en `--diff-filter=A`; el árbol final es
-  idéntico bit a bit (mismo hash de tree). Backup de la historia pre-scrub:
-  `../retirado-moldes-e-imagenes-2026-11-29/historia-pre-scrub-2026-11-30.bundle`
-  (verificado, 15,7 MB, historia completa). `main` queda atrás:
-  **el `push --force` lo ejecuta solo el dueño**, y después hay
-  que purgar la caché de GitHub y reinstalar los clones.
+- Rama: `feat/e14-desenlaces-honestos`. Commits: `59f3847` (el acta E-14 real fuera + la
+  guarda V6 en CI) y `153f0f3` (moldes, plantillas e imágenes fuera). **Los hashes son los
+  de después del TERCER `filter-repo`** (madrugada del 30, §6): cada barrido reescribe los
+  23 commits, así que los hashes que citan las entradas anteriores de este log ya no
+  existen — el contenido del árbol sí, bit a bit (el hash de tree final no cambió en
+  ninguna de las tres reescrituras).
+  El barrido del 29 sacó las 4 imágenes y las 24 salidas del acta real, pero dejó
+  `prueba-nairobi.json` alcanzable porque ese archivo salió del árbol *después* de esa
+  reescritura; el **segundo** lo quitó; el **tercero** dejó la historia sin un solo píxel
+  de documento. Backups en `../retirado-moldes-e-imagenes-2026-11-29/`:
+  `historia-pre-scrub-2026-11-30.bundle` (14,9 MiB, previo al 2.º) y
+  `historia-pre-scrub3-2026-11-30.bundle` (14,8 MiB, previo al 3.º), los dos verificados y
+  con historia completa. `main` queda atrás: **el `push --force` lo ejecuta solo el dueño**,
+  y forzar solo `main` no basta — §6 explica por qué.
 
 ## 1. Qué salió del repo
 
@@ -455,31 +457,58 @@ moverle el UI antes de esa prueba cambia el objeto de la prueba.
 El clon limpio destapó un defecto anterior a esta entrega:
 `packages/scanner-core/molde/texto.ts` (`plegarDiacriticos`, el único plegado NFD del
 monorepo, con 6 importadores) **nunca se había commiteado**. Un `main` truncado lo habría
-roto en cualquier otra máquina. Entró en `6b21258` y `packages/scanner-core/AGENTS.md`
+roto en cualquier otra máquina. Entró en `153f0f3` y `packages/scanner-core/AGENTS.md`
 documenta la regla: el plegado se importa, no se reescribe — y `normTxt`/`norm` NO son
 duplicados fusionables (una colapsa espacios y la otra no; fusionarlas cambia veredictos).
 
-## 6. La historia: qué se fue de verdad y qué sigue alcanzable
+## 6. La historia: los tres barridos y el estado final
 
 Un árbol limpio no basta: `push --force` publica lo **alcanzable desde los refs**, no lo que
-está en HEAD. Medido con `git rev-list --objects --all` (1 548 objetos, pack de 14,80 MB):
+está en HEAD. Por eso la verificación es `git rev-list --objects --all`, nunca `ls`.
 
-| Red | Estado tras el segundo `filter-repo` |
+| Barrido | Qué sacó | Motivo por el que hizo falta |
+|---|---|---|
+| 1.º (2026-11-29) | las 4 imágenes del acta real y sus 24 salidas OCR | el retiro del material real |
+| 2.º (madrugada del 30) | `apps/molde-studio/scripts/prueba-nairobi.json` | salió del árbol en `153f0f3`, **después** del 1.º: su blob seguía alcanzable y un push lo habría re-publicado |
+| 3.º (madrugada del 30, orden del dueño: «que no quede ni un píxel de documento en la historia») | **302 rutas**: todo `scripts/resultados/**` (265 objetos entre dumps, `diff-ports`, `medir-fases` y las 28 capturas de UI), las 16 páginas del banco público de la Registraduría (`public/moldes-genericos/`), los moldes empaquetados de Tamiz y `results-banco.jsonl` | la regla V6 del 30 prohíbe la imagen de documento versionada; la historia también cuenta |
+
+Estado medido tras el 3.º (`git rev-list --objects --all`):
+
+| Chequeo | Resultado |
 |---|---|
-| Los 27 blobs prohibidos de la guarda | **0 alcanzables** |
-| `public/actas-e14/`, `templates/e14/referencia-p*.png`, `dev-fixtures/`, `upload/` | **0 apariciones** en toda la historia |
-| `docs/investigacion/pp-doclayout/results-banco.jsonl` | 1 blob alcanzable (150 KB): son **tiempos de inferencia y nombres de PDF**, sin texto OCR y sin cédulas |
-| 53 rutas de imagen alguna vez versionadas | siguen alcanzables: 28 capturas de UI (sin documento en pantalla, verificado a mano sobre 2), 8 fixtures sintéticos de `scripts/resultados/fixtures/`, 16 páginas del **banco público de la Registraduría** (E-22/E-24/E-26) y el ícono de la app |
+| 27 blobs prohibidos de la guarda | **0 alcanzables** |
+| `actas-e14` · `referencia-p` · `prueba-nairobi` · `dev-fixtures` · `results-banco` · `scripts/resultados` · `moldes-genericos` | **0 objetos** de cada uno |
+| Rutas de imagen alcanzables en TODA la historia | **1**: `apps/molde-studio/src/app/icon.png` (ícono de la app, no un documento) |
+| Objetos / pack | 1 357 (antes 1 668) · **7,31 MiB** (antes 14,80) |
+| Hash de tree de HEAD | `d27c0744…` **idéntico** antes y después: ningún archivo de trabajo cambió |
+| `git fsck` · tests scanner-core · guarda V6 | sin errores · 128 pass 0 fail · ✓ 538 archivos, 0 infracciones |
+| Rollback | `git fetch "../retirado-moldes-e-imagenes-2026-11-29/historia-pre-scrub3-2026-11-30.bundle" '+refs/heads/*:refs/heads/*'` |
 
-Las 16 del banco no son el dato de una persona privada: son actas publicadas por la
-Registraduría, con los nombres de candidatos y de la comisión escrutadora tal como salieron
-en el boletín oficial. Aun así la regla del 30 dice *ninguna imagen de documento en el repo*.
-Si el dueño quiere que **ni un píxel** de documento exista en la historia pública, hace falta
-un tercer barrido con `--invert-paths` sobre esas rutas: reescribe otra vez los 18 commits y
-rompe la trazabilidad de los informes del benchmark que las citan. **No se ejecuta sin esa
-decisión explícita.**
+Quedan alcanzables **18 objetos `*.molde.json`**: son definiciones de molde (estructura,
+umbrales, anclas con los nombres públicos de los candidatos de la Registraduría), sin texto
+OCR de una persona ni cédulas. No son píxeles, así que el barrido del dueño no los cubría;
+sacarlos también es un `--invert-paths` de una línea si se decide.
 
-Para deshacer el segundo barrido: `git fetch "../retirado-moldes-e-imagenes-2026-11-29/historia-pre-scrub-2026-11-30.bundle" '+refs/heads/*:refs/heads/*'`.
+## 7. Por qué forzar solo `main` no cierra la fuga (medido en el remoto)
+
+El repo público es `Jg-Stevan/molde-suite` (35,8 MB, `main` remoto en `18628bf5a`). Con la
+API de GitHub, ruta por ruta:
+
+- **Las 11 ramas remotas** (`main`, 2 `bench/*`, 4 `docs/*`, 3 `feat/*`, 1 `dependabot/*`)
+  contienen hoy material del acta real: 15 rutas sensibles en `main` y entre 7 y 15 en cada
+  rama. Forzar solo `main` deja el 100 % publicado a través de las otras 10.
+- En `main` remoto están: `public/actas-e14/referencia-p1.png` y `p2.png`, las dos copias en
+  `templates/e14/`, `prueba-nairobi.json`, los 8 dumps OCR en
+  `docs/benchmark-v3/salidas/{bruto,md}/04-ACTA-E14-2PAG/` (ahí, extraída por OCR, la
+  cédula de un jurado real — este log no la transcribe) y
+  `results-banco.jsonl`.
+- Además viven `refs/pull/*/head` de los 19+ PRs fusionados y la caché/CDN de GitHub, que
+  **ningún `push --force` toca**: eso exige solicitud de soporte a GitHub.
+- Hay 1 PR abierta (#21, dependabot) que también ancla su rama.
+
+El orden que sí cierra: borrar las ramas que llevan el material → cerrar #21 → forzar `main`
+con `--force-with-lease=main:18628bf5a` → solicitud de GC a GitHub → purgar Pages → revisar
+clones y forks propios. Todo lo ejecuta el dueño.
 
 ---
 
