@@ -194,6 +194,15 @@ revisa el `package.json` de cada workspace antes de llamar.
   autorización explícita del dueño.
 - **Nada de pesos de modelos al repo**: nunca commitear ONNX ni bytes de
   modelos (rompen el clone; los modelos son stock y se sirven por URL).
+  **Excepción única y deliberada**: el runtime Tesseract de Studio
+  (`apps/molde-studio/public/tesseract/`, 9,6 MB: los 2 `tesseract-core*.wasm.js`
+  y `lang-data/spa.traineddata.gz`). No es un peso propio: es el motor que hace
+  funcionar el sitio estático por mismo origen, sin jsDelivr en runtime — el
+  build `relaxedsimd` que tesseract.js elige solo está roto (hallazgo P1: el WASM
+  importa `DotProductSSE` que su propio build no incluye → `Aborted` en ciertos
+  CPUs). Los de Tamiz NO están en el repo: `.gitignore` deja
+  `public/vendor/tesseract/` y `public/models/tess/`, que se bajan en el
+  dispositivo.
   **Ninguna imagen de documento en el repo** (decisión del dueño, 2026-11-30,
   que reemplaza la de 2026-11-24): los moldes se rehacen desde cero y mientras
   tanto no se versiona **ningún** PNG/JPG de documento, ni siquiera sintético.
