@@ -21,6 +21,7 @@
 
 import type { CampoUniversal } from '@/lib/molde/universal-types';
 import type { LineaOcr } from '@/lib/molde/types';
+import { clampZona } from '@/lib/molde/geometria-editor';
 import {
   normTxt,
   editDistancePonderada,
@@ -126,12 +127,15 @@ function lineasQueMatchean(
         if (!mejor || score > mejor.score) {
           mejor = {
             score,
-            rect: {
+            // El bbox de una palabra OCR puede asomar del bitmap (Tesseract llega a
+            // reportar x1 > ancho en las del borde) y esta sugerencia entra al editor
+            // como zona: se normaliza contenida aquí, no en cada llamador.
+            rect: clampZona({
               x: palabras[i].bbox[0] / w,
               y: palabras[i].bbox[1] / h,
               w: (palabras[j].bbox[2] - palabras[i].bbox[0]) / w,
               h: (palabras[j].bbox[3] - palabras[i].bbox[1]) / h,
-            },
+            }),
           };
         }
       }
