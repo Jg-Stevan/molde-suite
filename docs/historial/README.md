@@ -37,6 +37,7 @@ cronológico inverso.
 | [2026-11-24-informe-migracion.md](2026-11-24-informe-migracion.md) | `docs/INFORME-MIGRACION.md` | 129 | Evidencia de la migración de `scanner-core` (`ARCHITECTURE.md` §5) |
 | [2026-11-22-plan-agente-layout.md](2026-11-22-plan-agente-layout.md) | `docs/PLAN-AGENTE-LAYOUT.md` | 458 | El pliego F0-F6 del layout: las fases 1-6 y 8-9 se midieron contra él |
 | [2026-11-22-tarea-agente.md](2026-11-22-tarea-agente.md) | `docs/TAREA-AGENTE.md` | 227 | Ronda de layout cerrada; de aquí salió el ADR-0001 |
+| [2026-11-19-plan-creador-editor-moldes.md](2026-11-19-plan-creador-editor-moldes.md) | `apps/molde-studio/public/plan-creador-editor-moldes.md` | 157 | Plan del creador/editor de plantillas (Fases 1-3 construidas). Salió de `public/` el 2026-11-30: se servía como archivo descargable aunque describía el motor ya retirado |
 
 ## Lo que se retiró sin condensar
 
