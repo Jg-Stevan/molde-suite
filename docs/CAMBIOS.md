@@ -7,6 +7,7 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 | # | Entrega | Fecha |
 |---|---|---|
+| 20 | Handoff: `main` forzado a la historia saneada, CI en verde y **la purga V6 incompleta en GitHub** | 2026-11-30 |
 | 19 | Reducción fase 6: la capa `e14` de Tamiz pasa a `documento` (93 archivos movidos, 0 líneas ganadas) | 2026-11-30 |
 | 18 | Reducción fase 4: mecánica de producto — normalizador único, `obs/` en un módulo, upload en una ruta (−452 líneas, −10 archivos) | 2026-11-30 |
 | 17 | Reducción fase 3: trío del reescalado y spike S fuera de los paquetes (741 líneas, 6 archivos) | 2026-11-30 |
@@ -29,6 +30,69 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 Para el material analítico cerrado de esas mismas fechas:
 [`docs/historial/`](historial/README.md).
+
+---
+
+# Cambios — Handoff a `main`: force-push de la historia saneada y verificación en CI (2026-11-30)
+
+- Fecha: 2026-11-30 · Orden del dueño: «sube y realiza force push a main» + autorización
+  explícita posterior para tocar la protección de rama que lo bloqueaba.
+- El remoto se había perdido con el `filter-repo` (Opción B, entrada 5). Su URL no se
+  adivinó: se recuperó de `.git/FETCH_HEAD`. Antes de empujar se comprobó con
+  `.git/filter-repo/ref-map` que el `main` remoto (`18628bf`) es **exactamente** el commit
+  reescrito a `26fe735`, y que la rama remota `3d103d3` está contenida en el historial
+  local → el force-push no descarta trabajo de nadie. `main` local se movió a `25fbf79`
+  con fast-forward puro (0 divergencia) y se empujaron las dos refs con
+  `--force-with-lease`, sin `git fetch` previo: traer el `main` viejo habría re-bajado los
+  blobs que la purga pretendía eliminar.
+
+## La protección de rama: abierto y cerrado en la misma tanda
+
+`main` tenía `allow_force_pushes:false`, que GitHub no deja saltar ni a administradores.
+Se habilitó **ese único flag** con un payload construido a partir de la lectura viva de
+`/branches/main/protection` (no de memoria), se empujó, y se devolvió a `false`. La
+comprobación final comparó la protección antes y después ignorando los campos `url`:
+**idéntica, cambio neto cero**. Los dos intentos fallidos previos (404 en el endpoint
+`/protection/force_pushes` y 422 por faltar `restrictions`) no modificaron nada.
+
+El push informó `Bypassed rule violations`: se saltó «cambios por PR» y los 3 status
+checks requeridos por ser el dueño administrador. Por eso la verificación no puede ser el
+pretexto del bypass: **CI corrió igual sobre `main@25fbf79` y pasó.**
+
+## El gate de build, que en local estaba bloqueado, lo cerró CI
+
+Los dev servers de la sesión paraleta siguen en `:3000` y `:3100`, `next build` no tiene
+flag de `dist-dir` y escribir sobre el `.next` en uso podía romper esa sesión. El workflow
+`deploy-pages.yml` compila las dos apps (`build:static` de Studio con
+`NEXT_PUBLIC_BASE_PATH=/molde-suite/studio` y `bun run build` de Tamiz con
+`BUILD_STATIC=1`) y **quedó verde en 53 s**; `Quality Gate` (guarda V6 + typechecks + lints
++ tests de paquetes) en 47 s. Caveat honesto: corredor ubuntu con los flags de despliegue,
+no un build local en Windows.
+
+## Detalle para el diff
+
+`zxing-wasm` y `onnxruntime-web` pasaron de `dependencies` a `devDependencies` en Tamiz:
+son **reclasificación** (solo los consumen `tests/portados.test.ts` y
+`scripts/sincronizar-vendor.mjs`), no dependencia nueva. `bun install` reportó
+exactamente «3 packages removed» (los tres `@radix-ui/*` huérfanos de Studio).
+
+## Lo que esta entrega NO logra: la purga V6 sigue abierta en GitHub
+
+Sondeado por API el día de hoy, archivo por ref. El `force-push` a `main` saneó `main` y
+la rama de trabajo, pero **el dato personal del acta real sigue descargable**:
+
+| Ref remota | Estado |
+|---|---|
+| `refs/heads/main`, `refs/heads/feat/e14-desenlaces-honestos` | limpias (404 en las rutas purgadas) |
+| 9 ramas viejas (`bench/agente-1-arnes-motores`, `bench/agente-2-salidas-estructura`, `dependabot/…typescript-7.0.2`, `docs/benchmark-v3-motores-gobernanza`, `docs/cierre-benchmark-v3`, `docs/informe-benchmark-v3`, `docs/plan-bases-de-datos`, `feat/chandra-conversion-tamiz`, `feat/estructura-v2`) | **contienen** `apps/molde-studio/public/actas-e14/referencia-p1.png` y `apps/molde-studio/templates/e14/referencia-p2.png` |
+| 21 `refs/pull/*/head` (20 merged + 1 closed) | **alcanzables por SHA directo**: la API sirve el PNG incluso con la rama borrada |
+
+Borrar las 9 ramas es necesario pero **no suficiente**: GitHub no borra `refs/pull/*` y
+mantiene vistas caché. La regla V6 («ni un píxel de documento alcanzable») no estará
+cumplida en el remoto hasta que se haga una de estas dos cosas, y ambas son decisión y
+llave del dueño: pasar el repo a privado mientras se tramita un ticket de soporte de
+GitHub para purgar los commits inalcanzables, o recrear el repo desde la historia saneada.
+0 forks y el bundle `backup-antes-de-filter-repo-2026-11-29.bundle` fuera del repo.
 
 ---
 
