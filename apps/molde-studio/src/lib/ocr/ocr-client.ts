@@ -31,8 +31,11 @@ import type { Worker as OcrWorker } from 'litert-ocr';
 import { canvasGrayscale, otsuThreshold } from '@/lib/molde/imageproc';
 // Fase 3 (migración scanner-core): mapeo OCR compartido con Tamiz (D3).
 import { lineasDesdeBlocksTesseract } from '@molde-suite/scanner-core/molde/ocr-mapeo';
-// Fase E-1: la regla de escalado del motor es UNA para laboratorio y campo.
-import { dimsSinAgrandar } from '@molde-suite/scanner-core/molde/escala-ocr';
+// Fase E-1: la regla de escalado del motor es UNA para laboratorio y campo; el
+// re-muestreo lo hace `reducirALado` (pdf-client), que es la misma función que
+// usa el render de la pestaña Verificación desde E-3.
+import { LADO_OCR_MOTOR } from '@molde-suite/scanner-core/molde/escala-ocr';
+import { reducirALado } from './pdf-client';
 import type { LineaOcr, PalabraOcr } from '@/lib/molde/types';
 
 type ProgressCb = (info: { status: string; progress: number }) => void;
@@ -138,16 +141,7 @@ async function conRecuperacion<T>(op: (worker: OcrWorker) => Promise<T>): Promis
  *  inexistente. Una foto menor se devuelve INTACTA (el mismo objeto), que es justo
  *  lo que activa la vía rápida `prep === canvas` de `ocrLinesMotor`. */
 export function canvasMotor(canvas: HTMLCanvasElement): HTMLCanvasElement {
-  const dims = dimsSinAgrandar(canvas.width, canvas.height);
-  if (dims.escala === 1) return canvas;
-  const out = document.createElement('canvas');
-  out.width = dims.w;
-  out.height = dims.h;
-  const ctx = out.getContext('2d', { willReadFrequently: true })!;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(canvas, 0, 0, dims.w, dims.h);
-  return out;
+  return reducirALado(canvas, LADO_OCR_MOTOR);
 }
 
 /** OCR de una pagina -> lineas con palabras y bbox (misma estructura que ocr_lines en Python). */

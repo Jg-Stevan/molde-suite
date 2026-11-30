@@ -8,6 +8,12 @@
 // (primera corrida que sugiere, mismas guardas F4/F4-1).
 // F4-1 (informe de verificación §6.1, mitigación c): cuando la guarda NO
 // sugiere, el toast explica POR QUÉ — nunca el mensaje genérico.
+//
+// FASE E-3: las ratios que alimenta aquí la pestaña Verificación se miden desde
+// entonces sobre el techo del motor (1600 px, sin agrandar) — las corridas
+// guardadas ANTES de E-3 midieron tinta sobre el render de 1000 px. Un umbral
+// sugerido con corridas mezcladas mezcla dos resoluciones: re-ejecuta las
+// corridas viejas (botón ↻, que re-evalúa desde `fuente_url`) antes de calibrar.
 
 import { repo } from '@/lib/repo';
 import { sugerirUmbralClustering } from '@/lib/molde/universal-engine';

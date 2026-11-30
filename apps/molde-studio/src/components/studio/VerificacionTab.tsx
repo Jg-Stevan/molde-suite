@@ -16,6 +16,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { setOcrProgress } from '@/lib/ocr/ocr-client';
 import { renderArchivos, renderDocumento } from '@/lib/ocr/pdf-client';
+// Fase E-3: Verificación evalúa sobre el techo del motor (1600, sin agrandar),
+// la imagen que Tamiz mide en campo. El editor sigue dibujando a 1000 px.
+import { LADO_OCR_MOTOR } from '@molde-suite/scanner-core/molde/escala-ocr';
 import { evaluarDocumentoUniversal } from '@/lib/molde/universal-engine';
 // FASE 1 (plan v2 — reutilización pura): normalización de páginas compuesta
 // con las funciones EXISTENTES de scanner-core (processImage con deskew ON).
@@ -94,7 +97,7 @@ export default function VerificacionTab() {
       for (let i = 0; i < canvases.length; i++) {
         setProgresoMsg(`Normalizando página ${i + 1}/${canvases.length} (deskew)...`);
         try {
-          const n = await normalizarPagina(canvases[i]);
+          const n = await normalizarPagina(canvases[i], { lado: LADO_OCR_MOTOR });
           salida.push(n.canvas);
           deskew.push(n.deskewGrados);
         } catch {
@@ -360,7 +363,7 @@ export default function VerificacionTab() {
         const ordenados = [...archivos].sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
         setProgresoMsg(`Renderizando ${ordenados.length} páginas (${ordenados.map((f) => f.name).join(' → ')})...`);
         try {
-          const doc = await renderArchivos(ordenados);
+          const doc = await renderArchivos(ordenados, { lado: LADO_OCR_MOTOR });
           // FASE 1: normalizar (deskew) antes de evaluar — misma condición que Tamiz.
           const norm = await normalizarCanvases(doc.canvases);
           setDeskewPorPagina(norm.deskew);
@@ -425,7 +428,7 @@ export default function VerificacionTab() {
         for (const f of archivos) {
           setProgresoMsg(`Renderizando ${f.name}...`);
           try {
-            const doc = await renderDocumento(f);
+            const doc = await renderDocumento(f, { lado: LADO_OCR_MOTOR });
             // FASE 1: normalizar (deskew) antes de evaluar — misma condición que Tamiz.
             const norm = await normalizarCanvases(doc.canvases);
             setDeskewPorPagina(norm.deskew);
@@ -573,7 +576,7 @@ export default function VerificacionTab() {
             archivos.push(new File([blob], `pagina-${i + 1}.${ext}`, { type: tipo }));
           }
           setProgresoMsg(`Renderizando ${archivos.length} páginas...`);
-          doc = await renderArchivos(archivos);
+          doc = await renderArchivos(archivos, { lado: LADO_OCR_MOTOR });
         } else {
           setProgresoMsg('Recuperando archivo fuente guardado...');
           const urlFuente = await repo.resolverUrl(corrida.fuente_url as string);
@@ -585,7 +588,7 @@ export default function VerificacionTab() {
             (corrida.fuente_url!.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
           const f = new File([blob], corrida.archivo, { type: tipo });
           setProgresoMsg(`Renderizando ${f.name}...`);
-          doc = await renderDocumento(f);
+          doc = await renderDocumento(f, { lado: LADO_OCR_MOTOR });
         }
         // F3 (telemetría): el render YA se medía en renderMsPorPagina pero se
         // descartaba — ahora llega a tiempos.render_ms del reporte.

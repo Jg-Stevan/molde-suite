@@ -18,18 +18,20 @@
 // internos del formulario). El detector solo es relevante en cámara, donde
 // Tamiz ya lo usa. Este facade respeta exactamente eso.
 //
-// Salida: canvas a 1000 px de ancho (la canónica del motor — `escalarCanvas`
-// del pdf-client, la misma escala sobre la que se calibraron los umbrales) +
-// métricas INFORMATIVAS (ángulo aplicado) para el chip forense de Verificación.
+// Salida: el canvas normalizado + métricas INFORMATIVAS (ángulo aplicado)
+// para el chip forense de Verificación. El tamaño lo decide el llamador:
+//   - sin `lado`  -> ancho de calibración del editor (1000 px, `escalarCanvas`);
+//   - con `lado`  -> techo del motor (E-3: 1600 sin agrandar, `reducirALado`),
+//                    que es la imagen que Tamiz evalúa en campo.
 
 import { defaultQuad, type PageFilter, type Quad } from '@molde-suite/scanner-core/core/types';
 import { canvasDesdeDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen';
 import { processImage } from '@molde-suite/scanner-core/core/image-processor';
 import { anguloDeskew, corregirDeskew, quadSesgado } from '@molde-suite/scanner-core/molde/homografia';
-import { escalarCanvas } from '@/lib/ocr/pdf-client';
+import { escalarCanvas, reducirALado } from '@/lib/ocr/pdf-client';
 
 export interface PaginaNormalizada {
-  /** Canvas normalizado (deskew aplicado, ancho de calibración 1000 px). */
+  /** Canvas normalizado (deskew aplicado, al tamaño pedido por el llamador). */
   canvas: HTMLCanvasElement;
   /** Ángulo de inclinación corregido en grados (0 = no había inclinación). */
   deskewGrados: number;
@@ -44,7 +46,7 @@ export interface PaginaNormalizada {
  * condición de imagen que Tamiz verá en campo (warp + deskew residuales).
  *
  * Acepta un canvas ya renderizado (el camino de Verificación: renderArchivos /
- * renderDocumento a 1000 px) o un dataURL. En ambos casos mide el ángulo de
+ * renderDocumento) o un dataURL. En ambos casos mide el ángulo de
  * ENTRADA con la MISMA función que processImage usa internamente
  * (`anguloDeskew`, solo lectura) para reportar la métrica honesta del chip.
  *
@@ -54,6 +56,7 @@ export interface PaginaNormalizada {
  */
 export async function normalizarPagina(
   entrada: HTMLCanvasElement | string,
+  opts?: { lado?: number },
 ): Promise<PaginaNormalizada> {
   const canvasEntrada =
     typeof entrada === 'string' ? await canvasDesdeDataUrl(entrada) : entrada;
@@ -73,6 +76,12 @@ export async function normalizarPagina(
   // + deskew ON (flag del dueño; el kill-switch vive en la UI de Verificación).
   const quad: Quad = defaultQuad();
   const filtro: PageFilter = 'original';
+  // E-3: con `lado` la página sale con el TECHO del motor (1600, sin agrandar)
+  // — los píxeles que Tamiz mide en campo. Sin `lado` queda el ancho de
+  // calibración del editor (1000). Las zonas se guardan normalizadas (0..1), así
+  // que cambiar el bitmap no mueve ninguna coordenada del molde.
+  const ajustar = (c: HTMLCanvasElement): HTMLCanvasElement =>
+    opts?.lado !== undefined ? reducirALado(c, opts.lado) : escalarCanvas(c, 1000);
   try {
     // F-E1 (E2E Chromium): el re-encode JPEG 0.92 ANTES de la rotación degradaba
     // el OCR del valor (articulo conf 0.4 < 0.5 → revisión falsa a 5°, score 90).
@@ -81,12 +90,12 @@ export async function normalizarPagina(
     // (la función de producción, intacta).
     const foto = canvasEntrada.toDataURL('image/png');
     const procesada = await processImage(foto, quad, filtro, 0, { deskew: true });
-    const canvas = escalarCanvas(await canvasDesdeDataUrl(procesada.processed), 1000);
+    const canvas = ajustar(await canvasDesdeDataUrl(procesada.processed));
     return { canvas, deskewGrados, warped: quadSesgado(quad) };
   } catch {
     // Fallback directo con las primitivas del mismo paquete (0 matemática
     // nueva): misma corrección, sin el paso de re-encode de processImage.
     const corregido = deskewGrados !== 0 ? corregirDeskew(canvasEntrada, deskewGrados) : canvasEntrada;
-    return { canvas: escalarCanvas(corregido, 1000), deskewGrados, warped: false };
+    return { canvas: ajustar(corregido), deskewGrados, warped: false };
   }
 }
