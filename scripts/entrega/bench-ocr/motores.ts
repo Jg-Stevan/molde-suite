@@ -567,7 +567,7 @@ async function rapidRecCrop(crop: HTMLCanvasElement): Promise<{ texto: string; c
 }
 
 type TessWorker = Awaited<ReturnType<typeof createWorker>>;
-export type TessModelo = "fast" | "best" | "std";
+type TessModelo = "fast" | "best" | "std";
 
 const tessWorkers: Record<string, TessWorker> = {};
 
