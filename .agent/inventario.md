@@ -1196,4 +1196,4 @@ Total: 285 elementos con manejador.
 
 ---
 
-Total: 1362 funciones, 4324 aristas de llamada, 285 botones, 261 archivos.
+Total: 1360 funciones, 4324 aristas de llamada, 285 botones, 260 archivos.
