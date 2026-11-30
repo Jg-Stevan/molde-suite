@@ -30,7 +30,7 @@ import { processImage } from '@molde-suite/scanner-core/core/image-processor';
 import { anguloDeskew, corregirDeskew, quadSesgado } from '@molde-suite/scanner-core/molde/homografia';
 import { escalarCanvas, reducirALado } from '@/lib/ocr/pdf-client';
 
-export interface PaginaNormalizada {
+ interface PaginaNormalizada {
   /** Canvas normalizado (deskew aplicado, al tamaño pedido por el llamador). */
   canvas: HTMLCanvasElement;
   /** Ángulo de inclinación corregido en grados (0 = no había inclinación). */

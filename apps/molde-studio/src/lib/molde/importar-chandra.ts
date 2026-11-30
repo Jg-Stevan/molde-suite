@@ -60,7 +60,7 @@ export interface ChandraConvert {
 
 // ---- Salida del importador ----
 
-export interface CampoImportadoChandra {
+ interface CampoImportadoChandra {
   campo: CampoUniversal;
   /** true = algún rect es ESTIMADO (retícula uniforme) y NO medido por
    *  Chandra — la tabla de revisión lo señala para ajuste fino en el editor. */
@@ -208,7 +208,7 @@ function limpiarEtiqueta(s: string): string {
 
 // ---- Matrices de OBLIGATORIOS precargadas (§5.4 — decisión del humano) ----
 
-export type TipoDocChandra = 'comprobante' | 'recibo' | null;
+ type TipoDocChandra = 'comprobante' | 'recibo' | null;
 
 /** Detecta el tipo de documento por el título (para precargar la matriz). */
 export function detectarTipoDoc(titulo: string | null): TipoDocChandra {
@@ -434,7 +434,7 @@ function campoSobreEtiqueta(
 
 // ---- Importador principal ----
 
-export interface OpcionesChandra {
+ interface OpcionesChandra {
   /** Índice 0-based de la PÁGINA (variante) de referencia a importar. */
   pagina?: number;
   /** Nombre del molde (default: el título detectado). */

@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { InformePagina } from '@/lib/molde/auditoria';
 
-export interface TabDiagProps {
+ interface TabDiagProps {
   pagina: number;
   /** ¿Hay capa OCR vigente para la página/referencia actual? */
   hayCapaOcr: boolean;
