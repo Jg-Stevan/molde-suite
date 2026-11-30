@@ -45,23 +45,29 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import {
+  clamp01,
   conModelo,
+  contenidoEn,
   esCanonica,
   evaluarEstructura,
+  iou,
   normalizarClase,
   type CajaLayout,
   type ClaseLayout,
+  type RectXYXY,
   type ResultadoEstructura,
 } from '@jg-stevan/layout-core';
 import { configuracionLista, configurarModelo, crearDetectorLayout, type Deteccion } from '@jg-stevan/dla-onnx';
 // Fase E-2: el canvas de layout se construye con la primitiva y el techo compartidos.
 import { canvasDesdeDataUrl, LADO_LAYOUT } from '@molde-suite/scanner-core/core/canvas-imagen';
+// Fase F-2: la unión de rects normalizados ya vivía en el paquete con cuerpo
+// idéntico; se consume de allí en vez de mantener la copia local.
+import { unirRect } from '@molde-suite/scanner-core/molde/banda-fina';
 import {
   nuevoIdCampo,
   type CampoUniversal,
   type LayoutMolde,
   type MoldeUniversal,
-  type RectNorm,
   type ReglaLayout,
 } from '@/lib/molde/universal-types';
 import { repo } from '@/lib/repo';
@@ -130,8 +136,6 @@ const NUEVO_CAMPO = '__nuevo__';
 
 // ---- Ayudantes puros ---------------------------------------------------------
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-
 // PP-DocLayout no es estable entre corridas en cabeceras/pies: el mismo bloque
 // sale como `header` hoy y `paragraph_title`/`text` mañana (deriva de escala).
 // Una regla de cabecera/pie acepta la familia de texto afín — la zona sigue
@@ -141,20 +145,11 @@ const CLASES_TEXTO_DEDUPE = new Set(['text', 'paragraph_title', 'doc_title', 'nu
 
 type ZonaNorm = { x: number; y: number; w: number; h: number };
 
-function interseccionZona(a: ZonaNorm, b: ZonaNorm): number {
-  const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
-  const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-  return ix * iy;
-}
-function iouZona(a: ZonaNorm, b: ZonaNorm): number {
-  const inter = interseccionZona(a, b);
-  const union = a.w * a.h + b.w * b.h - inter;
-  return union > 0 ? inter / union : 0;
-}
-function contencionZona(pequena: ZonaNorm, grande: ZonaNorm): number {
-  const area = pequena.w * pequena.h;
-  return area > 0 ? interseccionZona(pequena, grande) / area : 0;
-}
+// Fase F-2: las fórmulas de solapamiento son las de `layout-core/geom` (IoU y
+// contención), no una cuarta copia local. Las zonas del editor se guardan como
+// `{x,y,w,h}` normalizadas, así que el adaptador las lleva a xyxy.
+const comoXYXY = (z: ZonaNorm): RectXYXY => ({ x1: z.x, y1: z.y, x2: z.x + z.w, y2: z.y + z.h });
+
 const f3 = (v: number) => (Number.isFinite(v) ? v.toFixed(3) : '—');
 
 function clonarLayout(l: LayoutMolde | undefined): LayoutMolde {
@@ -165,15 +160,6 @@ function clonarLayout(l: LayoutMolde | undefined): LayoutMolde {
 
 function nuevoIdRegla(): string {
   return `layout_${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
-}
-
-/** Union de dos rects normalizados (rect envolvente). */
-function unionRect(a: RectNorm, b: RectNorm): RectNorm {
-  const x1 = Math.min(a.x, b.x);
-  const y1 = Math.min(a.y, b.y);
-  const x2 = Math.max(a.x + a.w, b.x + b.w);
-  const y2 = Math.max(a.y + a.h, b.y + b.h);
-  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 }
 
 /** "0.384, 0.61" → [0.384, 0.61] (acepta , o ; como separador). */
@@ -518,7 +504,11 @@ export default function LayoutAssistant({
         // se roben la misma caja en la asignación codiciosa del evaluador.
         if (
           CLASES_TEXTO_DEDUPE.has(clase) &&
-          zonasTexto.some((z) => iouZona(z, zona) >= 0.5 || contencionZona(zona, z) >= 0.8)
+          zonasTexto.some(
+            (z) =>
+              iou(comoXYXY(z), comoXYXY(zona)) >= 0.5 ||
+              contenidoEn(comoXYXY(zona), comoXYXY(z)) >= 0.8,
+          )
         ) {
           continue;
         }
@@ -615,7 +605,7 @@ export default function LayoutAssistant({
         id: nuevoIdRegla(),
         etiqueta: `${a.etiqueta} + ${c.etiqueta}`,
         pagina: a.pagina,
-        zona: unionRect(a.zona, c.zona),
+        zona: unirRect(a.zona, c.zona),
         clases: [...new Set([...a.clases, ...c.clases])],
         // Capacidad: la unión debe poder contener lo que contenían ambas.
         minimo: Math.min(a.minimo ?? 1, c.minimo ?? 1),

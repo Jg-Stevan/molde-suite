@@ -108,8 +108,9 @@
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `area` | function | 12 | `(a: RectXYXY) => number` |
-| `clamp01` | function | 34 | `(v: number) => number` |
+| `clamp01` | function | 45 | `(v: number) => number` |
 | `contencion` | function | 29 | `(a: RectXYXY, b: RectXYXY) => number` |
+| `contenidoEn` | function | 40 | `(a: RectXYXY, b: RectXYXY) => number` |
 | `inter` | function | 16 | `(a: RectXYXY, b: RectXYXY) => number` |
 | `iou` | function | 22 | `(a: RectXYXY, b: RectXYXY) => number` |
 | `RectXYXY` | interface | 5 | `any` |
@@ -127,6 +128,7 @@
 | `CLASES_CANONICAS` | exportspecifier | 7 | `{}` |
 | `conModelo` | exportspecifier | 16 | `(res: ResultadoEstructura, modelo: ModeloLayout) => ResultadoEstructura` |
 | `contencion` | function | 23 | `(a: RectXYXY, b: RectXYXY) => number` |
+| `contenidoEn` | function | 23 | `(a: RectXYXY, b: RectXYXY) => number` |
 | `ContratoModeloLayout` | exportspecifier | 12 | `any` |
 | `DEFAULT_MARGEN` | exportspecifier | 18 | `0.02` |
 | `DEFAULT_MIN_SCORE` | exportspecifier | 19 | `0.2` |
@@ -460,7 +462,7 @@
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `aplicarFiltroBw` | function | 557 | `(px: Uint8ClampedArray, w: number, h: number) => Uint8ClampedArray` |
+| `aplicarFiltroBw` | function | 559 | `(px: Uint8ClampedArray, w: number, h: number) => Uint8ClampedArray` |
 | `detectDocumentEdgesDetail` | function | 167 | `(foto: string) => Promise<{ quad: Quad; origen: OrigenQuad; }>` |
 | `detectDocumentEdgesSobel` | function | 178 | `(foto: string) => Promise<Quad>` |
 | `ErrorRescateHeic` | class | 134 | `typeof ErrorRescateHeic` |
@@ -472,12 +474,12 @@
 | `loadImage` | function | 37 | `(src: string) => Promise<HTMLImageElement>` |
 | `OpcionesRescateHeic` | typealias | 96 | `any` |
 | `OrigenQuad` | typealias | 126 | `any` |
-| `PagePrecision` | interface | 565 | `any` |
+| `PagePrecision` | interface | 567 | `any` |
 | `PROCESSED_MAX_LONG_SIDE` | variable | 20 | `4032` |
-| `processImage` | function | 929 | `(foto: string, quad: Quad, filtro: PageFilter, rotation: number, opts?: ProcessOptions) => Promise<ProcessResult>` |
-| `processImageDual` | function | 1060 | `(foto: string, quad: Quad, rotation: number, opts?: ProcessOptions) => Promise<{ bw: ProcessResult; original: ProcessResult; }>` |
-| `ProcessOptions` | interface | 586 | `any` |
-| `ProcessResult` | interface | 575 | `any` |
+| `processImage` | function | 931 | `(foto: string, quad: Quad, filtro: PageFilter, rotation: number, opts?: ProcessOptions) => Promise<ProcessResult>` |
+| `processImageDual` | function | 1062 | `(foto: string, quad: Quad, rotation: number, opts?: ProcessOptions) => Promise<{ bw: ProcessResult; original: ProcessResult; }>` |
+| `ProcessOptions` | interface | 588 | `any` |
+| `ProcessResult` | interface | 577 | `any` |
 
 ### packages/scanner-core/core/ocr.ts
 
@@ -602,13 +604,14 @@
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `bboxDeBanda` | function | 143 | `(bbox: [number, number, number, number], plan: Pick<PlanBanda, "xPx" \| "yPx" \| "escala">) => [number, number, number, number]` |
+| `bboxDeBanda` | function | 146 | `(bbox: [number, number, number, number], plan: Pick<PlanBanda, "xPx" \| "yPx" \| "escala">) => [number, number, number, number]` |
 | `CONF_MIN_BANDA` | variable | 33 | `0.7` |
-| `decidirBandaFina` | function | 58 | `(campos: {}, resultados: {}) => TriggerBanda` |
-| `fusionarLineas` | function | 172 | `(base: {}, extra: {}, iouMin?: number) => { lineas: {}; agregadas: number; }` |
-| `PlanBanda` | interface | 108 | `any` |
-| `planDeBanda` | function | 123 | `(zona: RectNorm, canvasW: number, canvasH: number, escalaDeseada?: number, ladoMaxPx?: number) => PlanBanda` |
+| `decidirBandaFina` | function | 61 | `(campos: {}, resultados: {}) => TriggerBanda` |
+| `fusionarLineas` | function | 175 | `(base: {}, extra: {}, iouMin?: number) => { lineas: {}; agregadas: number; }` |
+| `PlanBanda` | interface | 111 | `any` |
+| `planDeBanda` | function | 126 | `(zona: RectNorm, canvasW: number, canvasH: number, escalaDeseada?: number, ladoMaxPx?: number) => PlanBanda` |
 | `TriggerBanda` | interface | 19 | `any` |
+| `unirRect` | function | 38 | `(a: RectNorm, b: RectNorm) => RectNorm` |
 
 ### packages/scanner-core/molde/escala-ocr.ts
 
@@ -1114,4 +1117,4 @@
 
 ---
 
-Total: 716 símbolos en 76 archivos de 3 paquetes.
+Total: 719 símbolos en 76 archivos de 3 paquetes.

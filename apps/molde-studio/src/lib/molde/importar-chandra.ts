@@ -82,7 +82,11 @@ export interface ResultadoImportacionChandra {
 
 // ---- Utilidades geométricas (px → RectNorm 0-1) ----
 
-function clamp01(v: number, max = 1): number {
+// NO es el `clamp01` del barrel `@jg-stevan/layout-core` (medido en la Fase F-2):
+// este corta en un techo EXPLÍCITO y los seis usos lo llaman con 0.999 para que
+// una zona pegada al borde de la página deje de quedar fuera del contrato
+// `erroresMolde` (cortes estrictamente crecientes y menores que 1).
+function clampHasta(v: number, max: number): number {
   return Math.min(Math.max(v, 0), max);
 }
 
@@ -91,8 +95,8 @@ export function rectDesdeBbox(bbox: number[], pageW: number, pageH: number): Rec
   if (!Array.isArray(bbox) || bbox.length < 4) return null;
   const [x0, y0, x1, y1] = bbox;
   if (![x0, y0, x1, y1].every((n) => Number.isFinite(n)) || pageW <= 0 || pageH <= 0) return null;
-  const x = clamp01(Math.min(x0, x1) / pageW, 0.999);
-  const y = clamp01(Math.min(y0, y1) / pageH, 0.999);
+  const x = clampHasta(Math.min(x0, x1) / pageW, 0.999);
+  const y = clampHasta(Math.min(y0, y1) / pageH, 0.999);
   return {
     x,
     y,
@@ -104,8 +108,8 @@ export function rectDesdeBbox(bbox: number[], pageW: number, pageH: number): Rec
 /** Amplía un rect (fracciones de página) recortado al 0-1 — EL FARO ES
  *  GENEROSO: tolera el desplazamiento de la etiqueta entre variantes. */
 export function expandirRect(r: RectNorm, dx: number, dy: number): RectNorm {
-  const x = clamp01(r.x - dx, 0.999);
-  const y = clamp01(r.y - dy, 0.999);
+  const x = clampHasta(r.x - dx, 0.999);
+  const y = clampHasta(r.y - dy, 0.999);
   return {
     x,
     y,
@@ -301,8 +305,8 @@ function rectDeCelda(
   const x0 = bloque.x + (bloque.w * antes) / totalColspan;
   const x1 = bloque.x + (bloque.w * (antes + fila.celdas[iCelda].colspan)) / totalColspan;
   return {
-    x: clamp01(x0, 0.999),
-    y: clamp01(y0, 0.999),
+    x: clampHasta(x0, 0.999),
+    y: clampHasta(y0, 0.999),
     w: Math.max(0.002, x1 - x0),
     h: Math.max(0.002, y1 - y0),
   };
