@@ -8,7 +8,7 @@
 // NUNCA lanza: null = etapa saltada y el escaneo continúa (retrocompatible
 // con moldes sin `layout`, v3.0.0).
 
-import { evaluarEstructura, normalizarClase } from '@jg-stevan/layout-core';
+import { clamp01, evaluarEstructura, normalizarClase } from '@jg-stevan/layout-core';
 import type { CajaLayout } from '@jg-stevan/layout-core';
 import type { EstructuraActa } from '@molde-suite/scanner-core/dominio/types';
 import { canvasDesdeDataUrl, LADO_LAYOUT } from '@molde-suite/scanner-core/core/canvas-imagen';
@@ -95,8 +95,4 @@ export async function evaluarEstructuraDelActa(
     });
     return null;
   }
-}
-
-function clamp01(v: number): number {
-  return Math.min(1, Math.max(0, v));
 }

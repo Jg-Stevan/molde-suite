@@ -31,6 +31,17 @@ export function contencion(a: RectXYXY, b: RectXYXY): number {
   return min > 0 ? inter(a, b) / min : 0;
 }
 
+/** Contención DIRECTIONAL: qué fracción de `a` cae dentro de `b`
+ *  (inter / area(a)). NO es lo mismo que `contencion`: cuando `a` es el rect
+ *  GRANDE, `contencion` devuelve 1 (uno de los dos contiene al otro) mientras
+ *  `contenidoEn` mide cuánto del grande está realmente cubierto. El dedupe de
+ *  zonas del asistente de layout pregunta por `zona` concreta, no por el mínimo,
+ *  así que usa esta. */
+export function contenidoEn(a: RectXYXY, b: RectXYXY): number {
+  const propio = area(a);
+  return propio > 0 ? inter(a, b) / propio : 0;
+}
+
 export function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v));
 }

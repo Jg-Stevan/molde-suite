@@ -32,7 +32,10 @@ const LADO_MAX_FRAC = 0.6;
 /** Confianza mínima de un obligatorio leído para no pedir el pase (plan §O). */
 export const CONF_MIN_BANDA = 0.7;
 
-function unirRect(a: RectNorm, b: RectNorm): RectNorm {
+/** Unión normalizada de dos rects (rect envolvente). Exportada porque el
+ *  asistente de layout del Studio tenía la MISMA fórmula copiada (Fase F-2):
+ *  cuerpo idéntico, solo distintos los nombres de las variables locales. */
+export function unirRect(a: RectNorm, b: RectNorm): RectNorm {
   const x0 = Math.min(a.x, b.x);
   const y0 = Math.min(a.y, b.y);
   const x1 = Math.max(a.x + a.w, b.x + b.w);
