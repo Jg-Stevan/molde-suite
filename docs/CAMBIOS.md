@@ -35,9 +35,17 @@ Para el material analítico cerrado de esas mismas fechas:
   despues pruebo manual» y «si tenemos imagenes de test anteriores elimemolos quiero
   dejar lo mas posible el repo, solo lo funcional, quiero comenzar a crear moldel desde
   cero».
-- Rama: `feat/e14-desenlaces-honestos`. Commits: `099b862` (el acta E-14 real fuera + la
-  guarda V6 en CI) y `0788263` (moldes, plantillas e imágenes fuera). `main` queda atrás:
-  **el `push --force` que reescribe la historia lo ejecuta solo el dueño**, y después hay
+- Rama: `feat/e14-desenlaces-honestos`. Commits: `0d37605` (el acta E-14 real fuera + la
+  guarda V6 en CI) y `6b21258` (moldes, plantillas e imágenes fuera). **Los hashes son los
+  de después del segundo `filter-repo`** (madrugada del 30): el primer barrido sacó las 4
+  imágenes y las 24 salidas del acta real, pero `prueba-nairobi.json` se borró del árbol
+  *después* de esa reescritura, así que su blob seguía alcanzable desde `HEAD` y un push lo
+  habría vuelto a publicar. Tras el segundo pase: **0 de los 27 blobs prohibidos
+  alcanzables** y 0 apariciones de la ruta en `--diff-filter=A`; el árbol final es
+  idéntico bit a bit (mismo hash de tree). Backup de la historia pre-scrub:
+  `../retirado-moldes-e-imagenes-2026-11-29/historia-pre-scrub-2026-11-30.bundle`
+  (verificado, 15,7 MB, historia completa). `main` queda atrás:
+  **el `push --force` lo ejecuta solo el dueño**, y después hay
   que purgar la caché de GitHub y reinstalar los clones.
 
 ## 1. Qué salió del repo
@@ -137,9 +145,31 @@ moverle el UI antes de esa prueba cambia el objeto de la prueba.
 El clon limpio destapó un defecto anterior a esta entrega:
 `packages/scanner-core/molde/texto.ts` (`plegarDiacriticos`, el único plegado NFD del
 monorepo, con 6 importadores) **nunca se había commiteado**. Un `main` truncado lo habría
-roto en cualquier otra máquina. Entró en `0788263` y `packages/scanner-core/AGENTS.md`
+roto en cualquier otra máquina. Entró en `6b21258` y `packages/scanner-core/AGENTS.md`
 documenta la regla: el plegado se importa, no se reescribe — y `normTxt`/`norm` NO son
 duplicados fusionables (una colapsa espacios y la otra no; fusionarlas cambia veredictos).
+
+## 6. La historia: qué se fue de verdad y qué sigue alcanzable
+
+Un árbol limpio no basta: `push --force` publica lo **alcanzable desde los refs**, no lo que
+está en HEAD. Medido con `git rev-list --objects --all` (1 548 objetos, pack de 14,80 MB):
+
+| Red | Estado tras el segundo `filter-repo` |
+|---|---|
+| Los 27 blobs prohibidos de la guarda | **0 alcanzables** |
+| `public/actas-e14/`, `templates/e14/referencia-p*.png`, `dev-fixtures/`, `upload/` | **0 apariciones** en toda la historia |
+| `docs/investigacion/pp-doclayout/results-banco.jsonl` | 1 blob alcanzable (150 KB): son **tiempos de inferencia y nombres de PDF**, sin texto OCR y sin cédulas |
+| 53 rutas de imagen alguna vez versionadas | siguen alcanzables: 28 capturas de UI (sin documento en pantalla, verificado a mano sobre 2), 8 fixtures sintéticos de `scripts/resultados/fixtures/`, 16 páginas del **banco público de la Registraduría** (E-22/E-24/E-26) y el ícono de la app |
+
+Las 16 del banco no son el dato de una persona privada: son actas publicadas por la
+Registraduría, con los nombres de candidatos y de la comisión escrutadora tal como salieron
+en el boletín oficial. Aun así la regla del 30 dice *ninguna imagen de documento en el repo*.
+Si el dueño quiere que **ni un píxel** de documento exista en la historia pública, hace falta
+un tercer barrido con `--invert-paths` sobre esas rutas: reescribe otra vez los 18 commits y
+rompe la trazabilidad de los informes del benchmark que las citan. **No se ejecuta sin esa
+decisión explícita.**
+
+Para deshacer el segundo barrido: `git fetch "../retirado-moldes-e-imagenes-2026-11-29/historia-pre-scrub-2026-11-30.bundle" '+refs/heads/*:refs/heads/*'`.
 
 ---
 
