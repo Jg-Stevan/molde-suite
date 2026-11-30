@@ -7,6 +7,7 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 | # | Entrega | Fecha |
 |---|---|---|
+| 21 | Fase 7 en `VerificacionTab` y barrido de ramas viejas: la purga V6 **no se puede cerrar desde git** | 2026-11-30 |
 | 20 | Handoff: `main` forzado a la historia saneada, CI en verde y **la purga V6 incompleta en GitHub** | 2026-11-30 |
 | 19 | Reducción fase 6: la capa `e14` de Tamiz pasa a `documento` (93 archivos movidos, 0 líneas ganadas) | 2026-11-30 |
 | 18 | Reducción fase 4: mecánica de producto — normalizador único, `obs/` en un módulo, upload en una ruta (−452 líneas, −10 archivos) | 2026-11-30 |
@@ -30,6 +31,66 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 Para el material analítico cerrado de esas mismas fechas:
 [`docs/historial/`](historial/README.md).
+
+---
+
+# Cambios — Fase 7 en `VerificacionTab`, barrido de ramas y el techo real de la purga V6 (2026-11-30)
+
+- Fecha: 2026-11-30 · Orden del dueño: «vamos con lo pendiente» y, al ver la exposición
+  residual: «borrar las 9 ramas viejas, necesito el repo público».
+
+## Lo que se movió en Studio (0 líneas de ahorro, legibilidad)
+
+`VerificacionTab.tsx` eran 1.834 líneas: 1.470 de componente, y al final tres funciones
+puras y una tarjeta. Sale la parte separable **verbatim** (verificado por contención de
+substring contra `HEAD`, no reescrito):
+
+| Archivo | Líneas | Qué |
+|---|---|---|
+| `verificacion-veredictos.ts` | 141 | `PruebaDetalle`, `Veredicto`, `SeccionVista`, `COLOR_VEREDICTO`, `corridaDesactualizada` (G-15), `veredictoDe` (G-5) y `detalleObligatorio` (G-3/N-9). Puras de módulo → exercitables sin montar React |
+| `VerificacionTarjetas.tsx` | 180 | `TarjetaRecorte`, que solo dependía de `veredictoDe` |
+| `VerificacionTab.tsx` | 1.834 → 1.511 | El hueso: estado, carga de archivos, re-ejecución y el modal de reporte |
+
+Del hueso salieron `PenOff` y `type ReactNode` (se fueron con sus bloques) y `Trash2`,
+que **estaba muerto desde antes**: 0 usos en `HEAD` aparte de su propia línea de import.
+Typecheck 0 errores, lint limpio, `bun test` 27/0, CI 44 s + Pages 1 m 02 s en verde.
+
+**`EditorTab.tsx` (2.306) no se parte.** Su JSX cierra sobre ~30 variables de estado del
+componente; extraerlo no reduce el problema, lo renombra en forma de props. Queda escrito
+para que nadie lo reintente como si fuera ganado fácil.
+
+## Ramas borradas y por qué eso no alcanza
+
+Fuera las 9 ramas pre-filtro que publicaban el acta (`bench/agente-1-arnes-motores`,
+`bench/agente-2-salidas-estructura`, `dependabot/…typescript-7.0.2`,
+`docs/benchmark-v3-motores-gobernanza`, `docs/cierre-benchmark-v3`,
+`docs/informe-benchmark-v3`, `docs/plan-bases-de-datos`, `feat/chandra-conversion-tamiz`,
+`feat/estructura-v2`). No se perdió trabajo: las 8 primeras son PRs *merged* cuyo contenido
+ya está en `main`, y la de dependabot es un bump cerrado a propósito. En el remoto quedan
+solo `main` y `feat/e14-desenlaces-honestos`, apuntando al mismo commit.
+
+Medido **después** del borrado, el PNG sigue vivo por API desde cualquier SHA antiguo
+(incluido el `main` prefiltro `18628bf`), 346.464 bytes en todos los casos. La causa son los
+21 `refs/pull/*/head`: GitHub los crea y los conserva él solo, **no se borran con `git push`
+y cerrar la PR no los elimina**. Por eso este paso reduce la superficie (nadie navega hasta
+ahí) pero no cumple V6.
+
+## Cómo se cierra V6 en un repo que debe seguir público
+
+Solo hay dos caminos, y ninguno es un comando de git:
+
+1. **Ticket a GitHub Support** pidiendo purgar los commits ya inalcanzables desde las ramas
+   (incluye `refs/pull/*` y las vistas caché). Es lo que documenta «Removing sensitive data
+   from a repository». Mantiene el repo, los 21 PRs, las issues y Pages. Lo abre el dueño de
+   la cuenta, responde en ~1 día laborable.
+2. **Recrear el repo**: renombrar o borrar el actual y subir la historia saneada con el mismo
+   nombre. Efecto inmediato y total, pero se pierden PRs e issues y hay que re-verificar
+   Pages. Es la única vía sin escribir a soporte.
+
+Mientras tanto el riesgo público es acotado y medido: las dos URLs de Pages sondeadas
+(`/molde-suite/studio/actas-e14/referencia-p1.png` y `…/templates/e14/referencia-p1.png`)
+dan **404** desde el despliegue de hoy, y ningún ref de rama los contiene. Lo que queda es
+la recuperación por SHA.
 
 ---
 
