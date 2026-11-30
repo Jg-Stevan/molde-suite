@@ -64,7 +64,7 @@ Sin esta edición, el SW intenta precachear una ruta 404 en cada install (`cache
 | 4.1 | `apps/tamiz/README.md` — sección completa «## Modo documento genérico (`/generico/`)» (incluye 6 bullets del flujo y la nota del SW) | **Eliminar la sección entera** |
 | 4.2 | `README.md` raíz — bullet «**Tamiz — modo genérico:** https://jg-stevan.github.io/molde-suite/tamiz/generico/» | **Eliminar el bullet** (dejar el del hub, Studio y Tamiz) |
 
-Fuera de alcance documental (históricos, se conservan tal cual): `CAMBIOS.md`, `lessons/`, `docs/investigacion/*` — mencionan "genérico" como concepto del motor, no del modo.
+Fuera de alcance documental (históricos, se conservan tal cual): `docs/CAMBIOS.md`, `lessons/`, `docs/investigacion/*` — mencionan "genérico" como concepto del motor, no del modo.
 
 ---
 

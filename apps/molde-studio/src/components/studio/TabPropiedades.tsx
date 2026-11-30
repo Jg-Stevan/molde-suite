@@ -1,0 +1,641 @@
+'use client';
+
+// Pestaña «Propiedades» del Editor Visual, extraída de EditorTab.tsx sin cambiar
+// el comportamiento. Es una hoja de presentación: el campo seleccionado, el
+// recorte 300 DPI y la prueba del faro viven en EditorTab (son estado local del
+// editor y lo comparte el lienzo), así que entran por props. `herencia` sí viene
+// del store: solo la necesita este label de umbral efectivo.
+
+import { Copy, GripVertical, ScanSearch, Trash2 } from 'lucide-react';
+
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Slider } from '@/components/ui/slider';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
+import { umbralEfectivo } from '@/lib/molde/universal-engine';
+import { NOMBRE_TIPO, TIPOS } from '@/lib/molde/tipos-campo';
+import { faroDesdeRect } from '@/lib/molde/geometria-editor';
+import type { PruebaRelacional } from '@/components/studio/hooks/useRectRelacional';
+import type {
+  CampoUniversal,
+  EstrategiaCampo,
+  RelacionAncla,
+  TipoCampo,
+} from '@/lib/molde/universal-types';
+import type { LineaOcr } from '@/lib/molde/types';
+import { useStudio } from '@/lib/studio-store';
+
+export interface TabPropiedadesProps {
+  campoSel: CampoUniversal | null;
+  campoSelOtraPagina: boolean;
+  dimsPx: string;
+  cropPreview: string | null;
+  ocrEstado: 'inactivo' | 'cargando' | 'listo' | 'error';
+  hayCapaOcr: boolean;
+  pruebaRelacional: PruebaRelacional | null;
+  sugerenciasAncla: { i: number; l: LineaOcr; score: number }[];
+  onUpdate: (id: string, cambios: Partial<CampoUniversal>) => void;
+  onEliminar: (id: string) => void;
+  onAplicarSugerencia: (s: { l: LineaOcr }) => void;
+  onProbarFaro: () => void | Promise<void>;
+  onSugerirUmbral: () => void | Promise<void>;
+}
+
+export default function TabPropiedades({
+  campoSel,
+  campoSelOtraPagina,
+  dimsPx,
+  cropPreview,
+  ocrEstado,
+  hayCapaOcr,
+  pruebaRelacional,
+  sugerenciasAncla,
+  onUpdate,
+  onEliminar,
+  onAplicarSugerencia,
+  onProbarFaro,
+  onSugerirUmbral,
+}: TabPropiedadesProps) {
+  const { molde } = useStudio();
+  const { toast } = useToast();
+
+  if (!campoSel) {
+    return (
+      <div className="m-3 rounded-lg border border-dashed border-slate-700 p-6 text-center text-xs text-slate-500">
+        Selecciona una zona en el lienzo o en la lista para editar sus propiedades y ver el recorte
+        forense.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3 p-3">
+      {/* Recorte 300 DPI */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">
+            Recorte 300 DPI
+          </span>
+          <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[9px] text-slate-300">{dimsPx}</span>
+        </div>
+        <div className="flex h-28 items-center justify-center overflow-hidden rounded-lg border border-slate-700 bg-canvas-paper p-1.5 dark:bg-[#1a1712]">
+          {campoSelOtraPagina ? (
+            <span className="max-w-full px-2 text-center font-mono text-[10px] leading-4 text-slate-500">
+              Campo de la página {campoSel.pagina} — cambia a esa página para ver su recorte.
+            </span>
+          ) : cropPreview ? (
+            <img src={cropPreview} alt={`Recorte de ${campoSel.etiqueta}`} className="max-h-full max-w-full object-contain" />
+          ) : (
+            <span className="font-mono text-[10px] text-slate-500">sin recorte disponible</span>
+          )}
+        </div>
+      </div>
+
+      {/* Campo activo */}
+      <div className="space-y-1.5">
+        <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">Campo activo</span>
+        <div className="flex items-center justify-between gap-1 rounded-lg bg-slate-950 px-2.5 py-2">
+          <span className="truncate font-mono text-xs font-semibold text-indigo-400">{campoSel.id}</span>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              aria-label="Copiar ID"
+              title="Copiar ID"
+              className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+              onClick={() => navigator.clipboard.writeText(campoSel.id).then(() => toast({ title: 'ID copiado' }))}
+            >
+              <Copy className="h-3.5 w-3.5" aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label="Eliminar campo"
+              title="Eliminar campo"
+              className="rounded p-1 text-rose-400 hover:bg-rose-950/60"
+              onClick={() => onEliminar(campoSel.id)}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </div>
+        </div>
+        <p className="truncate text-[11px] text-slate-400">{campoSel.etiqueta}</p>
+      </div>
+
+      {/* 'anclas' abierto por defecto: el flujo de mapeo con la capa
+          OCR edita anclas constantemente y las sugerencias deben ser
+          visibles sin un clic extra. */}
+      <Accordion type="multiple" defaultValue={['general', 'anclas']} className="space-y-2">
+        {/* General & Tipo */}
+        <AccordionItem value="general" className="rounded-lg border border-slate-800 bg-slate-950/60 px-3">
+          <AccordionTrigger className="py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-200 hover:no-underline">
+            General &amp; Tipo
+          </AccordionTrigger>
+          <AccordionContent className="space-y-3 pb-3">
+            <div className="space-y-1">
+              <Label htmlFor="insp-etiqueta" className="text-[11px] text-slate-400">Etiqueta legible</Label>
+              <Input
+                id="insp-etiqueta"
+                value={campoSel.etiqueta}
+                onChange={(e) => onUpdate(campoSel.id, { etiqueta: e.target.value })}
+                className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-100"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label className="text-[11px] text-slate-400">Tipo</Label>
+                <Select value={campoSel.tipo} onValueChange={(v) => onUpdate(campoSel.id, { tipo: v as TipoCampo })}>
+                  <SelectTrigger className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-100">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TIPOS.map((t) => (
+                      <SelectItem key={t.id} value={t.id}>
+                        <span className="inline-flex items-center gap-2">
+                          <span className={`h-2 w-2 rounded-full ${t.dot}`} aria-hidden />
+                          {NOMBRE_TIPO[t.id]}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] text-slate-400">Estrategia</Label>
+                <Select
+                  value={campoSel.estrategia}
+                  onValueChange={(v) => {
+                    const nueva = v as EstrategiaCampo;
+                    // FASE 2 (v3.2.0): al pasar a relacional el campo nace CON faro
+                    // (sin faro el validador rechaza — no hay búsqueda global) y con
+                    // relación de banda adyacente. Faro por defecto: generoso alrededor
+                    // del ancla de referencia si existe (el mapa del humano se respeta).
+                    if (nueva === 'ancla_relacional' && campoSel.estrategia !== 'ancla_relacional') {
+                      onUpdate(campoSel.id, {
+                        estrategia: nueva,
+                        ancla: campoSel.ancla ?? { texto: '' },
+                        zona_busqueda:
+                          campoSel.zona_busqueda ??
+                          (campoSel.ancla?.rect
+                            ? faroDesdeRect(campoSel.ancla.rect)
+                            : { x: 0.08, y: 0.72, w: 0.55, h: 0.14 }),
+                        relacion: campoSel.relacion ?? { direccion: 'arriba', que: 'zona', orden: 'mas_cercano' },
+                      });
+                      return;
+                    }
+                    onUpdate(campoSel.id, {
+                      estrategia: nueva,
+                      ancla: nueva === 'zona_fija' ? campoSel.ancla : campoSel.ancla ?? { texto: '' },
+                    });
+                  }}
+                >
+                  <SelectTrigger className="h-8 border-slate-700 bg-slate-900 font-mono text-xs text-slate-100">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="zona_fija">zona_fija</SelectItem>
+                    <SelectItem value="ancla_relativa">ancla_relativa</SelectItem>
+                    <SelectItem value="ancla_relacional">ancla_relacional</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="insp-pagina" className="text-[11px] text-slate-400">Página</Label>
+                <Input
+                  id="insp-pagina"
+                  type="number"
+                  min={1}
+                  value={campoSel.pagina}
+                  onChange={(e) => onUpdate(campoSel.id, { pagina: Math.max(1, Number(e.target.value) || 1) })}
+                  className="h-8 border-slate-700 bg-slate-900 font-mono text-xs text-slate-100"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="insp-obligatorio" className="text-[11px] text-slate-400">Obligatorio</Label>
+                <div className="flex h-8 items-center justify-between rounded-lg border border-slate-700 bg-slate-900 px-2.5">
+                  <span className="font-mono text-[10px] text-slate-400">{campoSel.obligatorio ? 'SÍ' : 'NO'}</span>
+                  <Switch
+                    id="insp-obligatorio"
+                    checked={campoSel.obligatorio}
+                    onCheckedChange={(v) => onUpdate(campoSel.id, { obligatorio: v })}
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="insp-nota" className="text-[11px] text-slate-400">Nota</Label>
+              <Textarea
+                id="insp-nota"
+                className="min-h-14 border-slate-700 bg-slate-900 text-xs text-slate-100"
+                value={campoSel.nota ?? ''}
+                onChange={(e) => onUpdate(campoSel.id, { nota: e.target.value || undefined })}
+              />
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* Anclas OCR */}
+        {campoSel.estrategia === 'ancla_relativa' || campoSel.estrategia === 'ancla_relacional' ? (
+          <AccordionItem value="anclas" className="rounded-lg border border-amber-600/50 bg-amber-950/10 px-3">
+            <AccordionTrigger className="py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300 hover:no-underline">
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-amber-500 ring-2 ring-amber-400/40" aria-hidden />
+                Anclas OCR ({campoSel.estrategia === 'ancla_relacional' ? 'Relacional' : 'Relativa'})
+              </span>
+            </AccordionTrigger>
+            <AccordionContent className="space-y-2 pb-3">
+              <Input
+                placeholder="Texto del ancla (ej: MESA)"
+                value={campoSel.ancla?.texto ?? ''}
+                onChange={(e) =>
+                  onUpdate(campoSel.id, {
+                    ancla: { texto: e.target.value, rect: campoSel.ancla?.rect },
+                  })
+                }
+                className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-100"
+                aria-label="Texto del ancla"
+              />
+              {sugerenciasAncla.length > 0 ? (
+                <div className="space-y-1 rounded-md border border-teal-700/50 bg-teal-950/20 p-2">
+                  <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-teal-300">
+                    Sugerencias capa OCR
+                  </span>
+                  <div className="space-y-1">
+                    {sugerenciasAncla.map((s) => (
+                      <button
+                        key={`sug-ancla-${s.i}`}
+                        type="button"
+                        className="flex w-full items-center justify-between gap-2 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-left transition hover:border-teal-500 hover:bg-slate-800"
+                        onClick={() => onAplicarSugerencia(s)}
+                        title="Aplicar este texto como ancla (fija texto + rect de la línea reconocida)"
+                      >
+                        <span className="truncate text-[11px] text-slate-200">{s.l.texto}</span>
+                        <span className="shrink-0 font-mono text-[9px] text-teal-400">
+                          {Math.round(s.score * 100)}%
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="font-mono text-[8px] leading-3 text-slate-500">
+                    Similitud difusa con el texto del ancla (o cercanía al rect esperado). Un clic fija texto + rect.
+                  </p>
+                </div>
+              ) : null}
+              <Input
+                placeholder="Ancla de respaldo (opcional)"
+                value={campoSel.ancla_respaldo ?? ''}
+                onChange={(e) => onUpdate(campoSel.id, { ancla_respaldo: e.target.value || undefined })}
+                className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-100"
+                aria-label="Ancla de respaldo"
+              />
+              <p className="font-mono text-[10px] text-slate-400">
+                Rect de referencia{' '}
+                {campoSel.ancla?.rect
+                  ? `(x ${campoSel.ancla.rect.x.toFixed(3)}, y ${campoSel.ancla.rect.y.toFixed(3)})`
+                  : '(sin capturar)'}
+              </p>
+              {campoSel.ancla?.rect ? (
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(['x', 'y', 'w', 'h'] as const).map((k) => (
+                    <Input
+                      key={k}
+                      type="number"
+                      step={0.005}
+                      aria-label={`Ancla ${k}`}
+                      value={campoSel.ancla!.rect![k]}
+                      onChange={(e) =>
+                        onUpdate(campoSel.id, {
+                          ancla: {
+                            ...campoSel.ancla!,
+                            rect: { ...campoSel.ancla!.rect!, [k]: parseFloat(e.target.value) || 0 },
+                          },
+                        })
+                      }
+                      className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[11px] text-slate-100"
+                    />
+                  ))}
+                </div>
+              ) : null}
+              <p className="flex items-start gap-1.5 text-[10px] leading-4 text-slate-500">
+                <GripVertical className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+                Usa «Reconocer texto» en la barra del lienzo, abre el modo Mapear y elige
+                «Ancla del campo activo» sobre la línea reconocida.
+              </p>
+            </AccordionContent>
+          </AccordionItem>
+        ) : null}
+
+        {/* FASE 2 (v3.2.0 — «EL MOLDE ES EL MAPA»): FARO + RELACIÓN */}
+        {campoSel.estrategia === 'ancla_relacional' ? (
+          <AccordionItem value="faro" className="rounded-lg border border-cyan-600/50 bg-cyan-950/10 px-3">
+            <AccordionTrigger className="py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-300 hover:no-underline">
+              <span className="flex items-center gap-2">
+                <ScanSearch className="h-3.5 w-3.5" aria-hidden />
+                Faro y relación
+              </span>
+            </AccordionTrigger>
+            <AccordionContent className="space-y-3 pb-3">
+              <p className="text-[10px] leading-4 text-slate-400">
+                EL FARO es la zona aproximada donde vive el ancla: el motor busca SOLO dentro
+                (nunca global — el «El abajo firmante acepta…» del párrafo legal jamás compite)
+                y resuelve la caja relativa en ese contexto pequeño.
+              </p>
+
+              {/* zona_busqueda (EL FARO) */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <Label className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                    zona_busqueda (faro)
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!campoSel.ancla?.rect) {
+                        toast({
+                          title: 'Sin ancla de referencia',
+                          description: 'Captura primero el ancla (modo Mapear sobre la capa OCR) para expandir el faro desde ella.',
+                          variant: 'destructive',
+                        });
+                        return;
+                      }
+                      onUpdate(campoSel.id, { zona_busqueda: faroDesdeRect(campoSel.ancla.rect) });
+                    }}
+                    className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 font-mono text-[9px] font-bold text-cyan-300 transition hover:bg-slate-800"
+                    title="Expande un faro generoso alrededor del ancla de referencia (el faro es generoso, la caja relativa es fina)"
+                  >
+                    Faro desde el ancla
+                  </button>
+                </div>
+                {campoSel.zona_busqueda ? (
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {(['x', 'y', 'w', 'h'] as const).map((k) => (
+                      <div key={k} className="space-y-0.5">
+                        <span className="font-mono text-[9px] uppercase text-slate-500">{k}</span>
+                        <Input
+                          type="number"
+                          step={0.005}
+                          aria-label={`Faro ${k}`}
+                          value={campoSel.zona_busqueda![k]}
+                          onChange={(e) =>
+                            onUpdate(campoSel.id, {
+                              zona_busqueda: {
+                                ...campoSel.zona_busqueda!,
+                                [k]: parseFloat(e.target.value) || 0,
+                              },
+                            })
+                          }
+                          className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[11px] text-slate-100"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="rounded border border-rose-600/50 bg-rose-950/20 px-2 py-1 font-mono text-[10px] text-rose-300">
+                    SIN FARO: el validador rechaza el molde (sin faro NO hay búsqueda).
+                  </p>
+                )}
+              </div>
+
+              {/* relacion */}
+              <div className="space-y-1">
+                <Label className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                  relacion (caja relativa)
+                </Label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <div className="space-y-0.5">
+                    <span className="font-mono text-[9px] uppercase text-slate-500">direccion</span>
+                    <Select
+                      value={campoSel.relacion?.direccion ?? 'arriba'}
+                      onValueChange={(v) =>
+                        onUpdate(campoSel.id, {
+                          relacion: {
+                            ...(campoSel.relacion ?? { que: 'zona', orden: 'mas_cercano' }),
+                            direccion: v as RelacionAncla['direccion'],
+                          },
+                        })
+                      }
+                    >
+                      <SelectTrigger className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[10px] text-slate-100">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="arriba">arriba</SelectItem>
+                        <SelectItem value="abajo">abajo</SelectItem>
+                        <SelectItem value="izquierda">izquierda</SelectItem>
+                        <SelectItem value="derecha">derecha</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-0.5">
+                    <span className="font-mono text-[9px] uppercase text-slate-500">que</span>
+                    <Select
+                      value={campoSel.relacion?.que ?? 'zona'}
+                      onValueChange={(v) =>
+                        onUpdate(campoSel.id, {
+                          relacion: {
+                            ...(campoSel.relacion ?? { direccion: 'arriba', orden: 'mas_cercano' }),
+                            que: v as RelacionAncla['que'],
+                          },
+                        })
+                      }
+                    >
+                      <SelectTrigger className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[10px] text-slate-100">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="zona">zona (banda)</SelectItem>
+                        <SelectItem value="linea">linea OCR</SelectItem>
+                        <SelectItem value="caja">caja impresa</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-0.5">
+                    <span className="font-mono text-[9px] uppercase text-slate-500">orden</span>
+                    <Select
+                      value={campoSel.relacion?.orden ?? 'mas_cercano'}
+                      onValueChange={(v) =>
+                        onUpdate(campoSel.id, {
+                          relacion: {
+                            ...(campoSel.relacion ?? { direccion: 'arriba', que: 'zona' }),
+                            orden: v as RelacionAncla['orden'],
+                          },
+                        })
+                      }
+                    >
+                      <SelectTrigger className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[10px] text-slate-100">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="mas_cercano">mas_cercano</SelectItem>
+                        <SelectItem value="indice">indice</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                {campoSel.relacion?.orden === 'indice' ? (
+                  <div className="space-y-0.5">
+                    <span className="font-mono text-[9px] uppercase text-slate-500">indice (1 = más cercano)</span>
+                    <Input
+                      type="number"
+                      min={1}
+                      step={1}
+                      aria-label="Índice del candidato"
+                      value={campoSel.relacion.indice ?? 1}
+                      onChange={(e) =>
+                        onUpdate(campoSel.id, {
+                          relacion: {
+                            ...campoSel.relacion!,
+                            indice: Math.max(1, Math.round(parseFloat(e.target.value) || 1)),
+                          },
+                        })
+                      }
+                      className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[11px] text-slate-100"
+                    />
+                  </div>
+                ) : null}
+                <p className="font-mono text-[9px] leading-3 text-slate-500">
+                  zona (banda) = del borde del ancla al borde del faro · linea = línea vecina del OCR del faro ·
+                  caja = recuadro impreso hueco del faro. La finura fina va en «zona» de Coordenadas
+                  (w/h en 0 = heredar del candidato). Empate ambiguo = revisión, jamás pick silencioso.
+                </p>
+              </div>
+
+              {/* Previsualización en vivo contra la capa OCR */}
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => void onProbarFaro()}
+                  disabled={ocrEstado !== 'listo' || !hayCapaOcr}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-cyan-600/60 bg-cyan-950/40 py-1.5 font-mono text-[10px] font-bold text-cyan-200 transition hover:bg-cyan-900/40 disabled:cursor-not-allowed disabled:opacity-40"
+                  title="Corre resolverRectRelacional (LA MISMA función del motor) contra la capa OCR de la página de referencia y pinta el rect resuelto"
+                >
+                  <ScanSearch className="h-3.5 w-3.5" aria-hidden /> Probar faro (OCR de referencia)
+                </button>
+                {ocrEstado !== 'listo' ? (
+                  <p className="font-mono text-[9px] text-slate-500">
+                    Activa «Reconocer texto» en la toolbar del lienzo para habilitar la prueba.
+                  </p>
+                ) : null}
+                {pruebaRelacional ? (
+                  <div className="rounded-md border border-cyan-700/50 bg-cyan-950/20 p-2">
+                    <p className="font-mono text-[10px] font-bold text-cyan-300">
+                      {pruebaRelacional.fuente}
+                      {pruebaRelacional.score !== undefined
+                        ? ` · score ${Math.round(pruebaRelacional.score * 100)}%`
+                        : ''}
+                    </p>
+                    <p className="font-mono text-[9px] leading-3 text-slate-400">
+                      x {pruebaRelacional.rect.x.toFixed(3)} · y {pruebaRelacional.rect.y.toFixed(3)} · w{' '}
+                      {pruebaRelacional.rect.w.toFixed(3)} · h {pruebaRelacional.rect.h.toFixed(3)}
+                    </p>
+                    {pruebaRelacional.banderas.length ? (
+                      <p className="font-mono text-[9px] leading-3 text-amber-300">
+                        {pruebaRelacional.banderas.join(' · ')}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </AccordionContent>
+          </AccordionItem>
+        ) : null}
+
+        {/* Coordenadas */}
+        <AccordionItem value="coords" className="rounded-lg border border-slate-800 bg-slate-950/60 px-3">
+          <AccordionTrigger className="py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-200 hover:no-underline">
+            Coordenadas Normalizadas
+          </AccordionTrigger>
+          <AccordionContent className="space-y-2 pb-3">
+            <p className="text-[10px] text-slate-500">
+              {campoSel.estrategia === 'ancla_relacional'
+                ? 'Finura sobre el candidato: x/y = offset · w/h = tamaño final (0 = heredar del candidato)'
+                : campoSel.estrategia === 'ancla_relativa'
+                  ? 'x/y = offset desde el ancla · w/h = tamaño de la zona'
+                  : 'Rectángulo absoluto sobre la página (0–1)'}
+            </p>
+            <div className="grid grid-cols-4 gap-1.5">
+              {(['x', 'y', 'w', 'h'] as const).map((k) => (
+                <div key={k} className="space-y-0.5">
+                  <span className="font-mono text-[9px] uppercase text-slate-500">{k}</span>
+                  <Input
+                    type="number"
+                    step={0.005}
+                    aria-label={`Zona ${k}`}
+                    value={campoSel.zona[k]}
+                    onChange={(e) =>
+                      onUpdate(campoSel.id, {
+                        zona: { ...campoSel.zona, [k]: parseFloat(e.target.value) || 0 },
+                      })
+                    }
+                    className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[11px] text-slate-100"
+                  />
+                </div>
+              ))}
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* Umbral & Reglas CV */}
+        <AccordionItem value="cv" className="rounded-lg border border-slate-800 bg-slate-950/60 px-3">
+          <AccordionTrigger className="py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-200 hover:no-underline">
+            Umbral &amp; Reglas CV
+          </AccordionTrigger>
+          <AccordionContent className="space-y-3 pb-3">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="insp-umbral" className="text-[11px] text-slate-400">
+                  {/* v3.3.0 (F9): el campo puede heredar el umbral del tipo —
+                      el inspector muestra el EFECTIVO del motor. */}
+                  Umbral tinta: <span className="font-mono text-indigo-400">{umbralEfectivo(campoSel, molde?.herencia).toFixed(3)}</span>
+                </Label>
+                <button
+                  type="button"
+                  onClick={() => void onSugerirUmbral()}
+                  className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-300 transition hover:bg-slate-800"
+                  title="Calcula el umbral a partir de los ratios de tinta medidos en las corridas guardadas (trazo más fino × 0.7)"
+                >
+                  ✨ Sugerir umbral
+                </button>
+              </div>
+              <Slider
+                id="insp-umbral"
+                value={[umbralEfectivo(campoSel, molde?.herencia)]}
+                min={0.001}
+                max={0.4}
+                step={0.001}
+                onValueChange={(v) => onUpdate(campoSel.id, { umbral: v[0] })}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="insp-patron" className="text-[11px] text-slate-400">
+                Regex de validación (tipo texto)
+              </Label>
+              <Input
+                id="insp-patron"
+                className="h-8 border-slate-700 bg-slate-900 font-mono text-xs text-slate-100"
+                placeholder={'Ej: \\d{3}'}
+                value={campoSel.patron ?? ''}
+                onChange={(e) => onUpdate(campoSel.id, { patron: e.target.value || undefined })}
+              />
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </div>
+  );
+}

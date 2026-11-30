@@ -15,7 +15,7 @@
 |---|---|---|
 | **A1** PRs de Actions (#1,#2,#4,#5) | HECHA | `git merge-tree` 0 conflictos ×4 y workflow de Pages verificado en pie (triggers `push:[main]` intactos, acciones @v7/@v6/@v5/@v5 tras los merges) |
 | **A2** Rescate `wip/perf-ocr-serializacion` | HECHA | Mutex FIFO de reconocimiento en `rapidocr.ts` + `turno-fifo.ts` (puro) CON test de carrera 5 casos — 82/82 scanner-core; arnés F1 dual + CDP + handoff portados; fotos reales del banco NO versionadas (§3.3/§9-1) |
-| **A3** Reconciliación de 3 ramas viejas | HECHA | `feature/dla-integracion`, `feat/motor-v330-portado`, `feat/scanner-core-absorption` son ancestros de main (`git merge-base --is-ancestor` OK ×3, diff vacío): absorbidas, cerradas con nota en CAMBIOS.md; `wip/perf-ocr-serializacion` cerrada por el rescate A2 |
+| **A3** Reconciliación de 3 ramas viejas | HECHA | `feature/dla-integracion`, `feat/motor-v330-portado`, `feat/scanner-core-absorption` son ancestros de main (`git merge-base --is-ancestor` OK ×3, diff vacío): absorbidas, cerradas con nota en docs/CAMBIOS.md; `wip/perf-ocr-serializacion` cerrada por el rescate A2 |
 | **A4** Majors (@types/node 26 → eslint 10 → TS 7) | HECHA | Validación local en orden sobre main actual: types-node 26 → typecheck/lint/tests verdes; eslint 10 → lint limpio (eslint-config-next 16.4.6 compatible); **TS 7.0.2 → typechecks tamiz/studio limpios + builds tamiz/studio en verde** — los 3 PRs (#7,#3,#6) pasan la política (TS7 NO se difiere: pasó limpio) |
 | **A5** Tarea #14 (regresión comprobante-a-02) | HECHA (con decisión documentada) | No reproducción estable en escritorio: default 18.1 s · F1 17.4 s · F2 32.1 s (4 corridas consecutivas F2 OK con el mutex) y una falla temprana aislada (ESCANEO_FALLIDO) no reproducible con F2 → **F2/F1 quedan default OFF con evidencia**, fase A56 con banco instrumentado |
 | **A6** Clasificador de títulos | HECHA (Opción B) | `docs/ADR-001-clasificador-titulos-tarjeta.md`: no se implementa; molde-enrutado como comportamiento final desde `29db1c2`; re-apertura solo con evidencia de A56 |
@@ -69,7 +69,7 @@ usada. El generador del fixture sintético quedó en
   (+45), `turno-fifo.test.ts` (+173), `.gitignore` (+6: dev-fixtures y
   scripts/resultados ignorados), `apps/tamiz/scripts/assets.lock.json` (+6:
   ppocr_keys.txt), `docs/HANDOFF-PERF-OCR.md` (+80), `docs/ADR-001-*.md` (+45),
-  lessons (+2 fichas + índice), `CAMBIOS.md` (+25), scripts de
+  lessons (+2 fichas + índice), `docs/CAMBIOS.md` (+25), scripts de
   verificación/instrumentación (6, +871), `.agent/repo-map.md` (regenerado).
 
 ## 5. Decisiones tomadas y supuestos (§9)

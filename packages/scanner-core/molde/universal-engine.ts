@@ -38,6 +38,7 @@ import { aplicarRespaldos } from './respaldos';
 import { bboxDeBanda, decidirBandaFina, fusionarLineas, planDeBanda } from './banda-fina';
 import { ajustarAfin, aplicarAfin, type Afin6 } from './homografia';
 import { letrasANumero, repararNumeroAmbiguo } from './letras-numero';
+import { parsearNumeroEs } from './numero';
 import {
   hexTipo,
   VOTO_CONSENSO_DIST,
@@ -1790,24 +1791,33 @@ async function evaluarCampo(
 // ---- validaciones aritméticas de cierre (Fase 2.2) ----
 
 /**
- * Convierte el valor de un campo a número. Normaliza espacios y separadores
- * de miles ("17 000", "1.234" → miles). Presencia/firma/checkbox: true → 1,
+ * Piso de comparación para sumas: distingue «no cuadra» de ruido binario.
+ *
+ * Los importes llegan con decimales y la suma flotante deja restos del orden de
+ * 1e-14 («0,01 + 0,05» da 0.060000000000000005). Con `tolerancia: 0` —el default
+ * cuando el molde no declara ninguna— eso volvía «no cuadra» a ~21,6% de las
+ * sumas medidas correctamente, es decir: rechazar un documento válido y legible,
+ * prohibido por el criterio de verificación autónoma (AGENTS.md).
+ *
+ * Es RELATIVO a la magnitud para cubrir importes grandes sin abrir la puerta a
+ * un centavo de diferencia real (a 1.000.000 el piso sigue siendo 0,001).
+ */
+const SUMA_EPS_REL = 1e-9;
+
+/**
+ * Convierte el valor de un campo a número. Presencia/firma/checkbox: true → 1,
  * false → 0. Devuelve null si no hay lectura numérico-compatible.
+ *
+ * El parseo de texto vive en `molde/numero.ts` (fuente única compartida con
+ * `respaldos`). Ahora acepta el importe canónico español «1.234,56», que antes
+ * se rechazaba aquí mientras `numeroDeTexto` lo aceptaba: el mismo dato quedaba
+ * validado por dos caminos inconciliables según llegara por el campo o por su
+ * respaldo.
  */
 export function valorNumerico(r: ResultadoCampoUniversal): number | null {
   if (typeof r.valor === 'boolean') return r.valor ? 1 : 0;
-  if (typeof r.valor !== 'string' || !r.valor.trim()) return null;
-  const s = r.valor.trim();
-  // Formato de miles con espacios o puntos: "17 000", "1.234", "1 234 567".
-  if (/^\d{1,3}([ .]\d{3})+$/.test(s)) {
-    const n = Number(s.replace(/[ .]/g, ''));
-    return Number.isFinite(n) ? n : null;
-  }
-  if (/^-?\d+([.,]\d+)?$/.test(s)) {
-    const n = Number(s.replace(',', '.'));
-    return Number.isFinite(n) ? n : null;
-  }
-  return null;
+  if (typeof r.valor !== 'string') return null;
+  return parsearNumeroEs(r.valor);
 }
 
 /**
@@ -2026,7 +2036,11 @@ export function evaluarValidaciones(
       continue;
     }
     const sumaDer = operandos.reduce((acc, o) => acc + (o.num ?? 0), 0);
-    const cumple = Math.abs((nIzq as number) - sumaDer) <= tolerancia;
+    const izq = nIzq as number;
+    const escala = Math.max(1, Math.abs(izq), Math.abs(sumaDer));
+    // El piso cubre el ruido de la suma flotante; `tolerancia` del molde manda
+    // cuando es mayor. Ver SUMA_EPS_REL.
+    const cumple = Math.abs(izq - sumaDer) <= Math.max(tolerancia, SUMA_EPS_REL * escala);
     salidas.push({
       id: v.id,
       expresion: v.expresion,
@@ -2191,8 +2205,19 @@ export function endurecerFallbackNoVerificado(
 // posición proyectada da a cada firma su propio rect (fin del falso positivo
 // de dos firmas midiendo la misma banda).
 
-/** Caja de layout neutral (la app la produce desde ONNX; el motor NO importa
- *  dla-onnx — invariante de arquitectura). Coordenadas normales 0-1. */
+/**
+ * TODO (decidido 2026-11-29: se documenta, no se cablea todavía): NINGUNA app
+ * alimenta `cajasLayout`. Solo lo pasa un test (arnes-geometrico.test.ts:195), así
+ * que la separación de firmas por sello está implementada en el motor pero muerta
+ * en producción: dos firmas de la misma acta siguen midiendo la misma banda, que
+ * es exactamente el falso positivo que este bloque quería eliminar (criterio no
+ * negociable de AGENTS.md: 0 falsos `ok`). Para activarla, Tamiz/Studio deben
+ * convertir sus detecciones ONNX a `CajaLayout` (coords 0-1) en la llamada a
+ * `evaluarDocumentoUniversal`.
+ *
+ * Caja de layout neutral (la app la produce desde ONNX; el motor NO importa
+ * dla-onnx — invariante de arquitectura). Coordenadas normales 0-1.
+ */
 export interface CajaLayout {
   clase: string;
   rect: RectNorm;
@@ -3287,7 +3312,7 @@ export function sugerirUmbral(
 
 /**
  * Techo de ruido del corpus de la auditoría: la peor vacía con flash midió
- * 0.0139 y el trazo más fino real 0.045 (CORRECCIONES-POST-VERIFICACION §2.3).
+ * 0.0139 y el trazo más fino real 0.045 (docs/historial/2026-11-21-correcciones-post-verificacion.md §2.3).
  * 0.02 queda 1.4× por encima del ruido y 2.2× por debajo del trazo más fino:
  * sirve para validar que la clase BAJA del clustering es ruido de verdad (su
  * mínimo debe alcanzar valores de papel) y que la clase ALTA es tinta real

@@ -84,7 +84,7 @@ interface ReporteUniversal {
 
 /**
  * Banderas que anulan la lectura: el campo NO es un acierto genuino.
- * §9.3 del diagnóstico (2026-11-24, ANALISIS-RECORTADO): `forma_sin_caja`
+ * §9.3 del diagnóstico (2026-11-24, docs/historial/2026-11-24-recortes-forenses.md): `forma_sin_caja`
  * entra aquí — una firma "sí" medida SIN caja impresa detectada (fuente
  * 'ancla' geométrica, sin bypass) es señal blanda: la tinta puede ser texto
  * impreso vecino, no una rúbrica. El endurecedor del motor (v3.2.0) ya anula

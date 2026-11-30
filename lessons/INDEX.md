@@ -1,7 +1,8 @@
 # lessons/INDEX.md — Patrones de fallo recurrentes
 
 Índice de las lecciones por patrón. Si un patrón aparece en ≥3 lecciones
-verificadas, se sube a `MOLDE-SPEC.md` §5 como restricción dura.
+verificadas, se sube a `AGENTS.md` como restricción dura (antes iba a
+`MOLDE-SPEC.md` §5, retirado el 2026-11-29).
 
 ## P1 — Matcher difuso acepta la etiqueta vecina (F1)
 

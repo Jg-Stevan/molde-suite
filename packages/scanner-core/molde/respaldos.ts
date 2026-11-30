@@ -21,6 +21,7 @@ import type {
   TransformacionRespaldo,
 } from './universal-types';
 import { letrasANumero } from './letras-numero';
+import { parsearNumeroEs } from './numero';
 
 export interface RespaldoAplicado {
   id: string;
@@ -46,12 +47,10 @@ function normAlnum(s: string): string {
 
 /** Número de un texto: cifra en formato español o importe en letras. */
 export function numeroDeTexto(s: string): number | null {
-  const limpio = s.replace(/[€$]/g, '').trim();
-  if (/^\d{1,3}([.]\d{3})+(,\d{1,2})?$/.test(limpio) || /^\d+(,\d{1,2})?$/.test(limpio)) {
-    const n = Number(limpio.replace(/[.]/g, '').replace(',', '.'));
-    return Number.isFinite(n) ? n : null;
-  }
-  return letrasANumero(s);
+  // Parser compartido con el motor (molde/numero.ts). Antes este camino exigía
+  // «1.234,56» SIN espacios y rechazaba «1 234», justo al revés que
+  // `valorNumerico`: un importe respaldado se validaba distinto según la ruta.
+  return parsearNumeroEs(s) ?? letrasANumero(s);
 }
 
 function formatImporte(n: number): string {

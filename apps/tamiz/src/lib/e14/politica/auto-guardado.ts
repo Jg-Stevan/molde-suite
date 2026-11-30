@@ -63,7 +63,7 @@ export interface DecisionAutoGuardado {
  *  · estado 'ok' → válido (lectura verificada).
  *  · Manuscrito (firma/htr) con TINTA medida (`tinta === true`, semáforo
  *    v1.5.1) → válido por evidencia de trazo: un manuscrito jamás queda
- *    'ok' por diseño (MOLDE-SPEC P4), pero su PRESENCIA está medida —
+ *    'ok' por diseño (P4 en `lessons/INDEX.md`), pero su PRESENCIA está medida —
  *    «sin obligatorios vacíos» se cumple.
  *  · Banda `relacion_ambigua` → NUNCA válido (excepción explícita §4:
  *    el motor no pudo escoger — requiere humano).

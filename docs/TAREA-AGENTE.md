@@ -14,8 +14,8 @@ no lo tienes, pide acceso; no trabajes sobre una copia desactualizada.
 
 ## 1. Orden de lectura obligatorio
 
-1. `AGENTS.md` y `MOLDE-SPEC.md` del repo (reglas del proyecto y contrato del
-   molde).
+1. `AGENTS.md` del repo (reglas del proyecto) y `docs/MOLDE-UNIVERSAL.md`
+   (contrato del molde, §5 claves y §6 trampas medidas).
 2. `PLAN-AGENTE-LAYOUT.md` (este paquete; también va dentro del repo en la
    raíz).
 3. `docs/investigacion/2026-11-22-pp-doclayout-en-navegador.md` (evidencia,
@@ -176,7 +176,7 @@ los tiempos y la decisión. No sigas a F1 sin este reporte.
    (`lessons/TEMPLATE.md` + índice si aplica).
 8. Los fixtures y el GT viven en el repo; los modelos no.
 9. Si una decisión cambia el contrato del molde, escribe un ADR corto en
-   `docs/` y déjalo señalado en `CAMBIOS.md` para revisión.
+   `docs/` y déjalo señalado en `docs/CAMBIOS.md` para revisión.
 
 ## 6. Criterios de aceptación (mínimos)
 
@@ -192,12 +192,12 @@ los tiempos y la decisión. No sigas a F1 sin este reporte.
       queda documentado como pre-gate.
 - [ ] Post-proceso estructural ≤ 20 ms/página en el equipo de prueba.
 - [ ] Tamiz funciona offline tras la primera carga (si F5 se completó).
-- [ ] `CAMBIOS.md` y `REPORTE-PRUEBAS.md` incluidos en el ZIP.
+- [ ] `docs/CAMBIOS.md` y el reporte de pruebas de **esta** ronda incluidos en el ZIP.
 
 ## 7. Supuestos y decisiones por defecto
 
 Si no puedes consultar al dueño, usa estos valores y anótalos en
-`CAMBIOS.md`:
+`docs/CAMBIOS.md`:
 
 - Modelo por defecto: el que salga de F0.
 - Umbral de score de layout: 0.2 en pool; 0.15 solo en la franja de títulos.
@@ -211,7 +211,7 @@ Si no puedes consultar al dueño, usa estos valores y anótalos en
 
 ## 8. Reporte final dentro del ZIP
 
-`CAMBIOS.md` debe incluir:
+`docs/CAMBIOS.md` debe incluir:
 
 - Estado por fase: hecha / parcial / no hecha, con una línea de evidencia.
 - Decisiones tomadas y supuestos.
@@ -220,5 +220,8 @@ Si no puedes consultar al dueño, usa estos valores y anótalos en
 - Limitaciones conocidas y riesgos.
 - `git diff --stat` y hash del commit base usado.
 
-`REPORTE-PRUEBAS.md` debe incluir las tablas de F0 y cualquier medición
-real, con equipo, navegador y versión.
+El reporte de pruebas de la ronda se escribe **nuevo** en `docs/` (no en
+`docs/historial/`, que es material cerrado) y debe traer las tablas de F0 y
+cualquier medición real, con equipo, navegador y versión. La ronda del 2026-11-22/26
+ya está archivada en
+[`historial/2026-11-26-reporte-pruebas.md`](historial/2026-11-26-reporte-pruebas.md).

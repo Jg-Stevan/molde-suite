@@ -23,6 +23,7 @@
 // métricas INFORMATIVAS (ángulo aplicado) para el chip forense de Verificación.
 
 import { defaultQuad, type PageFilter, type Quad } from '@molde-suite/scanner-core/core/types';
+import { canvasDesdeDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen';
 import { processImage } from '@molde-suite/scanner-core/core/image-processor';
 import { anguloDeskew, corregirDeskew, quadSesgado } from '@molde-suite/scanner-core/molde/homografia';
 import { escalarCanvas } from '@/lib/ocr/pdf-client';
@@ -37,16 +38,6 @@ export interface PaginaNormalizada {
 }
 
 /** Decodifica un dataURL a canvas (decode del navegador, sin manipulación). */
-async function decodificarCanvas(dataUrl: string): Promise<HTMLCanvasElement> {
-  const img = new Image();
-  img.src = dataUrl;
-  await img.decode();
-  const c = document.createElement('canvas');
-  c.width = img.naturalWidth;
-  c.height = img.naturalHeight;
-  c.getContext('2d', { willReadFrequently: true })!.drawImage(img, 0, 0);
-  return c;
-}
 
 /**
  * Normaliza UNA página para que el Studio calibre y pruebe sobre la MISMA
@@ -65,7 +56,7 @@ export async function normalizarPagina(
   entrada: HTMLCanvasElement | string,
 ): Promise<PaginaNormalizada> {
   const canvasEntrada =
-    typeof entrada === 'string' ? await decodificarCanvas(entrada) : entrada;
+    typeof entrada === 'string' ? await canvasDesdeDataUrl(entrada) : entrada;
 
   // Métrica informativa: el ángulo se mide con la función EXISTENTE sobre la
   // entrada (con quad identidad el canvas interno de processImage es el mismo
@@ -90,7 +81,7 @@ export async function normalizarPagina(
     // (la función de producción, intacta).
     const foto = canvasEntrada.toDataURL('image/png');
     const procesada = await processImage(foto, quad, filtro, 0, { deskew: true });
-    const canvas = escalarCanvas(await decodificarCanvas(procesada.processed), 1000);
+    const canvas = escalarCanvas(await canvasDesdeDataUrl(procesada.processed), 1000);
     return { canvas, deskewGrados, warped: quadSesgado(quad) };
   } catch {
     // Fallback directo con las primitivas del mismo paquete (0 matemática

@@ -1,6 +1,7 @@
 /**
  * entry.ts — Arnés de benchmark OCR V3 · Agente 1 (rama bench/agente-1-arnes-motores)
- * PLAN-BENCHMARK-V3.md §5 (C1) + §8 reglas técnicas.
+ * Plan V3 §5 (C1) + §8 reglas técnicas — congelado en
+ * docs/historial/2026-11-27-benchmark-v3/; resultados en docs/benchmark-v3/RESULTADOS.md.
  *
  * Bundle browser (`bun build entry.ts --outfile=public/_bench/bench-ocr.js`).
  * Conductor: `bench-ocr.mjs` con CDP crudo (sin Playwright/Puppeteer/onnxruntime-node).

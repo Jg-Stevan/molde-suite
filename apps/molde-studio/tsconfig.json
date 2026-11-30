@@ -10,7 +10,8 @@
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
-    "noImplicitAny": false,
+    // Iba en false. Verificado con `tsc --noImplicitAny` forzado: 0 errores.
+    "noImplicitAny": true,
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",

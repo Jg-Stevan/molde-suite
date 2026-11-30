@@ -1,0 +1,67 @@
+# .graphifyignore — qué NO entra al grafo de código y por qué
+#
+# Regla de decisión: un archivo va al grafo si responde «quién llama a quién»
+# del producto. Si es bytes de terceros, salida de una corrida o nota escrita,
+# no. Cada bloque dice el motivo; no se excluye "por orden".
+#
+# Efecto medido (2026-11-29): 6.401 nodos → ver gráficas en AGENTS.md §Grafo.
+# Reconstruir: graphify update . --code-only --force
+# (el grafo completo sigue recuperable en graphify-out/graph.pre-cleanup.json)
+
+# ── 1. Bytes de terceros: no hay lógica propia que navegar ──────────────
+# Tesseract y ONNX runtime son builds minificados de otros; sus ~500 nodos
+# eran funciones internas del vendor que nunca llamamos por nombre.
+apps/tamiz/public/tesseract/
+apps/molde-studio/public/tesseract/
+apps/tamiz/public/vendor/
+apps/molde-studio/public/vendor/
+apps/tamiz/public/models/
+apps/molde-studio/public/models/
+# jsQR es vendor literal (62 nodos de algoritmo ajeno).
+packages/scanner-core/qr/vendor/
+# Copias materiales del worker precompilado: la fuente viva está en
+# packages/scanner-core/workers/*.ts, que SÍ se indexa.
+packages/scanner-core/assets/
+
+# ── 2. Corridas de entrega y benchmark: desechables y ya fuera del índice ─
+# scripts/entrega/ aportaba 905 nodos (14,1%) de ~40 .mjs que se ejecutaron
+# una vez sobre fotos locales. La regla V6 los retiró del repo; en el grafo
+# sobraban igual.
+scripts/entrega/
+scripts/resultados/
+scripts/benchmarks/
+
+# ── 3. Salidas de agentes y notas: son CONSUMIDORAS del grafo, no código ─
+# .agent/repo-map.md y CAMBIOS.md aportaban 75 nodos cada uno de texto.
+.agent/
+lessons/
+graphify-out/
+raw/
+
+# ── 4. Scripts de debug/calibración de una sola pasada en Studio ────────
+# 195 nodos de herramientas tipo debug-cand1.ts o sweep-suma.ts: se escriben,
+# se corren una vez y ya no se leen. NO se excluyen seed-moldes.ts ni
+# crear-molde-e14.ts, que sí son rutas de arranque vivas.
+apps/molde-studio/scripts/debug-*
+apps/molde-studio/scripts/diagnostico-*
+apps/molde-studio/scripts/dump-*
+apps/molde-studio/scripts/sweep-*
+apps/molde-studio/scripts/calibrar-*
+apps/molde-studio/scripts/benchmark-*
+apps/molde-studio/scripts/banco-pruebas-*
+apps/molde-studio/scripts/perfil-*
+apps/molde-studio/scripts/ocr-fotos*
+apps/molde-studio/scripts/smoke-*
+apps/molde-studio/scripts/importar-borrador.ts
+
+# ── 5. Artefactos de build y locales ───────────────────────────────────
+# node_modules/.next/out ya los cubría .gitignore (graphify lo respeta).
+# Estos son los que se escapan porque no viven en esas rutas.
+*.tsbuildinfo
+services/sidecar-dla/**/__pycache__/
+services/sidecar-dla/**/.venv/
+
+# ── Lo que a propósito SÍ queda dentro ─────────────────────────────────
+# apps/*/src, packages/*/código fuente, apps/tamiz/scripts (pipeline `preparar`
+# vivo), .github/workflows (lo que gatea), services/sidecar-dla/*.py (código
+# propio, 60 nodos) y los *.molde.json (son el contrato, no basura).

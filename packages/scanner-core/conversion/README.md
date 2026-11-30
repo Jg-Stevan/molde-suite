@@ -6,7 +6,8 @@ con exports **JSON + MD + HTML**. Cero dependencias, TypeScript puro: corre en
 el worker del navegador, en Node y en bun.
 
 **Declarado OFICIAL por el dueño (2026-11-27)** — cierre del Benchmark OCR V3
-(`PLAN-BENCHMARK-V3.md` / `INFORME-BENCHMARK-V3.md`). La decisión Q3 fue:
+(decisión Q3 en `docs/benchmark-v3/RESULTADOS.md` §1 y §4; plan e informes originales
+congelados en `docs/historial/2026-11-27-benchmark-v3/`). La decisión fue:
 la lectura `.md`/`.html` estructurada es viable offline-first y **refuerza al
 molde** (no lo sustituye).
 

@@ -2,7 +2,9 @@
 
 > Copia esta plantilla a `lessons/<tipo_documento>/<YYYY-MM-DD>-<slug>.md`,
 > llénala con evidencia REPRODUCIBLE y haz commit. El paso de revisión (hub)
-> valida causa raíz antes de que la lección cuente para TEMPLATES.md.
+> valida causa raíz antes de que la lección cuente para el índice de
+> plantillas. Ese índice aún no se escribe: un molde solo se documenta cuando
+> funciona y está verificado en Tamiz (ver `AGENTS.md`, regla 4).
 
 ```markdown
 ---
