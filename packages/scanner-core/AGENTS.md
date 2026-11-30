@@ -33,7 +33,7 @@ Los consumidores solo pueden importar por subpath (el lint de las apps bloquea
 | `./molde/texto` | `plegarDiacriticos`: el ÚNICO plegado de diacríticos (NFD + marca combinante) del monorepo |
 | `./molde/veredicto-campo` | Regla 2 ejecutable: `BANDERAS_NO_LECTURA`, `motivosContraOk`, `nuncaOk`, `lecturaVerificada`, `CONF_MIN`. La verdad de qué anula un `ok` para motor, apps y arneses |
 | `./molde/escala-ocr` | Regla de escalado compartida: `LADO_OCR_MOTOR` (techo, no objetivo) y `escalaSinAgrandar`/`dimsSinAgrandar` — la misma en laboratorio y campo |
-| `./molde/valores-leidos` | Presentación compartida de lo leído: `valorTexto`, `dniDe` y `RE_DATA_JPEG` (la guarda del `src` de una firma) |
+| `./molde/valores-leidos` | Presentación compartida de lo leído: `valorTexto`, `dniDe`, `nombreDe` (con `quitarRotulo` solo para el laboratorio) y `RE_DATA_JPEG` (la guarda del `src` de una firma) |
 | `./obs-base/breadcrumbs` | Trazas ligeras de breadcrumbs |
 
 ## Flujo de datos del contrato
