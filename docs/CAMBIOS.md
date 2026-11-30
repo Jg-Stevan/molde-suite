@@ -7,6 +7,7 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 | # | Entrega | Fecha |
 |---|---|---|
+| 19 | Reducción fase 6: la capa `e14` de Tamiz pasa a `documento` (93 archivos movidos, 0 líneas ganadas) | 2026-11-30 |
 | 18 | Reducción fase 4: mecánica de producto — normalizador único, `obs/` en un módulo, upload en una ruta (−452 líneas, −10 archivos) | 2026-11-30 |
 | 17 | Reducción fase 3: trío del reescalado y spike S fuera de los paquetes (741 líneas, 6 archivos) | 2026-11-30 |
 | 16 | Reducción fase 2: 24 scripts de una sola vez fuera del repo (2.816 líneas); el schema v2 se va a `docs/` | 2026-11-30 |
@@ -28,6 +29,69 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 Para el material analítico cerrado de esas mismas fechas:
 [`docs/historial/`](historial/README.md).
+
+---
+
+# Cambios — Reducción fase 6: la capa `e14` de Tamiz pasa a `documento` (2026-11-30)
+
+- Fecha: 2026-11-30 · Rama: `feat/e14-desenlaces-honestos` · Orden del dueño: «generalizar:
+  renombrar y separar lo electoral al molde», nombre elegido: **`documento`**.
+- **0 líneas ganadas.** Esta fase no es reducción, es que un agente deje de leer `src/lib/e14/`
+  y asumir que Tamiz habla de actas electorales, cuando AGENTS.md define el motor como agnóstico
+  al documento. 93 archivos movidos + 63 con rutas arregladas.
+
+## Los tres commits (cada uno reversible)
+
+| Commit | Qué hace | Coste |
+|---|---|---|
+| `git mv` puro | `src/lib/e14/` → `src/lib/documento/` y `src/components/e14/` → `src/components/documento/` | 93 archivos, **0 líneas cambiadas**, `git log --follow` intacto. Este commit no compila a propósito |
+| Imports y rutas | `src/lib/e14/`, `src/components/e14/`, `@/lib/e14/`, `@/components/e14/` y 6 menciones peladas `lib/e14/…` en prosa | 234 líneas en 63 archivos |
+| El test de caracterización | `tests/caracterizacion-e14.test.ts` → `caracterizacion-migracion.test.ts` | **solo el archivo**: las aserciones quedan byte a byte (su trabajo es detectar cambios, no acompañarlos). Sigue 33 pass / 0 fail |
+
+## Lo que deliberadamente NO se renombró
+
+- **La IndexedDB `e14-obs`** (`packages/scanner-core/dominio/logger.ts:17`): ahí viven jornadas del
+  usuario en el dispositivo. Renombrar la base es perder datos de campo — prohibido por el plan.
+- **Los identificadores de KIT y SPEC** (`e14-remediacion-movil-v1` ×22, `SPEC-e14-*` ×17,
+  `e14-observabilidad-v1`, `e14-simulacion-imagenes-v1`…): son la trazabilidad a los documentos de
+  origen. Borrarlos corta el hilo entre el código y su especificación.
+- **Los nombres que sí nombran el molde electoral**: `E14Bridge` (contrato del paquete),
+  `ClasificacionE14`, el fixture `e14_acta`, el aviso `E14_CAPTURA_<hora>`.
+- **Los prefijos de log `"[e14] …"`** (4 sitios): son cadenas observables; cambiarlas es cambiar la
+  telemetría con la que el dueño diagnostica en campo, no el comportamiento.
+- **`packages/scanner-core/**` como namespace**: sus 21 ocurrencias de `e14` en
+  `qr/identidad-qr.ts` y las demás nombran el molde o el KIT, no la capa de Tamiz, así que quedan.
+  Lo que sí se corrigió allí dentro son 9 citas de rutas ajenas (`core/calidad.ts:6`,
+  `core/hash.ts:2`, `dominio/bridge.ts:3`, `qr/identidad-qr.ts`, `qr/qr-pixeles.ts`,
+  `conversion/README.md`), que apuntaban a archivos que ahora viven en `src/lib/documento/`.
+- **Historia**: `docs/historial/**`, las entradas anteriores de este `CAMBIOS.md` y las rutas de
+  origen de `packages/scanner-core/PROVENANCE.md`. En PROVENANCE se añadió una nota con la fecha del
+  renombrado **en lugar de** reescribir sus rutas — son procedencia, no estado. El grafo
+  (`graphify-out/`) sí queda caduco, pero no está versionado.
+
+## Verificación
+
+- `apps/tamiz`: `typecheck` limpio · `lint` limpio · **238 pass / 0 fail** (630 expect, 17 archivos)
+  · `bun run preparar` sin un solo byte cambiado (2 IIFE, `detection-worker` md5 `8afc886a…`).
+- **Ninguna URL pública cambia, y no hace falta demostrarlo con un build**: `git diff` sobre
+  `apps/tamiz/public/` entre el primer y el tercer commit está vacío; `src/app/` solo tiene
+  `layout.tsx` y `page.tsx` (una ruta `/`, sin rutas dinámicas por carpeta); y `public/sw.js` no
+  contiene una sola referencia a la capa — sus 4 coincidencias con «documento» son prosa en
+  comentarios sobre la política de privacidad.
+- **No se corrió `next build`** pese a estar en el plan: la sesión paralela tiene un servidor de
+  desarrollo de Tamiz vivo en el :3100 y el build reescribiría `apps/tamiz/.next`. Con typecheck,
+  tests, lint y el argumento de rutas anteriores, el build no aportaba información que no estuviera
+  ya medida. Queda pendiente para el próximo `prebuild` natural.
+- Conteo de restos: `grep -rn "lib/e14\|components/e14"` sobre lo versionado → **0** salvo
+  `PROVENANCE.md` (6 líneas históricas, intencionadas).
+
+## Efecto colateral que hay que saber
+
+`AGENTS.md` de Tamiz (`apps/tamiz/AGENTS.md:19-24`) ahora describe `src/lib/documento/*`. Cualquier
+nota, lección o prompt viejo que diga «`src/lib/e14/…`» sigue siendo legible pero apunta a una ruta
+que ya no existe: las rutas de la fase 6 son la frontera. `lessons/INDEX.md` no tenía ninguna cita
+de ruta a la capa (solo el catálogo `acta_e14/`, que nombra el molde electoral concreto) así que no
+se tocó; en `docs/historial/**` las rutas antiguas quedan como estaban.
 
 ---
 
