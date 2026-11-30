@@ -30,6 +30,10 @@
 // cambia; el JSON del acta sí.
 
 import { evaluarValidaciones } from '@molde-suite/scanner-core/molde/universal-engine';
+import {
+  BANDERA_EDICION,
+  BANDERAS_DE_VALOR,
+} from '@molde-suite/scanner-core/molde/veredicto-campo';
 import type {
   MoldeUniversal,
   CampoUniversal,
@@ -42,9 +46,6 @@ import type {
 } from '@molde-suite/scanner-core/dominio/types';
 import type { VeredictoMolde } from './enrutamiento';
 import { veredictoDeResumen } from './enrutamiento';
-
-/** Banda de trazabilidad de toda edición del operador. */
-export const BANDERA_EDICION = 'valor_editado_operador';
 
 /** Tipos de campo que el operador puede CORREGIR desde el panel.
  *  firma/huella/manuscrito NO son editables: su evidencia es la tinta
@@ -145,13 +146,16 @@ export function reevaluarResumenConEdiciones(
       valor = nuevo === true || nuevo === 'true';
       estado = valor ? 'ok' : 'no_encontrado';
     }
-    const banderas = (fila.banderas ?? []).filter(
-      (b) =>
-        b !== 'validacion_fallida' &&
-        b !== 'validacion_no_evaluable' &&
-        b !== 'relacion_ambigua',
-    );
-    banderas.push(BANDERA_EDICION);
+    // C3 (regla 2): se retiran las banderas que afirman algo sobre LA LECTURA
+    // MÁQUINA de este valor (`conf_baja`, `ocr_vacio`, `lectura_degenerada`,
+    // `fallback_no_verificado`, `validacion_fallida`, …): el valor que describían
+    // ya no existe, así que su afirmación tampoco. Sobrevive TODO lo demás —
+    // sobre todo las de EVIDENCIA (`ancla_no_encontrada`, `zona_vacia`,
+    // `ancla_sin_geometria`, `pagina_faltante`), que siguen siendo verdad SOBRE EL
+    // PAPEL después de teclear y son lo que la regla 4 necesita para explicar por
+    // qué la fila estuvo dudosa.
+    const banderas = (fila.banderas ?? []).filter((b) => !BANDERAS_DE_VALOR.includes(b));
+    if (!banderas.includes(BANDERA_EDICION)) banderas.push(BANDERA_EDICION);
     return {
       ...fila,
       valor,
