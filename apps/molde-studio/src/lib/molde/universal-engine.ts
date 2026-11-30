@@ -12,11 +12,13 @@
 import { ocrLinesMotor, ocrTextoUnico } from '@/lib/ocr/ocr-client';
 import { configurarProveedorOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 
-// Motor único (decisión del dueño, 2026-11-29): LiteRT PP-OCRv6-Small a lado
-// mayor EXACTAMENTE 1600 en TODA evaluación del Studio. ocrLinesMotor escala
-// el canvas recibido (render de 1000 px del pipeline) a 1600 y devuelve las
-// bboxes en las dims originales, así el motor sigue recortando tinta sobre su
-// propio canvas.
+// Motor único (decisión del dueño, 2026-11-29): LiteRT PP-OCRv6-Small, con la
+// regla de escalado compartida con Tamiz — lado mayor COMO MÁXIMO 1600, sin
+// agrandar (Fase E-1, `@molde-suite/scanner-core/molde/escala-ocr`).
+// ocrLinesMotor recibe el canvas de la evaluación (el render de `pdf-client`,
+// 1000 px de ancho para imagen suelta) y devuelve las bboxes en las dims de ESE
+// canvas, no las del que leyó el motor: así el motor sigue recortando tinta
+// sobre su propio bitmap. El editor decodifica el ORIGINAL y usa canvasMotorDe.
 configurarProveedorOcr({ ocrLines: ocrLinesMotor, ocrTextoUnico });
 
 export * from '@molde-suite/scanner-core/molde/universal-engine';

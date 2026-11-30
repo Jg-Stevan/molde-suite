@@ -32,6 +32,7 @@ Los consumidores solo pueden importar por subpath (el lint de las apps bloquea
 | `./molde/imageproc` · `./molde/tabla-detect` · `./molde/tabla-imagen` · `./molde/homografia` · `./molde/marca` | Primitivas de visión (retícula, deskew, marcas) |
 | `./molde/texto` | `plegarDiacriticos`: el ÚNICO plegado de diacríticos (NFD + marca combinante) del monorepo |
 | `./molde/veredicto-campo` | Regla 2 ejecutable: `BANDERAS_NO_LECTURA`, `motivosContraOk`, `nuncaOk`, `lecturaVerificada`, `CONF_MIN`. La verdad de qué anula un `ok` para motor, apps y arneses |
+| `./molde/escala-ocr` | Regla de escalado compartida: `LADO_OCR_MOTOR` (techo, no objetivo) y `escalaSinAgrandar`/`dimsSinAgrandar` — la misma en laboratorio y campo |
 | `./obs-base/breadcrumbs` | Trazas ligeras de breadcrumbs |
 
 ## Flujo de datos del contrato

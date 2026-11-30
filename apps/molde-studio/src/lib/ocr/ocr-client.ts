@@ -9,10 +9,11 @@
 // elegido por el dueño para Molde Studio (2026-11-29). Un solo modelo lee
 // latin/griego/CJK; 'spa' solo valida el codigo — el modelo es el mismo.
 //
-// RESOLUCION: el canvas que ve el motor tiene lado mayor EXACTAMENTE 1600 px
-// (ancho ~1240 en papel vertical; agranda si el original es menor). El editor
-// decodifica el ORIGINAL y lo escala con canvasMotor1600; la evaluacion del
-// Studio escala su render y reescala las bboxes a sus dims (ocrLinesMotor).
+// RESOLUCION: el canvas que ve el motor tiene lado mayor COMO MAXIMO 1600 px
+// (Fase E-1: la regla es UNA y vive en @molde-suite/scanner-core/molde/escala-ocr;
+// una foto menor se usa INTACTA, igual que en Tamiz). El editor decodifica el
+// ORIGINAL y lo escala con canvasMotor; la evaluacion del Studio escala su
+// render y reescala las bboxes a sus dims (ocrLinesMotor).
 //
 // PRIVACIDAD: la imagen se lee dentro de la pestaña (Web Worker). Solo se
 // descargan una vez ~34 MB de pesos/runtime (CDN/HuggingFace, cacheados por
@@ -30,6 +31,8 @@ import type { Worker as OcrWorker } from 'litert-ocr';
 import { canvasGrayscale, otsuThreshold } from '@/lib/molde/imageproc';
 // Fase 3 (migración scanner-core): mapeo OCR compartido con Tamiz (D3).
 import { lineasDesdeBlocksTesseract } from '@molde-suite/scanner-core/molde/ocr-mapeo';
+// Fase E-1: la regla de escalado del motor es UNA para laboratorio y campo.
+import { dimsSinAgrandar } from '@molde-suite/scanner-core/molde/escala-ocr';
 import type { LineaOcr, PalabraOcr } from '@/lib/molde/types';
 
 type ProgressCb = (info: { status: string; progress: number }) => void;
@@ -126,23 +129,24 @@ async function conRecuperacion<T>(op: (worker: OcrWorker) => Promise<T>): Promis
   }
 }
 
-/** Lado mayor del render que ve el motor (1600 px, decisión del dueño). */
-export const LADO_MOTOR = 1600;
-
-/** Escala un canvas a lado mayor EXACTAMENTE 1600 px (agranda si es menor). */
-export function canvasMotor1600(canvas: HTMLCanvasElement): HTMLCanvasElement {
-  const lado = Math.max(canvas.width, canvas.height);
-  if (lado === LADO_MOTOR) return canvas;
-  const escala = LADO_MOTOR / lado;
-  const w = Math.max(1, Math.round(canvas.width * escala));
-  const h = Math.max(1, Math.round(canvas.height * escala));
+/** Render del motor: lado mayor COMO MÁXIMO 1600 px (Fase E-1 — el techo y la
+ *  regla compartidos con Tamiz, `@molde-suite/scanner-core/molde/escala-ocr`).
+ *
+ *  Antes de E-1 esta función AGRANDABA: llevaba el lado mayor a 1600 EXACTO, así
+ *  que un papel de 900 px se OCRueaba sobre píxeles interpolados que la cámara del
+ *  operador no produce, y los `umbral`/`conf` calibrados ahí describían una imagen
+ *  inexistente. Una foto menor se devuelve INTACTA (el mismo objeto), que es justo
+ *  lo que activa la vía rápida `prep === canvas` de `ocrLinesMotor`. */
+export function canvasMotor(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const dims = dimsSinAgrandar(canvas.width, canvas.height);
+  if (dims.escala === 1) return canvas;
   const out = document.createElement('canvas');
-  out.width = w;
-  out.height = h;
+  out.width = dims.w;
+  out.height = dims.h;
   const ctx = out.getContext('2d', { willReadFrequently: true })!;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(canvas, 0, 0, w, h);
+  ctx.drawImage(canvas, 0, 0, dims.w, dims.h);
   return out;
 }
 
@@ -164,13 +168,14 @@ export async function ocrLines(
   });
 }
 
-/** OCR a 1600 px para el MOTOR UNIVERSAL (Studio): escala el canvas recibido
- *  al lado 1600 y devuelve las bboxes en las dims del canvas ORIGINAL — el
- *  motor recorta tinta sobre ese mismo canvas y las coordenadas deben coincidir. */
+/** OCR con la regla del motor (≤1600, sin agrandar) para el MOTOR UNIVERSAL de
+ *  Studio: escala el canvas recibido SOLO si pasa el techo y devuelve las bboxes
+ *  en las dims del canvas ORIGINAL — el motor recorta tinta sobre ese mismo
+ *  canvas y las coordenadas deben coincidir. */
 export async function ocrLinesMotor(
   canvas: HTMLCanvasElement,
 ): Promise<{ lines: LineaOcr[]; conf: number | null }> {
-  const prep = canvasMotor1600(canvas);
+  const prep = canvasMotor(canvas);
   const res = await ocrLines(prep);
   if (prep === canvas) return res;
   const fx = canvas.width / prep.width;

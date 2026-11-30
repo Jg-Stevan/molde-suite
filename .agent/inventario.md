@@ -6,7 +6,7 @@
 
 ## 1. Qué llama cada función
 
-Total: 4204 aristas.
+Total: 4235 aristas.
 
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: DELETE** → `protegerEscritura`
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: PUT** → `esMoldeUniversal`, `protegerEscritura`
@@ -45,7 +45,7 @@ Total: 4204 aristas.
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: probarPlantilla** → `cargarPruebas`, `guardarMoldeActual`, `setPestana`, `setProbando`, `setPruebaId`, `solicitarReejecucion`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: restaurarLineasOcr** → `setOcrExcluidas`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: usarLineaComoAncla** → `actualizarCampo`, `cerrarMenuOcr`, `rectDeLineaOcr`, `setPestanaDerecha`, `toast`
-- **apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts :: onPointerMoveZona** → `CLAMP`, `setMoldeActual`
+- **apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts :: onPointerMoveZona** → `CLAMP`, `clampZona`, `setMoldeActual`
 - **apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts :: useArrastreZonas** → `seleccionarCampo`
 - **apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts :: alternarPalabra** → `setPalabrasMarcadas`
 - **apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts :: reconocerTexto** → `setMapearOcr`, `setOcrIntento`, `setSenalarTexto`, `setVerOcr`, `toast`
@@ -103,7 +103,8 @@ Total: 4204 aristas.
 - **apps/molde-studio/src/components/studio/TabLayout.tsx :: TabLayout** → `setMoldeActual`, `toast`, `useStudio`, `useToast`
 - **apps/molde-studio/src/components/studio/TabOcr.tsx :: TabOcr** → `onAjustarZona`, `onBusqueda`, `onCrearCampo`, `onDestacar`, `onUsarComoAncla`
 - **apps/molde-studio/src/components/studio/TabPropiedades.tsx :: TabPropiedades** → `faroDesdeRect`, `onAplicarSugerencia`, `onEliminar`, `onProbarFaro`, `onSugerirUmbral`, `onUpdate`, `toast`, `umbralEfectivo`, `useStudio`, `useToast`
-- **apps/molde-studio/src/components/studio/verificacion-veredictos.ts :: detalleObligatorio** → `veredictoDe`
+- **apps/molde-studio/src/components/studio/verificacion-veredictos.ts :: detalleObligatorio** → `motivosContraOk`, `veredictoDe`
+- **apps/molde-studio/src/components/studio/verificacion-veredictos.ts :: veredictoDe** → `nuncaOk`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: cerrar** → `setModalReporte`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: copiarReporte** → `toast`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: correrArchivos** → `cargarPruebas`, `crearPrueba`, `evaluarDocumentoUniversal`, `normalizarCanvases`, `renderArchivos`, `renderDocumento`, `setDeskewPorPagina`, `setOcrProgress`, `setProcesando`, `setProgresoMsg`, `setPruebaId`, `subirFuente`, `toast`
@@ -174,13 +175,14 @@ Total: 4204 aristas.
 - **apps/molde-studio/src/hooks/use-toast.ts :: useToast** → `dispatch`
 - **apps/molde-studio/src/lib/api-guard.ts :: protegerEscritura** → `ipDe`, `sobreLimite`
 - **apps/molde-studio/src/lib/molde/auditoria.ts :: auditarCamposPagina** → `confEnRect`, `lineasQueMatchean`, `mejorDe`, `quitarLineasDe`, `resolverRectCampo`, `sugerirRespaldo`
-- **apps/molde-studio/src/lib/molde/auditoria.ts :: lineasQueMatchean** → `editDistancePonderada`, `normTxt`
+- **apps/molde-studio/src/lib/molde/auditoria.ts :: lineasQueMatchean** → `clampZona`, `editDistancePonderada`, `normTxt`
 - **apps/molde-studio/src/lib/molde/auditoria.ts :: quitarLineasDe** → `lineasQueMatchean`
 - **apps/molde-studio/src/lib/molde/auditoria.ts :: sugerirRespaldo** → `lineasQueMatchean`, `normTxt`, `resolverRectCampo`
 - **apps/molde-studio/src/lib/molde/canvas-url.ts :: canvasDe** → `imagenACanvas`
 - **apps/molde-studio/src/lib/molde/canvas-url.ts :: canvasMotorDe** → `imagenACanvasMotor`
 - **apps/molde-studio/src/lib/molde/canvas-url.ts :: imagenACanvas** → `escalarCanvas`, `resolverUrl`
-- **apps/molde-studio/src/lib/molde/canvas-url.ts :: imagenACanvasMotor** → `canvasMotor1600`, `resolverUrl`
+- **apps/molde-studio/src/lib/molde/canvas-url.ts :: imagenACanvasMotor** → `canvasMotor`, `resolverUrl`
+- **apps/molde-studio/src/lib/molde/geometria-editor.ts :: clampZona** → `CLAMP`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: anclaDesdePrefijo** → `limpiarEtiqueta`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: camposDeParrafoMultiValor** → `anclaDesdePrefijo`, `campoBase`, `limpiarEtiqueta`, `nombreCampoDesdePrefijo`, `nuevoIdChandra`, `sugerirObligatorio`, `textoPlano`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: campoSobreEtiqueta** → `campoBase`, `nuevoIdChandra`, `sugerirObligatorio`
@@ -209,12 +211,13 @@ Total: 4204 aristas.
 - **apps/molde-studio/src/lib/molde/resumen-corrida.ts :: filaParte** → `estadoDe`, `nombreDe`, `valorTexto`
 - **apps/molde-studio/src/lib/molde/resumen-corrida.ts :: resumenDeCorrida** → `dniDe`, `esFecha`, `esFormaPago`, `esImporte`, `esNumeroRecibo`, `etiquetaFecha`, `fechaLegible`, `filaDeCampo`, `filaParte`, `txt`, `valorTexto`
 - **apps/molde-studio/src/lib/molde/universal-engine.ts :: (módulo)** → `configurarProveedorOcr`
+- **apps/molde-studio/src/lib/ocr/ocr-client.ts :: canvasMotor** → `dimsSinAgrandar`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: conRecuperacion** → `getWorker`, `op`, `resetOcrWorker`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: crearWorker** → `createWorker`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: getWorker** → `crearWorker`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: loggerOcr** → `progressCb`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: ocrLines** → `conRecuperacion`, `lineasDesdeBlocksTesseract`
-- **apps/molde-studio/src/lib/ocr/ocr-client.ts :: ocrLinesMotor** → `canvasMotor1600`, `escala`, `ocrLines`
+- **apps/molde-studio/src/lib/ocr/ocr-client.ts :: ocrLinesMotor** → `canvasMotor`, `escala`, `ocrLines`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: ocrTextoUnico** → `conRecuperacion`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: relecturaId** → `canvasGrayscale`, `conRecuperacion`, `otsuThreshold`
 - **apps/molde-studio/src/lib/ocr/pdf-client.ts :: escalarCanvas** → `drawScaled`
@@ -318,6 +321,7 @@ Total: 4204 aristas.
 - **apps/tamiz/src/components/documento/TopBar.tsx :: PillEstado** → `estiloTopBar`
 - **apps/tamiz/src/components/documento/TopBar.tsx :: TopBar** → `navegar`, `nubeTransmision`, `useE14Store`, `useModoDev`
 - **apps/tamiz/src/components/documento/VerificacionDocumental.tsx :: copiarDiagnostico** → `setDiagnostico`, `setDiagnosticoCopiado`, `textoDiagnosticoChat`
+- **apps/tamiz/src/components/documento/VerificacionDocumental.tsx :: itemDeFilaMolde** → `motivosContraOk`, `nuncaOk`
 - **apps/tamiz/src/components/documento/VerificacionDocumental.tsx :: VerificacionDocumental** → `construirChecklist`, `copiarDiagnostico`, `fusionarGrupos`, `itemDeFilaMolde`, `mandaElMolde`, `setAutoAbierta`, `setDiagnostico`, `setDiagnosticoCopiado`, `setMostrarTodos`, `setOverrideAbierta`, `setOverrideOpcionales`, `setVisor`, `tonoDeStatus`
 - **apps/tamiz/src/lib/documento/adaptacion/plan.ts :: presupuestoEscaneoEfectivo** → `tierDelDispositivo`
 - **apps/tamiz/src/lib/documento/adaptacion/plan.ts :: topeLadoLargoPx** → `tierDelDispositivo`
@@ -332,7 +336,7 @@ Total: 4204 aristas.
 - **apps/tamiz/src/lib/documento/bridge/ocr-worker.ts :: ASSET** → `urlAbsoluta`
 - **apps/tamiz/src/lib/documento/bridge/ocr-worker.ts :: getWorker** → `ASSET`, `createWorker`
 - **apps/tamiz/src/lib/documento/bridge/ocr-worker.ts :: reiniciarWorkerTesseractSiInactivo** → `terminate`
-- **apps/tamiz/src/lib/documento/bridge/ocr.ts :: reconocerTesseractPagina** → `canvasCon`, `getWorker`, `info`, `lineasDesdeBlocksTesseract`, `loadImageMemo`, `marcarReconocimientoTesseract`, `onProgress`, `recognize`
+- **apps/tamiz/src/lib/documento/bridge/ocr.ts :: reconocerTesseractPagina** → `canvasCon`, `dimsSinAgrandar`, `getWorker`, `info`, `lineasDesdeBlocksTesseract`, `loadImageMemo`, `marcarReconocimientoTesseract`, `onProgress`, `recognize`
 - **apps/tamiz/src/lib/documento/bridge/pipeline-recorte.ts :: correrPipelineRecorte** → `aplicarPoliticaUniversal`, `calidadDeActa`, `clasificarDesdeOcr`, `conRampa`, `contrasteEfectivoDe`, `emitir`, `esquinasDeActa`, `evaluarGate`, `processImage`, `reconocerTesseractPagina`, `scoreDeCalidad`, `senalDeContenido`, `senalDeLectura`
 - **apps/tamiz/src/lib/documento/bridge/progreso.ts :: conRampa** → `baseDe`
 - **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: construirActa** → `tituloYUbicacionDe`
@@ -430,7 +434,7 @@ Total: 4204 aristas.
 - **apps/tamiz/src/lib/documento/molde/almacen.ts :: pedir** → `reject`, `resolve`
 - **apps/tamiz/src/lib/documento/molde/catalogo.ts :: sembrarCatalogo** → `borrarMolde`, `decidirSiembra`, `erroresMolde`, `esMoldeUniversal`, `guardarMolde`, `info`, `leerMarca`, `listarMoldes`, `nombresDeOperador`, `origen`, `planDeDuplicados`, `sellar`, `sha256HexDeTexto`, `urlDelMolde`, `warn`
 - **apps/tamiz/src/lib/documento/molde/desenlaces.ts :: ausenciaComprobada** → `anclaUbicada`
-- **apps/tamiz/src/lib/documento/molde/desenlaces.ts :: clasificarDesenlace** → `ausenciaComprobada`
+- **apps/tamiz/src/lib/documento/molde/desenlaces.ts :: clasificarDesenlace** → `ausenciaComprobada`, `nuncaOk`
 - **apps/tamiz/src/lib/documento/molde/diagnostico-chat.ts :: textoDiagnosticoChat** → `confTextual`, `valorCorto`
 - **apps/tamiz/src/lib/documento/molde/edicion.ts :: reevaluarResumenConEdiciones** → `campoEditable`, `patronCumple`, `validacionesDe`, `veredictoDeResumen`
 - **apps/tamiz/src/lib/documento/molde/edicion.ts :: validacionesDe** → `evaluarValidaciones`, `filaAResultado`
@@ -628,6 +632,8 @@ Total: 4204 aristas.
 - **packages/scanner-core/molde/banda-fina.ts :: decidirBandaFina** → `unirRect`, `zonaDeCampo`
 - **packages/scanner-core/molde/banda-fina.ts :: fusionarLineas** → `iou`
 - **packages/scanner-core/molde/dictamen-htr.test.ts :: (módulo)** → `dictaminarCampo`
+- **packages/scanner-core/molde/escala-ocr.test.ts :: (módulo)** → `dimsSinAgrandar`, `escalaSinAgrandar`
+- **packages/scanner-core/molde/escala-ocr.ts :: dimsSinAgrandar** → `escalaSinAgrandar`
 - **packages/scanner-core/molde/extraccion-relacional.test.ts :: (módulo)** → `buscarAncla`, `campo`, `endurecerFallbackNoVerificado`, `firma`, `linea`, `parsearFechaTexto`, `parsearRango`, `resolverRectCampo`, `resultado`, `textoEnRect`, `utc`
 - **packages/scanner-core/molde/homografia.ts :: ajustarAfin** → `gauss3`
 - **packages/scanner-core/molde/homografia.ts :: anguloDeskew** → `adaptiveThresholdInv`, `grayFromImageData`, `varianzaPerfil`
@@ -806,56 +812,56 @@ Total: 285 elementos con manejador.
 | `apps/molde-studio/src/app/page.tsx` | 217 | Button | Cambiar tema | `onClick=() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')` | `setTheme` |
 | `apps/molde-studio/src/app/page.tsx` | 254 | button | (sin texto) | `onClick=() => setPestana(m.id)` | `setPestana` |
 | `apps/molde-studio/src/components/studio/EditorTab.tsx` | 418 | Button | Volver a Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 983 | button | Volver a Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1009 | Button | ultimaPrueba
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 990 | button | Volver a Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1016 | Button | ultimaPrueba
                 ? 'Resumen de la última corrida: tipo de documento, importe, fechas, partes, DNI y firmas del documento'
                 : 'Ejecuta «Probar Plantilla» al menos una vez para poder resumir una corrida'
             } | `onClick=alternarResumen` | `alternarResumen` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1029 | Button | Probar Plantilla | `onClick=() => { void probarPlantilla(); }` | `probarPlantilla` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1045 | Button | Guardar Plantilla | `onClick=guardar` | `guardar` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1125 | input | Filtrar campos | `onChange=(e) => setBusqueda(e.target.value)` | `setBusqueda` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1140 | button | (sin texto) | `onClick=() => setFiltroTipo(f.id)` | `setFiltroTipo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1187 | button | (sin texto) | `onClick=() => setCampoSeleccionado(c.id)` | `setCampoSeleccionado` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1204 | button | oculto ? 'Mostrar zona' : 'Ocultar zona'} | `onClick=() => alternarOculto(c.id)` | `alternarOculto` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1224 | DropdownMenuItem | Editar | `onClick=() => setCampoSeleccionado(c.id)` | `setCampoSeleccionado` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1227 | DropdownMenuItem | Duplicar | `onClick=() => duplicarCampo(c.id)` | `duplicarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1230 | DropdownMenuItem | Eliminar | `onClick=() => eliminarCampo(c.id)` | `eliminarCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1255 | DropdownMenuItem | Zona fija | `onClick=() => nuevoCampo('zona_fija')` | `nuevoCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1258 | DropdownMenuItem | Con ancla OCR | `onClick=() => nuevoCampo('ancla_relativa')` | `nuevoCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1262 | DropdownMenuItem | Relacional (faro) | `onClick=() => nuevoCampo('ancla_relacional')` | `nuevoCampo` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1278 | button | Ajustar al 100% | `onClick=() => cambiarZoom(100)` | `cambiarZoom` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1289 | button | Alejar | `onClick=() => cambiarZoom((z) => Math.max(30, z - 10))` | `cambiarZoom` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1298 | button | Acercar | `onClick=() => cambiarZoom((z) => Math.min(220, z + 10))` | `cambiarZoom` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1312 | button | Reconocer texto (LiteRT PP-OCRv6, lado 1600) y señalar palabras sobre la imagen | `onClick=reconocerTexto` | `reconocerTexto` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1387 | button | Detectar tabla: arrastra un rectángulo sobre la tabla en el lienzo; se agrupan renglones y columnas y se generan campos por celda (revisables antes de crear) | `onClick=alternarModoTabla` | `alternarModoTabla` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1401 | button | Recalcular capa OCR para esta página | `onClick=ejecutarOcrCapa` | `ejecutarOcrCapa` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1437 | button | 'Agregar página ${paginas[paginas.length - 1] + 1}'} | `onClick=() => { setPagina(paginas[paginas.length - 1] + 1); setOcrMenu(null); setOcrDestacada(null` | `setOcrDestacada`, `setOcrMenu`, `setPagina` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1455 | div | (sin texto) | `onPointerUp=onPointerUpZona` | `onPointerUpZona` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1455 | div | (sin texto) | `onClick=() => { seleccionarCampo(null); setOcrMenu(null); setOcrDestacada(null); }` | `seleccionarCampo`, `setOcrDestacada`, `setOcrMenu` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1468 | div | (sin texto) | `onPointerUp=onPointerUpTabla` | `onPointerUpTabla` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1489 | Button | Subir escaneo | `onClick=() => inputImagenRef.current?.click()` | — |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1548 | div | mapearOcr
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1036 | Button | Probar Plantilla | `onClick=() => { void probarPlantilla(); }` | `probarPlantilla` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1052 | Button | Guardar Plantilla | `onClick=guardar` | `guardar` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1132 | input | Filtrar campos | `onChange=(e) => setBusqueda(e.target.value)` | `setBusqueda` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1147 | button | (sin texto) | `onClick=() => setFiltroTipo(f.id)` | `setFiltroTipo` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1194 | button | (sin texto) | `onClick=() => setCampoSeleccionado(c.id)` | `setCampoSeleccionado` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1211 | button | oculto ? 'Mostrar zona' : 'Ocultar zona'} | `onClick=() => alternarOculto(c.id)` | `alternarOculto` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1231 | DropdownMenuItem | Editar | `onClick=() => setCampoSeleccionado(c.id)` | `setCampoSeleccionado` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1234 | DropdownMenuItem | Duplicar | `onClick=() => duplicarCampo(c.id)` | `duplicarCampo` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1237 | DropdownMenuItem | Eliminar | `onClick=() => eliminarCampo(c.id)` | `eliminarCampo` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1262 | DropdownMenuItem | Zona fija | `onClick=() => nuevoCampo('zona_fija')` | `nuevoCampo` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1265 | DropdownMenuItem | Con ancla OCR | `onClick=() => nuevoCampo('ancla_relativa')` | `nuevoCampo` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1269 | DropdownMenuItem | Relacional (faro) | `onClick=() => nuevoCampo('ancla_relacional')` | `nuevoCampo` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1285 | button | Ajustar al 100% | `onClick=() => cambiarZoom(100)` | `cambiarZoom` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1296 | button | Alejar | `onClick=() => cambiarZoom((z) => Math.max(30, z - 10))` | `cambiarZoom` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1305 | button | Acercar | `onClick=() => cambiarZoom((z) => Math.min(220, z + 10))` | `cambiarZoom` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1319 | button | Reconocer texto (LiteRT PP-OCRv6, lado 1600) y señalar palabras sobre la imagen | `onClick=reconocerTexto` | `reconocerTexto` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1394 | button | Detectar tabla: arrastra un rectángulo sobre la tabla en el lienzo; se agrupan renglones y columnas y se generan campos por celda (revisables antes de crear) | `onClick=alternarModoTabla` | `alternarModoTabla` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1408 | button | Recalcular capa OCR para esta página | `onClick=ejecutarOcrCapa` | `ejecutarOcrCapa` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1444 | button | 'Agregar página ${paginas[paginas.length - 1] + 1}'} | `onClick=() => { setPagina(paginas[paginas.length - 1] + 1); setOcrMenu(null); setOcrDestacada(null` | `setOcrDestacada`, `setOcrMenu`, `setPagina` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1462 | div | (sin texto) | `onPointerUp=onPointerUpZona` | `onPointerUpZona` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1462 | div | (sin texto) | `onClick=() => { seleccionarCampo(null); setOcrMenu(null); setOcrDestacada(null); }` | `seleccionarCampo`, `setOcrDestacada`, `setOcrMenu` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1475 | div | (sin texto) | `onPointerUp=onPointerUpTabla` | `onPointerUpTabla` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1496 | Button | Subir escaneo | `onClick=() => inputImagenRef.current?.click()` | — |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1555 | div | mapearOcr
                             ? '${l.texto.trim() \|\| '(sin texto)'}${confMedia !== null ? ' · ${Math.round(confMedia * 100)}%' : ''}'
                             : undefined
                         } | `onClick=(e) => { if (!mapearOcr) return; e.stopPropagation(); abrirMenuOcr(i); }` | `abrirMenuOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1593 | button | '${texto}${w.conf >= 0 ? ' · ${Math.round(w.conf * 100)}%' : ''}'} | `onClick=(e) => { e.stopPropagation(); alternarPalabra(id); }` | `alternarPalabra` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1627 | div | Acciones de mapeo para la línea OCR | `onClick=(e) => e.stopPropagation()` | — |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1642 | button | Crear campo (zona fija) | `onClick=() => crearCampoDesdeOcr(l, 'fija')` | `crearCampoDesdeOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1650 | button | Crear campo anclado aquí | `onClick=() => crearCampoDesdeOcr(l, 'anclada')` | `crearCampoDesdeOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1658 | button | Ancla del campo activo | `onClick=() => usarLineaComoAncla(l)` | `usarLineaComoAncla` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1666 | button | Ajustar zona del activo | `onClick=() => ajustarZonaActivaAOcr(l)` | `ajustarZonaActivaAOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1674 | button | Copiar texto | `onClick=() => { navigator.clipboard.writeText(l.texto).then(() => toast({ title: 'Texto OCR copiad` | `cerrarMenuOcr`, `toast` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1685 | button | Eliminar línea OCR | `onClick=() => eliminarLineaOcr(ocrMenu.idx)` | `eliminarLineaOcr` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1904 | button | 'Quitar «${p.texto}» de la selección'} | `onClick=() => alternarPalabra(p.id)` | `alternarPalabra` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1915 | button | Copiar | `onClick=() => { navigator.clipboard .writeText(textoMarcado()) .then(() => toast({ title: 'Texto s` | `textoMarcado`, `toast` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1926 | button | Limpiar | `onClick=() => setPalabrasMarcadas(null)` | `setPalabrasMarcadas` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1937 | button | Cerrar | `onClick=() => setSenalarTexto(false)` | `setSenalarTexto` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1999 | button | Reemplazar escaneo | `onClick=() => inputImagenRef.current?.click()` | — |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2020 | input | (sin texto) | `onChange=subirImagen` | `subirImagen` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2204 | Input | (sin texto) | `onChange=(e) => setTablaOpts((o) => ({ ...o, prefijo: e.target.value }))` | `setTablaOpts` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2259 | Input | 'Celda renglón ${f + 1} columna ${c + 1}'} | `onChange=(e) => setTablaDialog((d) => d ? { ...d, textos: d.textos.map((rf, i) => i === f ? rf.map(` | `setTablaDialog` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2288 | Button | Cancelar | `onClick=() => { setTablaDialog(null); setTablaDetectada(null); }` | `setTablaDetectada`, `setTablaDialog` |
-| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2297 | Button | Generar campos de tabla | `onClick=generarCamposTabla` | `generarCamposTabla` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1600 | button | '${texto}${w.conf >= 0 ? ' · ${Math.round(w.conf * 100)}%' : ''}'} | `onClick=(e) => { e.stopPropagation(); alternarPalabra(id); }` | `alternarPalabra` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1634 | div | Acciones de mapeo para la línea OCR | `onClick=(e) => e.stopPropagation()` | — |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1649 | button | Crear campo (zona fija) | `onClick=() => crearCampoDesdeOcr(l, 'fija')` | `crearCampoDesdeOcr` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1657 | button | Crear campo anclado aquí | `onClick=() => crearCampoDesdeOcr(l, 'anclada')` | `crearCampoDesdeOcr` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1665 | button | Ancla del campo activo | `onClick=() => usarLineaComoAncla(l)` | `usarLineaComoAncla` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1673 | button | Ajustar zona del activo | `onClick=() => ajustarZonaActivaAOcr(l)` | `ajustarZonaActivaAOcr` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1681 | button | Copiar texto | `onClick=() => { navigator.clipboard.writeText(l.texto).then(() => toast({ title: 'Texto OCR copiad` | `cerrarMenuOcr`, `toast` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1692 | button | Eliminar línea OCR | `onClick=() => eliminarLineaOcr(ocrMenu.idx)` | `eliminarLineaOcr` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1911 | button | 'Quitar «${p.texto}» de la selección'} | `onClick=() => alternarPalabra(p.id)` | `alternarPalabra` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1922 | button | Copiar | `onClick=() => { navigator.clipboard .writeText(textoMarcado()) .then(() => toast({ title: 'Texto s` | `textoMarcado`, `toast` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1933 | button | Limpiar | `onClick=() => setPalabrasMarcadas(null)` | `setPalabrasMarcadas` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 1944 | button | Cerrar | `onClick=() => setSenalarTexto(false)` | `setSenalarTexto` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2006 | button | Reemplazar escaneo | `onClick=() => inputImagenRef.current?.click()` | — |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2027 | input | (sin texto) | `onChange=subirImagen` | `subirImagen` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2211 | Input | (sin texto) | `onChange=(e) => setTablaOpts((o) => ({ ...o, prefijo: e.target.value }))` | `setTablaOpts` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2266 | Input | 'Celda renglón ${f + 1} columna ${c + 1}'} | `onChange=(e) => setTablaDialog((d) => d ? { ...d, textos: d.textos.map((rf, i) => i === f ? rf.map(` | `setTablaDialog` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2295 | Button | Cancelar | `onClick=() => { setTablaDialog(null); setTablaDetectada(null); }` | `setTablaDetectada`, `setTablaDialog` |
+| `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2304 | Button | Generar campos de tabla | `onClick=generarCamposTabla` | `generarCamposTabla` |
 | `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 233 | div | 'Zona ${b.etiqueta}'} | `onClick=b.onClick` | `onClick` |
 | `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 282 | button | title} | `onClick=onClick` | `onClick` |
 | `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 776 | button | (sin texto) | `onClick=() => setBorrador((b) => ({ ...b, modeloPreferido: m.id }))` | `setBorrador` |
@@ -1100,10 +1106,10 @@ Total: 285 elementos con manejador.
                 ? En línea — tocar para simular sin conexión
                 : Sin conexión — tocar para reconectar
             } | `onClick=alternarConexion` | `alternarConexion` |
-| `apps/tamiz/src/components/documento/VerificacionDocumental.tsx` | 185 | button | (sin texto) | `onClick=onToggle` | `onToggle` |
-| `apps/tamiz/src/components/documento/VerificacionDocumental.tsx` | 536 | button | (sin texto) | `onClick=() => setOverrideAbierta(!abierta)` | `setOverrideAbierta` |
-| `apps/tamiz/src/components/documento/VerificacionDocumental.tsx` | 618 | button | (sin texto) | `onClick=() => setMostrarTodos((v) => !v)` | `setMostrarTodos` |
-| `apps/tamiz/src/components/documento/VerificacionDocumental.tsx` | 632 | button | Copia lo que Tamiz no pudo leer, para pegarlo en el chat que autoró el molde. Lleva los valores leídos: pégalo solo donde quieras. | `onClick=() => void copiarDiagnostico()` | `copiarDiagnostico` |
+| `apps/tamiz/src/components/documento/VerificacionDocumental.tsx` | 189 | button | (sin texto) | `onClick=onToggle` | `onToggle` |
+| `apps/tamiz/src/components/documento/VerificacionDocumental.tsx` | 550 | button | (sin texto) | `onClick=() => setOverrideAbierta(!abierta)` | `setOverrideAbierta` |
+| `apps/tamiz/src/components/documento/VerificacionDocumental.tsx` | 632 | button | (sin texto) | `onClick=() => setMostrarTodos((v) => !v)` | `setMostrarTodos` |
+| `apps/tamiz/src/components/documento/VerificacionDocumental.tsx` | 646 | button | Copia lo que Tamiz no pudo leer, para pegarlo en el chat que autoró el molde. Lleva los valores leídos: pégalo solo donde quieras. | `onClick=() => void copiarDiagnostico()` | `copiarDiagnostico` |
 | `apps/tamiz/src/lib/documento/obs/captura.tsx` | 67 | button | RECARGAR | `onClick=() => window.location.reload()` | — |
 | `apps/tamiz/src/lib/documento/ui/ZoomableVisor.tsx` | 605 | div | (sin texto) | `onPointerUp=onStagePointerUp` | `onStagePointerUp` |
 | `apps/tamiz/src/lib/documento/ui/ZoomableVisor.tsx` | 728 | button | Restablecer el zoom | `onClick=resetZoom` | `resetZoom` |
@@ -1158,16 +1164,16 @@ Total: 285 elementos con manejador.
 - `fechaLegible` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:66, packages/scanner-core/molde/universal-engine.ts:2104
 - `fila` (2×): packages/scanner-core/molde/banda-fina.test.ts:27, packages/scanner-core/molde/respaldos.test.ts:13
 - `fixture` (2×): packages/scanner-core/src/contract/contrato-aditivo.test.ts:12, packages/scanner-core/src/contract/contrato.test.ts:12
-- `getWorker` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:92, apps/tamiz/src/lib/documento/bridge/ocr-worker.ts:29
+- `getWorker` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:95, apps/tamiz/src/lib/documento/bridge/ocr-worker.ts:29
 - `info` (2×): apps/tamiz/src/lib/logger.ts:14, packages/scanner-core/dominio/logger.ts:106
-- `iniciarPuenteSupervision` (2×): apps/tamiz/src/lib/documento/puente/enganche.ts:3, apps/tamiz/src/lib/documento/puente/envio.ts:74
+- `iniciarPuenteSupervision` (2×): apps/tamiz/src/lib/documento/puente/enganche.ts:3, apps/tamiz/src/lib/documento/puente/envio.ts:80
 - `lado` (2×): packages/scanner-core/core/calidad.ts:85, packages/scanner-core/core/quad-guardas.ts:60
 - `limpiar` (2×): apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts:38, packages/scanner-core/molde/numero.ts:16
 - `listarMoldes` (2×): apps/molde-studio/src/lib/repo.ts:57, apps/tamiz/src/lib/documento/molde/almacen.ts:69
 - `nombreDe` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:55, apps/tamiz/src/lib/documento/conversion/visor-conversion.ts:156
 - `norm` (2×): packages/scanner-core/dominio/senal-lectura.ts:49, packages/scanner-core/molde/universal-engine.ts:1603
-- `ocrLines` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:150, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:20
-- `ocrTextoUnico` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:199, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:51
+- `ocrLines` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:154, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:20
+- `ocrTextoUnico` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:204, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:51
 - `PUT` (2×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:17, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:57
 - `reconocerTexto` (2×): apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts:198, apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts:575
 - `rectAPx` (2×): apps/tamiz/src/lib/documento/conversion/chandra-bridge.ts:180, packages/scanner-core/molde/universal-engine.ts:1026
@@ -1183,4 +1189,4 @@ Total: 285 elementos con manejador.
 
 ---
 
-Total: 1355 funciones, 4204 aristas de llamada, 285 botones, 254 archivos.
+Total: 1358 funciones, 4235 aristas de llamada, 285 botones, 256 archivos.
