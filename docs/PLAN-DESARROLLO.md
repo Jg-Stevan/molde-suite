@@ -135,7 +135,7 @@ Correcciones sobre el informe de verificación del zip de mejoras (detalles y ev
 
 Marcados como verificables (estado medido + evidencia — plan
 `PLAN-CIERRE-2-AGENTES-2026-11-26.md` §6-B/§7; reporte completo en
-`docs/REPORTE-AGENTE-B.md`):
+`historial/2026-11-27-reporte-agente-b.md`):
 
 - [x] **REGLA DE ORO §4** — documento legible con obligatorios completos SE GUARDA SOLO. MEDIDO: SIM óptima → OPTIMA 8.9 → «ENVIADO AUTOMÁTICAMENTE» sin toque (PC y móvil; capturas 02/11).
 - [x] **§4 excepciones** — legible con UN obligatorio faltante NO se guarda solo (RECHAZADA · «FALTA SALDO PENDIENTE», captura 04); EN_REVISION_HUMANA fuera de todo archivado automático (test 3 del plan); `relacion_ambigua`/sin tinta/flag apagado (tests `auto-guardado.test.ts`).

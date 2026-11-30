@@ -30,6 +30,7 @@ Los consumidores solo pueden importar por subpath (el lint de las apps bloquea
 | `./molde/universal-types` · `./molde/universal-engine` | MoldeUniversal + motor de evaluación v3 |
 | `./molde/ocr-tipos` · `./molde/ocr-mapeo` | Proveedor OCR inyectable + mapeo compartido de Tesseract |
 | `./molde/imageproc` · `./molde/tabla-detect` · `./molde/tabla-imagen` · `./molde/homografia` · `./molde/marca` | Primitivas de visión (retícula, deskew, marcas) |
+| `./molde/texto` | `plegarDiacriticos`: el ÚNICO plegado de diacríticos (NFD + marca combinante) del monorepo |
 | `./obs-base/breadcrumbs` | Trazas ligeras de breadcrumbs |
 
 ## Flujo de datos del contrato
@@ -62,6 +63,13 @@ Tamiz (molde/importar) ──verificarSobreMolde──▶ esMoldeUniversal/error
    como fuente TS directa (sin build): cada app lo compila con su tsconfig.
 4. **Invariantes**: prohibido importar de `apps/*` o de la raíz; prohibido
    acoplarse a DOM específico de una app (canvas/WebCrypto estándar sí).
+5. **Normalización de texto**: el plegado de diacríticos se importa de
+   `./molde/texto` (`plegarDiacriticos`), nunca se reescribe el par
+   `normalize('NFD')` + marca combinante. Las cadenas que quedan encima —
+   `normTxt` (motor) y `norm` (señal de lectura)— NO son duplicadas: una
+   colapsa espacios y la otra no, y eso cambia qué anclas coinciden. Fusionarlas
+   es cambiar veredictos y exige re-corrida del banco (AGENTS.md raíz, criterio
+   de verificación autónoma).
 
 ## Verificación
 

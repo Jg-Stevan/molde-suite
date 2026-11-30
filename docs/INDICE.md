@@ -13,7 +13,9 @@ Todo lo demás vive aquí, y lo cerrado bajo [`historial/`](historial/README.md)
 > Los originales NO están en git: quedaron en `../retirado-moldes-e-imagenes-
 > 2026-11-29/` (fuera del repo). Los informes fechados que citan esas rutas son
 > registro histórico válido: las cifras quedaron transcritas ahí y los dumps se
-> regeneran con los scripts de `scripts/entrega/`.
+> regeneran con los scripts de `scripts/entrega/`. El mismo día entraron a
+> [`historial/`](historial/README.md) los 11 informes fechados que estaban sueltos
+> entre `docs/` y `apps/tamiz/`: son registro de una fecha, no instrucción vigente.
 
 Estados: **contrato** (norma vigente) · **vivo** (describe el estado actual o instruye
 una tarea abierta) · **referencia** (medición o ficha que sigue citándose) ·
@@ -61,12 +63,15 @@ script).
 | [historial/2026-11-26-reporte-pruebas.md](historial/2026-11-26-reporte-pruebas.md) | 2026-11-22/26 | Decisión F0 + checklist §7 en navegador + declaración de «sin celular real». |
 | [historial/2026-11-27-benchmark-v3/](historial/2026-11-27-benchmark-v3/) | 2026-11-27 | Los 6 informes de la ronda V3, congelados íntegros. |
 | [auditoria/03-informe-final.md](auditoria/03-informe-final.md) | 2026-11-20 | La auditoría que originó las Fases 1-2. |
-| [REPORTE-AGENTE-A.md](REPORTE-AGENTE-A.md) · [REPORTE-AGENTE-B.md](REPORTE-AGENTE-B.md) · [REPORTE-AGENTE-C.md](REPORTE-AGENTE-C.md) | 2026-11-26/27 | Cierres de los tres agentes de la ronda de cierre. **Candidatos a `historial/`** en la próxima pasada. |
-| [HANDOFF-PERF-OCR.md](HANDOFF-PERF-OCR.md) | 2026-11-26 | Handoff de rendimiento del auto-envío (superado por el motor único del 29). |
-| [INFORME-MIGRACION.md](INFORME-MIGRACION.md) | 2026-11-24 | Informe de la migración de `scanner-core`. |
-| [PLAN-RECONCILIACION.md](PLAN-RECONCILIACION.md) | 2026-11-24 | Fase 1 de la reconciliación (ejecutada). |
-| [TAREA-AGENTE.md](TAREA-AGENTE.md) | 2026-11-22 | Pliego de la ronda de layout (cerrada; sobrevive el ADR-0001). |
-| [PLAN-AGENTE-LAYOUT.md](PLAN-AGENTE-LAYOUT.md) | 2026-11-22 | Plan de layout ejecutado. |
+| [historial/2026-11-27-reporte-agente-a.md](historial/2026-11-27-reporte-agente-a.md) · [b](historial/2026-11-27-reporte-agente-b.md) · [c](historial/2026-11-27-reporte-agente-c.md) | 2026-11-26/27 | Cierres de los tres agentes de la ronda de cierre. |
+| [historial/2026-11-27-plan-eliminacion-modo-generico.md](historial/2026-11-27-plan-eliminacion-modo-generico.md) | 2026-11-27 | Plan de Tamiz para jubilar el modo genérico (venía de `apps/tamiz/`). |
+| [historial/2026-11-27-cambios-acumulados-digielect14.txt](historial/2026-11-27-cambios-acumulados-digielect14.txt) | 2026-11-21→27 | Bitácora cruda de Tamiz (venía de `apps/tamiz/CAMBIOS.txt`). |
+| [historial/2026-11-26-handoff-perf-ocr.md](historial/2026-11-26-handoff-perf-ocr.md) | 2026-11-26 | Handoff de rendimiento del auto-envío (superado por el motor único del 29). |
+| [historial/2026-11-24-reporte-diag-auto-captura-a56.md](historial/2026-11-24-reporte-diag-auto-captura-a56.md) | 2026-11-24 | Diagnóstico de auto-captura en el A56 (venía de `apps/tamiz/`). |
+| [historial/2026-11-24-informe-migracion.md](historial/2026-11-24-informe-migracion.md) | 2026-11-24 | Informe de la migración de `scanner-core`. |
+| [historial/2026-11-24-plan-reconciliacion.md](historial/2026-11-24-plan-reconciliacion.md) | 2026-11-24 | Fase 1 de la reconciliación (ejecutada). |
+| [historial/2026-11-22-tarea-agente.md](historial/2026-11-22-tarea-agente.md) | 2026-11-22 | Pliego de la ronda de layout (cerrada; sobrevive el ADR-0001). |
+| [historial/2026-11-22-plan-agente-layout.md](historial/2026-11-22-plan-agente-layout.md) | 2026-11-22 | Plan de layout ejecutado. |
 
 ## Retirados (no «archivados»: borrados de la raíz)
 

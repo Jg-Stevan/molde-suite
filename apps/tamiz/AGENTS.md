@@ -54,10 +54,10 @@ cd packages/scanner-core && bun test   # si tocaste el contrato o el motor
 Después de cambios en `packages/*`: `bun run agent:map` desde la raíz.
 
 Estado del motor, decisiones tomadas y pendientes abiertos: `lessons/`
-(fichas por tipo de documento) y `docs/INDICE.md`. *(`scripts/resultados/
-README-VERIFICACION.md` se retiró el 2026-11-30: esa ruta es local y
-regenerable, ya no está en el repo.)* *(Apuntaba a `REPORTE-DIAG-AUTO-CAPTURA-A56.md`, que no existe en el
-repo: referencia muerta corregida 2026-11-29.)*
+(fichas por tipo de documento) y [`docs/INDICE.md`](../../docs/INDICE.md).
+*(El diagnóstico de auto-captura del A56 quedó registrado en
+[`docs/historial/2026-11-24-reporte-diag-auto-captura-a56.md`](../../docs/historial/2026-11-24-reporte-diag-auto-captura-a56.md).
+`scripts/resultados/` es local y regenerable: salió del repo el 2026-11-30.)*
 
 ## Restricciones duras
 

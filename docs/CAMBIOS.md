@@ -7,6 +7,7 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 | # | Entrega | Fecha |
 |---|---|---|
+| 14 | Retiro total: biblioteca y catálogo vacíos, cero imágenes de documento en el repo, informes fechados a `historial/` | 2026-11-30 |
 | 1 | Motor único Tesseract `4.0.0_fast` PSM 3 @1600 px (sin cascada, sin sonda, sin RapidOCR) | 2026-11-29 |
 | 2 | Corpus impreso en el arnés, identidad del catálogo y latencia medida del A56 | 2026-11-28 |
 | 3 | Ciclo cerrado del molde autorizado por chat (G-11, diagnóstico y guía) | 2026-11-28 |
@@ -23,6 +24,115 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 Para el material analítico cerrado de esas mismas fechas:
 [`docs/historial/`](historial/README.md).
+
+---
+
+# Cambios — Retiro total: biblioteca y catálogo vacíos, ninguna imagen de documento en el repo, informes fechados a `historial/` (2026-11-30)
+
+- Fecha: 2026-11-30
+- Órdenes del dueño (verbatim): «elimina todos los moldes que hemos creado, vamos desde
+  cero, elimena las capturas del punto 4, nada de imagenes sinteticas por el momento,
+  despues pruebo manual» y «si tenemos imagenes de test anteriores elimemolos quiero
+  dejar lo mas posible el repo, solo lo funcional, quiero comenzar a crear moldel desde
+  cero».
+- Rama: `feat/e14-desenlaces-honestos`. Commits: `099b862` (el acta E-14 real fuera + la
+  guarda V6 en CI) y `0788263` (moldes, plantillas e imágenes fuera). `main` queda atrás:
+  **el `push --force` que reescribe la historia lo ejecuta solo el dueño**, y después hay
+  que purgar la caché de GitHub y reinstalar los clones.
+
+## 1. Qué salió del repo
+
+**314 archivos, 96 004 líneas**: los 34 `.molde.json`, las 7 plantillas de
+`apps/molde-studio/templates/`, los 16 archivos de `apps/tamiz/public/moldes/`, los 260
+dumps de `scripts/resultados/`, `docs/investigacion/pp-doclayout/results-banco.jsonl`,
+`apps/molde-studio/scripts/prueba-nairobi.json` y el `LEEME.md` del catálogo. **52 de
+ellos son imágenes** (36 vivían dentro de `scripts/resultados/`). Tras el retiro quedan
+**651 archivos rastreados y una sola imagen versionada**: `apps/molde-studio/src/app/icon.png`,
+el ícono de la app.
+
+Nada se borró a ciegas: cada archivo pasó primero copiado a
+`../retirado-moldes-e-imagenes-2026-11-29/`, **fuera del repo** y sin versionar. Los
+originales del acta E-14 real están en `../retirado-dato-personal-2026-11-29/`.
+
+**Falsa sensación de limpieza descartada:** lo gitignoreado NO cuenta como retirado. Los
+~67 MB locales de `scripts/resultados/**`, `apps/tamiz/public/dev-fixtures/*` (incluida
+`acta-e14-pag1.png`) y `apps/molde-studio/uploads/*` siguen en el disco de trabajo porque
+el dueño los necesita para la prueba manual; nunca se publican y la guarda los bloquea por
+ruta. Sacarlos del árbol es decisión pendiente del dueño, no de esta entrega.
+
+## 2. Las tres costuras de código que dependían de los moldes
+
+- `apps/molde-studio/src/lib/repo-idb.ts` −149 L: fuera `ID_SEMILLA_E14`,
+  `SEMILLAS_GENERICAS`, `sembrarE14SiToca` y `sembrarGenericosSiToca`. El modo estático
+  (GitHub Pages) **no siembra nada**: la Biblioteca arranca vacía y el usuario crea o
+  importa desde el Editor. Los documentos subidos y sus páginas de referencia viven en el
+  store `archivos` de IndexedDB, por dispositivo.
+- `apps/tamiz/src/lib/e14/molde/catalogo.ts`: `CATALOGO_NOMBRES = []`. La maquinaria de
+  siembra (`decidirSiembra`, `planDeDuplicados`, `urlDelMolde`) queda viva y probada: al
+  reintroducir un `.molde.json` basta con añadir su nombre y subir `CATALOGO_VERSION`.
+- `apps/molde-studio/scripts/seed-moldes.ts` 321 → 23 L: ahora solo limpia PRUEBAS y
+  MOLDES de la BD local. **No toca los `.db` de Prisma por sí sola** — eso es irreversible
+  y le corresponde al dueño.
+
+Cobertura ajustada, no perdida: `apps/tamiz/tests/catalogo-moldes.test.ts` reescrito (12
+tests, 24 expects) con una guarda hacia adelante — «toda entrada del catálogo tiene su
+`.molde.json` empaquetado» (`existsSync`) — que empieza a valer el día que vuelva un
+molde. El bloque `O2 — desambiguadores del molde E-14` de
+`correcciones-post-verificacion.test.ts` salió con la plantilla que leía (233 → 146 L).
+
+**Intocables, y por qué:** los fixtures `packages/scanner-core/src/contract/__fixtures__/*.molde.json`
+(128 tests) y `packages/layout-core/fixtures/e14-p1-*.json` (14 tests) no son la biblioteca
+del operador, son el banco de pruebas del motor. Su contenido es estructural: nombres
+públicos de candidatos, sin cédulas de jurados. Sin ellos el contrato queda sin test.
+
+## 3. Hallazgo: la guarda V6 no podía ver esto
+
+`prueba-nairobi.json` traía el **JPEG en base64 de un acta real escaneada** más decenas de
+números de 10 dígitos. La guarda compara contra *blobs conocidos* y *cédulas conocidas*: un
+documento real nuevo, con otros datos, **no se detecta** — por eso también se cerró por ruta.
+
+Añadido a `scripts/verificar-dato-personal.mjs`: dos patrones prohibidos
+(`apps/molde-studio/scripts/prueba-nairobi.json`,
+`docs/investigacion/pp-doclayout/results-banco.jsonl`) y el blob `a42a3e4b…` del archivo.
+Auto-probada: re-incorporarlo con `git add -f` da exit 1 («ruta derivada de documento
+real»). `AGENTS.md` reescribe V6: **ninguna imagen de documento en el repo** (decisión del
+30, que reemplaza la del 24), y los 11 arneses parametrizados pasan a recibir la imagen
+como `process.argv[2]` en vez de traerla embebida.
+
+## 4. Orden de documentos (punto 6 del plan)
+
+11 `git mv` a `docs/historial/` con nombre fechado: los 3 reportes de agente, el handoff de
+perf, el informe de migración, el plan de reconciliación, la tarea de layout, el plan de
+layout y tres que estaban sueltos en `apps/tamiz/` (`CAMBIOS.txt`, el diagnóstico del A56,
+el plan del modo genérico). `docs/` queda con 11 `.md` y la raíz con los 4 de contrato.
+Referencias reparadas: `ARCHITECTURE.md` §5, `docs/PLAN-DESARROLLO.md`,
+`apps/tamiz/AGENTS.md` (la nota decía que el informe del A56 «no existe en el repo»: sí
+existía, estaba en `apps/tamiz/`), los 2 enlaces relativos del plan de layout y las tablas
+de `docs/INDICE.md` y `docs/historial/README.md`. Las entradas ya cerradas de este log citan
+las rutas de su fecha: no se reescriben.
+
+**Diferido con motivo:** partir los 4 archivos oversized
+(`universal-engine.ts` 3 545 L, `universal-types.ts` 1 441, `VerificacionTab.tsx` 1 834,
+`scripts/entrega/bench-ocr/entry.ts` 1 646). El dueño va a probar Studio a mano justo ahora;
+moverle el UI antes de esa prueba cambia el objeto de la prueba.
+
+## 5. Verificación
+
+| Chequeo | Resultado |
+|---|---|
+| `bun test` scanner-core · layout-core · tamiz · molde-studio | 128 · 14 · 238 · 27 — 0 fallos |
+| `bun run typecheck` (2 apps) + typecheck del paquete | 0 errores |
+| `bun run lint` (2 apps) | limpio |
+| Studio `build:static` / Tamiz `build` | exit 0 / exit 0 |
+| `bun run privacidad` | ✓ 651 archivos rastreados, 0 infracciones |
+| Clon limpio + `bun install --frozen-lockfile` + tests | reproducibles |
+
+El clon limpio destapó un defecto anterior a esta entrega:
+`packages/scanner-core/molde/texto.ts` (`plegarDiacriticos`, el único plegado NFD del
+monorepo, con 6 importadores) **nunca se había commiteado**. Un `main` truncado lo habría
+roto en cualquier otra máquina. Entró en `0788263` y `packages/scanner-core/AGENTS.md`
+documenta la regla: el plegado se importa, no se reescribe — y `normTxt`/`norm` NO son
+duplicados fusionables (una colapsa espacios y la otra no; fusionarlas cambia veredictos).
 
 ---
 
