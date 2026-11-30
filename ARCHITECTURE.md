@@ -86,4 +86,5 @@ paquetes; layout-core depende de scanner-core (tipos de reglas). Ver
 
 La consolidación de la lógica duplicada y la centralización del contrato se
 ejecutaron en la rama `feat/scanner-core-absorption` (Fases 0-4). Informe
-completo con evidencia: `docs/INFORME-MIGRACION.md`.
+completo con evidencia:
+[`docs/historial/2026-11-24-informe-migracion.md`](docs/historial/2026-11-24-informe-migracion.md).

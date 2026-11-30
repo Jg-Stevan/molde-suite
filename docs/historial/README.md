@@ -17,6 +17,27 @@ y el log vivo [`CAMBIOS.md`](../CAMBIOS.md).
 | [2026-11-26-reporte-pruebas.md](2026-11-26-reporte-pruebas.md) | `REPORTE-PRUEBAS.md` (164 L) | 78 | La decisión F0 (S es el modelo por defecto del gate: 16/19 con 0 FP) y la declaración explícita de que **no hubo celular real** |
 | [2026-11-27-benchmark-v3/](2026-11-27-benchmark-v3/) | 6 informes de la ronda V3 (1 254 L) | congelados íntegros | Datos medidos que aún sostienen conclusiones de `../benchmark-v3/RESULTADOS.md`; solo se les repararon los punteros |
 
+## Llegados el 2026-11-30 (movidos, no condensados)
+
+Son informes de una fecha concreta que estaban sueltos en `docs/` o en
+`apps/tamiz/`. Se movieron con `git mv` y **se conservan íntegros**: condensarlos
+borraría la única evidencia fechada de varios veredictos. Vienen en orden
+cronológico inverso.
+
+| Documento | Venía de | Líneas | Por qué sigue aquí |
+|---|---|---|---|
+| [2026-11-27-reporte-agente-a.md](2026-11-27-reporte-agente-a.md) | `docs/REPORTE-AGENTE-A.md` | 126 | Cierre del Agente A (infra, motor, dependencias) |
+| [2026-11-27-reporte-agente-b.md](2026-11-27-reporte-agente-b.md) | `docs/REPORTE-AGENTE-B.md` | 85 | Cierre del Agente B: la regla de oro del auto-guardado, medida |
+| [2026-11-27-reporte-agente-c.md](2026-11-27-reporte-agente-c.md) | `docs/REPORTE-AGENTE-C.md` | 275 | Cierre del Agente C y la lección P13 |
+| [2026-11-27-cambios-acumulados-digielect14.txt](2026-11-27-cambios-acumulados-digielect14.txt) | `apps/tamiz/CAMBIOS.txt` | 209 | Bitácora cruda del operador en DIGIELECT-14 |
+| [2026-11-27-plan-eliminacion-modo-generico.md](2026-11-27-plan-eliminacion-modo-generico.md) | `apps/tamiz/PLAN-ELIMINACION-MODO-GENERICO.md` | 125 | Plan ejecutado de jubilación del modo genérico |
+| [2026-11-26-handoff-perf-ocr.md](2026-11-26-handoff-perf-ocr.md) | `docs/HANDOFF-PERF-OCR.md` | 80 | Handoff del auto-envío (superado por el motor único del 29) |
+| [2026-11-24-reporte-diag-auto-captura-a56.md](2026-11-24-reporte-diag-auto-captura-a56.md) | `apps/tamiz/REPORTE-DIAG-AUTO-CAPTURA-A56.md` | 600 | Única medición fechada de auto-captura en el A56 del dueño |
+| [2026-11-24-plan-reconciliacion.md](2026-11-24-plan-reconciliacion.md) | `docs/PLAN-RECONCILIACION.md` | 73 | Fase 1 de la reconciliación (ejecutada) |
+| [2026-11-24-informe-migracion.md](2026-11-24-informe-migracion.md) | `docs/INFORME-MIGRACION.md` | 129 | Evidencia de la migración de `scanner-core` (`ARCHITECTURE.md` §5) |
+| [2026-11-22-plan-agente-layout.md](2026-11-22-plan-agente-layout.md) | `docs/PLAN-AGENTE-LAYOUT.md` | 458 | El pliego F0-F6 del layout: las fases 1-6 y 8-9 se midieron contra él |
+| [2026-11-22-tarea-agente.md](2026-11-22-tarea-agente.md) | `docs/TAREA-AGENTE.md` | 227 | Ronda de layout cerrada; de aquí salió el ADR-0001 |
+
 ## Lo que se retiró sin condensar
 
 `MOLDE-SPEC.md` y `TEMPLATES.md` (borrados el 2026-11-29 porque los moldes se rehacen

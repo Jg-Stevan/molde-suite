@@ -224,4 +224,4 @@ El reporte de pruebas de la ronda se escribe **nuevo** en `docs/` (no en
 `docs/historial/`, que es material cerrado) y debe traer las tablas de F0 y
 cualquier medición real, con equipo, navegador y versión. La ronda del 2026-11-22/26
 ya está archivada en
-[`historial/2026-11-26-reporte-pruebas.md`](historial/2026-11-26-reporte-pruebas.md).
+[`docs/historial/2026-11-26-reporte-pruebas.md`](2026-11-26-reporte-pruebas.md).

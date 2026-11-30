@@ -2,8 +2,8 @@
 
 > **Para el agente que ejecuta:** este documento es el contrato de trabajo.
 > Léelo completo antes de tocar código. La evidencia que lo sustenta está en
-> [`docs/investigacion/2026-11-22-pp-doclayout-en-navegador.md`](investigacion/2026-11-22-pp-doclayout-en-navegador.md)
-> y los artefactos en [`docs/investigacion/pp-doclayout/`](investigacion/pp-doclayout/).
+> [`docs/investigacion/2026-11-22-pp-doclayout-en-navegador.md`](../investigacion/2026-11-22-pp-doclayout-en-navegador.md)
+> y los artefactos en [`docs/investigacion/pp-doclayout/`](../investigacion/pp-doclayout/).
 >
 > **Trabajo pesado:** integrar PP-DocLayout (stock, en navegador) en Molde
 > Studio y Tamiz, con reglas estructurales declarativas, autoría visual y
