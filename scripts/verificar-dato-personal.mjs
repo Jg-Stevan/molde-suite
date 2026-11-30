@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+// Guarda de privacidad V6 (regla en AGENTS.md).
+//
+// El repo es público. Sobre los archivos RASTREADOS comprueba tres cosas y sale
+// con código 1 si alguna falla:
+//   1. Rutas prohibidas: cualquier archivo que nazca del dataset real.
+//   2. Blobs prohibidos: el contenido exacto del material retirado el 2026-11-29
+//      (acta E-14 real y sus salidas OCR), aunque lo re-añadas con otro nombre.
+//   3. Cédulas reales: las 4 cédulas de los jurados publicados por error. Se
+//      comparan por sha256, nunca por el número, así que esta lista no filtra.
+//
+// Uso: bun run privacidad   ·   node scripts/verificar-dato-personal.mjs
+// Límite honesto: la lista de blobs y cédulas es la que se conozca; un documento
+// real nuevo con otros datos no se detecta aquí, lo detecta la revisión de V6.
+
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+// Ancladas a la raíz: FIX F2 enseña que un patrón suelto caza código ajeno.
+const RUTAS_PROHIBIDAS = [
+  /^apps\/molde-studio\/public\/actas-e14\//,
+  /^apps\/molde-studio\/templates\/e14\/referencia-p\d+\.png$/,
+  /^docs\/benchmark-v3\/salidas\/(bruto|md)\/04-ACTA-E14-2PAG\//,
+  /^upload\//,
+  /^dev-fixtures\//,
+  /^apps\/tamiz\/public\/dev-fixtures\//,
+  /^scripts\/resultados\/fixtures-reales\//,
+  /^herramientas\/informe-calibracion\.json$/,
+];
+
+// core.autocrlf=true: el blob se guarda con \n y el working tree puede traer
+// \r\n. Se comparan las dos formas para no dar falsos limpios en Windows.
+const sha1Blob = (b) =>
+  createHash('sha1').update(`blob ${b.length}\0`, 'binary').update(b).digest('hex');
+const blobId = (buf) =>
+  new Set([buf, Buffer.from(buf.toString('binary').replace(/\r\n/g, '\n'), 'binary')].map(sha1Blob));
+
+// Contenido exacto de lo retirado el 2026-11-29: las 4 imágenes del acta real y
+// sus 24 salidas OCR (los blob id se sacaron de `git ls-tree HEAD`, no del disco).
+const BLOBS_PROHIBIDOS = new Set([
+  '9e068d12b1c9806c2b3a62c1656e8927bf064af9',
+  '96f2dea5a8c292ac42ab340871eec97f284ff932',
+  '0e01c1bd9ccc99973e12e56a19cbfa7390529c22',
+  'c24466d1dc9dd7d12a197dd7ee44544b2417cbc5',
+  '128b2fe13aa2070b6a7644a212e3c9317dd656cc',
+  'f96b381cd5c6d428e3382950df8e973319bfbde5',
+  '2e49a0c9e26da671b7d0eed8434250ddf5fc9858',
+  '674adee8773a7c253e833659ce8c39b8f80459c1',
+  'bd85b32c675e4afca85e437397b768fd6bd3cd21',
+  '47f4d69cc45b12d91ca2a978049a603bb1b6915d',
+  'b6b449f10565be1ea5945ddda8c614088075bef4',
+  'b205c6ad9ddd469b56e2ea24184a41941b815dc4',
+  '26fb260fefbf7b83e46c8e50e549d63e0f564aef',
+  '939482b7d665be374c4d1fa8a4eba4e9bd1d3354',
+  '963337f69f9c90d7a41e0fc4e782fb6bd5272607',
+  '18d27277604d10ff99cfa15ac03ac089cf7d3856',
+  '3ddc213768c5a914246cd12f05f72c057ba25ccd',
+  'f36aff5a2021cfc60d239297d34059cefe28929d',
+  '384a99c64e7358d0518f695ed89673a0be49809f',
+  'a96518ebf85597af257ad4fd3af3f366fd645814',
+  'e63c031c1ca20c087bc4a5757f5d00586ba467ee',
+  'bde00e8e2ac5527de25eb6b45659bc822500265f',
+  '6e78642be36a778831523968dcb44cdf11077f35',
+  'af3774511402a89aed6323ec324c9816faea0d12',
+  '0a5ac57d2ca84795062084d3ba7e8a7c93dc0d01',
+  'ec07c3176fad697aa754778992d1112723ca84b8',
+]);
+
+// sha256 de las cédulas tal como se escriben (dígitos sueltos, sin puntos).
+const CEDULAS_PROHIBIDAS = new Set([
+  '463c43064379ad886e51c2d057f020c51b1ae0d3a6d4630b3905d04145d87f8b',
+  '15586fec4ee47b4f49b61694d3244e60efaaea129b8b0fba69198ea31ae99adf',
+  '37c7e4d4b94b3997c24702b32e022665d6ca8614a193f3efa51f10c3d9d01fc7',
+  '032536b377e1d8aa376cc4883bb822f7b3ce080554eb0988cecec46f56a5dd1e',
+]);
+
+const TEXTO = /\.(md|json|jsonc|ts|tsx|js|jsx|mjs|cjs|txt|html|yml|yaml|css|py|sql|diff|csv)$/i;
+
+const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
+  .split('\0')
+  .filter(Boolean);
+
+const fallos = [];
+let leidos = 0;
+
+for (const ruta of tracked) {
+  if (RUTAS_PROHIBIDAS.some((re) => re.test(ruta))) {
+    fallos.push(`ruta derivada de documento real: ${ruta}`);
+    continue;
+  }
+  let buf;
+  try {
+    buf = readFileSync(ruta);
+  } catch {
+    continue; // ruta listada pero ilegible (submódulo, symlink roto)
+  }
+  const ids = blobId(buf);
+  if ([...ids].some((id) => BLOBS_PROHIBIDOS.has(id))) {
+    fallos.push(`contenido idéntico al material retirado del acta E-14 real: ${ruta}`);
+    continue;
+  }
+  if (!TEXTO.test(ruta)) continue;
+  leidos++;
+  const texto = buf.toString('utf8');
+  if (!/\d{8}/.test(texto)) continue;
+  const encontradas = new Set();
+  for (const m of texto.matchAll(/(?<![\d.])\d{8,10}(?![\d.])/g)) {
+    const h = createHash('sha256').update(m[0]).digest('hex');
+    if (CEDULAS_PROHIBIDAS.has(h)) encontradas.add(m[0]);
+  }
+  for (const c of encontradas) {
+    fallos.push(`cédula real de un jurado publicada en ${ruta}`);
+  }
+}
+
+if (fallos.length) {
+  console.error(`\n✗ Privacidad V6: ${fallos.length} infracción(es) sobre ${tracked.length} archivos rastreados\n`);
+  for (const f of fallos) console.error('  · ' + f);
+  console.error('\nSolución: sacar el archivo del repo y trabajar con un documento SINTÉTICO');
+  console.error('(nombres, cédulas y fechas inventados). Regla y contexto: AGENTS.md, regla V6.\n');
+  process.exit(1);
+}
+
+console.log(`✓ Privacidad V6: ${tracked.length} archivos rastreados, ${leidos} de texto revisados, 0 infracciones`);

@@ -132,8 +132,10 @@ async function revocarArchivo(key: string | null | undefined): Promise<void> {
 // ---- Semilla: molde del Acta E-14 preinstalado en el modo estático ----
 // Al abrir el sitio en GitHub Pages la biblioteca nacía vacía (el IndexedDB es
 // por dispositivo). En la PRIMERA visita se siembra el molde del Acta E-14
-// Exterior con sus páginas de referencia (/actas-e14/*.png servidas por el
-// propio build), para que la biblioteca llegue con el acta lista para usar.
+// Exterior con las páginas de referencia que traiga la semilla, para que la
+// biblioteca llegue con el acta lista para usar. Hoy la semilla llega sin
+// imágenes de referencia (el acta real con la que se calibró se retiró del
+// repo el 2026-11-29: regla V6 de AGENTS.md).
 // Un flag en localStorage evita duplicar la semilla y evita resucitar el molde
 // si el usuario lo eliminó a propósito.
 import moldeE14Seed from '../../templates/e14/molde-e14.json';
@@ -239,7 +241,11 @@ async function sembrarE14SiToca(): Promise<void> {
     localStorage.setItem(FLAG_SEMILLA_E14, 'e14');
     const existentes = await pedir<MoldeRegistro[]>('moldes', 'readonly', (s) => s.getAll());
     if (existentes.length > 0) return;
-    const paginas = (moldeE14Seed.paginasRef ?? []).map((p) => ({
+    // El JSON de la semilla ya no trae páginas (el acta real se retiró del repo),
+    // así que `paginasRef` se infiere never[]: se anota para que el mapa siga
+    // valiendo cuando la semilla vuelva a traer referencias sintéticas.
+    const refs: { pagina: number; imagen: string }[] = moldeE14Seed.paginasRef ?? [];
+    const paginas = refs.map((p) => ({
       pagina: p.pagina,
       imagen: p.imagen,
     }));
@@ -478,9 +484,9 @@ export const repoIdb: Repo = {
     (async () => {
       if (!url.startsWith('idb:')) {
         // Build estático (GitHub Pages): las rutas absolutas a archivos de /public
-        // (p. ej. paginasRef "/actas-e14/referencia-p1.png" de un molde importado)
+        // (p. ej. un paginasRef "/moldes-genericos/e26_acta_parcial/pag-01.png" importado)
         // necesitan el prefijo del basePath; sin él el navegador pedía
-        // /actas-e14/... fuera de /molde-suite/ y obtenía un 404.
+        // /moldes-genericos/... fuera de /molde-suite/ y obtenía un 404.
         const base = process.env.NEXT_PUBLIC_BASE_PATH;
         return base && url.startsWith('/') ? `${base}${url}` : url;
       }

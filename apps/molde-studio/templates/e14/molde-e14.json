@@ -5,16 +5,7 @@
   "descripcion": "Molde del Acta E-14 de escrutinio exterior (variantes CÓNSUL/EMBAJADOR y TRANSMISIÓN) calibrado sobre el escaneo de referencia (Nairobi 515). Datos variables: Divipol completo, totales de nivelación, votación de candidatos, votos en blanco/nulos/no marcados, suma total, constancias, recuento y firmas de los 4 jurados. Obligatorios: Divipol completo (consulado, país, zona, puesto, mesa, lugar), lectura manuscrita de la SUMA TOTAL y firma del jurado 1. Estrategia ancla_relativa + x_absoluto para adaptarse automáticamente a escaneos y fotos (con fallback de anclas orden-insensible para fotos rotadas).",
   "documento": "acta_e14",
   "idioma": "es",
-  "paginasRef": [
-    {
-      "pagina": 1,
-      "imagen": "/actas-e14/referencia-p1.png"
-    },
-    {
-      "pagina": 2,
-      "imagen": "/actas-e14/referencia-p2.png"
-    }
-  ],
+  "paginasRef": [],
   "campos": [
     {
       "id": "divipol_consulado",

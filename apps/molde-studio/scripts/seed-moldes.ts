@@ -172,11 +172,10 @@ const MOLDES: {
       const d = new Date();
       return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate(), hh: 14, mm: 22 };
     })(),
-    imagenRef: '/actas-e14/referencia-p1.png',
-    paginasRef: [
-      { pagina: 1, imagen: '/actas-e14/referencia-p1.png' },
-      { pagina: 2, imagen: '/actas-e14/referencia-p2.png' },
-    ],
+    // Sin páginas de referencia versionadas: el escaneo con el que se calibró
+    // este molde era un acta REAL (firmas y cédulas de jurados de votación) y se
+    // retiró del repo el 2026-11-29 (regla V6 de AGENTS.md). Para recalibrar se
+    // sube desde Studio un acta SINTÉTICA; la imagen vive en IndexedDB, nunca en git.
     meta: {
       precision: 99.4,
       docs: 140,

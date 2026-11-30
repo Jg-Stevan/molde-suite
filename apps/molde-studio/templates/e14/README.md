@@ -8,8 +8,13 @@ Documento: `acta_e14` · Idioma: `es` · 21 campos mapeados.
 | Archivo | Descripción |
 |---|---|
 | `molde-e14.json` | Definición completa del molde (campos, zonas, anclas, estrategias) |
-| `referencia-p1.png` | Página 1 del escaneo de referencia (Nairobi 515) usado para calibrar |
-| `referencia-p2.png` | Página 2 del escaneo de referencia (constancias + firmas de jurados) |
+| ~~`referencia-p1.png`~~ | **Retirado 2026-11-29**: era un acta real (regla V6 de `AGENTS.md`). |
+| ~~`referencia-p2.png`~~ | El reverso llevaba firmas manuscritas y cédulas de los jurados. |
+
+No hay imágenes de referencia versionadas. Para trabajar con este molde hay dos
+caminos legítimos: subir desde Studio un **acta E-14 sintética** (nombres y cédulas
+inventados) — y entonces la imagen vive en IndexedDB, no en git — o usar el molde
+solo como definición de campos y zonas, sin lienzo de fondo.
 
 ## Estructura del JSON
 
@@ -90,7 +95,7 @@ referencia servidas del propio build. No hace falta importarlo a mano ahí.
 
 ## Uso sugerido para agentes
 
-1. Cargar `molde-e14.json` y `referencia-p1.png` / `referencia-p2.png`.
+1. Cargar `molde-e14.json` y una imagen de referencia sintética subida desde Studio.
 2. Correr OCR (tesseract `spa+eng`) sobre la imagen de referencia para localizar los rects de anclas.
 3. Verificar que cada ancla del JSON coincide con la detección (tolerancia recomendada: `umbral` = 0.02).
 4. Aplicar cada `zona` relativa al rect del ancla para recortar y extraer el valor.

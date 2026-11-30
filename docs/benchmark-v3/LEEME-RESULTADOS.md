@@ -18,8 +18,17 @@ Contenido:
   parámetros, GT visual curado y hallazgos de etiquetas del dataset.
 - `salidas/md/**` — el `.md`/`.html` estructurado de cada imagen (consumible
   por el Agente 1 en S4-c y por el arnés del navegador). Cuatro juegos de
-  documentos del dataset real: recibo de pago, comprobante de entrega, acta
-  E26 parcial de 6 páginas y acta E14 de 2 páginas.
+  documentos: recibo de pago y comprobante de entrega (SINTÉTICOS), acta E26
+  parcial de 6 páginas (documento PÚBLICO de la Registraduría) y acta E14 de 2
+  páginas (REAL: sus salidas ya no están en el repo, ver el recuadro de abajo).
+
+> **Retiro de evidencia (2026-11-29)**: el acta E-14 era un documento **real**, y
+> sus 24 salidas (`salidas/{bruto,md}/04-ACTA-E14-2PAG/`) reproducen por OCR las
+> firmas y cédulas de los jurados: se sacaron del repo. Las **cifras** de ese
+> documento sí se conservan (`resultados-salidas.json`, `resumen-arnes-*.json`,
+> `tinta.json`: solo rutas y números). Nadie puede ya revisar el texto crudo del
+> E-14, así que ese veredicto queda **no reproducible desde el repo** hasta que
+> se monte un acta sintética. Detalle en `AGENTS.md` (regla V6).
 - `salidas/bruto/**` — salida cruda por motor: tesseract (texto + TSV + hOCR
   por imagen), rapidocr (cajas de línea), resúmenes de corrida.
 
@@ -28,8 +37,10 @@ Ver en GitHub:
 - Los `.md` se renderizan al abrirlos. Para ver los `.html` renderizados,
   abrir el archivo y pulsar el botón «Raw» (o usar cualquier visor HTML sobre
   la URL raw).
-- Informes de la fase: `INFORME-SALIDAS-ESTRUCTURA.md` (veredictos) y
-  `INVESTIGACION-CHANDRA-SALIDAS.md`, en la raíz del repo.
+- Informes de la fase: [`RESULTADOS.md`](RESULTADOS.md) (veredictos y métricas
+  consolidadas) y [`MOTORES.md`](MOTORES.md) (investigación de candidatos). Los
+  seis documentos del cierre 2026-11-27 quedaron congelados íntegros en
+  [`../historial/2026-11-27-benchmark-v3/`](../historial/2026-11-27-benchmark-v3/).
 
 Reproducir la corrida:
 
