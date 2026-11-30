@@ -174,6 +174,52 @@ revisa el `package.json` de cada workspace antes de llamar.
    Next.js y la política de producto (watchdog, observabilidad) viven en la
    app. Al paquete solo entra lógica UI-agnóstica reutilizable por ambas apps.
 
+## Fronteras medidas de la reducción de código (2026-11-30): no reabrir
+
+Cuatro fases cerradas: ≈12.656 líneas versionadas fuera y 397 → 360 archivos de código
+(TS/TSX/JS). Lo de abajo está **medido el mismo día de tocar**, no inferido del grafo.
+Para reabrir cualquiera hace falta una medición en contra, no una opinión.
+
+- **Warp y rotación NO son gemelos fusionables.** `packages/scanner-core/workers/fallback-canvas.ts:144-149`
+  toma el **máximo** de los lados opuestos; `molde/homografia.ts:119-124` toma el
+  **promedio** (clampeado 16–4000). El muestreo de borde diverge (`u|0` con `x1=x0` frente a
+  `Math.floor` sobre `w-1.001`), el solver es Gauss-Jordan vs Jordan-Gauss, y solo la ruta
+  local bifurca a bbox cuando el quad es axis-aligned. Fusionarlos cambia la geometría que
+  entra al OCR → cambia veredictos. El propio archivo ya lo declara duplicado a propósito
+  (`fallback-canvas.ts:33-38`, «regla de casa de los gemelos»).
+- **El test de paridad de warp no es escribible hoy**: `warpPerspectiva` necesita `document`
+  y los tests de Tamiz no tienen shim de DOM; añadirlo es dependencia nueva (prohibida sin el
+  dueño). La paridad que sí existe es la de filtros: `apps/tamiz/tests/filtros-paridad.test.ts`.
+- **`MESES` no es una tabla duplicada**: `molde/respaldos.ts:93` es un `Record` de nombres
+  completos (incluida la variante `setiembre`) y `molde/universal-engine.ts:1949` es un array
+  **local** de abreviaturas de 3 letras indexadas por posición. Unificarlas altera qué fechas
+  se parsean. Los parsers siguen siendo distintos a propósito (`transformarFechaMesAnio`
+  exige «de» y acepta hasta 2200; `parsearFechaTexto` lo hace opcional y valida 1900–2100).
+- **Tres IoU, tres contratos**: `molde/banda-fina.ts:156` (tuplas normalizadas),
+  `packages/layout-core/src/geom.ts` (`RectXYXY` en píxeles) y `molde/universal-engine.ts:2126`
+  (`RectNorm`, que alimenta `IOU_COLISION = 0.8` en `:2139` y decide campos en `:2433`).
+  Ninguna fundición, y mover la del motor a `layout-core` crearía ciclo entre paquetes.
+- **`packages/dla-onnx/src/worker.ts` tiene que seguir sin dependencias**: su `nms` convive
+  con `packages/layout-core/src/nms.ts` porque el worker se carga suelto en el navegador.
+- **`bridge/ocr.ts` vs `molde/ocr-proveedor.ts` no están duplicados**: el primero fija y
+  restaura el PSM por un bug real documentado en su propio archivo.
+- **`apps/tamiz/src/lib/documento/flags.ts:88 warpCompartido: false`** es un kill-switch
+  documentado (lo consume `pipeline.ts:160-163`), no deuda.
+- **Cuatro cosas que el análisis creía muertas y no lo estaban**: `scripts/entrega/bench-ocr`
+  lo ancla `scripts/verificar-impresos.ts:143` con `createRequire` (es lo que hace reproducibles
+  los números del banco); en `importar-chandra.ts` solo estaba muerto el `export`;
+  `reinicioSondeoCamara()` es una salida de escape documentada; y el `new Image()` de
+  `pdf-export.ts` lee `naturalWidth` en síncrono con fallback sin DOM, que `loadImageMemo`
+  (async y memoizado) no reproduce. **Un grafo de imports no prueba que algo no se use.**
+- **Regenerables fuera del índice, no del disco**: `docs/benchmark-v3/salidas/**`, la copia de
+  `apps/tamiz/public/guia/` y `apps/tamiz/public/scanner/detection-worker.js` los materializa
+  `bun run preparar`. Fuente de verdad: `packages/scanner-core/assets/` y el md5 de
+  `assets.lock.json`. No volver a committee-arlos ni borrarlos a mano.
+- **Los shims de `apps/molde-studio/src/lib/molde/` son intención, no deuda** (ver arriba).
+- **`EditorTab.tsx` (2.306 líneas) queda sin partir** por la razón medida del AGENTS.md de
+  Studio. `VerificacionTab.tsx` sí se dividió: 1.834 → 1.511 + `verificacion-veredictos.ts`
+  + `VerificacionTarjetas.tsx`. Ahorro de la fase 7: **0 líneas**, todo legibilidad.
+
 ## Restricciones duras
 
 - **Modelos stock**: prohibido reentrenar, cuantizar, recortar o modificar los
@@ -221,11 +267,20 @@ revisa el `package.json` de cada workspace antes de llamar.
   - El acta E-14 real **sí era** dato de particulares: resuelto el 2026-11-29 —
     las cuatro imágenes (`public/actas-e14/`, `templates/e14/`) y las 24 salidas
     OCR del benchmark V3 (`salidas/{bruto,md}/04-ACTA-E14-2PAG/`) salieron del
-    repo y la historia local se reescribió con `git filter-repo`. **Falta el
-    `push --force`, que solo ejecuta el dueño**: mientras no se haga, el
-    dato sigue visible en `origin`. Y forzar solo `main` NO cierra la fuga: las
-    11 ramas remotas siguen llevando el material, más `refs/pull/*` y la caché de
-    GitHub. Procedimiento completo: §7 de la entrada del 30 en
+    repo y la historia local se reescribió con `git filter-repo`. El
+    `push --force` se ejecutó el 2026-11-30 con autorización explícita del dueño
+    (hubo que abrir y cerrar el flag `allow_force_pushes` de la rama, porque
+    GitHub no deja saltárselo ni a admins): `main` y la rama de trabajo están en
+    historia saneada y las 9 ramas pre-filtro del remoto fueron borradas.
+    **La fuga sigue sin cerrar**: medido después del borrado, el PNG sigue
+    sirviéndose por API desde cualquier SHA viejo (346.464 bytes, incluido el
+    `main` prefiltro) porque GitHub conserva los 21 `refs/pull/*/head` y no se
+    borran con `git push` — cerrar la PR tampoco los elimina. Solo dos salidas,
+    ambas potestad del dueño: ticket a GitHub Support para purgar los commits
+    ya inalcanzables (conserva repo público, PRs, issues y Pages) o recrear el
+    repo desde la historia limpia (inmediato, pierde PRs e issues). El dueño
+    decidió dejarlo abierto y revisarlo después. Las URLs de Pages ya dan 404
+    para el material retirado. Detalle: entradas 20 y 21 del 30 en
     [`docs/CAMBIOS.md`](docs/CAMBIOS.md).
   - **La historia se verifica sobre los refs, no sobre el árbol**:
     `git rev-list --objects --all` y buscar los ids de blob prohibidos. Un
@@ -267,7 +322,11 @@ revisa el `package.json` de cada workspace antes de llamar.
    no tiene ficha ni entrada. `TEMPLATES.md` se retiró por describir plantillas
    que se van a rehacer; la receta ya medida del acta E-14 quedó en
    `lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md`.
-5. Molde único calibrado de referencia: `moldes-finales/e14_acta.molde.json`
+5. Molde único calibrado de referencia:
+   `packages/scanner-core/src/contract/__fixtures__/e14_acta.molde.json`
    (v3.0.0, 28 reglas de layout; el motor corre v3.2.0 — cambio aditivo).
+   *(2026-11-29/30: esta regla apuntaba a `moldes-finales/e14_acta.molde.json`,
+   ruta que ya no existe — salió del repo con el retiro total de biblioteca y
+   catálogo. El fixture golden del paquete es hoy la fuente viva.)*
 6. Tras cambiar código de `packages/*`: corre `bun run agent:map` para dejar
    el mapa del repo al día y los tests de los paquetes afectados.
