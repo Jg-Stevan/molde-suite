@@ -6,7 +6,7 @@
 
 ## 1. Qué llama cada función
 
-Total: 4243 aristas.
+Total: 4259 aristas.
 
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: DELETE** → `protegerEscritura`
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: PUT** → `esMoldeUniversal`, `protegerEscritura`
@@ -733,6 +733,7 @@ Total: 4243 aristas.
 - **packages/scanner-core/molde/valor-relacional.ts :: lineaDelAncla** → `solape`
 - **packages/scanner-core/molde/valor-relacional.ts :: lineaSiguiente** → `solape`
 - **packages/scanner-core/molde/valor-relacional.ts :: valorRelacionalDe** → `bboxDe`, `confMedia`, `lineaDelAncla`, `lineaSiguiente`, `palabrasEnBanda`, `palabrasResto`, `textoDe`
+- **packages/scanner-core/molde/valores-leidos.test.ts :: (módulo)** → `dniDe`, `valorTexto`
 - **packages/scanner-core/molde/veredicto-campo.test.ts :: (módulo)** → `banderasDelCodigo`, `corregidoPorOperador`, `dictaminarCampo`, `lecturaVerificada`, `motivosContraOk`, `nuncaOk`, `sinConfianza`
 - **packages/scanner-core/molde/veredicto-campo.test.ts :: banderasDelCodigo** → `esComentario`
 - **packages/scanner-core/molde/veredicto-campo.ts :: lecturaVerificada** → `nuncaOk`
@@ -1140,7 +1141,7 @@ Total: 285 elementos con manejador.
 - {unionRect, unirRect} en apps/molde-studio/src/components/studio/LayoutAssistant.tsx:171, packages/scanner-core/molde/banda-fina.ts:35
 - {vencido} en packages/scanner-core/qr/identidad-qr.ts:360, packages/scanner-core/workers/capa0-qr.worker.ts:253
 
-### 3.3 Mismo nombre en varios archivos: 47 grupos
+### 3.3 Mismo nombre en varios archivos: 45 grupos
 
 - `clamp01` (6×): apps/molde-studio/src/components/studio/LayoutAssistant.tsx:133, apps/molde-studio/src/lib/molde/importar-chandra.ts:85, apps/tamiz/src/lib/documento/bridge/estructura.ts:100, packages/dla-onnx/src/worker.ts:414, packages/layout-core/src/geom.ts:34, packages/scanner-core/core/image-processor.ts:234
 - `onKey` (6×): apps/molde-studio/src/components/studio/EditorTab.tsx:322, apps/tamiz/src/app/page.tsx:145, apps/tamiz/src/components/documento/AyudaOverlay.tsx:172, apps/tamiz/src/components/documento/QuadEditor.tsx:451, apps/tamiz/src/components/documento/screens/ActasView.tsx:425, apps/tamiz/src/components/documento/screens/ReviewView.tsx:473
@@ -1160,11 +1161,10 @@ Total: 285 elementos con manejador.
 - `DELETE` (2×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:50, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:85
 - `descargarJson` (2×): apps/molde-studio/src/components/studio/MoldesTab.tsx:547, apps/molde-studio/src/components/studio/TabJson.tsx:49
 - `dist` (2×): packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
-- `dniDe` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:45, apps/tamiz/src/lib/documento/conversion/visor-conversion.ts:147
 - `eliminarMolde` (2×): apps/molde-studio/src/lib/repo.ts:100, apps/tamiz/src/components/documento/screens/ResumenView.tsx:270
 - `error` (2×): apps/tamiz/src/lib/logger.ts:20, packages/scanner-core/dominio/logger.ts:115
 - `exportarPdf` (2×): apps/tamiz/src/components/documento/screens/ActasView.tsx:370, apps/tamiz/src/components/documento/screens/ResumenView.tsx:85
-- `fechaLegible` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:66, packages/scanner-core/molde/universal-engine.ts:2104
+- `fechaLegible` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:49, packages/scanner-core/molde/universal-engine.ts:2104
 - `fila` (2×): packages/scanner-core/molde/banda-fina.test.ts:27, packages/scanner-core/molde/respaldos.test.ts:13
 - `fixture` (2×): packages/scanner-core/src/contract/contrato-aditivo.test.ts:12, packages/scanner-core/src/contract/contrato.test.ts:12
 - `getWorker` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:98, apps/tamiz/src/lib/documento/bridge/ocr-worker.ts:29
@@ -1173,7 +1173,7 @@ Total: 285 elementos con manejador.
 - `lado` (2×): packages/scanner-core/core/calidad.ts:85, packages/scanner-core/core/quad-guardas.ts:60
 - `limpiar` (2×): apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts:38, packages/scanner-core/molde/numero.ts:16
 - `listarMoldes` (2×): apps/molde-studio/src/lib/repo.ts:57, apps/tamiz/src/lib/documento/molde/almacen.ts:69
-- `nombreDe` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:55, apps/tamiz/src/lib/documento/conversion/visor-conversion.ts:156
+- `nombreDe` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:38, apps/tamiz/src/lib/documento/conversion/visor-conversion.ts:132
 - `norm` (2×): packages/scanner-core/dominio/senal-lectura.ts:49, packages/scanner-core/molde/universal-engine.ts:1603
 - `ocrLines` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:148, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:20
 - `ocrTextoUnico` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:198, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:51
@@ -1184,7 +1184,6 @@ Total: 285 elementos con manejador.
 - `SearchIcon` (2×): apps/molde-studio/src/components/studio/SearchIcon.tsx:5, apps/tamiz/src/components/documento/icons.tsx:427
 - `tri` (2×): apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:40, packages/scanner-core/core/image-processor.ts:224
 - `update` (2×): apps/molde-studio/src/hooks/use-toast.ts:148, apps/tamiz/src/components/documento/QuadEditor.tsx:195
-- `valorTexto` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:35, apps/tamiz/src/lib/documento/conversion/visor-conversion.ts:137
 - `vencido` (2×): packages/scanner-core/qr/identidad-qr.ts:360, packages/scanner-core/workers/capa0-qr.worker.ts:253
 - `warmUpScannerWorker` (2×): apps/tamiz/src/lib/documento/fachada.ts:40, packages/scanner-core/core/detector-client.ts:551
 - `warn` (2×): apps/tamiz/src/lib/logger.ts:17, packages/scanner-core/dominio/logger.ts:110
@@ -1192,4 +1191,4 @@ Total: 285 elementos con manejador.
 
 ---
 
-Total: 1361 funciones, 4243 aristas de llamada, 285 botones, 257 archivos.
+Total: 1359 funciones, 4259 aristas de llamada, 285 botones, 259 archivos.
