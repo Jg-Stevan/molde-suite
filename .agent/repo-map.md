@@ -109,7 +109,6 @@
 |---|---|---|---|
 | `area` | function | 12 | `(a: RectXYXY) => number` |
 | `clamp01` | function | 34 | `(v: number) => number` |
-| `clampPagina` | function | 40 | `<T extends RectXYXY>(c: T, w: number, h: number) => T` |
 | `contencion` | function | 29 | `(a: RectXYXY, b: RectXYXY) => number` |
 | `inter` | function | 16 | `(a: RectXYXY, b: RectXYXY) => number` |
 | `iou` | function | 22 | `(a: RectXYXY, b: RectXYXY) => number` |
@@ -124,7 +123,6 @@
 | `CajaConScore` | exportspecifier | 8 | `any` |
 | `CajaLayout` | interface | 18 | `any` |
 | `clamp01` | function | 23 | `(v: number) => number` |
-| `clampPagina` | function | 23 | `<T extends RectXYXY>(c: T, w: number, h: number) => T` |
 | `ClaseLayout` | exportspecifier | 10 | `any` |
 | `CLASES_CANONICAS` | exportspecifier | 7 | `{}` |
 | `conModelo` | exportspecifier | 16 | `(res: ResultadoEstructura, modelo: ModeloLayout) => ResultadoEstructura` |
@@ -142,7 +140,6 @@
 | `matchVsGt` | exportspecifier | 22 | `<P extends RectXYXY & { score?: number; }, G extends RectXYXY>(preds: {}, gts: {}, minIou?: number, minCont?: number) => { tp: number; pairs: {}; }` |
 | `metricas` | exportspecifier | 22 | `<P extends RectXYXY & { score?: number; }, G extends RectXYXY>(preds: {}, gts: {}, minIou?: number, minCont?: number) => MetricasMatch` |
 | `MetricasMatch` | exportspecifier | 22 | `any` |
-| `metricasVacias` | exportspecifier | 22 | `(gt: {}) => MetricasMatch` |
 | `ModeloLayout` | typealias | 11 | `any` |
 | `MODELOS_LAYOUT` | exportspecifier | 10 | `Record<ModeloLayout, ContratoModeloLayout>` |
 | `nmsClaseAgnostico` | exportspecifier | 8 | `<T extends CajaConScore>(cajas: {}, iouUmbral: number) => {}` |
@@ -163,7 +160,6 @@
 | `matchVsGt` | function | 36 | `<P extends RectXYXY & { score?: number; }, G extends RectXYXY>(preds: {}, gts: {}, minIou?: number, minCont?: number) => { tp: number; pairs: {}; }` |
 | `metricas` | function | 66 | `<P extends RectXYXY & { score?: number; }, G extends RectXYXY>(preds: {}, gts: {}, minIou?: number, minCont?: number) => MetricasMatch` |
 | `MetricasMatch` | interface | 22 | `any` |
-| `metricasVacias` | function | 87 | `(gt: {}) => MetricasMatch` |
 | `ParMatch` | interface | 15 | `any` |
 
 ### packages/layout-core/src/modelos.ts
@@ -381,11 +377,11 @@
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `canvasDesdeDataUrl` | function | 20 | `(dataUrl: string, opciones?: OpcionesCanvasDesdeDataUrl) => Promise<HTMLCanvasElement>` |
-| `estirarContrasteEnCanvas` | function | 69 | `(c: HTMLCanvasElement) => void` |
-| `grisesDesdeCanvas` | function | 54 | `(c: HTMLCanvasElement) => { g: Float32Array; w: number; h: number; }` |
-| `OpcionesCanvasDesdeDataUrl` | typealias | 10 | `any` |
-| `rotarDataUrl90` | function | 107 | `(dataUrl: string) => Promise<string>` |
+| `canvasDesdeDataUrl` | function | 23 | `(dataUrl: string, opciones?: OpcionesCanvasDesdeDataUrl) => Promise<HTMLCanvasElement>` |
+| `estirarContrasteEnCanvas` | function | 72 | `(c: HTMLCanvasElement) => void` |
+| `grisesDesdeCanvas` | function | 57 | `(c: HTMLCanvasElement) => { g: Float32Array; w: number; h: number; }` |
+| `OpcionesCanvasDesdeDataUrl` | typealias | 13 | `any` |
+| `rotarDataUrl90` | function | 91 | `(dataUrl: string) => Promise<string>` |
 
 ### packages/scanner-core/core/detector-client.ts
 
@@ -556,16 +552,22 @@
 |---|---|---|---|
 | `logger` | variable | 99 | `{ debug(...args: {}): void; info(...args: {}): void; warn(...args: {}): void; error(...args: {}): void; }` |
 
+### packages/scanner-core/dominio/percentiles.ts
+
+| Símbolo | Clase | Línea | Firma |
+|---|---|---|---|
+| `percentilesP5P95` | function | 10 | `(hist: Uint32Array, total: number) => { p5: number; p95: number; span: number; }` |
+
 ### packages/scanner-core/dominio/senal-lectura.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `ANCLAS_LECTURA` | variable | 34 | `{}` |
-| `lazoPerdonadoPorLectura` | function | 82 | `(esquinas: { tl: boolean; tr: boolean; bl: boolean; br: boolean; }, texto: string, faltaSeccion: boolean) => boolean` |
+| `lazoPerdonadoPorLectura` | function | 80 | `(esquinas: { tl: boolean; tr: boolean; bl: boolean; br: boolean; }, texto: string, faltaSeccion: boolean) => boolean` |
 | `NivelLectura` | typealias | 15 | `any` |
 | `norm` | function | 49 | `(s: string) => string` |
 | `PISO_LECTURA_FUERTE` | variable | 26 | `8.5` |
-| `senalDeLectura` | function | 59 | `(texto: string, parciales?: { folio?: number; cabecera?: boolean; }) => SenalLectura` |
+| `senalDeLectura` | function | 57 | `(texto: string, parciales?: { folio?: number; cabecera?: boolean; }) => SenalLectura` |
 | `SenalLectura` | interface | 17 | `any` |
 | `TECHO_LECTURA_DEBIL` | variable | 30 | `5.9` |
 
@@ -636,21 +638,21 @@
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `adaptiveThresholdInv` | function | 84 | `(gray: Uint8Array, w: number, h: number, blockSize?: number, C?: number) => BinImage` |
-| `binarizeNoLines` | function | 163 | `(gray: Uint8Array, w: number, h: number, kernelLineaFrac?: number) => BinImage` |
-| `BinImage` | interface | 7 | `any` |
-| `canvasGrayscale` | function | 350 | `(src: HTMLCanvasElement) => HTMLCanvasElement` |
-| `canvasOtsu` | function | 435 | `(src: HTMLCanvasElement) => HTMLCanvasElement` |
-| `canvasRealce` | function | 372 | `(src: HTMLCanvasElement, escala?: number) => HTMLCanvasElement` |
-| `CompStats` | interface | 13 | `any` |
-| `connectedComponents` | function | 181 | `(bin: Uint8Array, w: number, h: number) => { labels: Int32Array; stats: {}; }` |
-| `FiltroLinea` | interface | 228 | `any` |
-| `grayFromImageData` | function | 21 | `(img: ImageData) => Uint8Array` |
-| `inkRatio` | function | 234 | `(bin: BinImage, zone: [number, number, number, number], filtro?: FiltroLinea) => number` |
-| `medidaCelda` | function | 280 | `(bin: BinImage, zone: [number, number, number, number], cfg: MedidaComponentesCfg, filtro?: FiltroLinea) => { nBig: number; dens: number; }` |
-| `MedidaComponentesCfg` | interface | 273 | `any` |
-| `opening1D` | function | 114 | `(bin: BinImage, k: number, dir: "h" \| "v") => Uint8Array` |
-| `otsuThreshold` | function | 322 | `(gray: Uint8Array) => number` |
+| `adaptiveThresholdInv` | function | 86 | `(gray: Uint8Array, w: number, h: number, blockSize?: number, C?: number) => BinImage` |
+| `binarizeNoLines` | function | 165 | `(gray: Uint8Array, w: number, h: number, kernelLineaFrac?: number) => BinImage` |
+| `BinImage` | interface | 9 | `any` |
+| `canvasGrayscale` | function | 352 | `(src: HTMLCanvasElement) => HTMLCanvasElement` |
+| `canvasOtsu` | function | 418 | `(src: HTMLCanvasElement) => HTMLCanvasElement` |
+| `canvasRealce` | function | 374 | `(src: HTMLCanvasElement, escala?: number) => HTMLCanvasElement` |
+| `CompStats` | interface | 15 | `any` |
+| `connectedComponents` | function | 183 | `(bin: Uint8Array, w: number, h: number) => { labels: Int32Array; stats: {}; }` |
+| `FiltroLinea` | interface | 230 | `any` |
+| `grayFromImageData` | function | 23 | `(img: ImageData) => Uint8Array` |
+| `inkRatio` | function | 236 | `(bin: BinImage, zone: [number, number, number, number], filtro?: FiltroLinea) => number` |
+| `medidaCelda` | function | 282 | `(bin: BinImage, zone: [number, number, number, number], cfg: MedidaComponentesCfg, filtro?: FiltroLinea) => { nBig: number; dens: number; }` |
+| `MedidaComponentesCfg` | interface | 275 | `any` |
+| `opening1D` | function | 116 | `(bin: BinImage, k: number, dir: "h" \| "v") => Uint8Array` |
+| `otsuThreshold` | function | 324 | `(gray: Uint8Array) => number` |
 
 ### packages/scanner-core/molde/letras-numero.ts
 
@@ -734,60 +736,61 @@
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `plegarDiacriticos` | function | 13 | `(s: string) => string` |
+| `normalizarSimbolo` | function | 20 | `(s: string) => string` |
+| `plegarDiacriticos` | function | 25 | `(s: string) => string` |
 
 ### packages/scanner-core/molde/universal-engine.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `alinearAnclas` | function | 3201 | `(molde: MoldeUniversal, canvas: HTMLCanvasElement, pagina?: number) => Promise<{ molde: MoldeUniversal; encontradas: number; total: number; detalles: Record<str` |
-| `ANCLA_COLUMNA_DX_MAX` | variable | 390 | `0.1` |
-| `ANCLA_SCORE_MIN` | variable | 368 | `0.72` |
-| `ANCLA_TEXUAL_DESPLAZAMIENTO_MAX` | variable | 380 | `0.3` |
-| `ARNES_ANCLAS_MIN` | variable | 2225 | `3` |
-| `ARNES_CONF_PROY_MIN` | variable | 2230 | `0.8` |
-| `ARNES_TEXTO_CONF_MIN` | variable | 2232 | `0.7` |
-| `ARNES_VOTO_TOL` | variable | 2228 | `0.02` |
-| `buscarAncla` | function | 185 | `(texto: string, lineas: {}, canvasW: number, canvasH: number, rectEsperado?: RectNorm) => HitAncla` |
-| `CajaLayout` | interface | 2219 | `any` |
-| `CandidatoHuella` | interface | 2564 | `any` |
-| `dictaminarCampo` | function | 1342 | `(htr: boolean, obligatorio: boolean, confFinal: number, banderas: {}, htrConfDictamen?: number) => { estado: "ok" \| "requiere_revision"; bandera?: "htr_conf_alt` |
-| `editDistance` | function | 71 | `(a: string, b: string) => number` |
-| `editDistancePonderada` | function | 129 | `(a: string, b: string) => number` |
-| `endurecerFallbackNoVerificado` | function | 2156 | `(campo: CampoUniversal, r: ResultadoCampoUniversal) => void` |
-| `evaluarDocumentoUniversal` | function | 2858 | `(canvases: {}, molde: MoldeUniversal, nombreArchivo: string, onProgreso?: (msg: string) => void, renderMs?: number, opts?: { previews?: boolean; lineas?: {}; oc` |
-| `evaluarGrupos` | function | 2503 | `(grupos: {}, campos: {}, resultados: {}) => void` |
-| `evaluarValidaciones` | function | 1978 | `(molde: MoldeUniversal, porId: Map<string, ResultadoCampoUniversal>) => {}` |
-| `FARO_MARGEN` | variable | 615 | `0.01` |
-| `hexTipo` | exportspecifier | 3543 | `(tipo: string) => string` |
-| `HitAncla` | interface | 156 | `any` |
-| `IdentificacionCascada` | interface | 2577 | `any` |
-| `identificarDocumento` | function | 2607 | `(lineas: {}, canvasW: number, canvasH: number, totalPaginas: number, candidatos: {}) => IdentificacionCascada` |
-| `limpiarValor` | function | 1298 | `(valor: string, campo: CampoUniversal, banderas: {}) => string` |
-| `lineasEnFaro` | function | 631 | `(lineas: {}, canvasW: number, canvasH: number, faro: RectNorm) => {}` |
-| `MIN_CORRIDAS_CLUSTERING` | variable | 3324 | `3` |
+| `alinearAnclas` | function | 3198 | `(molde: MoldeUniversal, canvas: HTMLCanvasElement, pagina?: number) => Promise<{ molde: MoldeUniversal; encontradas: number; total: number; detalles: Record<str` |
+| `ANCLA_COLUMNA_DX_MAX` | variable | 387 | `0.1` |
+| `ANCLA_SCORE_MIN` | variable | 365 | `0.72` |
+| `ANCLA_TEXUAL_DESPLAZAMIENTO_MAX` | variable | 377 | `0.3` |
+| `ARNES_ANCLAS_MIN` | variable | 2222 | `3` |
+| `ARNES_CONF_PROY_MIN` | variable | 2227 | `0.8` |
+| `ARNES_TEXTO_CONF_MIN` | variable | 2229 | `0.7` |
+| `ARNES_VOTO_TOL` | variable | 2225 | `0.02` |
+| `buscarAncla` | function | 182 | `(texto: string, lineas: {}, canvasW: number, canvasH: number, rectEsperado?: RectNorm) => HitAncla` |
+| `CajaLayout` | interface | 2216 | `any` |
+| `CandidatoHuella` | interface | 2561 | `any` |
+| `dictaminarCampo` | function | 1339 | `(htr: boolean, obligatorio: boolean, confFinal: number, banderas: {}, htrConfDictamen?: number) => { estado: "ok" \| "requiere_revision"; bandera?: "htr_conf_alt` |
+| `editDistance` | function | 68 | `(a: string, b: string) => number` |
+| `editDistancePonderada` | function | 126 | `(a: string, b: string) => number` |
+| `endurecerFallbackNoVerificado` | function | 2153 | `(campo: CampoUniversal, r: ResultadoCampoUniversal) => void` |
+| `evaluarDocumentoUniversal` | function | 2855 | `(canvases: {}, molde: MoldeUniversal, nombreArchivo: string, onProgreso?: (msg: string) => void, renderMs?: number, opts?: { previews?: boolean; lineas?: {}; oc` |
+| `evaluarGrupos` | function | 2500 | `(grupos: {}, campos: {}, resultados: {}) => void` |
+| `evaluarValidaciones` | function | 1975 | `(molde: MoldeUniversal, porId: Map<string, ResultadoCampoUniversal>) => {}` |
+| `FARO_MARGEN` | variable | 612 | `0.01` |
+| `hexTipo` | exportspecifier | 3540 | `(tipo: string) => string` |
+| `HitAncla` | interface | 153 | `any` |
+| `IdentificacionCascada` | interface | 2574 | `any` |
+| `identificarDocumento` | function | 2604 | `(lineas: {}, canvasW: number, canvasH: number, totalPaginas: number, candidatos: {}) => IdentificacionCascada` |
+| `limpiarValor` | function | 1295 | `(valor: string, campo: CampoUniversal, banderas: {}) => string` |
+| `lineasEnFaro` | function | 628 | `(lineas: {}, canvasW: number, canvasH: number, faro: RectNorm) => {}` |
+| `MIN_CORRIDAS_CLUSTERING` | variable | 3321 | `3` |
 | `normTxt` | function | 64 | `(s: string) => string` |
-| `parsearFechaTexto` | function | 1936 | `(valor: string) => number` |
-| `parsearIgualdad` | function | 1892 | `(expresion: string) => { izq: string; der: Array<{ tipo: "id" \| "num"; valor: string; }>; }` |
-| `parsearRango` | function | 1915 | `(expresion: string) => { izq: string; op: ">=" \| "<="; der: string; }` |
-| `patronEfectivo` | function | 1328 | `(campo: CampoUniversal, herencia?: Partial<Record<TipoCampo, { umbral?: number; patron?: string; }>>) => string` |
-| `proponerAnclas` | function | 2712 | `(lineas: {}, canvasW: number, canvasH: number, zona: RectNorm, maximo?: number) => {}` |
-| `PropuestaAncla` | interface | 2668 | `any` |
-| `proyectarPorArnes` | function | 2251 | `(campos: {}, resultados: {}, lineas: {}, canvasW: number, canvasH: number, opts?: { canvas?: HTMLCanvasElement; cajasLayout?: {}; herencia?: Partial<Record<Tipo` |
-| `RADIO_DESAMBIGUACION` | variable | 395 | `0.3` |
-| `rectEditor` | function | 998 | `(campo: CampoUniversal) => RectNorm` |
-| `RectResuelto` | interface | 309 | `any` |
-| `resolverRectCampo` | function | 915 | `(campo: CampoUniversal, lineas: {}, canvasW: number, canvasH: number, canvas?: HTMLCanvasElement) => RectResuelto` |
-| `resolverRectRelacional` | function | 781 | `(campo: CampoUniversal, lineas: {}, canvasW: number, canvasH: number, canvas?: HTMLCanvasElement) => RectResuelto` |
-| `ResultadoArn` | interface | 2239 | `any` |
-| `ResultadoFixture` | interface | 2770 | `any` |
-| `sugerirUmbral` | function | 3249 | `(resultados: ResultadoUniversal, campoId: string) => { sugerido: number; minConTinta: number; maxSinTinta: number; motivo?: "sin_mediciones" \| "sin_tinta" \| "si` |
-| `sugerirUmbralClustering` | function | 3426 | `(corridas: {}, campoId: string) => { sugerido: number; minConTinta: number; maxSinTinta: number; metodo: "clustering" \| "corte_fijo"; corridasConMediciones: num` |
-| `TECHO_RUIDO` | variable | 3321 | `0.02` |
-| `textoEnRect` | function | 1217 | `(lineas: {}, rect: RectNorm, canvasW: number, canvasH: number) => { texto: string; conf: number; palabras: number; }` |
-| `umbralEfectivo` | function | 1320 | `(campo: CampoUniversal, herencia?: Partial<Record<TipoCampo, { umbral?: number; patron?: string; }>>) => number` |
-| `valorNumerico` | function | 1815 | `(r: ResultadoCampoUniversal) => number` |
-| `verificarFixture` | function | 2796 | `(resultado: ResultadoUniversal, fixture: FixtureMolde) => ResultadoFixture` |
+| `parsearFechaTexto` | function | 1933 | `(valor: string) => number` |
+| `parsearIgualdad` | function | 1889 | `(expresion: string) => { izq: string; der: Array<{ tipo: "id" \| "num"; valor: string; }>; }` |
+| `parsearRango` | function | 1912 | `(expresion: string) => { izq: string; op: ">=" \| "<="; der: string; }` |
+| `patronEfectivo` | function | 1325 | `(campo: CampoUniversal, herencia?: Partial<Record<TipoCampo, { umbral?: number; patron?: string; }>>) => string` |
+| `proponerAnclas` | function | 2709 | `(lineas: {}, canvasW: number, canvasH: number, zona: RectNorm, maximo?: number) => {}` |
+| `PropuestaAncla` | interface | 2665 | `any` |
+| `proyectarPorArnes` | function | 2248 | `(campos: {}, resultados: {}, lineas: {}, canvasW: number, canvasH: number, opts?: { canvas?: HTMLCanvasElement; cajasLayout?: {}; herencia?: Partial<Record<Tipo` |
+| `RADIO_DESAMBIGUACION` | variable | 392 | `0.3` |
+| `rectEditor` | function | 995 | `(campo: CampoUniversal) => RectNorm` |
+| `RectResuelto` | interface | 306 | `any` |
+| `resolverRectCampo` | function | 912 | `(campo: CampoUniversal, lineas: {}, canvasW: number, canvasH: number, canvas?: HTMLCanvasElement) => RectResuelto` |
+| `resolverRectRelacional` | function | 778 | `(campo: CampoUniversal, lineas: {}, canvasW: number, canvasH: number, canvas?: HTMLCanvasElement) => RectResuelto` |
+| `ResultadoArn` | interface | 2236 | `any` |
+| `ResultadoFixture` | interface | 2767 | `any` |
+| `sugerirUmbral` | function | 3246 | `(resultados: ResultadoUniversal, campoId: string) => { sugerido: number; minConTinta: number; maxSinTinta: number; motivo?: "sin_mediciones" \| "sin_tinta" \| "si` |
+| `sugerirUmbralClustering` | function | 3423 | `(corridas: {}, campoId: string) => { sugerido: number; minConTinta: number; maxSinTinta: number; metodo: "clustering" \| "corte_fijo"; corridasConMediciones: num` |
+| `TECHO_RUIDO` | variable | 3318 | `0.02` |
+| `textoEnRect` | function | 1214 | `(lineas: {}, rect: RectNorm, canvasW: number, canvasH: number) => { texto: string; conf: number; palabras: number; }` |
+| `umbralEfectivo` | function | 1317 | `(campo: CampoUniversal, herencia?: Partial<Record<TipoCampo, { umbral?: number; patron?: string; }>>) => number` |
+| `valorNumerico` | function | 1812 | `(r: ResultadoCampoUniversal) => number` |
+| `verificarFixture` | function | 2793 | `(resultado: ResultadoUniversal, fixture: FixtureMolde) => ResultadoFixture` |
 
 ### packages/scanner-core/molde/universal-types.ts
 
@@ -1001,14 +1004,6 @@
 | `rotarPixeles` | function | 134 | `(src: PixelesQr, grados: number) => PixelesQr` |
 | `ventanaDePixeles` | function | 230 | `(pix: PixelesQr, x: number, y: number, lado: number) => PixelesQr` |
 
-### packages/scanner-core/src/captura/reescalo-worker.ts
-
-| Símbolo | Clase | Línea | Firma |
-|---|---|---|---|
-| `reescalarImportEnWorker` | function | 92 | `(blob: Blob, dims: { w: number; h: number; }, cap: number, calidad: "medium" \| "high", tiempoMaxMs?: number) => Promise<ResultadoReescalo>` |
-| `reescaloImportEnWorkerHabilitado` | function | 42 | `() => boolean` |
-| `ResultadoReescalo` | interface | 13 | `any` |
-
 ### packages/scanner-core/src/contract/contrato.ts
 
 | Símbolo | Clase | Línea | Firma |
@@ -1086,4 +1081,4 @@
 
 ---
 
-Total: 703 símbolos en 73 archivos de 3 paquetes.
+Total: 698 símbolos en 73 archivos de 3 paquetes.
