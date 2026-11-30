@@ -112,9 +112,10 @@ Reglas de obligado cumplimiento para cualquier cambio en motor, molde o UI:
    (b) 0 revisiones sobre documentos completos y legibles del banco de imágenes;
    (c) los números del banco se reproducen, no se transcriben.
 
-El estado actual y las desviaciones conocidas se registran en
-`lessons/recibo_pago/` y `scripts/resultados/README-VERIFICACION.md`; no se
-reescriben aquí.
+El estado actual y las desviaciones conocidas se registran en `lessons/`
+y `docs/INDICE.md`; no se reescriben aquí. El README del banco local
+(`scripts/resultados/README-VERIFICACION.md`) se retiró el 2026-11-30 con los
+dumps: esa ruta es local y regenerable.
 
 ## Estructura del monorepo
 
@@ -193,29 +194,35 @@ revisa el `package.json` de cada workspace antes de llamar.
   autorización explícita del dueño.
 - **Nada de pesos de modelos al repo**: nunca commitear ONNX ni bytes de
   modelos (rompen el clone; los modelos son stock y se sirven por URL).
-  Las **fotos de documento de prueba SÍ se versionan, siempre que sean
-  sintéticas** (decisión del dueño, 2026-11-24): son el banco de verificación y
-  viven en `scripts/resultados/fixtures/`. Los artefactos de cada corrida
-  (incluidos sus recortes) viven en `scripts/resultados/`.
-  - El banco de recibos (`scripts/resultados/fixtures/recibo-*.png`) es
-    **sintético**: DNI `11.222.333`, `REC-9999-1234`, fecha 2027, firmas en
-    blanco. Coherente con V6.
-  - Las actas E-26 de `public/moldes-genericos/` son documento **público** de la
-    Registraduría: no son dato de particulares.
-  - El acta E-14 real **sí lo era**: el reverso lleva firmas manuscritas y
-    cédulas de cuatro jurados, personas que no dieron consentimiento, en un repo
-    público. **Resuelto 2026-11-29** con autorización del dueño — las cuatro
-    imágenes (`public/actas-e14/`, `templates/e14/`) y las 24 salidas OCR del
-    benchmark V3 de ese documento (`salidas/{bruto,md}/04-ACTA-E14-2PAG/`) salieron
-    del repo y la historia local se reescribió con `git filter-repo`. **Falta el
+  **Ninguna imagen de documento en el repo** (decisión del dueño, 2026-11-30,
+  que reemplaza la de 2026-11-24): los moldes se rehacen desde cero y mientras
+  tanto no se versiona **ningún** PNG/JPG de documento, ni siquiera sintético.
+  Lo que se versiona es el CÓDIGO del banco: `scripts/entrega/generar-fixture-
+  mesa.mjs` y `generar-fixture-optimo.mjs` producen los recibos sintéticos en
+  `scripts/resultados/fixtures/` (ruta ignorada) y cada corrida escribe sus
+  dumps en `scripts/resultados/`. Antes de verificar: generar.
+  - Retirado 2026-11-30 (originales fuera del repo, en
+    `../retirado-moldes-e-imagenes-2026-11-29/`, recuperables y no versionados):
+    8 recibos sintéticos de `scripts/resultados/fixtures/`, 16 páginas de
+    `apps/molde-studio/public/moldes-genericos/`, 28 capturas del banco E2E
+    (`scripts/resultados/verificacion-agente-b/`), 223 dumps y diffs de
+    `scripts/resultados/`, `docs/investigacion/pp-doclayout/results-banco.jsonl`,
+    90 moldes/plantillas `.molde.json` y `apps/molde-studio/scripts/prueba-
+    nairobi.json` (JPEG base64 de un acta real escaneada: dato de particulares).
+  - El acta E-14 real **sí era** dato de particulares: resuelto el 2026-11-29 —
+    las cuatro imágenes (`public/actas-e14/`, `templates/e14/`) y las 24 salidas
+    OCR del benchmark V3 (`salidas/{bruto,md}/04-ACTA-E14-2PAG/`) salieron del
+    repo y la historia local se reescribió con `git filter-repo`. **Falta el
     `push --force` a `main`, que solo ejecuta el dueño**: mientras no se haga, el
     dato sigue visible en `origin`.
   Regla permanente: nada de versionar imagen, recorte o salida OCR derivada de un
-  documento real, y nada de escribir en docs números de cédula o nombres de
-  particulares (ni como «ejemplo»). La guarda `scripts/verificar-dato-personal.mjs`
-  corre en CI y rompe el build si reaparece una de esas rutas o un patrón de cédula.
-  El molde `e14` sigue existiendo; documentarse ahora exige un acta **sintética**
-  que todavía no está hecha (tarea abierta).
+  documento real; y mientras se rehacen los moldes, tampoco las sintéticas. Nada
+  de escribir en docs números de cédula o nombres de particulares (ni como
+  «ejemplo»). La guarda `scripts/verificar-dato-personal.mjs` corre en CI y rompe
+  el build si reaparece una de esas rutas o un patrón de cédula.
+  Los moldes tampoco se siembran: la Biblioteca de Studio (IndexedDB) y el
+  catálogo de Tamiz arrancan VACÍOS, y documentar el `e14` exige un acta
+  sintética que todavía no está hecha (tarea abierta).
 - **Push a `main` solo con autorización explícita del dueño.** El flujo por
   defecto es rama + PR.
 - **Sin dependencias nuevas** sin confirmación explícita del dueño. Para tipos

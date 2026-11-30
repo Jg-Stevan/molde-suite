@@ -246,7 +246,7 @@ export async function evaluarMoldeEnActa(
   // primero y `elegirCandidato` compara con `>` estricto, así que DESEMPATA a
   // igual ratio; y si ningún candidato responde (ratio < UMBRAL_RUTA_ANCLAS) se
   // evalúa el activo igualmente, que es el comportamiento de siempre (el
-  // escape hatch de `public/moldes/LEEME.md`: usar una variante como molde
+  // escape hatch del difunto `public/moldes/LEEME.md`: usar una variante como molde
   // activo explícito).
   const candidato = elegirCandidato(moldes, ocr.lines, canvas.width, canvas.height);
   const molde = candidato?.molde ?? activo;

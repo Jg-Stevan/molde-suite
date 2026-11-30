@@ -129,151 +129,18 @@ async function revocarArchivo(key: string | null | undefined): Promise<void> {
   await pedir('archivos', 'readwrite', (s) => s.delete(key)).catch(() => undefined);
 }
 
-// ---- Semilla: molde del Acta E-14 preinstalado en el modo estático ----
-// Al abrir el sitio en GitHub Pages la biblioteca nacía vacía (el IndexedDB es
-// por dispositivo). En la PRIMERA visita se siembra el molde del Acta E-14
-// Exterior con las páginas de referencia que traiga la semilla, para que la
-// biblioteca llegue con el acta lista para usar. Hoy la semilla llega sin
-// imágenes de referencia (el acta real con la que se calibró se retiró del
-// repo el 2026-11-29: regla V6 de AGENTS.md).
-// Un flag en localStorage evita duplicar la semilla y evita resucitar el molde
-// si el usuario lo eliminó a propósito.
-import moldeE14Seed from '../../templates/e14/molde-e14.json';
-import moldeComprobanteSeed from '../../templates/genericos/comprobante_entrega.molde.json';
-import moldeReciboSeed from '../../templates/genericos/recibo_pago.molde.json';
-import moldeE22Seed from '../../templates/genericos/e22_resolucion.molde.json';
-import moldeE24Seed from '../../templates/genericos/e24_cuadro.molde.json';
-import moldeE26Seed from '../../templates/genericos/e26_acta_parcial.molde.json';
-
-const ID_SEMILLA_E14 = 'semilla-acta-e14-exterior';
-const FLAG_SEMILLA_E14 = 'molde-studio-semilla-e14';
-
-// ---- Semilla: moldes genéricos creados para Tamiz ----
-// La biblioteca de Pages arranca solo con el E-14. Estos moldes ya viajan en
-// el build de Tamiz; aquí se siembran en Molde Studio para poder abrirlos y
-// calibrarlos. Flag propio y versionado: los visitantes anteriores reciben la
-// siembra una vez, y un molde borrado a propósito no resucita.
-//
-// ACTUALIZACIÓN VERSIONADA (v2): cuando la versión del JSON empaquetado
-// cambia (p. ej. v1.2.0 → v1.3.0 recalibrado contra la plantilla vigente),
-// los registros SEMBRADOS que el usuario nunca editó a mano
-// (createdAt === updatedAt) se reemplazan por la semilla nueva. Un molde
-// editado por el usuario conserva sus cambios: la semilla jamás pisa
-// ediciones humanas. El upgrade no toca updatedAt para seguir permitiendo
-// upgrades futuros.
-const FLAG_SEMILLA_GENERICOS = 'molde-studio-semilla-genericos-v2';
-
-const SEMILLAS_GENERICAS = [
-  { id: 'semilla-generico-comprobante-entrega', json: moldeComprobanteSeed },
-  { id: 'semilla-generico-recibo-pago', json: moldeReciboSeed },
-  { id: 'semilla-generico-e22-resolucion', json: moldeE22Seed },
-  { id: 'semilla-generico-e24-cuadro', json: moldeE24Seed },
-  { id: 'semilla-generico-e26-acta-parcial', json: moldeE26Seed },
-];
-
-async function sembrarGenericosSiToca(): Promise<void> {
-  if (typeof window === 'undefined') return;
-  try {
-    const existentes = await pedir<MoldeRegistro[]>('moldes', 'readonly', (s) => s.getAll());
-    const porId = new Map(existentes.map((m) => [m.id, m]));
-    const now = ahora();
-    for (const { id, json } of SEMILLAS_GENERICAS) {
-      const reg = porId.get(id);
-      if (!reg) continue;
-      let guardado: { paginasRef?: unknown; version?: unknown } | null = null;
-      try {
-        guardado = JSON.parse(reg.json) as { paginasRef?: unknown; version?: unknown };
-      } catch {
-        /* json corrupto: no tocar */
-        continue;
-      }
-      const nuncaEditado = reg.updatedAt === reg.createdAt;
-      const desactualizado = guardado?.version !== json.version;
-      // Upgrade versionado: la semilla recalibrada manda sobre una copia
-      // sembrada y jamás editada a mano (incluye paginasRef y metadata).
-      if (nuncaEditado && desactualizado) {
-        reg.nombre = json.nombre;
-        reg.descripcion = json.descripcion ?? null;
-        reg.documento = json.documento ?? null;
-        reg.json = JSON.stringify(json);
-        reg.imagenRef = json.paginasRef?.[0]?.imagen ?? reg.imagenRef;
-        await pedir('moldes', 'readwrite', (s) => s.put(reg));
-        continue;
-      }
-      // Siembras anteriores (sin referencias): se les añade paginasRef sin
-      // tocar el resto del molde, que puede tener ediciones del usuario.
-      if (!guardado?.paginasRef) {
-        guardado = guardado ?? {};
-        guardado.paginasRef = json.paginasRef;
-        reg.json = JSON.stringify(guardado);
-        reg.imagenRef = reg.imagenRef ?? json.paginasRef?.[0]?.imagen ?? null;
-        reg.updatedAt = now;
-        await pedir('moldes', 'readwrite', (s) => s.put(reg));
-      }
-    }
-    if (localStorage.getItem(FLAG_SEMILLA_GENERICOS)) return;
-    for (const { id, json } of SEMILLAS_GENERICAS) {
-      if (porId.has(id)) continue;
-      const reg: MoldeRegistro = {
-        id,
-        nombre: json.nombre,
-        descripcion: json.descripcion ?? null,
-        documento: json.documento ?? null,
-        json: JSON.stringify(json),
-        imagenRef: json.paginasRef?.[0]?.imagen ?? null,
-        createdAt: now,
-        updatedAt: now,
-      };
-      await pedir('moldes', 'readwrite', (s) => s.put(reg));
-    }
-    localStorage.setItem(FLAG_SEMILLA_GENERICOS, 'v1');
-  } catch {
-    /* la semilla jamás debe romper la app */
-  }
-}
-
-async function sembrarE14SiToca(): Promise<void> {
-  if (typeof window === 'undefined') return;
-  try {
-    if (localStorage.getItem(FLAG_SEMILLA_E14)) return;
-    // Se marca ANTES de revisar: si ya hay moldes (usuario avanzado que importó
-    // los suyos), no se duplica nada y futuras visitas no reintenta.
-    localStorage.setItem(FLAG_SEMILLA_E14, 'e14');
-    const existentes = await pedir<MoldeRegistro[]>('moldes', 'readonly', (s) => s.getAll());
-    if (existentes.length > 0) return;
-    // El JSON de la semilla ya no trae páginas (el acta real se retiró del repo),
-    // así que `paginasRef` se infiere never[]: se anota para que el mapa siga
-    // valiendo cuando la semilla vuelva a traer referencias sintéticas.
-    const refs: { pagina: number; imagen: string }[] = moldeE14Seed.paginasRef ?? [];
-    const paginas = refs.map((p) => ({
-      pagina: p.pagina,
-      imagen: p.imagen,
-    }));
-    const primera = paginas.find((pg) => pg.pagina === 1)?.imagen ?? paginas[0]?.imagen ?? null;
-    const now = ahora();
-    const reg: MoldeRegistro = {
-      id: ID_SEMILLA_E14,
-      nombre: moldeE14Seed.nombre,
-      descripcion: moldeE14Seed.descripcion ?? null,
-      documento: moldeE14Seed.documento ?? null,
-      json: JSON.stringify(moldeE14Seed),
-      imagenRef: primera,
-      createdAt: now,
-      updatedAt: now,
-    };
-    await pedir('moldes', 'readwrite', (s) => s.put(reg));
-  } catch {
-    /* la semilla jamás debe romper la app */
-  }
-}
+// ---- Biblioteca vacía por diseño (2026-11-29) ----
+// Los moldes se rehacen desde cero, así que el modo estático (GitHub Pages)
+// NO siembra nada: la biblioteca arranca vacía y el usuario crea o importa sus
+// moldes desde el Editor. Los documentos subidos y sus páginas de referencia
+// viven en el store `archivos` de IndexedDB (por dispositivo), nunca en git —
+// regla V6 en AGENTS.md.
 
 export const repoIdb: Repo = {
   esEstatico: true,
 
   listarMoldes: () =>
     seguro(async () => {
-      await sembrarE14SiToca();
-      await sembrarGenericosSiToca();
       const moldes = await pedir<MoldeRegistro[]>('moldes', 'readonly', (s) => s.getAll());
       const pruebas = await pedir<PruebaRegistro[]>('pruebas', 'readonly', (s) => s.getAll());
       const conteo = new Map<string, number>();
@@ -484,9 +351,9 @@ export const repoIdb: Repo = {
     (async () => {
       if (!url.startsWith('idb:')) {
         // Build estático (GitHub Pages): las rutas absolutas a archivos de /public
-        // (p. ej. un paginasRef "/moldes-genericos/e26_acta_parcial/pag-01.png" importado)
+        // (p. ej. un paginasRef "/moldes/acta-e26/pag-01.png" importado desde el Editor)
         // necesitan el prefijo del basePath; sin él el navegador pedía
-        // /moldes-genericos/... fuera de /molde-suite/ y obtenía un 404.
+        // /moldes/... fuera de /molde-suite/ y obtenía un 404.
         const base = process.env.NEXT_PUBLIC_BASE_PATH;
         return base && url.startsWith('/') ? `${base}${url}` : url;
       }

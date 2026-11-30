@@ -62,7 +62,9 @@ function evalPresencia(id: string, molde: any, zona: { x: number; y: number; w: 
 }
 
 async function main() {
-  const molde = JSON.parse(readFileSync('templates/e14/molde-e14.json', 'utf8'));
+// El molde ya NO viaja en el repo (retirado 2026-11-30, se rehace desde cero):
+// pasa su path como argumento.
+  const molde = JSON.parse(readFileSync(process.argv[2] ?? 'templates/e14/molde-e14.json', 'utf8'));
   OCR = await ocrTodasLasPaginas();
   await precargar();
 

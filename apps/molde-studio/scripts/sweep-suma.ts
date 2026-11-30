@@ -10,7 +10,9 @@ const DOCS = [
 const ESPERA: Record<string, string> = { plantilla: '9', transmision: '102', cairo: '17' };
 
 async function main() {
-  const molde = JSON.parse(readFileSync('templates/e14/molde-e14.json', 'utf8'));
+// El molde ya NO viaja en el repo (retirado 2026-11-30, se rehace desde cero):
+// pasa su path como argumento.
+  const molde = JSON.parse(readFileSync(process.argv[2] ?? 'templates/e14/molde-e14.json', 'utf8'));
   const campo = molde.campos.find((c: any) => c.id === 'suma_total');
   const ocr = await ocrTodasLasPaginas();
   const variantes = [

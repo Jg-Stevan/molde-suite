@@ -1,11 +1,15 @@
 /**
- * Tests del CATÁLOGO empaquetado (AUTO, 2026-11-27). Criterio de pureza: la
- * decisión de siembra es una función pura (`decidirSiembra`) y la lista se
- * contrasta con los archivos reales de `public/moldes/` — sin DOM, sin
- * IndexedDB, sin red.
+ * Tests del CATÁLOGO empaquetado (AUTO, 2026-11-27).
+ *
+ * Estado (2026-11-29): `CATALOGO_NOMBRES` viaja VACÍO porque los moldes del repo
+ * se retiraron y se rehacen desde cero. Lo que se prueba aquí es la MAQUINARIA —
+ * el criterio de siembra, el barrido de duplicados y la identidad por nombre
+ * visible — con listas sintéticas, más la guarda de que toda entrada futura del
+ * catálogo tenga su archivo empaquetado. Criterio de pureza intacto: sin DOM,
+ * sin IndexedDB, sin red.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -16,55 +20,43 @@ import {
   planDeDuplicados,
   urlDelMolde,
 } from "../src/lib/e14/molde/catalogo";
-import { esMoldeUniversal } from "@molde-suite/scanner-core/molde/universal-types";
 
 const CARPETA_MOLDES = join(import.meta.dir, "..", "public", "moldes");
 
+/** Lista sintética: la siembra ya no trae moldes, pero su lógica sí se prueba. */
+const LISTA = ["recibo_pago", "comprobante_entrega", "e14_acta", "recibo_real"];
+
 describe("catálogo de moldes empaquetados", () => {
-  test("la lista vive sincronizada con public/moldes/", () => {
-    const enDisco = readdirSync(CARPETA_MOLDES)
-      .filter((f) => f.endsWith(".molde.json"))
-      .map((f) => f.replace(/\.molde\.json$/, ""))
-      .sort();
-    // `prueba_2paginas` es un artefacto de prueba del Studio, no un documento.
-    const esperados = enDisco.filter((n) => n !== "prueba_2paginas");
-    expect([...CATALOGO_NOMBRES].sort()).toEqual(esperados);
+  test("hoy el catálogo viaja vacío (los moldes se rehacen desde cero)", () => {
+    expect([...CATALOGO_NOMBRES]).toEqual([]);
   });
 
-  test("variantes/ NO se siembra (empatan en ratio y el router elige a ciegas)", () => {
-    const variantes = readdirSync(join(CARPETA_MOLDES, "variantes"))
-      .filter((f) => f.endsWith(".molde.json"))
-      .map((f) => f.replace(/\.molde\.json$/, ""));
-    expect(variantes.length).toBeGreaterThan(0);
-    for (const v of variantes) expect(CATALOGO_NOMBRES).not.toContain(v);
-  });
-
-  test("cada molde del catálogo es UNIVERSAL v3 válido", () => {
-    const invalidos: string[] = [];
-    const sinCampos: string[] = [];
+  test("toda entrada del catálogo tiene su .molde.json empaquetado", () => {
     for (const nombre of CATALOGO_NOMBRES) {
-      const json = JSON.parse(readFileSync(join(CARPETA_MOLDES, `${nombre}.molde.json`), "utf8"));
-      if (!esMoldeUniversal(json)) invalidos.push(nombre);
-      else if (json.campos.length === 0) sinCampos.push(nombre);
+      expect(existsSync(join(CARPETA_MOLDES, `${nombre}.molde.json`))).toBe(true);
     }
-    expect(invalidos).toEqual([]);
-    expect(sinCampos).toEqual([]);
   });
 
   test("decidirSiembra: dispositivo nuevo → faltan TODOS", () => {
-    const d = decidirSiembra(null, CATALOGO_NOMBRES, []);
+    const d = decidirSiembra(null, LISTA, []);
     expect(d.falta).toBe(true);
-    expect(d.nombres).toEqual([...CATALOGO_NOMBRES]);
+    expect(d.nombres).toEqual(LISTA);
+  });
+
+  test("decidirSiembra: catálogo vacío no manda a la red", () => {
+    const d = decidirSiembra(null, [], []);
+    expect(d.falta).toBe(true);
+    expect(d.nombres).toEqual([]);
   });
 
   test("decidirSiembra: con la marca puesta NO se vuelve a la red", () => {
-    const d = decidirSiembra(String(CATALOGO_VERSION), CATALOGO_NOMBRES, []);
+    const d = decidirSiembra(String(CATALOGO_VERSION), LISTA, []);
     expect(d.falta).toBe(false);
     expect(d.nombres).toEqual([]);
   });
 
   test("decidirSiembra: nunca pisa un molde ya importado por el operador", () => {
-    const d = decidirSiembra(null, CATALOGO_NOMBRES, [
+    const d = decidirSiembra(null, LISTA, [
       { nombre: "recibo_pago", origen: "operador" as const },
       { nombre: "e14_acta", origen: "operador" as const },
     ]);
@@ -76,23 +68,23 @@ describe("catálogo de moldes empaquetados", () => {
   });
 
   test("decidirSiembra: un bump de CATALOGO_VERSION reabre la siembra", () => {
-    expect(decidirSiembra(String(CATALOGO_VERSION - 1), CATALOGO_NOMBRES, []).falta).toBe(true);
-    expect(decidirSiembra("basura", CATALOGO_NOMBRES, []).falta).toBe(true);
+    expect(decidirSiembra(String(CATALOGO_VERSION - 1), LISTA, []).falta).toBe(true);
+    expect(decidirSiembra("basura", LISTA, []).falta).toBe(true);
   });
 
   test("decidirSiembra v2: filas del catálogo (marcadas o heredadas) se RE-SIEMBRAN al subir versión", () => {
     // Heredadas sin marca (sembradas con catálogo v1 o importadas antes de
     // existir meta.origen): la corrección del molde empaquetado debe llegar.
-    const heredadas = decidirSiembra(String(CATALOGO_VERSION - 1), CATALOGO_NOMBRES, [...CATALOGO_NOMBRES]);
+    const heredadas = decidirSiembra(String(CATALOGO_VERSION - 1), LISTA, [...LISTA]);
     expect(heredadas.falta).toBe(true);
-    expect(heredadas.nombres).toEqual([...CATALOGO_NOMBRES]);
+    expect(heredadas.nombres).toEqual(LISTA);
     // Marcadas explícitamente como catálogo: mismo criterio (re-siembra).
     const marcadas = decidirSiembra(
       String(CATALOGO_VERSION - 1),
-      CATALOGO_NOMBRES,
-      CATALOGO_NOMBRES.map((nombre) => ({ nombre, origen: "catalogo" as const })),
+      LISTA,
+      LISTA.map((nombre) => ({ nombre, origen: "catalogo" as const })),
     );
-    expect(marcadas.nombres).toEqual([...CATALOGO_NOMBRES]);
+    expect(marcadas.nombres).toEqual(LISTA);
     expect(marcadas.bloqueados).toEqual([]);
   });
 

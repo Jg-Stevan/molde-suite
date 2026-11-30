@@ -280,7 +280,10 @@ export function PanelMoldes({ onCambio }: Props) {
       <p className="font-mono text-[10px] font-bold text-white/70">MOLDES (UNIVERSAL v3)</p>
       <p className="mt-1 font-mono text-[9px] leading-relaxed text-white/40">
         AUTO: la app elige la plantilla SOLA por sus anclas. El catálogo
-        empaquetado ({CATALOGO_NOMBRES.length} moldes) se siembra en la
+        empaquetado está VACÍO por diseño ({CATALOGO_NOMBRES.length} moldes): la
+        biblioteca se llena creando o importando moldes, y un nombre ya
+        importado NUNCA se pisa. El MOLDE ACTIVADO solo desempata (gana a igual
+        ratio) y sirve de respaldo si ninguna plantilla coincide.
         biblioteca al primer escaneo y un nombre ya importado NUNCA se pisa. El
         MOLDE ACTIVADO solo desempata (gana a igual ratio) y sirve de respaldo
         si ninguna plantilla coincide.

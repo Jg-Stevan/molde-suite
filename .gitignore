@@ -80,19 +80,16 @@ _verificacion/
 *.out
 *.err
 
-# Fixtures servidos al teléfono durante el banco E2E (los originales viven en
-# scripts/resultados/fixtures/; se copian aquí solo para que el dev server los
-# sirva a Chrome Android, que no puede leer /sdcard vía CDP).
-# REGLA DE PRIVACIDAD (plan de cierre §3.3 y §9-1): el repo es PÚBLICO — nada
-# de material derivado de documentos REALES. Lo que se versiona del banco son
-# fixtures SINTÉTICOS (DNI inventados, fechas futuras, firmas en blanco).
-# ⚠️ TRAMPA FIX F2 AQUÍ: `scripts/resultados/` se ignora como directorio, pero
-# 36 de sus imágenes ya estaban en el índice (entraron con `git add -f` en
-# 91a8d24). gitignore NO aplica sobre archivos rastreados, así que siguen
-# publicadas; y cualquier fixture NUEVO en esta ruta se descarta en silencio.
-# Si añades uno, fuerza el add y dilo en el PR. El acta E-14 real con cédulas de
-# jurados que estaba aquí se retiró el 2026-11-29 (patrón explícito más abajo
-# y la guarda scripts/verificar-dato-personal.mjs).
+# Banco LOCAL de pruebas: fotos servidas al teléfono durante el banco E2E (el
+# Chrome Android no puede leer /sdcard vía CDP) y dumps de cada corrida.
+# REGLA DE PRIVACIDAD (V6) + decisión del dueño 2026-11-30: el repo es PÚBLICO
+# y no versiona NINGÚN documento —ni foto real ni fixture sintético—; los moldes
+# se rehacen desde cero. Las 36 imágenes que estaban force-added aquí salieron
+# del índice el 2026-11-30, así que la trampa FIX F2 («gitignore no aplica sobre
+# archivos rastreados») ya no cuelga de esta ruta: todo lo que hay es local y
+# regenerable con los scripts de scripts/entrega/.
+# El acta E-14 real con cédulas de jurados se retiró el 2026-11-29 (patrones
+# explícitos más abajo y la guarda scripts/verificar-dato-personal.mjs).
 apps/tamiz/public/dev-fixtures/
 scripts/resultados/
 

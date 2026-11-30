@@ -3,7 +3,8 @@
 // «si aparecen ≥2 de estas frases, el documento es este papel»).
 //
 // Las anclas de los moldes de prueba ESPEJAN los v1.5.0 de
-// apps/tamiz/public/moldes (el verificador de corpus valida los .json vivos);
+// apps/tamiz/public/moldes, retirados el 2026-11-29: al rehacer los moldes hay que
+// volver a espejar sus anclas aquí (el test no lee los .json, reproduce su texto);
 // aquí se prueba la lógica de conteo contra OCR sintético degradado, que es
 // lo que el router ve en fotos reales: ordinales leídos como «N.9», tildes
 // perdidas, frases cortadas entre líneas.

@@ -26,6 +26,7 @@
 // sustituye con un flujo dirigido por el humano.
 
 import { MOLDE_UNIVERSAL_VERSION, type CampoUniversal, type MoldeUniversal, type RelacionAncla, type RectNorm } from './universal-types';
+import { plegarDiacriticos } from '@molde-suite/scanner-core/molde/texto';
 
 // ---- Formato datalab-convert (verificado con los anexos reales del dueño) ----
 
@@ -204,7 +205,7 @@ export function detectarTipoDoc(titulo: string | null): TipoDocChandra {
   return null;
 }
 
-const sinAcentos = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const sinAcentos = (s: string): string => plegarDiacriticos(s).toLowerCase();
 
 /**
  * Sugerencia de obligatoriedad PRECARGADA con las matrices del dueño (§5.4):

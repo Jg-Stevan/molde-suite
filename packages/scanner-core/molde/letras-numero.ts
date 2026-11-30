@@ -10,8 +10,7 @@
 // segunda fuente (las letras del importe), nunca en solitario — ver
 // `evaluarValidaciones` en el motor.
 
-const SIN_ACENTOS = (s: string): string =>
-  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+import { plegarDiacriticos } from './texto';
 
 // Palabras que acompañan al número sin alterar el valor (moneda, artículos).
 const RELLENO = new Set([
@@ -53,7 +52,7 @@ const CIENTOS: Record<string, number> = {
  */
 export function letrasANumero(texto: string): number | null {
   if (typeof texto !== 'string') return null;
-  const limpio = SIN_ACENTOS(texto.toLowerCase().replace(/[.,;¡!¿?]/g, ' '));
+  const limpio = plegarDiacriticos(texto.toLowerCase().replace(/[.,;¡!¿?]/g, ' '));
   const tokens = limpio.split(/\s+/).filter(Boolean);
   if (!tokens.length) return null;
 

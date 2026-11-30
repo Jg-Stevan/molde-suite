@@ -2,7 +2,9 @@
 import sharp from 'sharp';
 import { readFileSync } from 'node:fs';
 
-const MOLDE = JSON.parse(readFileSync('templates/e14/molde-e14.json', 'utf8'));
+// El molde ya NO viaja en el repo (retirado 2026-11-30, se rehace desde cero):
+// pasa su path como argumento.
+const MOLDE = JSON.parse(readFileSync(process.argv[2] ?? 'templates/e14/molde-e14.json', 'utf8'));
 const IMG = 'scripts/actas-nuevas/plantilla-nairobi-1.png';
 
 async function crop(path: string, rect: [number, number, number, number], out: string, escala = 1) {

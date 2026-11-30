@@ -45,7 +45,7 @@ function marcar(parcial: ParcialPipeline, fase: string, t0: number): void {
 // foto original (§D4 activado sin procesada realmente vacía). A 600 px la
 // misma foto mide 0.0124 (6× el umbral) y TODOS los fixtures del banco
 // quedan sobre 0.008; una página REALMENTE en blanco mide 0 a cualquier
-// ancho (scripts/resultados/*.json, diagnóstico 2026-11-25). El costo es el
+// ancho (scripts/resultados/*.json — dumps locales, ya no versionados; diagnóstico 2026-11-25). El costo es el
 // mismo: img.decode() ya decodifica la foto completa.
 export const ANCHO_MEDIDA_TINTA = 600;
 

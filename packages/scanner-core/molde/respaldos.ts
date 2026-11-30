@@ -22,6 +22,7 @@ import type {
 } from './universal-types';
 import { letrasANumero } from './letras-numero';
 import { parsearNumeroEs } from './numero';
+import { plegarDiacriticos } from './texto';
 
 export interface RespaldoAplicado {
   id: string;
@@ -38,11 +39,8 @@ export interface RespaldoAplicado {
   motivo?: string;
 }
 
-const SIN_ACENTOS = (s: string): string =>
-  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
 function normAlnum(s: string): string {
-  return SIN_ACENTOS(s.toLowerCase()).replace(/[^a-z0-9]+/g, '');
+  return plegarDiacriticos(s.toLowerCase()).replace(/[^a-z0-9]+/g, '');
 }
 
 /** Número de un texto: cifra en formato español o importe en letras. */
@@ -100,7 +98,7 @@ const MESES: Record<string, number> = {
 /** Fecha → «AAAA-MM». Acepta DD/MM/AAAA, AAAA-MM-DD y «D de mes de AAAA». */
 function transformarFechaMesAnio(textos: string[]): string | null {
   for (const t of textos) {
-    const limpio = SIN_ACENTOS(t.toLowerCase());
+    const limpio = plegarDiacriticos(t.toLowerCase());
     let y: number | null = null;
     let mm: number | null = null;
     let m = limpio.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
