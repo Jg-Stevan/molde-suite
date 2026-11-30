@@ -3,6 +3,7 @@
 // inventar un numero). Extraidas de VerificacionTab.tsx sin tocar una asercion:
 // siguen siendo puras de modulo, asi que son exercitables desde un test.
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { motivosContraOk, nuncaOk } from '@molde-suite/scanner-core/molde/veredicto-campo';
 import { type CampoUniversal, type ResultadoCampoUniversal, type ResultadoUniversal } from '@/lib/molde/universal-types';
 
 export interface PruebaDetalle {
@@ -46,7 +47,20 @@ export function veredictoDe(c: ResultadoCampoUniversal): Veredicto {
   // un humano debe confirmarla.
   if (c.estado === 'no_encontrado') return 'ausente';
   if (c.estado === 'requiere_revision') return 'tenue';
-  if (c.banderas.includes('umbral_al_borde') || c.banderas.includes('zona_vacia')) return 'tenue';
+  // v3.4.0: firma obligatoria en blanco. No es una lectura ni una ausencia: es
+  // pendiente. Antes caía en el último return y se pintaba VERDE (descubierto al
+  // pasar el predicado de la regla 2 a esta vista).
+  if (c.estado === 'firma_pendiente') return 'tenue';
+  // Regla 2, ahora desde el paquete: cualquier `ok` con bandera de no-lectura
+  // (ancla_no_encontrada, ocr_vacia, conf_baja, sin_confianza_ocr, …) no puede
+  // mostrarse como verde. Hasta aquí esta función miraba solo 2 banderas
+  // (`umbral_al_borde`, `zona_vacia`), así que la pestaña pinta AMBAR casos que
+  // pintaba verdes: eso es el arreglo, no una regresión.
+  if (nuncaOk(c)) return 'tenue';
+  // `umbral_al_borde` NO es de la regla 2 (es densidad de tinta rozando el umbral,
+  // señal de EVIDENCIA) pero esta vista ya lo pintaba ámbar desde G-5: se conserva
+  // tal cual, no se funda con el predicado.
+  if (c.banderas.includes('umbral_al_borde')) return 'tenue';
   return 'ok';
 }
 
@@ -93,14 +107,21 @@ export function detalleObligatorio(o: { def: CampoUniversal; res: ResultadoCampo
     };
   }
   if (v === 'tenue') {
+    // Regla 4 (toda revisión explicable): con el predicado nuevo hay más causas de
+    // ámbar que «confianza al borde». Decir cuál es cuesta tres líneas y evita que
+    // la tarjeta mienta sobre un campo anclado que perdió su ancla.
+    const motivos = res ? motivosContraOk(res) : [];
     return {
       Icono: AlertTriangle,
       iconoCls: 'text-warning',
-      sub:
-        tipo === 'texto'
-          ? `Obligatorio · Confianza al borde (${confTxt})`
-          : `Obligatorio · Densidad ${ratioPct !== null ? ratioPct.toFixed(1) : '—'}% ≈ Umbral ${umbralTxt}`,
-      badge: 'AL BORDE',
+      sub: motivos.length
+        ? `Obligatorio · Lectura no verificable (${motivos.join(' + ')})`
+        : estado === 'firma_pendiente'
+          ? 'Obligatorio · Firma en blanco'
+          : tipo === 'texto'
+            ? `Obligatorio · Confianza al borde (${confTxt})`
+            : `Obligatorio · Densidad ${ratioPct !== null ? ratioPct.toFixed(1) : '—'}% ≈ Umbral ${umbralTxt}`,
+      badge: motivos.length ? 'A REVISAR' : estado === 'firma_pendiente' ? 'SIN FIRMA' : 'AL BORDE',
       badgeCls: 'bg-warning/15 text-warning-text',
     };
   }

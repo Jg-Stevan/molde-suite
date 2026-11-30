@@ -896,24 +896,31 @@ export default function EditorTab() {
       return;
     setResumenCargando(true);
     setResumenError(null);
-    const r = await repo.obtenerPrueba(ultimaPrueba.id);
-    setResumenCargando(false);
-    if (!r.ok) {
-      setResumenError(`No se pudo leer la corrida: ${r.error}`);
-      return;
+    // try/finally con el flag, como `setGuardando` en :874-879. Sin esto, un
+    // rechazo de IndexedDB (cuota, base bloqueada, pestaña cerrada durante el
+    // await) dejaba el panel derecho en «cargando» para siempre: el flag solo se
+    // bajaba en la línea siguiente al await.
+    try {
+      const r = await repo.obtenerPrueba(ultimaPrueba.id);
+      if (!r.ok) {
+        setResumenError(`No se pudo leer la corrida: ${r.error}`);
+        return;
+      }
+      if (!r.data.resultados) {
+        setResumenError('La corrida guardada no tiene resultados: re-ejecútala con «Probar Plantilla».');
+        return;
+      }
+      setResumenCargado({
+        moldeId,
+        pruebaId: ultimaPrueba.id,
+        actualizado: versionCorrida,
+        archivo: r.data.archivo || ultimaPrueba.archivo,
+        fecha: r.data.updated_at || r.data.createdAt || ultimaPrueba.createdAt,
+        data: resumenDeCorrida(r.data.resultados as ResultadoUniversal),
+      });
+    } finally {
+      setResumenCargando(false);
     }
-    if (!r.data.resultados) {
-      setResumenError('La corrida guardada no tiene resultados: re-ejecútala con «Probar Plantilla».');
-      return;
-    }
-    setResumenCargado({
-      moldeId,
-      pruebaId: ultimaPrueba.id,
-      actualizado: versionCorrida,
-      archivo: r.data.archivo || ultimaPrueba.archivo,
-      fecha: r.data.updated_at || r.data.createdAt || ultimaPrueba.createdAt,
-      data: resumenDeCorrida(r.data.resultados as ResultadoUniversal),
-    });
   }
   const campoSelOtraPagina = Boolean(campoSel && campoSel.pagina !== pagina);
   // Una corrida es una INSTANTÁNEA del molde: si después se movieron zonas
