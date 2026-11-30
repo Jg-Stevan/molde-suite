@@ -56,6 +56,8 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
+// Fase F-3: una sola salida de descarga, con el revoke diferido que Tamiz ya usa.
+import { descargarArchivo } from '@/lib/descarga';
 import { importarMoldeE14, pareceMoldeE14 } from '@/lib/molde/importar-e14';
 // FASE 4 (plan v2 — corrección del dueño #3): importador de la SALIDA CHANDRA
 // (datalab-convert) → borrador de molde universal. El humano define el mapa,
@@ -546,12 +548,7 @@ export default function MoldesTab() {
 
   function descargarJson(m: MoldeDB) {
     try {
-      const blob = new Blob([JSON.stringify(JSON.parse(m.json), null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${slugMolde(m.nombre)}.molde.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      descargarArchivo(JSON.parse(m.json), `${slugMolde(m.nombre)}.molde.json`);
     } catch {
       toast({ title: 'JSON del molde inválido', variant: 'destructive' });
     }
