@@ -6,7 +6,7 @@
 
 ## 1. Qué llama cada función
 
-Total: 4190 aristas.
+Total: 4170 aristas.
 
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: DELETE** → `protegerEscritura`
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: PUT** → `esMoldeUniversal`, `protegerEscritura`
@@ -15,8 +15,8 @@ Total: 4190 aristas.
 - **apps/molde-studio/src/app/api/pruebas/[id]/route.ts :: PUT** → `protegerEscritura`
 - **apps/molde-studio/src/app/api/pruebas/route.ts :: GET** → `parseFuenteUrls`
 - **apps/molde-studio/src/app/api/pruebas/route.ts :: POST** → `protegerEscritura`
-- **apps/molde-studio/src/app/api/upload/[file]/route.ts :: GET** → `dirUploads`
-- **apps/molde-studio/src/app/api/upload/route.ts :: POST** → `dirUploads`, `extDeTipo`, `from`, `protegerEscritura`
+- **apps/molde-studio/src/app/api/upload/[[...file]]/route.ts :: GET** → `dirUploads`
+- **apps/molde-studio/src/app/api/upload/[[...file]]/route.ts :: POST** → `dirUploads`, `extDeTipo`, `from`, `protegerEscritura`
 - **apps/molde-studio/src/app/page.tsx :: Home** → `cargarMoldes`, `setPestana`, `setTheme`, `useStudio`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: abrirMenuOcr** → `setOcrDestacada`, `setOcrMenu`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: actualizarCampo** → `setMoldeActual`
@@ -156,14 +156,6 @@ Total: 4190 aristas.
 - **apps/molde-studio/src/components/ui/select.tsx :: SelectScrollUpButton** → `cn`
 - **apps/molde-studio/src/components/ui/select.tsx :: SelectSeparator** → `cn`
 - **apps/molde-studio/src/components/ui/select.tsx :: SelectTrigger** → `cn`
-- **apps/molde-studio/src/components/ui/separator.tsx :: Separator** → `cn`
-- **apps/molde-studio/src/components/ui/sheet.tsx :: SheetContent** → `cn`
-- **apps/molde-studio/src/components/ui/sheet.tsx :: SheetDescription** → `cn`
-- **apps/molde-studio/src/components/ui/sheet.tsx :: SheetFooter** → `cn`
-- **apps/molde-studio/src/components/ui/sheet.tsx :: SheetHeader** → `cn`
-- **apps/molde-studio/src/components/ui/sheet.tsx :: SheetOverlay** → `cn`
-- **apps/molde-studio/src/components/ui/sheet.tsx :: SheetTitle** → `cn`
-- **apps/molde-studio/src/components/ui/skeleton.tsx :: Skeleton** → `cn`
 - **apps/molde-studio/src/components/ui/slider.tsx :: Slider** → `cn`
 - **apps/molde-studio/src/components/ui/switch.tsx :: Switch** → `cn`
 - **apps/molde-studio/src/components/ui/tabs.tsx :: Tabs** → `cn`
@@ -173,8 +165,6 @@ Total: 4190 aristas.
 - **apps/molde-studio/src/components/ui/textarea.tsx :: Textarea** → `cn`
 - **apps/molde-studio/src/components/ui/toast.tsx :: (módulo)** → `cn`, `toastVariants`
 - **apps/molde-studio/src/components/ui/toaster.tsx :: Toaster** → `useToast`
-- **apps/molde-studio/src/components/ui/toggle.tsx :: Toggle** → `cn`, `toggleVariants`
-- **apps/molde-studio/src/components/ui/tooltip.tsx :: TooltipContent** → `cn`
 - **apps/molde-studio/src/hooks/use-toast.ts :: addToRemoveQueue** → `dispatch`
 - **apps/molde-studio/src/hooks/use-toast.ts :: dismiss** → `dispatch`
 - **apps/molde-studio/src/hooks/use-toast.ts :: dispatch** → `listener`, `reducer`
@@ -201,6 +191,7 @@ Total: 4190 aristas.
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: parsearTablaHtml** → `textoPlano`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: rectDeCelda** → `clamp01`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: rectDesdeBbox** → `clamp01`
+- **apps/molde-studio/src/lib/molde/importar-chandra.ts :: sinAcentos** → `plegarDiacriticos`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: sugerirObligatorio** → `sinAcentos`
 - **apps/molde-studio/src/lib/molde/importar-e14.ts :: anclaDePatron** → `limpiarRegex`
 - **apps/molde-studio/src/lib/molde/importar-e14.ts :: importarMoldeE14** → `anclaDePatron`, `nuevoIdCampo`, `tipoUniversal`, `zonaARelativa`, `zonaFijaARect`
@@ -226,8 +217,6 @@ Total: 4190 aristas.
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: ocrLinesMotor** → `canvasMotor1600`, `escala`, `ocrLines`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: ocrTextoUnico** → `conRecuperacion`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: relecturaId** → `canvasGrayscale`, `conRecuperacion`, `otsuThreshold`
-- **apps/molde-studio/src/lib/ocr/ocr-core-resolver.ts :: resolveTesseractCorePath** → `supportsSimd128`
-- **apps/molde-studio/src/lib/ocr/ocr-core-resolver.ts :: tesseractWorkerOptions** → `resolveTesseractCorePath`, `resolveTesseractLangPath`, `resolveTesseractWorkerPath`
 - **apps/molde-studio/src/lib/ocr/pdf-client.ts :: escalarCanvas** → `drawScaled`
 - **apps/molde-studio/src/lib/ocr/pdf-client.ts :: renderArchivos** → `renderDocumento`
 - **apps/molde-studio/src/lib/ocr/pdf-client.ts :: renderDocumento** → `drawScaled`, `loadPdfjs`
@@ -249,260 +238,261 @@ Total: 4190 aristas.
 - **apps/tamiz/src/app/layout.tsx :: (módulo)** → `rutaPublica`
 - **apps/tamiz/src/app/page.tsx :: onKey** → `abrirAyuda`, `navegar`
 - **apps/tamiz/src/app/page.tsx :: Page** → `arrancarJornada`, `iniciarBreadcrumbs`, `iniciarDetectorHang`, `iniciarMuestreoSalud`, `iniciarPuenteSupervision`, `iniciarRastreo`, `iniciarSensorHangEnCurso`, `iniciarTransporte`, `iniciarUso`, `instalarCaptura`, `instalarObserverLcpCls`, `refrescarFlags`, `useE14Store`
-- **apps/tamiz/src/components/e14/AyudaOverlay.tsx :: (módulo)** → `set`
-- **apps/tamiz/src/components/e14/AyudaOverlay.tsx :: abrirAyuda** → `abrir`
-- **apps/tamiz/src/components/e14/AyudaOverlay.tsx :: AyudaOverlay** → `abrir`, `useAyudaStore`, `useDialogFocus`
-- **apps/tamiz/src/components/e14/AyudaOverlay.tsx :: cerrarYRecordar** → `cerrar`
-- **apps/tamiz/src/components/e14/AyudaOverlay.tsx :: onKey** → `cerrar`
-- **apps/tamiz/src/components/e14/BottomNav.tsx :: BottomNav** → `itemLateral`, `navegar`, `useE14Store`
-- **apps/tamiz/src/components/e14/BottomNav.tsx :: itemLateral** → `navegar`
-- **apps/tamiz/src/components/e14/dev/BotonConversionDev.tsx :: BotonConversionDev** → `fotosAConvertir`, `pulsar`, `useE14Store`
-- **apps/tamiz/src/components/e14/dev/BotonConversionDev.tsx :: pulsar** → `abrirUrlVisor`, `claveRevisionVisor`, `error`, `info`, `prepararVisorConversionDev`, `setError`, `setEstado`
-- **apps/tamiz/src/components/e14/dev/PanelDev.tsx :: PanelDev** → `desactivarMolde`, `estadoPuente`, `hubEnUso`, `leerFlags`, `moldeActivo`, `sesionActual`, `setMolde`, `setPuente`, `useE14Store`, `useModoDev`
-- **apps/tamiz/src/components/e14/dev/PanelDev.tsx :: refrescarMolde** → `moldeActivo`, `setMolde`
-- **apps/tamiz/src/components/e14/dev/puente.ts :: leer** → `setModo`
-- **apps/tamiz/src/components/e14/dev/puente.ts :: useModoDev** → `leer`
-- **apps/tamiz/src/components/e14/fit-scale.tsx :: compute** → `setScale`
-- **apps/tamiz/src/components/e14/fit-scale.tsx :: FitScale** → `compute`
-- **apps/tamiz/src/components/e14/GaleriaSimulacion.tsx :: GaleriaSimulacion** → `onCerrar`, `onElegir`
-- **apps/tamiz/src/components/e14/hooks/useAnilloBestShot.ts :: useAnilloBestShot** → `capturar`, `liberarCanvas`, `medirLap`, `mejor`
-- **apps/tamiz/src/components/e14/hooks/useDestello.ts :: downscaleImage** → `reject`, `resolve`
-- **apps/tamiz/src/components/e14/hooks/useDestello.ts :: reescalarFueraDelHilo** → `dentroDelTope`
-- **apps/tamiz/src/components/e14/hooks/useDestello.ts :: useDestello** → `archivoDentroDeTope`, `blobToDataUrl`, `dentroDelTope`, `despacharCaptura`, `destellar`, `dispararEscaneo`, `downscaleImage`, `fileToCaptureDataUrl`, `getSensorSafeCap`, `jpegDimensionsFromBlob`, `leerFlags`, `loadImage`, `mejorarFotoActa`, `mostrarAviso`, `opcionesRescateHeic`, `reescalarFueraDelHilo`, `reject`, `resolve`, `setArchivoPendiente`, `setProcesando`, `useE14Store`, `vibrarSeguro`, `warn`
-- **apps/tamiz/src/components/e14/hooks/useDialogFocus.ts :: alTeclar** → `cerrar`
-- **apps/tamiz/src/components/e14/hooks/useLinterna.ts :: useLinterna** → `aplicar`, `mostrarAviso`, `setTorchDisponible`, `setTorchOn`
-- **apps/tamiz/src/components/e14/hooks/useSelectorFuente.ts :: useSelectorFuente** → `alElegir`, `archivoDentroDeTope`, `despacharArchivo`, `dispararEscaneo`, `mostrarAviso`, `setArchivoPendiente`, `setFuente`
-- **apps/tamiz/src/components/e14/hooks/useSesionCamara.ts :: abrir** → `abrirCamaraTrasera`, `aplicarLinternaGuardada`, `mostrarAviso`, `profileActiveSensor`, `setAvisoCamara`, `setCamEstado`, `setTorchDisponible`
-- **apps/tamiz/src/components/e14/hooks/useSesionCamara.ts :: attempt** → `reject`
-- **apps/tamiz/src/components/e14/hooks/useSesionCamara.ts :: caerARafPropio** → `iniciarRafPropio`, `stop`, `warn`
-- **apps/tamiz/src/components/e14/hooks/useSesionCamara.ts :: capturarAlRefuerzo** → `alcanzaMinimo`, `dibujarFrame`, `esperarLadoMinimo`, `planRefuerzo`, `r`
-- **apps/tamiz/src/components/e14/hooks/useSesionCamara.ts :: loop** → `alimentarAnillo`, `scoreDeFrame`, `setAutoArmado`, `setLive`
-- **apps/tamiz/src/components/e14/hooks/useSesionCamara.ts :: useSesionCamara** → `abrir`, `alimentarAnillo`, `attempt`, `caerARafPropio`, `clampBlobToSafeCap`, `esCalidadPrimero`, `getSensorSafeCap`, `iniciarRafPropio`, `leerFlags`, `liberarAnillo`, `mostrarAviso`, `onUpgrade`, `setAutoArmado`, `setLive`, `start`, `stop`
-- **apps/tamiz/src/components/e14/PanelClasificacion.tsx :: guardar** → `guardarUbicacion`
-- **apps/tamiz/src/components/e14/PanelClasificacion.tsx :: PanelClasificacion** → `cargarDivipol`, `departamentosDe`, `estadoDivipol`, `municipiosDe`, `puestosDe`, `setBase`, `setDep`, `setMesa`, `setMun`, `setPag`, `setStd`, `setTipo`, `setZon`, `useE14Store`, `zonasDe`
-- **apps/tamiz/src/components/e14/PanelClasificacion.tsx :: Segmento** → `onCambiar`
-- **apps/tamiz/src/components/e14/PanelModelos.tsx :: onBorrar** → `borrarPlusL`, `refrescar`, `setMensaje`
-- **apps/tamiz/src/components/e14/PanelModelos.tsx :: onDescargar** → `descargarPlusL`, `formatearMB`, `refrescar`, `setDescargando`, `setMensaje`, `setProgreso`
-- **apps/tamiz/src/components/e14/PanelModelos.tsx :: onPersistir** → `pedirPersistencia`, `setMensaje`, `setPersistida`
-- **apps/tamiz/src/components/e14/PanelModelos.tsx :: PanelModelos** → `configuracionLista`, `estadoPlusL`, `formatearMB`, `persistenciaActiva`, `refrescar`, `setAlmacenamiento`, `setPersistida`, `setPlusLEnCache`, `usoAlmacenamiento`
-- **apps/tamiz/src/components/e14/PanelMoldes.tsx :: onActivarGuardado** → `activarGuardado`, `onCambio`, `setErrores`, `setEstado`
-- **apps/tamiz/src/components/e14/PanelMoldes.tsx :: onActivarPrevia** → `activarMolde`, `onCambio`, `setErrores`, `setEstado`, `setPrevia`
-- **apps/tamiz/src/components/e14/PanelMoldes.tsx :: onAplicarPegado** → `procesarTexto`
-- **apps/tamiz/src/components/e14/PanelMoldes.tsx :: onArchivo** → `procesarTexto`, `setErrores`
-- **apps/tamiz/src/components/e14/PanelMoldes.tsx :: onBorrarGuardado** → `borrarMolde`, `refrescarGuardados`, `setErrores`
-- **apps/tamiz/src/components/e14/PanelMoldes.tsx :: onEscanearQr** → `ctorBarcode`, `detect`, `procesarPayloadQr`, `setErrores`, `setEscaneando`, `setEstadoQr`
-- **apps/tamiz/src/components/e14/PanelMoldes.tsx :: onGuardarPrevia** → `guardarMolde`, `refrescarGuardados`, `setErrores`, `setEstado`
-- **apps/tamiz/src/components/e14/PanelMoldes.tsx :: PanelMoldes** → `ctorBarcode`, `listarMoldes`, `migrarDesdeLocalStorage`, `onActivarGuardado`, `onBorrarGuardado`, `setGuardados`, `setTextoPegado`
-- **apps/tamiz/src/components/e14/PanelMoldes.tsx :: procesarPayloadQr** → `descomprimirMolde1`, `procesarTexto`, `setErrores`, `setEstadoQr`
-- **apps/tamiz/src/components/e14/PanelMoldes.tsx :: procesarTexto** → `importarMoldeDesdeTexto`, `setAvisos`, `setErrores`, `setEstado`, `setPrevia`
-- **apps/tamiz/src/components/e14/PwaRegister.tsx :: PwaRegister** → `registrarSw`, `setActualizacion`
-- **apps/tamiz/src/components/e14/PwaRegister.tsx :: registrarSw** → `rutaPublica`
-- **apps/tamiz/src/components/e14/QuadEditor.tsx :: alTeclaAsa** → `moverAsa`
-- **apps/tamiz/src/components/e14/QuadEditor.tsx :: onKey** → `onCancelar`
-- **apps/tamiz/src/components/e14/QuadEditor.tsx :: QuadEditor** → `alTeclaAsa`, `animarQuadHacia`, `clampN`, `defaultQuad`, `detectar`, `detectDocumentEdges`, `loadImage`, `loupeCenterAt`, `onAplicar`, `onCancelar`, `onHandleDown`, `pointerToNormalized`, `quadsClose`, `setDetectando`, `setDisplayQuad`, `setFalloDecode`, `setHandleActivo`, `setLoupe`, `setMensajeReadout`, `setNatural`, `setRotLocal`, `update`, `updateLoupe`, `useDialogFocus`
-- **apps/tamiz/src/components/e14/QuadEditor.tsx :: tick** → `setDisplayQuad`
-- **apps/tamiz/src/components/e14/QuadEditor.tsx :: update** → `setBox`
-- **apps/tamiz/src/components/e14/screens/ActasView.tsx :: ActasView** → `docDeFila`, `fechaLarga`, `navegar`, `setBuscadorAbierto`, `setBusqueda`, `setDetalleAbierto`, `setFiltro`, `useE14Store`
-- **apps/tamiz/src/components/e14/screens/ActasView.tsx :: exportarPdf** → `downloadBlob`, `nombrePdf`, `pdfConsolidadoDeActas`, `setPdfEnVuelo`
-- **apps/tamiz/src/components/e14/screens/ActasView.tsx :: onKey** → `setBuscadorAbierto`, `setBusqueda`
-- **apps/tamiz/src/components/e14/screens/AnalyzingView.tsx :: alCambio** → `interrumpirAnalisis`, `setPestanaOculta`
-- **apps/tamiz/src/components/e14/screens/AnalyzingView.tsx :: AnalyzingView** → `leerFlags`, `progresoPonderado`, `setEstancado`, `setLatencia`, `useE14Store`, `useWakeLock`
-- **apps/tamiz/src/components/e14/screens/AnalyzingView.tsx :: tick** → `analisisCompletado`, `setAnuncioPct`, `setProgreso`
-- **apps/tamiz/src/components/e14/screens/ResumenView.tsx :: apuntarHubLocal** → `fijarHubLocal`, `setHubUsado`, `setPuenteFeedback`
-- **apps/tamiz/src/components/e14/screens/ResumenView.tsx :: eliminarMolde** → `desactivarMolde`, `setFeedbackMolde`, `setMoldeLocal`
-- **apps/tamiz/src/components/e14/screens/ResumenView.tsx :: exportarPdf** → `downloadBlob`, `nombrePdf`, `pdfConsolidadoDeActas`, `setPdfEnVuelo`
-- **apps/tamiz/src/components/e14/screens/ResumenView.tsx :: registrarArchivo** → `registrarMolde`, `setFeedbackMolde`
-- **apps/tamiz/src/components/e14/screens/ResumenView.tsx :: registrarMolde** → `activarMolde`, `guardarMolde`, `importarMoldeDesdeTexto`, `setFeedbackMolde`, `setMoldeLocal`
-- **apps/tamiz/src/components/e14/screens/ResumenView.tsx :: registrarPegado** → `registrarMolde`, `setTextoPegadoMold`
-- **apps/tamiz/src/components/e14/screens/ResumenView.tsx :: ResumenView** → `construirChecklist`, `contarPendientes`, `esOrigenLocal`, `estadoPuente`, `hubEnUso`, `leerMoldeLocal`, `moldeActivo`, `navegar`, `registrarArchivo`, `registrarPegado`, `reiniciarJornada`, `rutaPublica`, `setAjustesAbiertos`, `setEnRedLocal`, `setHubUsado`, `setMoldeLocal`, `setPanelAbierto`, `setPuenteEstado`, `setPuentePendientes`, `setReiniciarArmado`, `setTextoPegadoMold`, `sincronizarPuente`, `useE14Store`
-- **apps/tamiz/src/components/e14/screens/ResumenView.tsx :: sincronizarPuente** → `contarPendientes`, `estadoPuente`, `setPuenteEstado`, `setPuenteFeedback`, `setPuentePendientes`, `setPuenteSincronizando`, `sincronizarAhora`
-- **apps/tamiz/src/components/e14/screens/ReviewView.tsx :: BtnGuardarCruda** → `guardarCruda`, `setEnVuelo`, `useE14Store`
-- **apps/tamiz/src/components/e14/screens/ReviewView.tsx :: descargarImagen** → `dataUrlToBlob`, `downloadBlob`, `nombreExportacion`, `setImagenDesc`
-- **apps/tamiz/src/components/e14/screens/ReviewView.tsx :: onKey** → `setVisorAbierto`
-- **apps/tamiz/src/components/e14/screens/ReviewView.tsx :: ReviewCtas** → `navegar`, `useE14Store`
-- **apps/tamiz/src/components/e14/screens/ReviewView.tsx :: ReviewView** → `aplicarRecorte`, `defaultQuad`, `descargarImagen`, `estaClasificado`, `estaIdentificado`, `notaDelBanner`, `razonDeAdvertencia`, `recorte`, `rotarFoto`, `setCamposVisibles`, `setEditando`, `setVisorAbierto`, `setZonasVisibles`, `textoDelBanner`, `tituloDelAviso`, `useE14Store`
-- **apps/tamiz/src/components/e14/screens/ScanView.tsx :: abrirGaleriaSim** → `setFuente`, `setGaleriaSim`
-- **apps/tamiz/src/components/e14/screens/ScanView.tsx :: elegirSimulada** → `setFuente`, `setGaleriaSim`, `simularImagen`
-- **apps/tamiz/src/components/e14/screens/ScanView.tsx :: ScanView** → `abrirGaleriaSim`, `alternarLinterna`, `canvasABlob`, `capturarAlRefuerzo`, `capturarInteligente`, `descartarAvisoVisor`, `despacharArchivo`, `destellar`, `dispararEscaneo`, `esIOS`, `instantanea`, `leerFlags`, `liberarCanvas`, `mapearPunto`, `mejorarSilenciosa`, `mostrarAviso`, `navegar`, `notifyCaptured`, `setArchivoPendiente`, `setAutoArmado`, `setAutoCapturaDesarmada`, `setAvisoCamara`, `setAvisoVisor`, `setBoxSize`, `setCamEstado`, `setFramePendiente`, `setFuente`, `setGaleriaSim`, `setGridOn`, `setProcesando`, `setReintentoCamara`, `setVideoDims`, `tessPrecalentar`, `tomarFoto`, `tomarZsl`, `useAnilloBestShot`, `useDestello`, `useE14Store`, `useLinterna`, `useSelectorFuente`, `useSesionCamara`, `useWakeLock`, `warmUpScannerWorker`
-- **apps/tamiz/src/components/e14/SideNav.tsx :: SideNav** → `navegar`, `useE14Store`
-- **apps/tamiz/src/components/e14/TopBar.tsx :: PillEstado** → `estiloTopBar`
-- **apps/tamiz/src/components/e14/TopBar.tsx :: TopBar** → `navegar`, `nubeTransmision`, `useE14Store`, `useModoDev`
-- **apps/tamiz/src/components/e14/VerificacionDocumental.tsx :: copiarDiagnostico** → `setDiagnostico`, `setDiagnosticoCopiado`, `textoDiagnosticoChat`
-- **apps/tamiz/src/components/e14/VerificacionDocumental.tsx :: VerificacionDocumental** → `construirChecklist`, `copiarDiagnostico`, `fusionarGrupos`, `itemDeFilaMolde`, `mandaElMolde`, `setAutoAbierta`, `setDiagnostico`, `setDiagnosticoCopiado`, `setMostrarTodos`, `setOverrideAbierta`, `setOverrideOpcionales`, `setVisor`, `tonoDeStatus`
-- **apps/tamiz/src/lib/e14/adaptacion/plan.ts :: presupuestoEscaneoEfectivo** → `tierDelDispositivo`
-- **apps/tamiz/src/lib/e14/adaptacion/plan.ts :: topeLadoLargoPx** → `tierDelDispositivo`
-- **apps/tamiz/src/lib/e14/bridge/captura.ts :: (módulo)** → `defaultQuad`
-- **apps/tamiz/src/lib/e14/bridge/captura.ts :: decodeArchivoMemo** → `reject`, `resolve`
-- **apps/tamiz/src/lib/e14/bridge/captura.ts :: entradaSimDeImagen** → `dibujarImagenSimulada`
-- **apps/tamiz/src/lib/e14/bridge/captura.ts :: esperarWorkerCaliente** → `getScannerWorker`, `res`, `waitReady`
-- **apps/tamiz/src/lib/e14/bridge/deteccion-quad.ts :: areaDeQuad** → `tri`
-- **apps/tamiz/src/lib/e14/bridge/deteccion-quad.ts :: conTimeout** → `resolve`
-- **apps/tamiz/src/lib/e14/bridge/deteccion-quad.ts :: detectarQuadDeFoto** → `areaDeQuad`, `conTimeout`, `defaultQuad`, `detect`, `detectDocumentEdgesDetail`, `getScannerWorker`, `perimetroEsPapel`, `punto`, `waitReady`
-- **apps/tamiz/src/lib/e14/bridge/estructura.ts :: evaluarEstructuraDelActa** → `canvasDesdeDataUrl`, `clamp01`, `crearDetectorLayout`, `evaluarEstructura`, `leerFlags`, `moldeActivo`, `normalizarClase`, `warn`
-- **apps/tamiz/src/lib/e14/bridge/ocr-worker.ts :: ASSET** → `urlAbsoluta`
-- **apps/tamiz/src/lib/e14/bridge/ocr-worker.ts :: getWorker** → `ASSET`, `createWorker`
-- **apps/tamiz/src/lib/e14/bridge/ocr-worker.ts :: reiniciarWorkerTesseractSiInactivo** → `terminate`
-- **apps/tamiz/src/lib/e14/bridge/ocr.ts :: reconocerTesseractPagina** → `canvasCon`, `getWorker`, `info`, `lineasDesdeBlocksTesseract`, `loadImageMemo`, `marcarReconocimientoTesseract`, `onProgress`, `recognize`
-- **apps/tamiz/src/lib/e14/bridge/pipeline-recorte.ts :: correrPipelineRecorte** → `aplicarPoliticaUniversal`, `calidadDeActa`, `clasificarDesdeOcr`, `conRampa`, `contrasteEfectivoDe`, `emitir`, `esquinasDeActa`, `evaluarGate`, `processImage`, `reconocerTesseractPagina`, `scoreDeCalidad`, `senalDeContenido`, `senalDeLectura`
-- **apps/tamiz/src/lib/e14/bridge/progreso.ts :: conRampa** → `baseDe`
-- **apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts :: construirActa** → `tituloYUbicacionDe`
-- **apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts :: emitir** → `onProgreso`
-- **apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts :: escanearActa** → `capturarFrame`, `construirActa`, `correrPipelineL2`, `emitirPerfDeActa`, `entradaSimDeImagen`, `info`, `onRescateTardio`, `pasosPipelineL2`, `presupuestoEscaneoEfectivo`, `reject`, `resolve`, `warn`
-- **apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts :: evaluarGate** → `ocrTextIsValid`, `statusDeScore`
-- **apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts :: horaEnvio** → `dosDigitos`
-- **apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts :: horaHistorial** → `dosDigitos`
-- **apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts :: mejorarResolucion** → `defaultQuad`, `detectarQuadDeFoto`, `recortar`
-- **apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts :: pasosPipelineL2** → `construirActa`, `evaluarGate`, `evaluarMoldeEnActa`, `leerFlags`
-- **apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts :: reconocerTexto** → `processImage`, `reconocerTesseractPagina`
-- **apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts :: recortar** → `correrPipelineRecorte`, `evaluarGate`, `reject`, `resolve`
-- **apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts :: revelar** → `defaultQuad`, `processImage`
-- **apps/tamiz/src/lib/e14/checklist.ts :: (módulo)** → `grupoFirmas`, `grupoIntegridad`, `grupoObligatorios`, `grupoVariables`
-- **apps/tamiz/src/lib/e14/checklist.ts :: construirChecklist** → `construir`
-- **apps/tamiz/src/lib/e14/checklist.ts :: grupoFirmas** → `itemAlerta`, `itemFallo`, `itemOk`
-- **apps/tamiz/src/lib/e14/checklist.ts :: grupoIntegridad** → `itemAlerta`, `itemFallo`, `itemOk`
-- **apps/tamiz/src/lib/e14/checklist.ts :: grupoObligatorios** → `etiquetaFormulario`, `itemAlerta`, `itemFallo`, `itemOk`, `pad3`, `tipoDeBanda`
-- **apps/tamiz/src/lib/e14/checklist.ts :: grupoVariables** → `itemAlerta`, `itemOk`, `pushCampo`
-- **apps/tamiz/src/lib/e14/checklist.ts :: pushCampo** → `itemAlerta`, `itemOk`
-- **apps/tamiz/src/lib/e14/conversion/chandra-bridge.ts :: agruparEnBandas** → `mismaBanda`
-- **apps/tamiz/src/lib/e14/conversion/chandra-bridge.ts :: camposParaVisor** → `recortesDeFirma`
-- **apps/tamiz/src/lib/e14/conversion/chandra-bridge.ts :: convertirActaAChandra** → `camposParaVisor`, `convertirTodo`, `paginaDesdeFoto`
-- **apps/tamiz/src/lib/e14/conversion/chandra-bridge.ts :: paginaDesdeFoto** → `agruparEnBandas`, `bandaSuperior`, `canvasDesdeDataUrl`, `esTituloDeDocumento`, `lineaEnRect`, `mapLineasAConversion`, `ocrLines`, `recortarTodos`, `regionesDesdeCampos`
-- **apps/tamiz/src/lib/e14/conversion/chandra-bridge.ts :: regionesDesdeCampos** → `rectAPx`
-- **apps/tamiz/src/lib/e14/conversion/visor-conversion.ts :: armarDocumentoVisorConv** → `escapar`, `kb`, `seccionCapturas`, `seccionLoImportante`
-- **apps/tamiz/src/lib/e14/conversion/visor-conversion.ts :: estadoHtml** → `escapar`
-- **apps/tamiz/src/lib/e14/conversion/visor-conversion.ts :: prepararVisorConversionDev** → `armarDocumentoVisorConv`, `convertirActaAChandra`, `fotosAConvertir`
-- **apps/tamiz/src/lib/e14/conversion/visor-conversion.ts :: seccionCapturas** → `escapar`
-- **apps/tamiz/src/lib/e14/conversion/visor-conversion.ts :: seccionLoImportante** → `dniDe`, `escapar`, `estadoHtml`, `fechaDeTexto`, `filaResumen`, `firmaHtml`, `nombreDe`, `valorTexto`
-- **apps/tamiz/src/lib/e14/core/camara-principal.ts :: abrirCamaraPrincipal** → `abrirConTimeout`, `abrirPorCache`, `cancelado`, `chooseMainProbe`, `clearMainCameraCache`, `esErrorPermiso`, `huellaDispositivos`, `leerFacingDeStream`, `leerLenteDeStream`, `leerVideoinputs`, `lenteCoincide`, `probeCamera`, `readMainCameraCache`, `writeMainCameraCache`
-- **apps/tamiz/src/lib/e14/core/camara-principal.ts :: abrirCamaraTrasera** → `abrirCamaraPrincipal`, `abrirConCascada`, `cancelado`, `registrarTelemetria`
-- **apps/tamiz/src/lib/e14/core/camara-principal.ts :: abrirConCascada** → `abrirConTimeout`, `esErrorPermiso`
-- **apps/tamiz/src/lib/e14/core/camara-principal.ts :: abrirConTimeout** → `resolve`
-- **apps/tamiz/src/lib/e14/core/camara-principal.ts :: abrirPorCache** → `abrirConTimeout`, `clearMainCameraCache`, `esErrorPermiso`, `leerFacingDeStream`, `leerHuellaVideoinput`, `leerLenteDeStream`, `lenteCoincide`
-- **apps/tamiz/src/lib/e14/core/camara-principal.ts :: capsCoinciden** → `cerca`
-- **apps/tamiz/src/lib/e14/core/camara-principal.ts :: chooseMainProbe** → `byRes`, `esSondaFrontal`, `poolSinMenores`, `tieneRealAF`, `wordCount`
-- **apps/tamiz/src/lib/e14/core/camara-principal.ts :: leerHuellaVideoinput** → `huellaDispositivos`
-- **apps/tamiz/src/lib/e14/core/camara-principal.ts :: lenteCoincide** → `capsCoinciden`, `tieneRealAF`
-- **apps/tamiz/src/lib/e14/core/camara-principal.ts :: poolSinMenores** → `areaSonda`
-- **apps/tamiz/src/lib/e14/core/camara-principal.ts :: probeCamera** → `readCapsNum`, `resolve`
-- **apps/tamiz/src/lib/e14/core/camara-principal.ts :: readMainCameraCache** → `clearMainCameraCache`
-- **apps/tamiz/src/lib/e14/core/captura-refuerzo.ts :: alcanzaMinimo** → `ladoMayor`
-- **apps/tamiz/src/lib/e14/core/captura-refuerzo.ts :: ladoMayor** → `medidasValidas`
-- **apps/tamiz/src/lib/e14/core/captura-refuerzo.ts :: necesitaRefuerzo** → `ladoMayor`
-- **apps/tamiz/src/lib/e14/core/captura-refuerzo.ts :: planRefuerzo** → `necesitaRefuerzo`
-- **apps/tamiz/src/lib/e14/core/frame-loop.ts :: emit** → `onFrame`
-- **apps/tamiz/src/lib/e14/core/frame-loop.ts :: frameHistogram** → `lumaHistogram`
-- **apps/tamiz/src/lib/e14/core/frame-loop.ts :: handleResult** → `computeEccentricityScore`, `computeExposureScore`, `computeSharpnessScore`, `computeShutterDecision`, `computeStabilityScore`, `computeTotalScore`, `detectionTimedOut`, `emit`, `isDeviceStable`, `onNoDetectTimeout`, `onTrigger`, `quadTouchesEdge`, `shouldTriggerShutter`
-- **apps/tamiz/src/lib/e14/core/frame-loop.ts :: scheduleNext** → `tick`
-- **apps/tamiz/src/lib/e14/core/frame-loop.ts :: start** → `getScannerWorker`, `scheduleNext`, `stop`, `waitReady`
-- **apps/tamiz/src/lib/e14/core/frame-loop.ts :: stop** → `destroy`
-- **apps/tamiz/src/lib/e14/core/frame-loop.ts :: tick** → `detectRaw`, `frameHistogram`, `handleResult`, `longSideProceso`, `scheduleNext`
-- **apps/tamiz/src/lib/e14/core/motion-stabilizer.ts :: (módulo)** → `init`
-- **apps/tamiz/src/lib/e14/core/motion-stabilizer.ts :: requestMotionPermission** → `requestPermission`
-- **apps/tamiz/src/lib/e14/core/pdf-export.ts :: paginaDe** → `cabecera`, `formatoDe`
-- **apps/tamiz/src/lib/e14/core/pdf-export.ts :: pdfConsolidadoDeActas** → `paginaDe`
-- **apps/tamiz/src/lib/e14/core/pdf-export.ts :: pdfDeActa** → `paginaDe`
-- **apps/tamiz/src/lib/e14/core/quality.ts :: shouldTriggerShutter** → `computeShutterDecision`
-- **apps/tamiz/src/lib/e14/core/sensor-profiler.ts :: clampBlobToSafeCap** → `dentroDelTope`, `jpegDimensionsFromBlob`, `resolve`
-- **apps/tamiz/src/lib/e14/core/sensor-profiler.ts :: profileActiveSensor** → `topeLadoLargoPx`
-- **apps/tamiz/src/lib/e14/core/wake-lock.ts :: adquirir** → `addEventListener`, `adquirir`, `request`
-- **apps/tamiz/src/lib/e14/core/wake-lock.ts :: alVisible** → `adquirir`
-- **apps/tamiz/src/lib/e14/core/wake-lock.ts :: useWakeLock** → `adquirir`, `release`
-- **apps/tamiz/src/lib/e14/dla/config.ts :: (módulo)** → `configurarModelo`
-- **apps/tamiz/src/lib/e14/dla/plusl.ts :: (módulo)** → `rutaPublica`
-- **apps/tamiz/src/lib/e14/dla/plusl.ts :: descargarPlusL** → `combinarTrozos`, `formatearMB`, `onProgreso`, `sha256HexDeBytes`, `urlPlusL`
-- **apps/tamiz/src/lib/e14/dla/plusl.ts :: urlPlusL** → `rutaPublica`
-- **apps/tamiz/src/lib/e14/fachada.ts :: detectDocumentEdges** → `detectarQuadDeFoto`
-- **apps/tamiz/src/lib/e14/fachada.ts :: warmUpScannerWorker** → `warmUpScannerWorker`
-- **apps/tamiz/src/lib/e14/flags.ts :: leerFlags** → `refrescarFlags`
-- **apps/tamiz/src/lib/e14/flags.ts :: opcionesRescateHeic** → `leerFlags`
-- **apps/tamiz/src/lib/e14/flags.ts :: refrescarFlags** → `sanearFlags`
-- **apps/tamiz/src/lib/e14/flags.ts :: sanearFlags** → `num`
-- **apps/tamiz/src/lib/e14/hash.ts :: claveRevisionVisor** → `sha256HexDeDataUrl`
-- **apps/tamiz/src/lib/e14/jornada.ts :: abrirJornada** → `reject`, `resolve`
-- **apps/tamiz/src/lib/e14/jornada.ts :: blobADataUrl** → `resolve`
-- **apps/tamiz/src/lib/e14/jornada.ts :: cargarJornada** → `abrirJornada`, `pedir`
-- **apps/tamiz/src/lib/e14/jornada.ts :: compactarActa** → `dataUrlABlob`, `desenlaceSinOriginal`
-- **apps/tamiz/src/lib/e14/jornada.ts :: guardarActaEnRevision** → `abrirJornada`, `compactarActa`, `notificarFallo`, `reject`, `resolve`
-- **apps/tamiz/src/lib/e14/jornada.ts :: guardarCrudaEnIdb** → `abrirJornada`, `dataUrlABlob`, `notificarFallo`, `reject`, `resolve`
-- **apps/tamiz/src/lib/e14/jornada.ts :: guardarJornada** → `abrirJornada`, `notificarFallo`, `reject`, `resolve`
-- **apps/tamiz/src/lib/e14/jornada.ts :: leerActaEnRevision** → `abrirJornada`, `esSlotActa`, `materializarActa`, `pedir`
-- **apps/tamiz/src/lib/e14/jornada.ts :: materializarActa** → `blobADataUrl`
-- **apps/tamiz/src/lib/e14/jornada.ts :: mesasRealesDe** → `construir`
-- **apps/tamiz/src/lib/e14/jornada.ts :: notificarFallo** → `alFallarEscritura`
-- **apps/tamiz/src/lib/e14/jornada.ts :: pedir** → `reject`, `resolve`
-- **apps/tamiz/src/lib/e14/molde/almacen.ts :: abrirDb** → `reject`, `resolve`
-- **apps/tamiz/src/lib/e14/molde/almacen.ts :: activarGuardado** → `abrirDb`, `activarMolde`, `pedir`
-- **apps/tamiz/src/lib/e14/molde/almacen.ts :: borrarMolde** → `abrirDb`, `pedir`
-- **apps/tamiz/src/lib/e14/molde/almacen.ts :: guardarMolde** → `abrirDb`, `idDe`, `pedir`
-- **apps/tamiz/src/lib/e14/molde/almacen.ts :: listarMoldes** → `abrirDb`, `pedir`
-- **apps/tamiz/src/lib/e14/molde/almacen.ts :: migrarDesdeLocalStorage** → `abrirDb`, `pedir`
-- **apps/tamiz/src/lib/e14/molde/almacen.ts :: moldePorNombre** → `listarMoldes`
-- **apps/tamiz/src/lib/e14/molde/almacen.ts :: obtenerMolde** → `abrirDb`, `pedir`
-- **apps/tamiz/src/lib/e14/molde/almacen.ts :: pedir** → `reject`, `resolve`
-- **apps/tamiz/src/lib/e14/molde/catalogo.ts :: sembrarCatalogo** → `borrarMolde`, `decidirSiembra`, `erroresMolde`, `esMoldeUniversal`, `guardarMolde`, `info`, `leerMarca`, `listarMoldes`, `nombresDeOperador`, `origen`, `planDeDuplicados`, `sellar`, `sha256HexDeTexto`, `urlDelMolde`, `warn`
-- **apps/tamiz/src/lib/e14/molde/desenlaces.ts :: ausenciaComprobada** → `anclaUbicada`
-- **apps/tamiz/src/lib/e14/molde/desenlaces.ts :: clasificarDesenlace** → `ausenciaComprobada`
-- **apps/tamiz/src/lib/e14/molde/diagnostico-chat.ts :: textoDiagnosticoChat** → `confTextual`, `valorCorto`
-- **apps/tamiz/src/lib/e14/molde/edicion.ts :: reevaluarResumenConEdiciones** → `campoEditable`, `patronCumple`, `validacionesDe`, `veredictoDeResumen`
-- **apps/tamiz/src/lib/e14/molde/edicion.ts :: validacionesDe** → `evaluarValidaciones`, `filaAResultado`
-- **apps/tamiz/src/lib/e14/molde/enrutamiento.ts :: candidatosDeSesion** → `listarMoldes`, `moldeActivo`
-- **apps/tamiz/src/lib/e14/molde/enrutamiento.ts :: debeEnrutar** → `moldeElectoral`
-- **apps/tamiz/src/lib/e14/molde/enrutamiento.ts :: elegirCandidato** → `moldesIdentificados`, `ratioAnclasDe`
-- **apps/tamiz/src/lib/e14/molde/enrutamiento.ts :: ratioAnclasDe** → `anclasDeMolde`, `buscarAncla`
-- **apps/tamiz/src/lib/e14/molde/enrutamiento.ts :: sembrarMoldeDemo** → `guardarMolde`, `listarMoldes`
-- **apps/tamiz/src/lib/e14/molde/enrutamiento.ts :: veredictoDeResumen** → `clasificarDesenlace`, `rechazo`
-- **apps/tamiz/src/lib/e14/molde/evaluacion.ts :: asegurarProveedor** → `configurarProveedorOcr`
-- **apps/tamiz/src/lib/e14/molde/evaluacion.ts :: banderaManuscritoSiDisponible** → `leerFlags`, `regionesManuscritas`
-- **apps/tamiz/src/lib/e14/molde/evaluacion.ts :: evaluarMoldeEnActa** → `asegurarProveedor`, `banderaManuscritoSiDisponible`, `candidatosDeSesion`, `canvasDesdeDataUrl`, `debeEnrutar`, `elegirCandidato`, `evaluarDocumentoUniversal`, `evaluarIdentificacion`, `info`, `leerFlags`, `moldeActivo`, `obligatoriosOk`, `ocrLines`, `paginasEsperadasDe`, `ratioAnclasDe`, `resumir`, `segundaOpinionCasillas`, `sembrarCatalogo`, `sembrarMoldeDemo`, `warn`
-- **apps/tamiz/src/lib/e14/molde/evaluacion.ts :: evaluarMoldeMultipagina** → `asegurarProveedor`, `canvasDesdeDataUrl`, `evaluarDocumentoUniversal`, `info`, `leerFlags`, `moldeActivo`, `moldePorNombre`, `paginasEsperadasDe`, `resumir`
-- **apps/tamiz/src/lib/e14/molde/evaluacion.ts :: resumir** → `banderasAgregadas`, `filasDeCampos`
-- **apps/tamiz/src/lib/e14/molde/evaluacion.ts :: segundaOpinionCasillas** → `crearDetectorCasillas`, `detectar`, `leerFlags`, `warn`
-- **apps/tamiz/src/lib/e14/molde/importar.ts :: importarMoldeDesdeTexto** → `erroresMolde`, `esMoldeUniversal`, `esSobreConMolde`, `revisarPaginasRef`, `verificarSobreMolde`
-- **apps/tamiz/src/lib/e14/molde/ocr-proveedor.ts :: (módulo)** → `ocrLines`
-- **apps/tamiz/src/lib/e14/molde/ocr-proveedor.ts :: ocrLines** → `getWorker`, `lineasDesdeBlocksTesseract`, `marcarReconocimientoTesseract`, `recognize`, `setParameters`
-- **apps/tamiz/src/lib/e14/molde/ocr-proveedor.ts :: ocrTextoUnico** → `getWorker`, `marcarReconocimientoTesseract`, `recognize`, `setParameters`
-- **apps/tamiz/src/lib/e14/molde/registry.ts :: activarMolde** → `erroresMolde`, `esMoldeUniversal`
-- **apps/tamiz/src/lib/e14/molde/registry.ts :: moldeActivo** → `esMoldeUniversal`
-- **apps/tamiz/src/lib/e14/molde/registry.ts :: paginasEsperadas** → `moldeActivo`, `paginasEsperadasDe`
-- **apps/tamiz/src/lib/e14/obs/captura.tsx :: componentDidCatch** → `breadcrumb`
-- **apps/tamiz/src/lib/e14/obs/captura.tsx :: emitirPerfDeActa** → `breadcrumb`
-- **apps/tamiz/src/lib/e14/obs/captura.tsx :: instalarCaptura** → `breadcrumb`
-- **apps/tamiz/src/lib/e14/obs/lcp-cls.ts :: instalarObserverLcpCls** → `reportar`
-- **apps/tamiz/src/lib/e14/obs/lcp-cls.ts :: reportar** → `cls`, `lcp`
-- **apps/tamiz/src/lib/e14/obs/transporte.ts :: iniciarTransporte** → `breadcrumb`
-- **apps/tamiz/src/lib/e14/obs/uso.ts :: iniciarUso** → `breadcrumb`
-- **apps/tamiz/src/lib/e14/ocr/tesseract.ts :: tessPrecalentar** → `getWorker`
-- **apps/tamiz/src/lib/e14/pipeline.ts :: correrPipelineL2** → `aplicarPoliticaUniversal`, `calidadDeActa`, `clasificarDesdeOcr`, `conRampa`, `construirActa`, `contrasteEfectivoDe`, `decodeArchivoMemo`, `decodificarQrCapa0Camara`, `defaultQuad`, `detectarQuadDeFoto`, `emitir`, `esperarWorkerCaliente`, `esquinasDeActa`, `evaluarEstructuraActa`, `evaluarGate`, `evaluarMolde`, `leerFlags`, `marcar`, `processImage`, `processImageDual`, `razonTinta`, `reconocerTesseractPagina`, `scoreDeCalidad`, `senalDeContenido`, `senalDeLectura`, `veredictoDeResumen`, `warn`
-- **apps/tamiz/src/lib/e14/pipeline.ts :: onProgresoOcr** → `conRampa`, `emitir`
-- **apps/tamiz/src/lib/e14/pipeline.ts :: razonTinta** → `razonTintaDePixeles`
-- **apps/tamiz/src/lib/e14/politica/auto-guardado.ts :: decidirAutoGuardado** → `obligatorioValido`
-- **apps/tamiz/src/lib/e14/politica/auto-guardado.ts :: esLegible** → `decidirAutoGuardado`
-- **apps/tamiz/src/lib/e14/puente/enganche.ts :: iniciarPuenteSupervision** → `iniciarPuenteSupervision`
-- **apps/tamiz/src/lib/e14/puente/envio.ts :: esOrigenLocal** → `hubEnUso`
-- **apps/tamiz/src/lib/e14/puente/envio.ts :: iniciarPuenteSupervision** → `sincronizarAhora`
-- **apps/tamiz/src/lib/e14/puente/envio.ts :: sincronizarAhora** → `hubEnUso`
-- **apps/tamiz/src/lib/e14/simulacion-imagenes.ts :: dibujarImagenSimulada** → `dibujarActaOptima`, `dibujarActaRechazada`, `dibujarDocumentoNoIdentificado`, `dibujarReciboLuz`
-- **apps/tamiz/src/lib/e14/store/edicion.ts :: editarCampoActa** → `campoEditable`, `candidatosDeSesion`, `decidirAutoGuardado`, `get`, `guardarActaEnRevision`, `info`, `leerFlags`, `reevaluarResumenConEdiciones`, `registrarEnvio`, `set`, `tituloDeEdicion`, `warn`
-- **apps/tamiz/src/lib/e14/store/edicion.ts :: tituloDeEdicion** → `tituloPaginaActual`
-- **apps/tamiz/src/lib/e14/store/envio.ts :: archivarCaptura** → `fotoParaLibro`, `get`, `getBridge`, `horaHistorial`, `idHistorial`, `set`, `sha256HexDeDataUrl`
-- **apps/tamiz/src/lib/e14/store/envio.ts :: archivarHueco** → `claveDeMesa`, `claveDePuesto`, `ocupado`, `tipoPaginaDe`
-- **apps/tamiz/src/lib/e14/store/envio.ts :: crearEnvio** → `archivarHueco`, `get`, `getBridge`, `guardarCrudaEnIdb`, `horaHistorial`, `idHistorial`, `refrescarMesasDeArchivo`, `registrarEnvio`, `set`, `sha256HexDeDataUrl`, `tituloPaginaActual`, `tituloYUbicacionDe`
-- **apps/tamiz/src/lib/e14/store/envio.ts :: registrarEnvio** → `archivarHueco`, `fotoParaLibro`, `get`, `getBridge`, `horaHistorial`, `idHistorial`, `marcarPaginaOK`, `redActual`, `refrescarMesasDeArchivo`, `set`, `sha256HexDeDataUrl`
-- **apps/tamiz/src/lib/e14/store/envio.ts :: tituloPaginaActual** → `etiquetaFormulario`, `get`
-- **apps/tamiz/src/lib/e14/store/guion.ts :: refrescarMesasDeArchivo** → `get`, `mesasRealesDe`, `set`
-- **apps/tamiz/src/lib/e14/store/index.ts :: (módulo)** → `crearCaptura`, `crearEnvio`, `crearJornada`, `crearNavegacion`, `enFalloEscrituraJornada`, `guardarJornada`, `warn`
-- **apps/tamiz/src/lib/e14/store/index.ts :: crearCaptura** → `archivarCaptura`, `debug`, `decidirAutoGuardado`, `dispararEscaneo`, `editarCampoActa`, `error`, `escanearActa`, `esFalloMemoriaMotor`, `evaluarMoldeMultipagina`, `get`, `getBridge`, `info`, `leerFlags`, `mejorarResolucion`, `moldeActivo`, `mostrarAvisoVisor`, `paginasEsperadas`, `procedeArchivadoAutomatico`, `reciclarWorkersPostEscaneo`, `reconocerTexto`, `recortar`, `registrarEnvio`, `revelar`, `rotarDataUrl90`, `set`, `simularImagen`, `tituloDeArchivo`, `veredictoDeResumen`, `warn`
-- **apps/tamiz/src/lib/e14/store/index.ts :: crearJornada** → `cargarJornada`, `guardarActaEnRevision`, `guardarJornada`, `refrescarMesasDeArchivo`, `set`, `warn`
-- **apps/tamiz/src/lib/e14/store/index.ts :: reciclarWorkersPostEscaneo** → `leerFlags`, `reiniciarWorkerTesseractSiInactivo`
-- **apps/tamiz/src/lib/e14/store/index.ts :: tituloDeArchivo** → `get`, `moldeActivo`, `tituloPaginaActual`
-- **apps/tamiz/src/lib/e14/store/navegacion.ts :: crearNavegacion** → `get`, `set`, `sha256HexDeDataUrl`
-- **apps/tamiz/src/lib/e14/ui/banner.ts :: faltantesDelMolde** → `clasificarDesenlace`
-- **apps/tamiz/src/lib/e14/ui/banner.ts :: mandaElMolde** → `estaClasificado`, `estaIdentificado`
-- **apps/tamiz/src/lib/e14/ui/banner.ts :: notaDelBanner** → `clasificarDesenlace`, `estaClasificado`, `etiquetasInseguras`, `faltantesDelMolde`, `mandaElMolde`
-- **apps/tamiz/src/lib/e14/ui/banner.ts :: textoDelBanner** → `estaClasificado`, `estaIdentificado`
-- **apps/tamiz/src/lib/e14/ui/banner.ts :: tituloDelAviso** → `estaClasificado`, `mandaElMolde`
-- **apps/tamiz/src/lib/e14/ui/ZoomableVisor.tsx :: medir** → `setOverlayBox`
-- **apps/tamiz/src/lib/e14/ui/ZoomableVisor.tsx :: ZoomableVisor** → `cancelDeferredTap`, `clampZoomPan`, `commitZoomScale`, `endCompare`, `medir`, `onClose`, `onNext`, `onOpenFullscreen`, `onPrev`, `onStagePointerUp`, `resetZoom`, `setComparing`, `setOverlayBox`, `setZoomHintVisible`, `setZoomPct`, `startCompareTimer`, `vibrarSeguro`, `zoomAtPoint`, `zoomRelToCenter`
+- **apps/tamiz/src/components/documento/AyudaOverlay.tsx :: (módulo)** → `set`
+- **apps/tamiz/src/components/documento/AyudaOverlay.tsx :: abrirAyuda** → `abrir`
+- **apps/tamiz/src/components/documento/AyudaOverlay.tsx :: AyudaOverlay** → `abrir`, `useAyudaStore`, `useDialogFocus`
+- **apps/tamiz/src/components/documento/AyudaOverlay.tsx :: cerrarYRecordar** → `cerrar`
+- **apps/tamiz/src/components/documento/AyudaOverlay.tsx :: onKey** → `cerrar`
+- **apps/tamiz/src/components/documento/BottomNav.tsx :: BottomNav** → `itemLateral`, `navegar`, `useE14Store`
+- **apps/tamiz/src/components/documento/BottomNav.tsx :: itemLateral** → `navegar`
+- **apps/tamiz/src/components/documento/dev/BotonConversionDev.tsx :: BotonConversionDev** → `fotosAConvertir`, `pulsar`, `useE14Store`
+- **apps/tamiz/src/components/documento/dev/BotonConversionDev.tsx :: pulsar** → `abrirUrlVisor`, `claveRevisionVisor`, `error`, `info`, `prepararVisorConversionDev`, `setError`, `setEstado`
+- **apps/tamiz/src/components/documento/dev/PanelDev.tsx :: PanelDev** → `desactivarMolde`, `estadoPuente`, `hubEnUso`, `leerFlags`, `moldeActivo`, `sesionActual`, `setMolde`, `setPuente`, `useE14Store`, `useModoDev`
+- **apps/tamiz/src/components/documento/dev/PanelDev.tsx :: refrescarMolde** → `moldeActivo`, `setMolde`
+- **apps/tamiz/src/components/documento/dev/puente.ts :: leer** → `setModo`
+- **apps/tamiz/src/components/documento/dev/puente.ts :: useModoDev** → `leer`
+- **apps/tamiz/src/components/documento/fit-scale.tsx :: compute** → `setScale`
+- **apps/tamiz/src/components/documento/fit-scale.tsx :: FitScale** → `compute`
+- **apps/tamiz/src/components/documento/GaleriaSimulacion.tsx :: GaleriaSimulacion** → `onCerrar`, `onElegir`
+- **apps/tamiz/src/components/documento/hooks/useAnilloBestShot.ts :: useAnilloBestShot** → `capturar`, `ladoProporcional`, `liberarCanvas`, `medirLap`, `mejor`, `varianzaLaplaciano`
+- **apps/tamiz/src/components/documento/hooks/useDestello.ts :: downscaleImage** → `reject`, `resolve`
+- **apps/tamiz/src/components/documento/hooks/useDestello.ts :: reescalarFueraDelHilo** → `dentroDelTope`
+- **apps/tamiz/src/components/documento/hooks/useDestello.ts :: useDestello** → `archivoDentroDeTope`, `blobToDataUrl`, `dentroDelTope`, `despacharCaptura`, `destellar`, `dispararEscaneo`, `downscaleImage`, `fileToCaptureDataUrl`, `getSensorSafeCap`, `jpegDimensionsFromBlob`, `leerFlags`, `loadImage`, `mejorarFotoActa`, `mostrarAviso`, `opcionesRescateHeic`, `reescalarFueraDelHilo`, `reject`, `resolve`, `setArchivoPendiente`, `setProcesando`, `useE14Store`, `vibrarSeguro`, `warn`
+- **apps/tamiz/src/components/documento/hooks/useDialogFocus.ts :: alTeclar** → `cerrar`
+- **apps/tamiz/src/components/documento/hooks/useLinterna.ts :: useLinterna** → `aplicar`, `mostrarAviso`, `setTorchDisponible`, `setTorchOn`
+- **apps/tamiz/src/components/documento/hooks/useSelectorFuente.ts :: useSelectorFuente** → `alElegir`, `archivoDentroDeTope`, `despacharArchivo`, `dispararEscaneo`, `mostrarAviso`, `setArchivoPendiente`, `setFuente`
+- **apps/tamiz/src/components/documento/hooks/useSesionCamara.ts :: abrir** → `abrirCamaraTrasera`, `aplicarLinternaGuardada`, `mostrarAviso`, `profileActiveSensor`, `setAvisoCamara`, `setCamEstado`, `setTorchDisponible`
+- **apps/tamiz/src/components/documento/hooks/useSesionCamara.ts :: attempt** → `reject`
+- **apps/tamiz/src/components/documento/hooks/useSesionCamara.ts :: caerARafPropio** → `iniciarRafPropio`, `stop`, `warn`
+- **apps/tamiz/src/components/documento/hooks/useSesionCamara.ts :: capturarAlRefuerzo** → `alcanzaMinimo`, `dibujarFrame`, `esperarLadoMinimo`, `planRefuerzo`, `r`
+- **apps/tamiz/src/components/documento/hooks/useSesionCamara.ts :: loop** → `alimentarAnillo`, `scoreDeFrame`, `setAutoArmado`, `setLive`
+- **apps/tamiz/src/components/documento/hooks/useSesionCamara.ts :: scoreDeFrame** → `ladoProporcional`, `varianzaLaplaciano`
+- **apps/tamiz/src/components/documento/hooks/useSesionCamara.ts :: useSesionCamara** → `abrir`, `alimentarAnillo`, `attempt`, `caerARafPropio`, `clampBlobToSafeCap`, `esCalidadPrimero`, `getSensorSafeCap`, `iniciarRafPropio`, `leerFlags`, `liberarAnillo`, `mostrarAviso`, `onUpgrade`, `setAutoArmado`, `setLive`, `start`, `stop`
+- **apps/tamiz/src/components/documento/PanelClasificacion.tsx :: guardar** → `guardarUbicacion`
+- **apps/tamiz/src/components/documento/PanelClasificacion.tsx :: PanelClasificacion** → `cargarDivipol`, `departamentosDe`, `estadoDivipol`, `municipiosDe`, `puestosDe`, `setBase`, `setDep`, `setMesa`, `setMun`, `setPag`, `setStd`, `setTipo`, `setZon`, `useE14Store`, `zonasDe`
+- **apps/tamiz/src/components/documento/PanelClasificacion.tsx :: Segmento** → `onCambiar`
+- **apps/tamiz/src/components/documento/PanelModelos.tsx :: onBorrar** → `borrarPlusL`, `refrescar`, `setMensaje`
+- **apps/tamiz/src/components/documento/PanelModelos.tsx :: onDescargar** → `descargarPlusL`, `formatearMB`, `refrescar`, `setDescargando`, `setMensaje`, `setProgreso`
+- **apps/tamiz/src/components/documento/PanelModelos.tsx :: onPersistir** → `pedirPersistencia`, `setMensaje`, `setPersistida`
+- **apps/tamiz/src/components/documento/PanelModelos.tsx :: PanelModelos** → `configuracionLista`, `estadoPlusL`, `formatearMB`, `persistenciaActiva`, `refrescar`, `setAlmacenamiento`, `setPersistida`, `setPlusLEnCache`, `usoAlmacenamiento`
+- **apps/tamiz/src/components/documento/PanelMoldes.tsx :: onActivarGuardado** → `activarGuardado`, `onCambio`, `setErrores`, `setEstado`
+- **apps/tamiz/src/components/documento/PanelMoldes.tsx :: onActivarPrevia** → `activarMolde`, `onCambio`, `setErrores`, `setEstado`, `setPrevia`
+- **apps/tamiz/src/components/documento/PanelMoldes.tsx :: onAplicarPegado** → `procesarTexto`
+- **apps/tamiz/src/components/documento/PanelMoldes.tsx :: onArchivo** → `procesarTexto`, `setErrores`
+- **apps/tamiz/src/components/documento/PanelMoldes.tsx :: onBorrarGuardado** → `borrarMolde`, `refrescarGuardados`, `setErrores`
+- **apps/tamiz/src/components/documento/PanelMoldes.tsx :: onEscanearQr** → `ctorBarcode`, `detect`, `procesarPayloadQr`, `setErrores`, `setEscaneando`, `setEstadoQr`
+- **apps/tamiz/src/components/documento/PanelMoldes.tsx :: onGuardarPrevia** → `guardarMolde`, `refrescarGuardados`, `setErrores`, `setEstado`
+- **apps/tamiz/src/components/documento/PanelMoldes.tsx :: PanelMoldes** → `ctorBarcode`, `listarMoldes`, `migrarDesdeLocalStorage`, `onActivarGuardado`, `onBorrarGuardado`, `setGuardados`, `setTextoPegado`
+- **apps/tamiz/src/components/documento/PanelMoldes.tsx :: procesarPayloadQr** → `descomprimirMolde1`, `procesarTexto`, `setErrores`, `setEstadoQr`
+- **apps/tamiz/src/components/documento/PanelMoldes.tsx :: procesarTexto** → `importarMoldeDesdeTexto`, `setAvisos`, `setErrores`, `setEstado`, `setPrevia`
+- **apps/tamiz/src/components/documento/PwaRegister.tsx :: PwaRegister** → `registrarSw`, `setActualizacion`
+- **apps/tamiz/src/components/documento/PwaRegister.tsx :: registrarSw** → `rutaPublica`
+- **apps/tamiz/src/components/documento/QuadEditor.tsx :: alTeclaAsa** → `moverAsa`
+- **apps/tamiz/src/components/documento/QuadEditor.tsx :: onKey** → `onCancelar`
+- **apps/tamiz/src/components/documento/QuadEditor.tsx :: QuadEditor** → `alTeclaAsa`, `animarQuadHacia`, `clampN`, `defaultQuad`, `detectar`, `detectDocumentEdges`, `loadImage`, `loupeCenterAt`, `onAplicar`, `onCancelar`, `onHandleDown`, `pointerToNormalized`, `quadsClose`, `setDetectando`, `setDisplayQuad`, `setFalloDecode`, `setHandleActivo`, `setLoupe`, `setMensajeReadout`, `setNatural`, `setRotLocal`, `update`, `updateLoupe`, `useDialogFocus`
+- **apps/tamiz/src/components/documento/QuadEditor.tsx :: tick** → `setDisplayQuad`
+- **apps/tamiz/src/components/documento/QuadEditor.tsx :: update** → `setBox`
+- **apps/tamiz/src/components/documento/screens/ActasView.tsx :: ActasView** → `docDeFila`, `fechaLarga`, `navegar`, `setBuscadorAbierto`, `setBusqueda`, `setDetalleAbierto`, `setFiltro`, `useE14Store`
+- **apps/tamiz/src/components/documento/screens/ActasView.tsx :: exportarPdf** → `downloadBlob`, `nombrePdf`, `pdfConsolidadoDeActas`, `setPdfEnVuelo`
+- **apps/tamiz/src/components/documento/screens/ActasView.tsx :: onKey** → `setBuscadorAbierto`, `setBusqueda`
+- **apps/tamiz/src/components/documento/screens/AnalyzingView.tsx :: alCambio** → `interrumpirAnalisis`, `setPestanaOculta`
+- **apps/tamiz/src/components/documento/screens/AnalyzingView.tsx :: AnalyzingView** → `leerFlags`, `progresoPonderado`, `setEstancado`, `setLatencia`, `useE14Store`, `useWakeLock`
+- **apps/tamiz/src/components/documento/screens/AnalyzingView.tsx :: tick** → `analisisCompletado`, `setAnuncioPct`, `setProgreso`
+- **apps/tamiz/src/components/documento/screens/ResumenView.tsx :: apuntarHubLocal** → `fijarHubLocal`, `setHubUsado`, `setPuenteFeedback`
+- **apps/tamiz/src/components/documento/screens/ResumenView.tsx :: eliminarMolde** → `desactivarMolde`, `setFeedbackMolde`, `setMoldeLocal`
+- **apps/tamiz/src/components/documento/screens/ResumenView.tsx :: exportarPdf** → `downloadBlob`, `nombrePdf`, `pdfConsolidadoDeActas`, `setPdfEnVuelo`
+- **apps/tamiz/src/components/documento/screens/ResumenView.tsx :: registrarArchivo** → `registrarMolde`, `setFeedbackMolde`
+- **apps/tamiz/src/components/documento/screens/ResumenView.tsx :: registrarMolde** → `activarMolde`, `guardarMolde`, `importarMoldeDesdeTexto`, `setFeedbackMolde`, `setMoldeLocal`
+- **apps/tamiz/src/components/documento/screens/ResumenView.tsx :: registrarPegado** → `registrarMolde`, `setTextoPegadoMold`
+- **apps/tamiz/src/components/documento/screens/ResumenView.tsx :: ResumenView** → `construirChecklist`, `contarPendientes`, `esOrigenLocal`, `estadoPuente`, `hubEnUso`, `leerMoldeLocal`, `moldeActivo`, `navegar`, `registrarArchivo`, `registrarPegado`, `reiniciarJornada`, `rutaPublica`, `setAjustesAbiertos`, `setEnRedLocal`, `setHubUsado`, `setMoldeLocal`, `setPanelAbierto`, `setPuenteEstado`, `setPuentePendientes`, `setReiniciarArmado`, `setTextoPegadoMold`, `sincronizarPuente`, `useE14Store`
+- **apps/tamiz/src/components/documento/screens/ResumenView.tsx :: sincronizarPuente** → `contarPendientes`, `estadoPuente`, `setPuenteEstado`, `setPuenteFeedback`, `setPuentePendientes`, `setPuenteSincronizando`, `sincronizarAhora`
+- **apps/tamiz/src/components/documento/screens/ReviewView.tsx :: BtnGuardarCruda** → `guardarCruda`, `setEnVuelo`, `useE14Store`
+- **apps/tamiz/src/components/documento/screens/ReviewView.tsx :: descargarImagen** → `dataUrlToBlob`, `downloadBlob`, `nombreExportacion`, `setImagenDesc`
+- **apps/tamiz/src/components/documento/screens/ReviewView.tsx :: onKey** → `setVisorAbierto`
+- **apps/tamiz/src/components/documento/screens/ReviewView.tsx :: ReviewCtas** → `navegar`, `useE14Store`
+- **apps/tamiz/src/components/documento/screens/ReviewView.tsx :: ReviewView** → `aplicarRecorte`, `defaultQuad`, `descargarImagen`, `estaClasificado`, `estaIdentificado`, `notaDelBanner`, `razonDeAdvertencia`, `recorte`, `rotarFoto`, `setCamposVisibles`, `setEditando`, `setVisorAbierto`, `setZonasVisibles`, `textoDelBanner`, `tituloDelAviso`, `useE14Store`
+- **apps/tamiz/src/components/documento/screens/ScanView.tsx :: abrirGaleriaSim** → `setFuente`, `setGaleriaSim`
+- **apps/tamiz/src/components/documento/screens/ScanView.tsx :: elegirSimulada** → `setFuente`, `setGaleriaSim`, `simularImagen`
+- **apps/tamiz/src/components/documento/screens/ScanView.tsx :: ScanView** → `abrirGaleriaSim`, `alternarLinterna`, `canvasABlob`, `capturarAlRefuerzo`, `capturarInteligente`, `descartarAvisoVisor`, `despacharArchivo`, `destellar`, `dispararEscaneo`, `esIOS`, `instantanea`, `leerFlags`, `liberarCanvas`, `mapearPunto`, `mejorarSilenciosa`, `mostrarAviso`, `navegar`, `notifyCaptured`, `setArchivoPendiente`, `setAutoArmado`, `setAutoCapturaDesarmada`, `setAvisoCamara`, `setAvisoVisor`, `setBoxSize`, `setCamEstado`, `setFramePendiente`, `setFuente`, `setGaleriaSim`, `setGridOn`, `setProcesando`, `setReintentoCamara`, `setVideoDims`, `tessPrecalentar`, `tomarFoto`, `tomarZsl`, `useAnilloBestShot`, `useDestello`, `useE14Store`, `useLinterna`, `useSelectorFuente`, `useSesionCamara`, `useWakeLock`, `warmUpScannerWorker`
+- **apps/tamiz/src/components/documento/SideNav.tsx :: SideNav** → `navegar`, `useE14Store`
+- **apps/tamiz/src/components/documento/TopBar.tsx :: PillEstado** → `estiloTopBar`
+- **apps/tamiz/src/components/documento/TopBar.tsx :: TopBar** → `navegar`, `nubeTransmision`, `useE14Store`, `useModoDev`
+- **apps/tamiz/src/components/documento/VerificacionDocumental.tsx :: copiarDiagnostico** → `setDiagnostico`, `setDiagnosticoCopiado`, `textoDiagnosticoChat`
+- **apps/tamiz/src/components/documento/VerificacionDocumental.tsx :: VerificacionDocumental** → `construirChecklist`, `copiarDiagnostico`, `fusionarGrupos`, `itemDeFilaMolde`, `mandaElMolde`, `setAutoAbierta`, `setDiagnostico`, `setDiagnosticoCopiado`, `setMostrarTodos`, `setOverrideAbierta`, `setOverrideOpcionales`, `setVisor`, `tonoDeStatus`
+- **apps/tamiz/src/lib/documento/adaptacion/plan.ts :: presupuestoEscaneoEfectivo** → `tierDelDispositivo`
+- **apps/tamiz/src/lib/documento/adaptacion/plan.ts :: topeLadoLargoPx** → `tierDelDispositivo`
+- **apps/tamiz/src/lib/documento/bridge/captura.ts :: (módulo)** → `defaultQuad`
+- **apps/tamiz/src/lib/documento/bridge/captura.ts :: decodeArchivoMemo** → `reject`, `resolve`
+- **apps/tamiz/src/lib/documento/bridge/captura.ts :: entradaSimDeImagen** → `dibujarImagenSimulada`
+- **apps/tamiz/src/lib/documento/bridge/captura.ts :: esperarWorkerCaliente** → `getScannerWorker`, `res`, `waitReady`
+- **apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts :: areaDeQuad** → `tri`
+- **apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts :: conTimeout** → `resolve`
+- **apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts :: detectarQuadDeFoto** → `areaDeQuad`, `conTimeout`, `defaultQuad`, `detect`, `detectDocumentEdgesDetail`, `getScannerWorker`, `loadImageMemo`, `perimetroEsPapel`, `punto`, `waitReady`
+- **apps/tamiz/src/lib/documento/bridge/estructura.ts :: evaluarEstructuraDelActa** → `canvasDesdeDataUrl`, `clamp01`, `crearDetectorLayout`, `evaluarEstructura`, `leerFlags`, `moldeActivo`, `normalizarClase`, `warn`
+- **apps/tamiz/src/lib/documento/bridge/ocr-worker.ts :: ASSET** → `urlAbsoluta`
+- **apps/tamiz/src/lib/documento/bridge/ocr-worker.ts :: getWorker** → `ASSET`, `createWorker`
+- **apps/tamiz/src/lib/documento/bridge/ocr-worker.ts :: reiniciarWorkerTesseractSiInactivo** → `terminate`
+- **apps/tamiz/src/lib/documento/bridge/ocr.ts :: reconocerTesseractPagina** → `canvasCon`, `getWorker`, `info`, `lineasDesdeBlocksTesseract`, `loadImageMemo`, `marcarReconocimientoTesseract`, `onProgress`, `recognize`
+- **apps/tamiz/src/lib/documento/bridge/pipeline-recorte.ts :: correrPipelineRecorte** → `aplicarPoliticaUniversal`, `calidadDeActa`, `clasificarDesdeOcr`, `conRampa`, `contrasteEfectivoDe`, `emitir`, `esquinasDeActa`, `evaluarGate`, `processImage`, `reconocerTesseractPagina`, `scoreDeCalidad`, `senalDeContenido`, `senalDeLectura`
+- **apps/tamiz/src/lib/documento/bridge/progreso.ts :: conRampa** → `baseDe`
+- **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: construirActa** → `tituloYUbicacionDe`
+- **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: emitir** → `onProgreso`
+- **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: escanearActa** → `capturarFrame`, `construirActa`, `correrPipelineL2`, `emitirPerfDeActa`, `entradaSimDeImagen`, `info`, `onRescateTardio`, `pasosPipelineL2`, `presupuestoEscaneoEfectivo`, `reject`, `resolve`, `warn`
+- **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: evaluarGate** → `ocrTextIsValid`, `statusDeScore`
+- **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: horaEnvio** → `dosDigitos`
+- **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: horaHistorial** → `dosDigitos`
+- **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: mejorarResolucion** → `defaultQuad`, `detectarQuadDeFoto`, `recortar`
+- **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: pasosPipelineL2** → `construirActa`, `evaluarGate`, `evaluarMoldeEnActa`, `leerFlags`
+- **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: reconocerTexto** → `processImage`, `reconocerTesseractPagina`
+- **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: recortar** → `correrPipelineRecorte`, `evaluarGate`, `reject`, `resolve`
+- **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: revelar** → `defaultQuad`, `processImage`
+- **apps/tamiz/src/lib/documento/checklist.ts :: (módulo)** → `grupoFirmas`, `grupoIntegridad`, `grupoObligatorios`, `grupoVariables`
+- **apps/tamiz/src/lib/documento/checklist.ts :: construirChecklist** → `construir`
+- **apps/tamiz/src/lib/documento/checklist.ts :: grupoFirmas** → `itemAlerta`, `itemFallo`, `itemOk`
+- **apps/tamiz/src/lib/documento/checklist.ts :: grupoIntegridad** → `itemAlerta`, `itemFallo`, `itemOk`
+- **apps/tamiz/src/lib/documento/checklist.ts :: grupoObligatorios** → `etiquetaFormulario`, `itemAlerta`, `itemFallo`, `itemOk`, `pad3`, `tipoDeBanda`
+- **apps/tamiz/src/lib/documento/checklist.ts :: grupoVariables** → `itemAlerta`, `itemOk`, `pushCampo`
+- **apps/tamiz/src/lib/documento/checklist.ts :: pushCampo** → `itemAlerta`, `itemOk`
+- **apps/tamiz/src/lib/documento/conversion/chandra-bridge.ts :: agruparEnBandas** → `mismaBanda`
+- **apps/tamiz/src/lib/documento/conversion/chandra-bridge.ts :: camposParaVisor** → `recortesDeFirma`
+- **apps/tamiz/src/lib/documento/conversion/chandra-bridge.ts :: convertirActaAChandra** → `camposParaVisor`, `convertirTodo`, `paginaDesdeFoto`
+- **apps/tamiz/src/lib/documento/conversion/chandra-bridge.ts :: paginaDesdeFoto** → `agruparEnBandas`, `bandaSuperior`, `canvasDesdeDataUrl`, `esTituloDeDocumento`, `lineaEnRect`, `mapLineasAConversion`, `ocrLines`, `recortarTodos`, `regionesDesdeCampos`
+- **apps/tamiz/src/lib/documento/conversion/chandra-bridge.ts :: regionesDesdeCampos** → `rectAPx`
+- **apps/tamiz/src/lib/documento/conversion/visor-conversion.ts :: armarDocumentoVisorConv** → `escapar`, `kb`, `seccionCapturas`, `seccionLoImportante`
+- **apps/tamiz/src/lib/documento/conversion/visor-conversion.ts :: estadoHtml** → `escapar`
+- **apps/tamiz/src/lib/documento/conversion/visor-conversion.ts :: prepararVisorConversionDev** → `armarDocumentoVisorConv`, `convertirActaAChandra`, `fotosAConvertir`
+- **apps/tamiz/src/lib/documento/conversion/visor-conversion.ts :: seccionCapturas** → `escapar`
+- **apps/tamiz/src/lib/documento/conversion/visor-conversion.ts :: seccionLoImportante** → `dniDe`, `escapar`, `estadoHtml`, `fechaDeTexto`, `filaResumen`, `firmaHtml`, `nombreDe`, `valorTexto`
+- **apps/tamiz/src/lib/documento/core/camara-principal.ts :: abrirCamaraPrincipal** → `abrirConTimeout`, `abrirPorCache`, `cancelado`, `chooseMainProbe`, `clearMainCameraCache`, `esErrorPermiso`, `huellaDispositivos`, `leerFacingDeStream`, `leerLenteDeStream`, `leerVideoinputs`, `lenteCoincide`, `probeCamera`, `readMainCameraCache`, `writeMainCameraCache`
+- **apps/tamiz/src/lib/documento/core/camara-principal.ts :: abrirCamaraTrasera** → `abrirCamaraPrincipal`, `abrirConCascada`, `cancelado`, `registrarTelemetria`
+- **apps/tamiz/src/lib/documento/core/camara-principal.ts :: abrirConCascada** → `abrirConTimeout`, `esErrorPermiso`
+- **apps/tamiz/src/lib/documento/core/camara-principal.ts :: abrirConTimeout** → `resolve`
+- **apps/tamiz/src/lib/documento/core/camara-principal.ts :: abrirPorCache** → `abrirConTimeout`, `clearMainCameraCache`, `esErrorPermiso`, `leerFacingDeStream`, `leerHuellaVideoinput`, `leerLenteDeStream`, `lenteCoincide`
+- **apps/tamiz/src/lib/documento/core/camara-principal.ts :: capsCoinciden** → `cerca`
+- **apps/tamiz/src/lib/documento/core/camara-principal.ts :: chooseMainProbe** → `byRes`, `esSondaFrontal`, `poolSinMenores`, `tieneRealAF`, `wordCount`
+- **apps/tamiz/src/lib/documento/core/camara-principal.ts :: leerHuellaVideoinput** → `huellaDispositivos`
+- **apps/tamiz/src/lib/documento/core/camara-principal.ts :: lenteCoincide** → `capsCoinciden`, `tieneRealAF`
+- **apps/tamiz/src/lib/documento/core/camara-principal.ts :: poolSinMenores** → `areaSonda`
+- **apps/tamiz/src/lib/documento/core/camara-principal.ts :: probeCamera** → `readCapsNum`, `resolve`
+- **apps/tamiz/src/lib/documento/core/camara-principal.ts :: readMainCameraCache** → `clearMainCameraCache`
+- **apps/tamiz/src/lib/documento/core/captura-refuerzo.ts :: alcanzaMinimo** → `ladoMayor`
+- **apps/tamiz/src/lib/documento/core/captura-refuerzo.ts :: ladoMayor** → `medidasValidas`
+- **apps/tamiz/src/lib/documento/core/captura-refuerzo.ts :: necesitaRefuerzo** → `ladoMayor`
+- **apps/tamiz/src/lib/documento/core/captura-refuerzo.ts :: planRefuerzo** → `necesitaRefuerzo`
+- **apps/tamiz/src/lib/documento/core/frame-loop.ts :: emit** → `onFrame`
+- **apps/tamiz/src/lib/documento/core/frame-loop.ts :: frameHistogram** → `lumaHistogram`
+- **apps/tamiz/src/lib/documento/core/frame-loop.ts :: handleResult** → `computeEccentricityScore`, `computeExposureScore`, `computeSharpnessScore`, `computeShutterDecision`, `computeStabilityScore`, `computeTotalScore`, `detectionTimedOut`, `emit`, `isDeviceStable`, `onNoDetectTimeout`, `onTrigger`, `quadTouchesEdge`, `shouldTriggerShutter`
+- **apps/tamiz/src/lib/documento/core/frame-loop.ts :: scheduleNext** → `tick`
+- **apps/tamiz/src/lib/documento/core/frame-loop.ts :: start** → `getScannerWorker`, `scheduleNext`, `stop`, `waitReady`
+- **apps/tamiz/src/lib/documento/core/frame-loop.ts :: stop** → `destroy`
+- **apps/tamiz/src/lib/documento/core/frame-loop.ts :: tick** → `detectRaw`, `frameHistogram`, `handleResult`, `longSideProceso`, `scheduleNext`
+- **apps/tamiz/src/lib/documento/core/motion-stabilizer.ts :: (módulo)** → `init`
+- **apps/tamiz/src/lib/documento/core/motion-stabilizer.ts :: requestMotionPermission** → `requestPermission`
+- **apps/tamiz/src/lib/documento/core/pdf-export.ts :: paginaDe** → `cabecera`, `formatoDe`
+- **apps/tamiz/src/lib/documento/core/pdf-export.ts :: pdfConsolidadoDeActas** → `paginaDe`
+- **apps/tamiz/src/lib/documento/core/pdf-export.ts :: pdfDeActa** → `paginaDe`
+- **apps/tamiz/src/lib/documento/core/quality.ts :: shouldTriggerShutter** → `computeShutterDecision`
+- **apps/tamiz/src/lib/documento/core/sensor-profiler.ts :: clampBlobToSafeCap** → `dentroDelTope`, `jpegDimensionsFromBlob`, `resolve`
+- **apps/tamiz/src/lib/documento/core/sensor-profiler.ts :: profileActiveSensor** → `topeLadoLargoPx`
+- **apps/tamiz/src/lib/documento/core/wake-lock.ts :: adquirir** → `addEventListener`, `adquirir`, `request`
+- **apps/tamiz/src/lib/documento/core/wake-lock.ts :: alVisible** → `adquirir`
+- **apps/tamiz/src/lib/documento/core/wake-lock.ts :: useWakeLock** → `adquirir`, `release`
+- **apps/tamiz/src/lib/documento/dla/config.ts :: (módulo)** → `configurarModelo`
+- **apps/tamiz/src/lib/documento/dla/plusl.ts :: (módulo)** → `rutaPublica`
+- **apps/tamiz/src/lib/documento/dla/plusl.ts :: descargarPlusL** → `combinarTrozos`, `formatearMB`, `onProgreso`, `sha256HexDeBytes`, `urlPlusL`
+- **apps/tamiz/src/lib/documento/dla/plusl.ts :: urlPlusL** → `rutaPublica`
+- **apps/tamiz/src/lib/documento/fachada.ts :: detectDocumentEdges** → `detectarQuadDeFoto`
+- **apps/tamiz/src/lib/documento/fachada.ts :: warmUpScannerWorker** → `warmUpScannerWorker`
+- **apps/tamiz/src/lib/documento/flags.ts :: leerFlags** → `refrescarFlags`
+- **apps/tamiz/src/lib/documento/flags.ts :: opcionesRescateHeic** → `leerFlags`
+- **apps/tamiz/src/lib/documento/flags.ts :: refrescarFlags** → `sanearFlags`
+- **apps/tamiz/src/lib/documento/flags.ts :: sanearFlags** → `num`
+- **apps/tamiz/src/lib/documento/hash.ts :: claveRevisionVisor** → `sha256HexDeDataUrl`
+- **apps/tamiz/src/lib/documento/jornada.ts :: abrirJornada** → `reject`, `resolve`
+- **apps/tamiz/src/lib/documento/jornada.ts :: blobADataUrl** → `resolve`
+- **apps/tamiz/src/lib/documento/jornada.ts :: cargarJornada** → `abrirJornada`, `pedir`
+- **apps/tamiz/src/lib/documento/jornada.ts :: compactarActa** → `dataUrlABlob`, `desenlaceSinOriginal`
+- **apps/tamiz/src/lib/documento/jornada.ts :: guardarActaEnRevision** → `abrirJornada`, `compactarActa`, `notificarFallo`, `reject`, `resolve`
+- **apps/tamiz/src/lib/documento/jornada.ts :: guardarCrudaEnIdb** → `abrirJornada`, `dataUrlABlob`, `notificarFallo`, `reject`, `resolve`
+- **apps/tamiz/src/lib/documento/jornada.ts :: guardarJornada** → `abrirJornada`, `notificarFallo`, `reject`, `resolve`
+- **apps/tamiz/src/lib/documento/jornada.ts :: leerActaEnRevision** → `abrirJornada`, `esSlotActa`, `materializarActa`, `pedir`
+- **apps/tamiz/src/lib/documento/jornada.ts :: materializarActa** → `blobADataUrl`
+- **apps/tamiz/src/lib/documento/jornada.ts :: mesasRealesDe** → `construir`
+- **apps/tamiz/src/lib/documento/jornada.ts :: notificarFallo** → `alFallarEscritura`
+- **apps/tamiz/src/lib/documento/jornada.ts :: pedir** → `reject`, `resolve`
+- **apps/tamiz/src/lib/documento/molde/almacen.ts :: abrirDb** → `reject`, `resolve`
+- **apps/tamiz/src/lib/documento/molde/almacen.ts :: activarGuardado** → `abrirDb`, `activarMolde`, `pedir`
+- **apps/tamiz/src/lib/documento/molde/almacen.ts :: borrarMolde** → `abrirDb`, `pedir`
+- **apps/tamiz/src/lib/documento/molde/almacen.ts :: guardarMolde** → `abrirDb`, `idDe`, `pedir`
+- **apps/tamiz/src/lib/documento/molde/almacen.ts :: listarMoldes** → `abrirDb`, `pedir`
+- **apps/tamiz/src/lib/documento/molde/almacen.ts :: migrarDesdeLocalStorage** → `abrirDb`, `pedir`
+- **apps/tamiz/src/lib/documento/molde/almacen.ts :: moldePorNombre** → `listarMoldes`
+- **apps/tamiz/src/lib/documento/molde/almacen.ts :: pedir** → `reject`, `resolve`
+- **apps/tamiz/src/lib/documento/molde/catalogo.ts :: sembrarCatalogo** → `borrarMolde`, `decidirSiembra`, `erroresMolde`, `esMoldeUniversal`, `guardarMolde`, `info`, `leerMarca`, `listarMoldes`, `nombresDeOperador`, `origen`, `planDeDuplicados`, `sellar`, `sha256HexDeTexto`, `urlDelMolde`, `warn`
+- **apps/tamiz/src/lib/documento/molde/desenlaces.ts :: ausenciaComprobada** → `anclaUbicada`
+- **apps/tamiz/src/lib/documento/molde/desenlaces.ts :: clasificarDesenlace** → `ausenciaComprobada`
+- **apps/tamiz/src/lib/documento/molde/diagnostico-chat.ts :: textoDiagnosticoChat** → `confTextual`, `valorCorto`
+- **apps/tamiz/src/lib/documento/molde/edicion.ts :: reevaluarResumenConEdiciones** → `campoEditable`, `patronCumple`, `validacionesDe`, `veredictoDeResumen`
+- **apps/tamiz/src/lib/documento/molde/edicion.ts :: validacionesDe** → `evaluarValidaciones`, `filaAResultado`
+- **apps/tamiz/src/lib/documento/molde/enrutamiento.ts :: candidatosDeSesion** → `listarMoldes`, `moldeActivo`
+- **apps/tamiz/src/lib/documento/molde/enrutamiento.ts :: debeEnrutar** → `moldeElectoral`
+- **apps/tamiz/src/lib/documento/molde/enrutamiento.ts :: elegirCandidato** → `moldesIdentificados`, `ratioAnclasDe`
+- **apps/tamiz/src/lib/documento/molde/enrutamiento.ts :: ratioAnclasDe** → `anclasDeMolde`, `buscarAncla`
+- **apps/tamiz/src/lib/documento/molde/enrutamiento.ts :: sembrarMoldeDemo** → `guardarMolde`, `listarMoldes`
+- **apps/tamiz/src/lib/documento/molde/enrutamiento.ts :: veredictoDeResumen** → `clasificarDesenlace`, `rechazo`
+- **apps/tamiz/src/lib/documento/molde/evaluacion.ts :: asegurarProveedor** → `configurarProveedorOcr`
+- **apps/tamiz/src/lib/documento/molde/evaluacion.ts :: banderaManuscritoSiDisponible** → `leerFlags`, `regionesManuscritas`
+- **apps/tamiz/src/lib/documento/molde/evaluacion.ts :: evaluarMoldeEnActa** → `asegurarProveedor`, `banderaManuscritoSiDisponible`, `candidatosDeSesion`, `canvasDesdeDataUrl`, `debeEnrutar`, `elegirCandidato`, `evaluarDocumentoUniversal`, `evaluarIdentificacion`, `info`, `leerFlags`, `moldeActivo`, `obligatoriosOk`, `ocrLines`, `paginasEsperadasDe`, `ratioAnclasDe`, `resumir`, `segundaOpinionCasillas`, `sembrarCatalogo`, `sembrarMoldeDemo`, `warn`
+- **apps/tamiz/src/lib/documento/molde/evaluacion.ts :: evaluarMoldeMultipagina** → `asegurarProveedor`, `canvasDesdeDataUrl`, `evaluarDocumentoUniversal`, `info`, `leerFlags`, `moldeActivo`, `moldePorNombre`, `paginasEsperadasDe`, `resumir`
+- **apps/tamiz/src/lib/documento/molde/evaluacion.ts :: resumir** → `banderasAgregadas`, `filasDeCampos`
+- **apps/tamiz/src/lib/documento/molde/evaluacion.ts :: segundaOpinionCasillas** → `crearDetectorCasillas`, `detectar`, `leerFlags`, `warn`
+- **apps/tamiz/src/lib/documento/molde/importar.ts :: importarMoldeDesdeTexto** → `erroresMolde`, `esMoldeUniversal`, `esSobreConMolde`, `revisarPaginasRef`, `verificarSobreMolde`
+- **apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts :: (módulo)** → `ocrLines`
+- **apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts :: ocrLines** → `getWorker`, `lineasDesdeBlocksTesseract`, `marcarReconocimientoTesseract`, `recognize`, `setParameters`
+- **apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts :: ocrTextoUnico** → `getWorker`, `marcarReconocimientoTesseract`, `recognize`, `setParameters`
+- **apps/tamiz/src/lib/documento/molde/registry.ts :: activarMolde** → `erroresMolde`, `esMoldeUniversal`
+- **apps/tamiz/src/lib/documento/molde/registry.ts :: moldeActivo** → `esMoldeUniversal`
+- **apps/tamiz/src/lib/documento/molde/registry.ts :: paginasEsperadas** → `moldeActivo`, `paginasEsperadasDe`
+- **apps/tamiz/src/lib/documento/obs/captura.tsx :: componentDidCatch** → `breadcrumb`
+- **apps/tamiz/src/lib/documento/obs/captura.tsx :: emitirPerfDeActa** → `breadcrumb`
+- **apps/tamiz/src/lib/documento/obs/captura.tsx :: instalarCaptura** → `breadcrumb`
+- **apps/tamiz/src/lib/documento/obs/sensores.ts :: iniciarTransporte** → `breadcrumb`
+- **apps/tamiz/src/lib/documento/obs/sensores.ts :: iniciarUso** → `breadcrumb`
+- **apps/tamiz/src/lib/documento/obs/sensores.ts :: instalarObserverLcpCls** → `reportar`
+- **apps/tamiz/src/lib/documento/obs/sensores.ts :: reportar** → `cls`, `lcp`
+- **apps/tamiz/src/lib/documento/ocr/tesseract.ts :: tessPrecalentar** → `getWorker`
+- **apps/tamiz/src/lib/documento/pipeline.ts :: correrPipelineL2** → `aplicarPoliticaUniversal`, `calidadDeActa`, `clasificarDesdeOcr`, `conRampa`, `construirActa`, `contrasteEfectivoDe`, `decodeArchivoMemo`, `decodificarQrCapa0Camara`, `defaultQuad`, `detectarQuadDeFoto`, `emitir`, `esperarWorkerCaliente`, `esquinasDeActa`, `evaluarEstructuraActa`, `evaluarGate`, `evaluarMolde`, `leerFlags`, `marcar`, `processImage`, `processImageDual`, `razonTinta`, `reconocerTesseractPagina`, `scoreDeCalidad`, `senalDeContenido`, `senalDeLectura`, `veredictoDeResumen`, `warn`
+- **apps/tamiz/src/lib/documento/pipeline.ts :: onProgresoOcr** → `conRampa`, `emitir`
+- **apps/tamiz/src/lib/documento/pipeline.ts :: razonTinta** → `loadImageMemo`, `razonTintaDePixeles`
+- **apps/tamiz/src/lib/documento/politica/auto-guardado.ts :: decidirAutoGuardado** → `obligatorioValido`
+- **apps/tamiz/src/lib/documento/politica/auto-guardado.ts :: esLegible** → `decidirAutoGuardado`
+- **apps/tamiz/src/lib/documento/puente/enganche.ts :: iniciarPuenteSupervision** → `iniciarPuenteSupervision`
+- **apps/tamiz/src/lib/documento/puente/envio.ts :: esOrigenLocal** → `hubEnUso`
+- **apps/tamiz/src/lib/documento/puente/envio.ts :: iniciarPuenteSupervision** → `sincronizarAhora`
+- **apps/tamiz/src/lib/documento/puente/envio.ts :: sincronizarAhora** → `hubEnUso`
+- **apps/tamiz/src/lib/documento/simulacion-imagenes.ts :: dibujarImagenSimulada** → `dibujarActaOptima`, `dibujarActaRechazada`, `dibujarDocumentoNoIdentificado`, `dibujarReciboLuz`
+- **apps/tamiz/src/lib/documento/store/edicion.ts :: editarCampoActa** → `campoEditable`, `candidatosDeSesion`, `decidirAutoGuardado`, `get`, `guardarActaEnRevision`, `info`, `leerFlags`, `reevaluarResumenConEdiciones`, `registrarEnvio`, `set`, `tituloDeEdicion`, `warn`
+- **apps/tamiz/src/lib/documento/store/edicion.ts :: tituloDeEdicion** → `tituloPaginaActual`
+- **apps/tamiz/src/lib/documento/store/envio.ts :: archivarCaptura** → `fotoParaLibro`, `get`, `getBridge`, `horaHistorial`, `idHistorial`, `set`, `sha256HexDeDataUrl`
+- **apps/tamiz/src/lib/documento/store/envio.ts :: archivarHueco** → `claveDeMesa`, `claveDePuesto`, `ocupado`, `tipoPaginaDe`
+- **apps/tamiz/src/lib/documento/store/envio.ts :: crearEnvio** → `archivarHueco`, `get`, `getBridge`, `guardarCrudaEnIdb`, `horaHistorial`, `idHistorial`, `refrescarMesasDeArchivo`, `registrarEnvio`, `set`, `sha256HexDeDataUrl`, `tituloPaginaActual`, `tituloYUbicacionDe`
+- **apps/tamiz/src/lib/documento/store/envio.ts :: fotoParaLibro** → `loadImageMemo`
+- **apps/tamiz/src/lib/documento/store/envio.ts :: registrarEnvio** → `archivarHueco`, `fotoParaLibro`, `get`, `getBridge`, `horaHistorial`, `idHistorial`, `marcarPaginaOK`, `redActual`, `refrescarMesasDeArchivo`, `set`, `sha256HexDeDataUrl`
+- **apps/tamiz/src/lib/documento/store/envio.ts :: tituloPaginaActual** → `etiquetaFormulario`, `get`
+- **apps/tamiz/src/lib/documento/store/guion.ts :: refrescarMesasDeArchivo** → `get`, `mesasRealesDe`, `set`
+- **apps/tamiz/src/lib/documento/store/index.ts :: (módulo)** → `crearCaptura`, `crearEnvio`, `crearJornada`, `crearNavegacion`, `enFalloEscrituraJornada`, `guardarJornada`, `warn`
+- **apps/tamiz/src/lib/documento/store/index.ts :: crearCaptura** → `archivarCaptura`, `debug`, `decidirAutoGuardado`, `dispararEscaneo`, `editarCampoActa`, `error`, `escanearActa`, `esFalloMemoriaMotor`, `evaluarMoldeMultipagina`, `get`, `getBridge`, `info`, `leerFlags`, `mejorarResolucion`, `moldeActivo`, `mostrarAvisoVisor`, `paginasEsperadas`, `procedeArchivadoAutomatico`, `reciclarWorkersPostEscaneo`, `reconocerTexto`, `recortar`, `registrarEnvio`, `revelar`, `rotarDataUrl90`, `set`, `simularImagen`, `tituloDeArchivo`, `veredictoDeResumen`, `warn`
+- **apps/tamiz/src/lib/documento/store/index.ts :: crearJornada** → `cargarJornada`, `guardarActaEnRevision`, `guardarJornada`, `refrescarMesasDeArchivo`, `set`, `warn`
+- **apps/tamiz/src/lib/documento/store/index.ts :: reciclarWorkersPostEscaneo** → `leerFlags`, `reiniciarWorkerTesseractSiInactivo`
+- **apps/tamiz/src/lib/documento/store/index.ts :: tituloDeArchivo** → `get`, `moldeActivo`, `tituloPaginaActual`
+- **apps/tamiz/src/lib/documento/store/navegacion.ts :: crearNavegacion** → `get`, `set`, `sha256HexDeDataUrl`
+- **apps/tamiz/src/lib/documento/ui/banner.ts :: faltantesDelMolde** → `clasificarDesenlace`
+- **apps/tamiz/src/lib/documento/ui/banner.ts :: mandaElMolde** → `estaClasificado`, `estaIdentificado`
+- **apps/tamiz/src/lib/documento/ui/banner.ts :: notaDelBanner** → `clasificarDesenlace`, `estaClasificado`, `etiquetasInseguras`, `faltantesDelMolde`, `mandaElMolde`
+- **apps/tamiz/src/lib/documento/ui/banner.ts :: textoDelBanner** → `estaClasificado`, `estaIdentificado`
+- **apps/tamiz/src/lib/documento/ui/banner.ts :: tituloDelAviso** → `estaClasificado`, `mandaElMolde`
+- **apps/tamiz/src/lib/documento/ui/ZoomableVisor.tsx :: medir** → `setOverlayBox`
+- **apps/tamiz/src/lib/documento/ui/ZoomableVisor.tsx :: ZoomableVisor** → `cancelDeferredTap`, `clampZoomPan`, `commitZoomScale`, `endCompare`, `medir`, `onClose`, `onNext`, `onOpenFullscreen`, `onPrev`, `onStagePointerUp`, `resetZoom`, `setComparing`, `setOverlayBox`, `setZoomHintVisible`, `setZoomPct`, `startCompareTimer`, `vibrarSeguro`, `zoomAtPoint`, `zoomRelToCenter`
 - **apps/tamiz/src/lib/logger.ts :: debug** → `linea`
 - **apps/tamiz/src/lib/logger.ts :: error** → `linea`
 - **apps/tamiz/src/lib/logger.ts :: info** → `linea`
@@ -522,8 +512,6 @@ Total: 4190 aristas.
 - **packages/dla-onnx/src/worker.ts :: detectarConSesion** → `decodificarDetr`, `decodificarYolo`, `detectarLayoutDocumento`
 - **packages/dla-onnx/src/worker.ts :: detectarLayoutDocumento** → `clamp01`, `nms`
 - **packages/dla-onnx/src/worker.ts :: nms** → `iou`
-- **packages/layout-core/scripts/spike-s.ts :: (módulo)** → `cajas`, `conModelo`, `evaluarEstructura`, `metricas`
-- **packages/layout-core/scripts/spike-s.ts :: cajas** → `normalizarClase`
 - **packages/layout-core/src/clases.ts :: (módulo)** → `normalizaClave`
 - **packages/layout-core/src/clases.ts :: normalizarClase** → `normalizaClave`
 - **packages/layout-core/src/evaluar.ts :: evaluarEstructura** → `evaluarRegla`, `iou`
@@ -533,7 +521,6 @@ Total: 4190 aristas.
 - **packages/layout-core/src/geom.ts :: iou** → `area`, `inter`
 - **packages/layout-core/src/matcher.ts :: matchVsGt** → `contencion`, `iou`
 - **packages/layout-core/src/matcher.ts :: metricas** → `matchVsGt`
-- **packages/layout-core/src/matcher.ts :: metricasVacias** → `metricas`
 - **packages/layout-core/src/nms.ts :: nmsClaseAgnostico** → `iou`
 - **packages/layout-core/tests/evaluar.test.ts :: (módulo)** → `cajas`, `conModelo`, `evaluarEstructura`, `metricas`, `nmsClaseAgnostico`, `normalizarClase`
 - **packages/layout-core/tests/evaluar.test.ts :: cajas** → `normalizarClase`
@@ -569,6 +556,7 @@ Total: 4190 aristas.
 - **packages/scanner-core/core/calidad.ts :: esquinasDeActa** → `dataUrlAGris`, `lado`
 - **packages/scanner-core/core/calidad.ts :: lado** → `fraccionTinta`
 - **packages/scanner-core/core/calidad.ts :: scoreDeCalidad** → `contrasteEfectivoDe`
+- **packages/scanner-core/core/canvas-imagen.ts :: estirarContrasteEnCanvas** → `percentilesP5P95`
 - **packages/scanner-core/core/canvas-imagen.ts :: rotarDataUrl90** → `canvasDesdeDataUrl`
 - **packages/scanner-core/core/detector-client.ts :: (módulo)** → `getScannerWorker`
 - **packages/scanner-core/core/detector-client.ts :: detect** → `computeProcessDims`, `enqueue`, `nextTs`, `send`
@@ -631,6 +619,7 @@ Total: 4190 aristas.
 - **packages/scanner-core/dominio/logger.ts :: error** → `transportar`
 - **packages/scanner-core/dominio/logger.ts :: transportar** → `appendEvento`, `appVersion`, `archivoDeStack`, `aTexto`, `digestDe`, `idDispositivo`, `idSesion`, `obtenerBreadcrumbs`
 - **packages/scanner-core/dominio/logger.ts :: warn** → `transportar`
+- **packages/scanner-core/dominio/senal-lectura.ts :: norm** → `normalizarSimbolo`
 - **packages/scanner-core/dominio/senal-lectura.ts :: senalDeLectura** → `norm`
 - **packages/scanner-core/molde/arnes-geometrico.test.ts :: (módulo)** → `campoAncla`, `evaluarValidaciones`, `letrasANumero`, `linea`, `moldeConCruce`, `proyectarPorArnes`, `repararNumeroAmbiguo`, `resFallback`, `resOk`, `rF`, `seal`, `traslacion`
 - **packages/scanner-core/molde/arnes-geometrico.test.ts :: moldeConCruce** → `campoAncla`
@@ -649,16 +638,17 @@ Total: 4190 aristas.
 - **packages/scanner-core/molde/identificacion-molde.ts :: anclaIdentificacionPresente** → `contieneFrase`, `contieneTokens`, `normalizarTextoIdent`, `tokens`
 - **packages/scanner-core/molde/identificacion-molde.ts :: evaluarIdentificacion** → `anclaIdentificacionPresente`
 - **packages/scanner-core/molde/identificacion-molde.ts :: moldesIdentificados** → `evaluarIdentificacion`
+- **packages/scanner-core/molde/identificacion-molde.ts :: normalizarTextoIdent** → `plegarDiacriticos`
 - **packages/scanner-core/molde/identificacion-molde.ts :: tokens** → `normalizarTextoIdent`
 - **packages/scanner-core/molde/imageproc.ts :: adaptiveThresholdInv** → `gaussianBlurReplicate`, `gaussianKernel`
 - **packages/scanner-core/molde/imageproc.ts :: binarizeNoLines** → `adaptiveThresholdInv`, `opening1D`
 - **packages/scanner-core/molde/imageproc.ts :: canvasOtsu** → `canvasGrayscale`, `otsuThreshold`
-- **packages/scanner-core/molde/imageproc.ts :: canvasRealce** → `canvasGrayscale`
+- **packages/scanner-core/molde/imageproc.ts :: canvasRealce** → `canvasGrayscale`, `percentilesP5P95`
 - **packages/scanner-core/molde/imageproc.ts :: inkRatio** → `connectedComponents`
 - **packages/scanner-core/molde/imageproc.ts :: medidaCelda** → `connectedComponents`
 - **packages/scanner-core/molde/imageproc.ts :: opening1D** → `idx`, `pushDil`, `pushEros`
 - **packages/scanner-core/molde/imageproc.ts :: pushEros** → `idx`
-- **packages/scanner-core/molde/letras-numero.ts :: letrasANumero** → `acumular`, `SIN_ACENTOS`
+- **packages/scanner-core/molde/letras-numero.ts :: letrasANumero** → `acumular`, `plegarDiacriticos`
 - **packages/scanner-core/molde/marca.ts :: cajasHuecasEnBin** → `connectedComponents`, `senalCajaHueca`
 - **packages/scanner-core/molde/marca.ts :: clasificarMarcaBin** → `compTocaBorde`, `connectedComponents`, `senalCajaHueca`
 - **packages/scanner-core/molde/marca.ts :: clasificarMarcaSobreCrop** → `binarizeNoLines`, `clasificarMarcaBin`, `grayFromImageData`
@@ -675,15 +665,16 @@ Total: 4190 aristas.
 - **packages/scanner-core/molde/respaldos.test.ts :: aplicar** → `aplicarRespaldos`, `fila`
 - **packages/scanner-core/molde/respaldos.ts :: aplicarRespaldos** → `equivalenRespaldo`, `textoValor`
 - **packages/scanner-core/molde/respaldos.ts :: equivalenRespaldo** → `normAlnum`, `numeroDeTexto`
-- **packages/scanner-core/molde/respaldos.ts :: normAlnum** → `SIN_ACENTOS`
+- **packages/scanner-core/molde/respaldos.ts :: normAlnum** → `plegarDiacriticos`
 - **packages/scanner-core/molde/respaldos.ts :: numeroDeTexto** → `letrasANumero`, `parsearNumeroEs`
-- **packages/scanner-core/molde/respaldos.ts :: transformarFechaMesAnio** → `SIN_ACENTOS`
+- **packages/scanner-core/molde/respaldos.ts :: transformarFechaMesAnio** → `plegarDiacriticos`
 - **packages/scanner-core/molde/respaldos.ts :: transformarImporte** → `formatImporte`, `numeroDeTexto`
 - **packages/scanner-core/molde/tabla-detect.ts :: detectarTabla** → `CLAMP01`, `columnasPorOcupacion`, `columnasPorVoto`
 - **packages/scanner-core/molde/tabla-detect.ts :: detectarTablaCompleta** → `detectarTabla`, `reticulaDesdeImagen`, `tablaDesdeReticula`
 - **packages/scanner-core/molde/tabla-detect.ts :: tablaDesdeReticula** → `bandasAContenido`, `CLAMP01`
 - **packages/scanner-core/molde/tabla-imagen.ts :: binarizarZona** → `adaptiveThresholdInv`, `grayFromImageData`
 - **packages/scanner-core/molde/tabla-imagen.ts :: reticulaDesdeImagen** → `bandasDesdePerfil`, `binarizarZona`, `opening1D`
+- **packages/scanner-core/molde/texto.ts :: normalizarSimbolo** → `plegarDiacriticos`
 - **packages/scanner-core/molde/universal-engine.ts :: alinearAnclas** → `buscarAncla`, `lineasEnFaro`, `ocrLines`, `proveedorOcr`
 - **packages/scanner-core/molde/universal-engine.ts :: buscarAncla** → `editDistancePonderada`, `normTxt`
 - **packages/scanner-core/molde/universal-engine.ts :: contextoPresente** → `buscarAncla`
@@ -705,9 +696,11 @@ Total: 4190 aristas.
 - **packages/scanner-core/molde/universal-engine.ts :: mapaOcrRescate** → `binACanvas`, `binarizeNoLines`, `canvasGrayscale`, `ocrLines`, `proveedorOcr`
 - **packages/scanner-core/molde/universal-engine.ts :: marcarColisiones** → `iou`
 - **packages/scanner-core/molde/universal-engine.ts :: medirTinta** → `binarizeNoLines`, `canvasGrayscale`, `inkRatio`
+- **packages/scanner-core/molde/universal-engine.ts :: norm** → `plegarDiacriticos`
+- **packages/scanner-core/molde/universal-engine.ts :: normTxt** → `normalizarSimbolo`
 - **packages/scanner-core/molde/universal-engine.ts :: numeroConLetras** → `letrasANumero`, `valorNumerico`
 - **packages/scanner-core/molde/universal-engine.ts :: obtenerMapaRescate** → `mapaOcrRescate`, `onProgreso`
-- **packages/scanner-core/molde/universal-engine.ts :: parsearFechaTexto** → `fechaUtc`
+- **packages/scanner-core/molde/universal-engine.ts :: parsearFechaTexto** → `fechaUtc`, `plegarDiacriticos`
 - **packages/scanner-core/molde/universal-engine.ts :: predecirSin** → `ajustarAfin`, `aplicarAfin`, `mediana`
 - **packages/scanner-core/molde/universal-engine.ts :: probarLineas** → `buscarAncla`
 - **packages/scanner-core/molde/universal-engine.ts :: proponerAnclas** → `confLinea`, `difierenSoloEnDigitos`, `distanciaRectAZona`, `normTxt`
@@ -777,9 +770,6 @@ Total: 4190 aristas.
 - **packages/scanner-core/qr/qr-pixeles.ts :: jsQrDeVentana** → `jsQR`
 - **packages/scanner-core/qr/qr-pixeles.ts :: ladderBaseDePixeles** → `intentoSobrePixeles`
 - **packages/scanner-core/qr/qr-pixeles.ts :: rotarPixeles** → `rotar90Pixeles`
-- **packages/scanner-core/src/captura/reescalo-worker.ts :: obtenerWorker** → `publicBaseEfectivo`, `rechazar`, `resolver`, `romper`
-- **packages/scanner-core/src/captura/reescalo-worker.ts :: reescalarImportEnWorker** → `obtenerWorker`, `rechazar`, `reescaloImportEnWorkerHabilitado`, `romper`
-- **packages/scanner-core/src/captura/reescalo-worker.ts :: romper** → `rechazar`
 - **packages/scanner-core/src/contract/contrato-aditivo.test.ts :: (módulo)** → `erroresContrato`, `esMoldeUniversal`, `fixture`, `molde34`
 - **packages/scanner-core/src/contract/contrato-aditivo.test.ts :: molde34** → `fixture`
 - **packages/scanner-core/src/contract/contrato.test.ts :: (módulo)** → `crearSobreMolde`, `erroresContrato`, `esMoldeUniversal`, `esSobreConMolde`, `fixture`, `verificarSobreMolde`
@@ -796,7 +786,6 @@ Total: 4190 aristas.
 - **packages/scanner-core/workers/fallback-canvas.ts :: cropQuadCanvas** → `canvasDePixeles`
 - **packages/scanner-core/workers/fallback-canvas.ts :: procesar** → `aplicarFiltroAPixeles`, `canvasDePixeles`, `cropQuadCanvas`, `pixelesDe`, `rotarCanvas`, `sanearQuadPlano`, `warpQuadAPixeles`
 - **packages/scanner-core/workers/fallback-canvas.ts :: warpQuadAPixeles** → `dist`, `resolverHomografiaDstASrc`
-- **packages/scanner-core/workers/reescalar-import.worker.ts :: (módulo)** → `reescalar`
 
 ## 2. Cómo se conecta cada botón
 
@@ -982,116 +971,116 @@ Total: 285 elementos con manejador.
 | `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1651 | input | (sin texto) | `onChange=onArchivosInput` | `onArchivosInput` |
 | `apps/molde-studio/src/components/studio/ZonaCampo.tsx` | 47 | div | 'Zona ${etiqueta}'} | `onClick=(e) => e.stopPropagation()` | — |
 | `apps/molde-studio/src/components/studio/ZonaCampo.tsx` | 77 | span | Redimensionar zona | `onClick=(e) => e.stopPropagation()` | — |
-| `apps/tamiz/src/components/e14/AyudaOverlay.tsx` | 191 | div | Cómo funciona el Digitalizador de Documentos | `onClick=cerrarYRecordar` | `cerrarYRecordar` |
-| `apps/tamiz/src/components/e14/AyudaOverlay.tsx` | 199 | div | (sin texto) | `onClick=(e) => e.stopPropagation()` | — |
-| `apps/tamiz/src/components/e14/AyudaOverlay.tsx` | 323 | button | Entendido — empezar | `onClick=cerrarYRecordar` | `cerrarYRecordar` |
-| `apps/tamiz/src/components/e14/BottomNav.tsx` | 54 | button | (sin texto) | `onClick=() => navegar(v)` | `navegar` |
-| `apps/tamiz/src/components/e14/BottomNav.tsx` | 98 | button | Escanear documento | `onClick=() => navegar("escanear")` | `navegar` |
-| `apps/tamiz/src/components/e14/dev/BotonConversionDev.tsx` | 129 | button | aria} | `onClick=() => void pulsar()` | `pulsar` |
-| `apps/tamiz/src/components/e14/dev/PanelDev.tsx` | 43 | button | Cerrar | `onClick=onClose` | `onClose` |
-| `apps/tamiz/src/components/e14/dev/PanelDev.tsx` | 96 | button | DESACTIVAR MOLDE | `onClick=() => { desactivarMolde(); setMolde(null); }` | `desactivarMolde`, `setMolde` |
-| `apps/tamiz/src/components/e14/dev/PanelDev.tsx` | 110 | button | MODO DEV: | `onClick=alternarModoDev` | `alternarModoDev` |
-| `apps/tamiz/src/components/e14/dev/TuercaResumen.tsx` | 14 | button | Abrir panel de diagnóstico | `onClick=onAbrirPanel` | `onAbrirPanel` |
-| `apps/tamiz/src/components/e14/GaleriaSimulacion.tsx` | 16 | div | (sin texto) | `onClick=(e) => { if (e.target === e.currentTarget) onCerrar(); }` | `onCerrar` |
-| `apps/tamiz/src/components/e14/GaleriaSimulacion.tsx` | 30 | button | Cerrar galería | `onClick=onCerrar` | `onCerrar` |
-| `apps/tamiz/src/components/e14/GaleriaSimulacion.tsx` | 36 | button | (sin texto) | `onClick=() => onElegir(img.id)` | `onElegir` |
-| `apps/tamiz/src/components/e14/PanelClasificacion.tsx` | 78 | button | (sin texto) | `onClick=() => onCambiar(o.valor)` | `onCambiar` |
-| `apps/tamiz/src/components/e14/PanelClasificacion.tsx` | 249 | input | Código de departamento o consulado | `onChange=(e) => setDep(e.target.value)` | `setDep` |
-| `apps/tamiz/src/components/e14/PanelClasificacion.tsx` | 259 | input | Código de municipio o país | `onChange=(e) => setMun(e.target.value)` | `setMun` |
-| `apps/tamiz/src/components/e14/PanelClasificacion.tsx` | 270 | input | Código de zona | `onChange=(e) => setZon(e.target.value)` | `setZon` |
-| `apps/tamiz/src/components/e14/PanelClasificacion.tsx` | 280 | input | Código de sede | `onChange=(e) => setStd(e.target.value)` | `setStd` |
-| `apps/tamiz/src/components/e14/PanelClasificacion.tsx` | 294 | select | Departamento o consulado | `onChange=(e) => { setDep(e.target.value); setMun(""); setZon(""); setStd(""); }` | `setDep`, `setMun`, `setStd`, `setZon` |
-| `apps/tamiz/src/components/e14/PanelClasificacion.tsx` | 314 | select | Municipio o país | `onChange=(e) => { setMun(e.target.value); setZon(""); setStd(""); }` | `setMun`, `setStd`, `setZon` |
-| `apps/tamiz/src/components/e14/PanelClasificacion.tsx` | 335 | select | Zona | `onChange=(e) => { setZon(e.target.value); setStd(""); }` | `setStd`, `setZon` |
-| `apps/tamiz/src/components/e14/PanelClasificacion.tsx` | 354 | select | Sede | `onChange=(e) => setStd(e.target.value)` | `setStd` |
-| `apps/tamiz/src/components/e14/PanelClasificacion.tsx` | 381 | input | Número de documento | `onChange=(e) => setMesa(e.target.value)` | `setMesa` |
-| `apps/tamiz/src/components/e14/PanelClasificacion.tsx` | 423 | PrimaryBtn | (sin texto) | `onClick=guardar` | `guardar` |
-| `apps/tamiz/src/components/e14/PanelClasificacion.tsx` | 427 | PrimaryBtn | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/PanelModelos.tsx` | 121 | button | BORRAR PLUS-L | `onClick=onBorrar` | `onBorrar` |
-| `apps/tamiz/src/components/e14/PanelModelos.tsx` | 129 | button | (sin texto) | `onClick=onDescargar` | `onDescargar` |
-| `apps/tamiz/src/components/e14/PanelModelos.tsx` | 180 | button | ACTIVAR ALMACENAMIENTO PERSISTENTE | `onClick=onPersistir` | `onPersistir` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 295 | input | (sin texto) | `onChange=onArchivo` | `onArchivo` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 299 | textarea | Pegar JSON del molde | `onChange=(e) => setTextoPegado(e.target.value)` | `setTextoPegado` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 306 | button | APLICAR JSON PEGADO | `onClick=onAplicarPegado` | `onAplicarPegado` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 316 | button | soportaQr ? undefined : 'Requiere Chrome Android'} | `onClick=onEscanearQr` | `onEscanearQr` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 355 | button | CANCELAR ESCANEO | `onClick=onCancelarQr` | `onCancelarQr` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 416 | button | ACTIVAR | `onClick=onActivarPrevia` | `onActivarPrevia` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 423 | button | GUARDAR EN EL DISPOSITIVO | `onClick=onGuardarPrevia` | `onGuardarPrevia` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 452 | button | ACTIVAR | `onClick=() => void onActivarGuardado(g.id, g.nombre)` | `onActivarGuardado` |
-| `apps/tamiz/src/components/e14/PanelMoldes.tsx` | 459 | button | 'Borrar ${g.nombre}'} | `onClick=() => void onBorrarGuardado(g.id)` | `onBorrarGuardado` |
-| `apps/tamiz/src/components/e14/primitives.tsx` | 26 | button | ariaLabel} | `onClick=onClick` | `onClick` |
-| `apps/tamiz/src/components/e14/primitives.tsx` | 43 | button | etiqueta} | `onClick=onClick` | `onClick` |
-| `apps/tamiz/src/components/e14/PwaRegister.tsx` | 54 | button | RECARGAR AHORA | `onClick=() => window.location.reload()` | — |
-| `apps/tamiz/src/components/e14/QuadEditor.tsx` | 481 | button | Cancelar el ajuste de bordes | `onClick=aplicando ? undefined : onCancelar` | — |
-| `apps/tamiz/src/components/e14/QuadEditor.tsx` | 509 | div | (sin texto) | `onPointerUp=onContainerPointerUp` | `onContainerPointerUp` |
-| `apps/tamiz/src/components/e14/QuadEditor.tsx` | 702 | button | Rotar la imagen 90 grados | `onClick=aplicando ? undefined : () => setRotLocal((r) => (r + 90) % 360)` | `setRotLocal` |
-| `apps/tamiz/src/components/e14/QuadEditor.tsx` | 715 | button | Detectar automáticamente los bordes del documento | `onClick=aplicando \|\| detectando ? undefined : () => void detectar()` | `detectar` |
-| `apps/tamiz/src/components/e14/QuadEditor.tsx` | 733 | button | Aplicar el recorte | `onClick=aplicando ? undefined : () => onAplicar(displayRef.current, rotLocal)` | `onAplicar` |
-| `apps/tamiz/src/components/e14/screens/ActasView.tsx` | 188 | button | Ver detalle | `onClick=onToggleDetalle` | `onToggleDetalle` |
-| `apps/tamiz/src/components/e14/screens/ActasView.tsx` | 198 | button | Repetir captura | `onClick=onRepetir` | `onRepetir` |
-| `apps/tamiz/src/components/e14/screens/ActasView.tsx` | 444 | button | Modo simulación: llena el historial con documentos demo | `onClick=alternarModoSimulacion` | `alternarModoSimulacion` |
-| `apps/tamiz/src/components/e14/screens/ActasView.tsx` | 458 | button | 'Exportar ${pdfLibro.length} documentos a PDF'} | `onClick=exportarPdf` | `exportarPdf` |
-| `apps/tamiz/src/components/e14/screens/ActasView.tsx` | 468 | button | buscadorAbierto ? Cerrar buscador : Buscar documentos} | `onClick=() => { setBuscadorAbierto((v) => !v); if (buscadorAbierto) setBusqueda(""); }` | `setBuscadorAbierto`, `setBusqueda` |
-| `apps/tamiz/src/components/e14/screens/ActasView.tsx` | 489 | input | Buscar documentos por título | `onChange=(e) => setBusqueda(e.target.value)` | `setBusqueda` |
-| `apps/tamiz/src/components/e14/screens/ActasView.tsx` | 499 | button | Limpiar búsqueda | `onClick=() => setBusqueda("")` | `setBusqueda` |
-| `apps/tamiz/src/components/e14/screens/ActasView.tsx` | 519 | button | ( ) | `onClick=() => setFiltro(f.id)` | `setFiltro` |
-| `apps/tamiz/src/components/e14/screens/AnalyzingView.tsx` | 351 | button | Cancelar análisis | `onClick=cancelarAnalisis` | `cancelarAnalisis` |
-| `apps/tamiz/src/components/e14/screens/ResumenView.tsx` | 326 | button | Seleccionar archivo local | `onClick=() => inputArchivo.current?.click()` | — |
-| `apps/tamiz/src/components/e14/screens/ResumenView.tsx` | 333 | input | Seleccionar archivo de molde .json | `onChange=(e) => { const file = e.target.files?.[0]; if (file) void registrarArchivo(file); e.target` | `registrarArchivo` |
-| `apps/tamiz/src/components/e14/screens/ResumenView.tsx` | 368 | textarea | Pegar JSON del molde | `onChange=(e) => setTextoPegadoMold(e.target.value)` | `setTextoPegadoMold` |
-| `apps/tamiz/src/components/e14/screens/ResumenView.tsx` | 379 | button | Usar JSON pegado | `onClick=() => void registrarPegado()` | `registrarPegado` |
-| `apps/tamiz/src/components/e14/screens/ResumenView.tsx` | 483 | button | Reemplazar .JSON | `onClick=() => inputArchivo.current?.click()` | — |
-| `apps/tamiz/src/components/e14/screens/ResumenView.tsx` | 490 | button | Eliminar | `onClick=eliminarMolde` | `eliminarMolde` |
-| `apps/tamiz/src/components/e14/screens/ResumenView.tsx` | 499 | button | Probar | `onClick=() => navegar("escanear")` | `navegar` |
-| `apps/tamiz/src/components/e14/screens/ResumenView.tsx` | 512 | button | (sin texto) | `onClick=() => setAjustesAbiertos((v) => !v)` | `setAjustesAbiertos` |
-| `apps/tamiz/src/components/e14/screens/ResumenView.tsx` | 565 | button | Sincronizar ahora con el panel de supervisión | `onClick=() => { void sincronizarPuente(); }` | `sincronizarPuente` |
-| `apps/tamiz/src/components/e14/screens/ResumenView.tsx` | 578 | button | Apuntar el puente al hub local de este equipo | `onClick=apuntarHubLocal` | `apuntarHubLocal` |
-| `apps/tamiz/src/components/e14/screens/ResumenView.tsx` | 605 | button | 'Exportar ${pdfLibro.length} documentos a PDF'} | `onClick=exportarPdf` | `exportarPdf` |
-| `apps/tamiz/src/components/e14/screens/ResumenView.tsx` | 618 | button | reiniciarArmado
+| `apps/tamiz/src/components/documento/AyudaOverlay.tsx` | 191 | div | Cómo funciona el Digitalizador de Documentos | `onClick=cerrarYRecordar` | `cerrarYRecordar` |
+| `apps/tamiz/src/components/documento/AyudaOverlay.tsx` | 199 | div | (sin texto) | `onClick=(e) => e.stopPropagation()` | — |
+| `apps/tamiz/src/components/documento/AyudaOverlay.tsx` | 323 | button | Entendido — empezar | `onClick=cerrarYRecordar` | `cerrarYRecordar` |
+| `apps/tamiz/src/components/documento/BottomNav.tsx` | 44 | button | (sin texto) | `onClick=() => navegar(v)` | `navegar` |
+| `apps/tamiz/src/components/documento/BottomNav.tsx` | 88 | button | Escanear documento | `onClick=() => navegar("escanear")` | `navegar` |
+| `apps/tamiz/src/components/documento/dev/BotonConversionDev.tsx` | 129 | button | aria} | `onClick=() => void pulsar()` | `pulsar` |
+| `apps/tamiz/src/components/documento/dev/PanelDev.tsx` | 43 | button | Cerrar | `onClick=onClose` | `onClose` |
+| `apps/tamiz/src/components/documento/dev/PanelDev.tsx` | 96 | button | DESACTIVAR MOLDE | `onClick=() => { desactivarMolde(); setMolde(null); }` | `desactivarMolde`, `setMolde` |
+| `apps/tamiz/src/components/documento/dev/PanelDev.tsx` | 110 | button | MODO DEV: | `onClick=alternarModoDev` | `alternarModoDev` |
+| `apps/tamiz/src/components/documento/dev/TuercaResumen.tsx` | 14 | button | Abrir panel de diagnóstico | `onClick=onAbrirPanel` | `onAbrirPanel` |
+| `apps/tamiz/src/components/documento/GaleriaSimulacion.tsx` | 16 | div | (sin texto) | `onClick=(e) => { if (e.target === e.currentTarget) onCerrar(); }` | `onCerrar` |
+| `apps/tamiz/src/components/documento/GaleriaSimulacion.tsx` | 30 | button | Cerrar galería | `onClick=onCerrar` | `onCerrar` |
+| `apps/tamiz/src/components/documento/GaleriaSimulacion.tsx` | 36 | button | (sin texto) | `onClick=() => onElegir(img.id)` | `onElegir` |
+| `apps/tamiz/src/components/documento/PanelClasificacion.tsx` | 78 | button | (sin texto) | `onClick=() => onCambiar(o.valor)` | `onCambiar` |
+| `apps/tamiz/src/components/documento/PanelClasificacion.tsx` | 249 | input | Código de departamento o consulado | `onChange=(e) => setDep(e.target.value)` | `setDep` |
+| `apps/tamiz/src/components/documento/PanelClasificacion.tsx` | 259 | input | Código de municipio o país | `onChange=(e) => setMun(e.target.value)` | `setMun` |
+| `apps/tamiz/src/components/documento/PanelClasificacion.tsx` | 270 | input | Código de zona | `onChange=(e) => setZon(e.target.value)` | `setZon` |
+| `apps/tamiz/src/components/documento/PanelClasificacion.tsx` | 280 | input | Código de sede | `onChange=(e) => setStd(e.target.value)` | `setStd` |
+| `apps/tamiz/src/components/documento/PanelClasificacion.tsx` | 294 | select | Departamento o consulado | `onChange=(e) => { setDep(e.target.value); setMun(""); setZon(""); setStd(""); }` | `setDep`, `setMun`, `setStd`, `setZon` |
+| `apps/tamiz/src/components/documento/PanelClasificacion.tsx` | 314 | select | Municipio o país | `onChange=(e) => { setMun(e.target.value); setZon(""); setStd(""); }` | `setMun`, `setStd`, `setZon` |
+| `apps/tamiz/src/components/documento/PanelClasificacion.tsx` | 335 | select | Zona | `onChange=(e) => { setZon(e.target.value); setStd(""); }` | `setStd`, `setZon` |
+| `apps/tamiz/src/components/documento/PanelClasificacion.tsx` | 354 | select | Sede | `onChange=(e) => setStd(e.target.value)` | `setStd` |
+| `apps/tamiz/src/components/documento/PanelClasificacion.tsx` | 381 | input | Número de documento | `onChange=(e) => setMesa(e.target.value)` | `setMesa` |
+| `apps/tamiz/src/components/documento/PanelClasificacion.tsx` | 423 | PrimaryBtn | (sin texto) | `onClick=guardar` | `guardar` |
+| `apps/tamiz/src/components/documento/PanelClasificacion.tsx` | 427 | PrimaryBtn | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/documento/PanelModelos.tsx` | 121 | button | BORRAR PLUS-L | `onClick=onBorrar` | `onBorrar` |
+| `apps/tamiz/src/components/documento/PanelModelos.tsx` | 129 | button | (sin texto) | `onClick=onDescargar` | `onDescargar` |
+| `apps/tamiz/src/components/documento/PanelModelos.tsx` | 180 | button | ACTIVAR ALMACENAMIENTO PERSISTENTE | `onClick=onPersistir` | `onPersistir` |
+| `apps/tamiz/src/components/documento/PanelMoldes.tsx` | 295 | input | (sin texto) | `onChange=onArchivo` | `onArchivo` |
+| `apps/tamiz/src/components/documento/PanelMoldes.tsx` | 299 | textarea | Pegar JSON del molde | `onChange=(e) => setTextoPegado(e.target.value)` | `setTextoPegado` |
+| `apps/tamiz/src/components/documento/PanelMoldes.tsx` | 306 | button | APLICAR JSON PEGADO | `onClick=onAplicarPegado` | `onAplicarPegado` |
+| `apps/tamiz/src/components/documento/PanelMoldes.tsx` | 316 | button | soportaQr ? undefined : 'Requiere Chrome Android'} | `onClick=onEscanearQr` | `onEscanearQr` |
+| `apps/tamiz/src/components/documento/PanelMoldes.tsx` | 355 | button | CANCELAR ESCANEO | `onClick=onCancelarQr` | `onCancelarQr` |
+| `apps/tamiz/src/components/documento/PanelMoldes.tsx` | 416 | button | ACTIVAR | `onClick=onActivarPrevia` | `onActivarPrevia` |
+| `apps/tamiz/src/components/documento/PanelMoldes.tsx` | 423 | button | GUARDAR EN EL DISPOSITIVO | `onClick=onGuardarPrevia` | `onGuardarPrevia` |
+| `apps/tamiz/src/components/documento/PanelMoldes.tsx` | 452 | button | ACTIVAR | `onClick=() => void onActivarGuardado(g.id, g.nombre)` | `onActivarGuardado` |
+| `apps/tamiz/src/components/documento/PanelMoldes.tsx` | 459 | button | 'Borrar ${g.nombre}'} | `onClick=() => void onBorrarGuardado(g.id)` | `onBorrarGuardado` |
+| `apps/tamiz/src/components/documento/primitives.tsx` | 26 | button | ariaLabel} | `onClick=onClick` | `onClick` |
+| `apps/tamiz/src/components/documento/primitives.tsx` | 43 | button | etiqueta} | `onClick=onClick` | `onClick` |
+| `apps/tamiz/src/components/documento/PwaRegister.tsx` | 54 | button | RECARGAR AHORA | `onClick=() => window.location.reload()` | — |
+| `apps/tamiz/src/components/documento/QuadEditor.tsx` | 481 | button | Cancelar el ajuste de bordes | `onClick=aplicando ? undefined : onCancelar` | — |
+| `apps/tamiz/src/components/documento/QuadEditor.tsx` | 509 | div | (sin texto) | `onPointerUp=onContainerPointerUp` | `onContainerPointerUp` |
+| `apps/tamiz/src/components/documento/QuadEditor.tsx` | 702 | button | Rotar la imagen 90 grados | `onClick=aplicando ? undefined : () => setRotLocal((r) => (r + 90) % 360)` | `setRotLocal` |
+| `apps/tamiz/src/components/documento/QuadEditor.tsx` | 715 | button | Detectar automáticamente los bordes del documento | `onClick=aplicando \|\| detectando ? undefined : () => void detectar()` | `detectar` |
+| `apps/tamiz/src/components/documento/QuadEditor.tsx` | 733 | button | Aplicar el recorte | `onClick=aplicando ? undefined : () => onAplicar(displayRef.current, rotLocal)` | `onAplicar` |
+| `apps/tamiz/src/components/documento/screens/ActasView.tsx` | 188 | button | Ver detalle | `onClick=onToggleDetalle` | `onToggleDetalle` |
+| `apps/tamiz/src/components/documento/screens/ActasView.tsx` | 198 | button | Repetir captura | `onClick=onRepetir` | `onRepetir` |
+| `apps/tamiz/src/components/documento/screens/ActasView.tsx` | 444 | button | Modo simulación: llena el historial con documentos demo | `onClick=alternarModoSimulacion` | `alternarModoSimulacion` |
+| `apps/tamiz/src/components/documento/screens/ActasView.tsx` | 458 | button | 'Exportar ${pdfLibro.length} documentos a PDF'} | `onClick=exportarPdf` | `exportarPdf` |
+| `apps/tamiz/src/components/documento/screens/ActasView.tsx` | 468 | button | buscadorAbierto ? Cerrar buscador : Buscar documentos} | `onClick=() => { setBuscadorAbierto((v) => !v); if (buscadorAbierto) setBusqueda(""); }` | `setBuscadorAbierto`, `setBusqueda` |
+| `apps/tamiz/src/components/documento/screens/ActasView.tsx` | 489 | input | Buscar documentos por título | `onChange=(e) => setBusqueda(e.target.value)` | `setBusqueda` |
+| `apps/tamiz/src/components/documento/screens/ActasView.tsx` | 499 | button | Limpiar búsqueda | `onClick=() => setBusqueda("")` | `setBusqueda` |
+| `apps/tamiz/src/components/documento/screens/ActasView.tsx` | 519 | button | ( ) | `onClick=() => setFiltro(f.id)` | `setFiltro` |
+| `apps/tamiz/src/components/documento/screens/AnalyzingView.tsx` | 351 | button | Cancelar análisis | `onClick=cancelarAnalisis` | `cancelarAnalisis` |
+| `apps/tamiz/src/components/documento/screens/ResumenView.tsx` | 326 | button | Seleccionar archivo local | `onClick=() => inputArchivo.current?.click()` | — |
+| `apps/tamiz/src/components/documento/screens/ResumenView.tsx` | 333 | input | Seleccionar archivo de molde .json | `onChange=(e) => { const file = e.target.files?.[0]; if (file) void registrarArchivo(file); e.target` | `registrarArchivo` |
+| `apps/tamiz/src/components/documento/screens/ResumenView.tsx` | 368 | textarea | Pegar JSON del molde | `onChange=(e) => setTextoPegadoMold(e.target.value)` | `setTextoPegadoMold` |
+| `apps/tamiz/src/components/documento/screens/ResumenView.tsx` | 379 | button | Usar JSON pegado | `onClick=() => void registrarPegado()` | `registrarPegado` |
+| `apps/tamiz/src/components/documento/screens/ResumenView.tsx` | 483 | button | Reemplazar .JSON | `onClick=() => inputArchivo.current?.click()` | — |
+| `apps/tamiz/src/components/documento/screens/ResumenView.tsx` | 490 | button | Eliminar | `onClick=eliminarMolde` | `eliminarMolde` |
+| `apps/tamiz/src/components/documento/screens/ResumenView.tsx` | 499 | button | Probar | `onClick=() => navegar("escanear")` | `navegar` |
+| `apps/tamiz/src/components/documento/screens/ResumenView.tsx` | 512 | button | (sin texto) | `onClick=() => setAjustesAbiertos((v) => !v)` | `setAjustesAbiertos` |
+| `apps/tamiz/src/components/documento/screens/ResumenView.tsx` | 565 | button | Sincronizar ahora con el panel de supervisión | `onClick=() => { void sincronizarPuente(); }` | `sincronizarPuente` |
+| `apps/tamiz/src/components/documento/screens/ResumenView.tsx` | 578 | button | Apuntar el puente al hub local de este equipo | `onClick=apuntarHubLocal` | `apuntarHubLocal` |
+| `apps/tamiz/src/components/documento/screens/ResumenView.tsx` | 605 | button | 'Exportar ${pdfLibro.length} documentos a PDF'} | `onClick=exportarPdf` | `exportarPdf` |
+| `apps/tamiz/src/components/documento/screens/ResumenView.tsx` | 618 | button | reiniciarArmado
                     ? Confirmar reiniciar la jornada completa
                     : Reiniciar la jornada completa
                 } | `onClick=() => { if (!reiniciarArmado) { setReiniciarArmado(true); return; } setReiniciarArmado(fal` | `reiniciarJornada`, `setReiniciarArmado` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 619 | button | zonasVisibles ? Ocultar zonas detectadas : Mostrar zonas detectadas
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 619 | button | zonasVisibles ? Ocultar zonas detectadas : Mostrar zonas detectadas
             } | `onClick=(e) => { e.stopPropagation(); setZonasVisibles((v) => !v); }` | `setZonasVisibles` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 645 | button | camposVisibles ? Ocultar campos : Mostrar campos} | `onClick=(e) => { e.stopPropagation(); setCamposVisibles((v) => !v); }` | `setCamposVisibles` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 828 | ToolbarBtn | (sin texto) | `onClick=esReal && acta.fotoOriginal ? () => setEditando(true) : undefined` | `setEditando` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 833 | ToolbarBtn | (sin texto) | `onClick=acta.fotoProcesada ? () => void rotarFoto() : undefined` | `rotarFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 838 | ToolbarBtn | Descargar imagen en alta calidad | `onClick=acta.fotoProcesada ? () => void descargarImagen() : undefined` | `descargarImagen` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 962 | div | Ver documento a pantalla completa | `onClick=hayFoto ? () => setVisorAbierto(true) : undefined` | `setVisorAbierto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1116 | PrimaryBtn | (sin texto) | `onClick=onClick` | `onClick` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1163 | button | Guardar la foto original sin verificación | `onClick=async () => { setEnVuelo(true); try { await guardarCruda(); } finally { setEnVuelo(false);` | `guardarCruda`, `setEnVuelo` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1221 | button | (sin texto) | `onClick=siguientePagina` | `siguientePagina` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1232 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1240 | button | (sin texto) | `onClick=cancelarDocumento` | `cancelarDocumento` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1260 | button | (sin texto) | `onClick=() => navegar("escanear")` | `navegar` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1280 | button | (sin texto) | `onClick=() => navegar("escanear")` | `navegar` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1297 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1305 | BtnRevisionHumana | (sin texto) | `onClick=escalarRevisionHumana` | `escalarRevisionHumana` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1309 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1338 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1346 | BtnRevisionHumana | (sin texto) | `onClick=escalarRevisionHumana` | `escalarRevisionHumana` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1350 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1376 | PrimaryBtn | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
-| `apps/tamiz/src/components/e14/screens/ReviewView.tsx` | 1388 | PrimaryBtn | (sin texto) | `onClick=() => navegar("escanear")` | `navegar` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 629 | button | Capturar fotografía del documento | `onClick=alDisparar` | `alDisparar` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 652 | input | Importar imagen | `onChange=alElegirArchivo` | `alElegirArchivo` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 660 | input | Tomar foto con la cámara del sistema | `onChange=alElegirFotoCamara` | `alElegirFotoCamara` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 706 | button | Volver a la vista anterior | `onClick=volverAlApp` | `volverAlApp` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 727 | button | Alternar cuadrícula | `onClick=() => setGridOn((v) => !v)` | `setGridOn` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 743 | button | Captura automática | `onClick=alternarAutoHUD` | `alternarAutoHUD` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 767 | button | Cómo funciona — abrir la guía de uso | `onClick=abrirAyuda` | `abrirAyuda` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 796 | button | (sin texto) | `onClick=() => setFuente("CAMARA")` | `setFuente` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 808 | button | Abrir la galería de imágenes simuladas | `onClick=abrirGaleriaSim` | `abrirGaleriaSim` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 888 | button | PROBAR CON SIMULACIÓN | `onClick=() => { setAvisoCamara(null); abrirGaleriaSim(); }` | `abrirGaleriaSim`, `setAvisoCamara` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 899 | button | Reintentar cámara | `onClick=() => { setAvisoCamara(null); setCamEstado("iniciando"); setReintentoCamara((n) => n + 1);` | `setAvisoCamara`, `setCamEstado`, `setReintentoCamara` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 910 | button | Subir foto del documento | `onClick=() => { setAvisoCamara(null); inputRef.current?.click(); }` | `setAvisoCamara` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 1118 | button | Ver imágenes simuladas | `onClick=abrirGaleriaSim` | `abrirGaleriaSim` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 1127 | button | Elegir imagen | `onClick=() => inputRef.current?.click()` | — |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 1183 | button | Reintentar | `onClick=reintentarDesdeAviso` | `reintentarDesdeAviso` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 1199 | button | Recargar | `onClick=() => window.location.reload()` | — |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 1207 | button | Descartar el aviso | `onClick=descartarAvisoVisor` | `descartarAvisoVisor` |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 1240 | button | Importar imagen | `onClick=() => inputRef.current?.click()` | — |
-| `apps/tamiz/src/components/e14/screens/ScanView.tsx` | 1259 | button | modoCamara
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 645 | button | camposVisibles ? Ocultar campos : Mostrar campos} | `onClick=(e) => { e.stopPropagation(); setCamposVisibles((v) => !v); }` | `setCamposVisibles` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 828 | ToolbarBtn | (sin texto) | `onClick=esReal && acta.fotoOriginal ? () => setEditando(true) : undefined` | `setEditando` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 833 | ToolbarBtn | (sin texto) | `onClick=acta.fotoProcesada ? () => void rotarFoto() : undefined` | `rotarFoto` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 838 | ToolbarBtn | Descargar imagen en alta calidad | `onClick=acta.fotoProcesada ? () => void descargarImagen() : undefined` | `descargarImagen` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 962 | div | Ver documento a pantalla completa | `onClick=hayFoto ? () => setVisorAbierto(true) : undefined` | `setVisorAbierto` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1116 | PrimaryBtn | (sin texto) | `onClick=onClick` | `onClick` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1163 | button | Guardar la foto original sin verificación | `onClick=async () => { setEnVuelo(true); try { await guardarCruda(); } finally { setEnVuelo(false);` | `guardarCruda`, `setEnVuelo` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1221 | button | (sin texto) | `onClick=siguientePagina` | `siguientePagina` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1232 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1240 | button | (sin texto) | `onClick=cancelarDocumento` | `cancelarDocumento` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1260 | button | (sin texto) | `onClick=() => navegar("escanear")` | `navegar` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1280 | button | (sin texto) | `onClick=() => navegar("escanear")` | `navegar` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1297 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1305 | BtnRevisionHumana | (sin texto) | `onClick=escalarRevisionHumana` | `escalarRevisionHumana` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1309 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1338 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1346 | BtnRevisionHumana | (sin texto) | `onClick=escalarRevisionHumana` | `escalarRevisionHumana` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1350 | button | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1376 | PrimaryBtn | (sin texto) | `onClick=repetirFoto` | `repetirFoto` |
+| `apps/tamiz/src/components/documento/screens/ReviewView.tsx` | 1388 | PrimaryBtn | (sin texto) | `onClick=() => navegar("escanear")` | `navegar` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 629 | button | Capturar fotografía del documento | `onClick=alDisparar` | `alDisparar` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 652 | input | Importar imagen | `onChange=alElegirArchivo` | `alElegirArchivo` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 660 | input | Tomar foto con la cámara del sistema | `onChange=alElegirFotoCamara` | `alElegirFotoCamara` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 706 | button | Volver a la vista anterior | `onClick=volverAlApp` | `volverAlApp` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 727 | button | Alternar cuadrícula | `onClick=() => setGridOn((v) => !v)` | `setGridOn` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 743 | button | Captura automática | `onClick=alternarAutoHUD` | `alternarAutoHUD` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 767 | button | Cómo funciona — abrir la guía de uso | `onClick=abrirAyuda` | `abrirAyuda` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 796 | button | (sin texto) | `onClick=() => setFuente("CAMARA")` | `setFuente` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 808 | button | Abrir la galería de imágenes simuladas | `onClick=abrirGaleriaSim` | `abrirGaleriaSim` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 888 | button | PROBAR CON SIMULACIÓN | `onClick=() => { setAvisoCamara(null); abrirGaleriaSim(); }` | `abrirGaleriaSim`, `setAvisoCamara` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 899 | button | Reintentar cámara | `onClick=() => { setAvisoCamara(null); setCamEstado("iniciando"); setReintentoCamara((n) => n + 1);` | `setAvisoCamara`, `setCamEstado`, `setReintentoCamara` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 910 | button | Subir foto del documento | `onClick=() => { setAvisoCamara(null); inputRef.current?.click(); }` | `setAvisoCamara` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 1118 | button | Ver imágenes simuladas | `onClick=abrirGaleriaSim` | `abrirGaleriaSim` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 1127 | button | Elegir imagen | `onClick=() => inputRef.current?.click()` | — |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 1183 | button | Reintentar | `onClick=reintentarDesdeAviso` | `reintentarDesdeAviso` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 1199 | button | Recargar | `onClick=() => window.location.reload()` | — |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 1207 | button | Descartar el aviso | `onClick=descartarAvisoVisor` | `descartarAvisoVisor` |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 1240 | button | Importar imagen | `onClick=() => inputRef.current?.click()` | — |
+| `apps/tamiz/src/components/documento/screens/ScanView.tsx` | 1259 | button | modoCamara
                 ? torchOn
                   ? Apagar la linterna
                   : torchDisponible
@@ -1099,104 +1088,94 @@ Total: 285 elementos con manejador.
                     : Linterna — toca para ver el motivo
                 : Linterna (flash): solo disponible con la cámara viva — cambia a modo CÁMARA
             } | `onClick=modoCamara ? () => void alternarLinterna() : undefined` | `alternarLinterna` |
-| `apps/tamiz/src/components/e14/SideNav.tsx` | 87 | button | (sin texto) | `onClick=() => navegar(v)` | `navegar` |
-| `apps/tamiz/src/components/e14/SideNav.tsx` | 165 | button | Cómo funciona | `onClick=abrirAyuda` | `abrirAyuda` |
-| `apps/tamiz/src/components/e14/TopBar.tsx` | 133 | button | Volver al menú de escaneo | `onClick=() => navegar("escanear")` | `navegar` |
-| `apps/tamiz/src/components/e14/TopBar.tsx` | 166 | button | online
+| `apps/tamiz/src/components/documento/SideNav.tsx` | 77 | button | (sin texto) | `onClick=() => navegar(v)` | `navegar` |
+| `apps/tamiz/src/components/documento/SideNav.tsx` | 155 | button | Cómo funciona | `onClick=abrirAyuda` | `abrirAyuda` |
+| `apps/tamiz/src/components/documento/TopBar.tsx` | 133 | button | Volver al menú de escaneo | `onClick=() => navegar("escanear")` | `navegar` |
+| `apps/tamiz/src/components/documento/TopBar.tsx` | 166 | button | online
                 ? En línea — tocar para simular sin conexión
                 : Sin conexión — tocar para reconectar
             } | `onClick=alternarConexion` | `alternarConexion` |
-| `apps/tamiz/src/components/e14/VerificacionDocumental.tsx` | 185 | button | (sin texto) | `onClick=onToggle` | `onToggle` |
-| `apps/tamiz/src/components/e14/VerificacionDocumental.tsx` | 536 | button | (sin texto) | `onClick=() => setOverrideAbierta(!abierta)` | `setOverrideAbierta` |
-| `apps/tamiz/src/components/e14/VerificacionDocumental.tsx` | 618 | button | (sin texto) | `onClick=() => setMostrarTodos((v) => !v)` | `setMostrarTodos` |
-| `apps/tamiz/src/components/e14/VerificacionDocumental.tsx` | 632 | button | Copia lo que Tamiz no pudo leer, para pegarlo en el chat que autoró el molde. Lleva los valores leídos: pégalo solo donde quieras. | `onClick=() => void copiarDiagnostico()` | `copiarDiagnostico` |
-| `apps/tamiz/src/lib/e14/obs/captura.tsx` | 67 | button | RECARGAR | `onClick=() => window.location.reload()` | — |
-| `apps/tamiz/src/lib/e14/ui/ZoomableVisor.tsx` | 605 | div | (sin texto) | `onPointerUp=onStagePointerUp` | `onStagePointerUp` |
-| `apps/tamiz/src/lib/e14/ui/ZoomableVisor.tsx` | 728 | button | Restablecer el zoom | `onClick=resetZoom` | `resetZoom` |
+| `apps/tamiz/src/components/documento/VerificacionDocumental.tsx` | 185 | button | (sin texto) | `onClick=onToggle` | `onToggle` |
+| `apps/tamiz/src/components/documento/VerificacionDocumental.tsx` | 536 | button | (sin texto) | `onClick=() => setOverrideAbierta(!abierta)` | `setOverrideAbierta` |
+| `apps/tamiz/src/components/documento/VerificacionDocumental.tsx` | 618 | button | (sin texto) | `onClick=() => setMostrarTodos((v) => !v)` | `setMostrarTodos` |
+| `apps/tamiz/src/components/documento/VerificacionDocumental.tsx` | 632 | button | Copia lo que Tamiz no pudo leer, para pegarlo en el chat que autoró el molde. Lleva los valores leídos: pégalo solo donde quieras. | `onClick=() => void copiarDiagnostico()` | `copiarDiagnostico` |
+| `apps/tamiz/src/lib/documento/obs/captura.tsx` | 67 | button | RECARGAR | `onClick=() => window.location.reload()` | — |
+| `apps/tamiz/src/lib/documento/ui/ZoomableVisor.tsx` | 605 | div | (sin texto) | `onPointerUp=onStagePointerUp` | `onStagePointerUp` |
+| `apps/tamiz/src/lib/documento/ui/ZoomableVisor.tsx` | 728 | button | Restablecer el zoom | `onClick=resetZoom` | `resetZoom` |
 
 ## 3. Funciones repetidas
 
-### 3.1 Cuerpo idéntico (hash exacto): 7 grupos
+### 3.1 Cuerpo idéntico (hash exacto): 5 grupos
 
-- `clamp01` en apps/tamiz/src/lib/e14/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414
-- `dirUploads` en apps/molde-studio/src/app/api/upload/[file]/route.ts:31, apps/molde-studio/src/app/api/upload/route.ts:54
+- `clamp01` en apps/tamiz/src/lib/documento/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414
 - `dist` en packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
-- `pedir` en apps/tamiz/src/lib/e14/jornada.ts:117, packages/scanner-core/obs-base/buffer.ts:70
-- `SIN_ACENTOS` en packages/scanner-core/molde/letras-numero.ts:13, packages/scanner-core/molde/respaldos.ts:41
-- `tri` en apps/tamiz/src/lib/e14/bridge/deteccion-quad.ts:39, packages/scanner-core/core/image-processor.ts:224
+- `pedir` en apps/tamiz/src/lib/documento/jornada.ts:117, packages/scanner-core/obs-base/buffer.ts:70
+- `tri` en apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:40, packages/scanner-core/core/image-processor.ts:224
 - `vencido` en packages/scanner-core/qr/identidad-qr.ts:360, packages/scanner-core/workers/capa0-qr.worker.ts:253
 
-### 3.2 Copia con nombres cambiados (hash estructural): 13 grupos
+### 3.2 Copia con nombres cambiados (hash estructural): 10 grupos
 
-- {areaDeQuad, quadArea} en apps/tamiz/src/lib/e14/bridge/deteccion-quad.ts:37, packages/scanner-core/core/image-processor.ts:222
-- {cerrar, onKey} en apps/molde-studio/src/components/studio/VerificacionTab.tsx:317, apps/tamiz/src/components/e14/screens/ReviewView.tsx:473
-- {clamp01, CLAMP01} en apps/tamiz/src/lib/e14/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414, packages/scanner-core/molde/tabla-detect.ts:52
-- {dirUploads} en apps/molde-studio/src/app/api/upload/[file]/route.ts:31, apps/molde-studio/src/app/api/upload/route.ts:54
+- {areaDeQuad, quadArea} en apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:38, packages/scanner-core/core/image-processor.ts:222
+- {cerrar, onKey} en apps/molde-studio/src/components/studio/VerificacionTab.tsx:317, apps/tamiz/src/components/documento/screens/ReviewView.tsx:473
+- {clamp01, CLAMP01} en apps/tamiz/src/lib/documento/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414, packages/scanner-core/molde/tabla-detect.ts:52
 - {dist} en packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
-- {getSensorSafeCap, hardKillsQrWorker} en apps/tamiz/src/lib/e14/core/sensor-profiler.ts:22, packages/scanner-core/qr/capa0-qr.client.ts:96
-- {normalizarTextoIdent, normTxt} en packages/scanner-core/molde/identificacion-molde.ts:33, packages/scanner-core/molde/universal-engine.ts:63
-- {pedir} en apps/tamiz/src/lib/e14/jornada.ts:117, packages/scanner-core/obs-base/buffer.ts:70
-- {romperFallbackCanvasWorker, romper} en packages/scanner-core/core/image-processor.ts:445, packages/scanner-core/src/captura/reescalo-worker.ts:52
-- {SIN_ACENTOS} en packages/scanner-core/molde/letras-numero.ts:13, packages/scanner-core/molde/respaldos.ts:41
-- {tri} en apps/tamiz/src/lib/e14/bridge/deteccion-quad.ts:39, packages/scanner-core/core/image-processor.ts:224
+- {getSensorSafeCap, hardKillsQrWorker} en apps/tamiz/src/lib/documento/core/sensor-profiler.ts:22, packages/scanner-core/qr/capa0-qr.client.ts:96
+- {norm, normTxt} en packages/scanner-core/dominio/senal-lectura.ts:49, packages/scanner-core/molde/universal-engine.ts:64
+- {pedir} en apps/tamiz/src/lib/documento/jornada.ts:117, packages/scanner-core/obs-base/buffer.ts:70
+- {tri} en apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:40, packages/scanner-core/core/image-processor.ts:224
 - {unionRect, unirRect} en apps/molde-studio/src/components/studio/LayoutAssistant.tsx:169, packages/scanner-core/molde/banda-fina.ts:35
 - {vencido} en packages/scanner-core/qr/identidad-qr.ts:360, packages/scanner-core/workers/capa0-qr.worker.ts:253
 
-### 3.3 Mismo nombre en varios archivos: 52 grupos
+### 3.3 Mismo nombre en varios archivos: 47 grupos
 
-- `clamp01` (6×): apps/molde-studio/src/components/studio/LayoutAssistant.tsx:131, apps/molde-studio/src/lib/molde/importar-chandra.ts:84, apps/tamiz/src/lib/e14/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414, packages/layout-core/src/geom.ts:34, packages/scanner-core/core/image-processor.ts:234
-- `GET` (6×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:9, apps/molde-studio/src/app/api/moldes/route.ts:7, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:8, apps/molde-studio/src/app/api/pruebas/route.ts:23, apps/molde-studio/src/app/api/route.ts:3, apps/molde-studio/src/app/api/upload/[file]/route.ts:37
-- `onKey` (6×): apps/molde-studio/src/components/studio/EditorTab.tsx:322, apps/tamiz/src/app/page.tsx:143, apps/tamiz/src/components/e14/AyudaOverlay.tsx:172, apps/tamiz/src/components/e14/QuadEditor.tsx:451, apps/tamiz/src/components/e14/screens/ActasView.tsx:425, apps/tamiz/src/components/e14/screens/ReviewView.tsx:473
-- `pedir` (5×): apps/molde-studio/src/lib/repo-idb.ts:55, apps/tamiz/src/lib/e14/jornada.ts:117, apps/tamiz/src/lib/e14/molde/almacen.ts:35, packages/dla-onnx/src/runtime.ts:78, packages/scanner-core/obs-base/buffer.ts:70
-- `iou` (4×): packages/dla-onnx/src/worker.ts:429, packages/layout-core/src/geom.ts:22, packages/scanner-core/molde/banda-fina.ts:156, packages/scanner-core/molde/universal-engine.ts:2131
+- `clamp01` (6×): apps/molde-studio/src/components/studio/LayoutAssistant.tsx:131, apps/molde-studio/src/lib/molde/importar-chandra.ts:85, apps/tamiz/src/lib/documento/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414, packages/layout-core/src/geom.ts:34, packages/scanner-core/core/image-processor.ts:234
+- `onKey` (6×): apps/molde-studio/src/components/studio/EditorTab.tsx:322, apps/tamiz/src/app/page.tsx:145, apps/tamiz/src/components/documento/AyudaOverlay.tsx:172, apps/tamiz/src/components/documento/QuadEditor.tsx:451, apps/tamiz/src/components/documento/screens/ActasView.tsx:425, apps/tamiz/src/components/documento/screens/ReviewView.tsx:473
+- `GET` (5×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:9, apps/molde-studio/src/app/api/moldes/route.ts:7, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:8, apps/molde-studio/src/app/api/pruebas/route.ts:23, apps/molde-studio/src/app/api/upload/[[...file]]/route.ts:128
+- `pedir` (5×): apps/molde-studio/src/lib/repo-idb.ts:55, apps/tamiz/src/lib/documento/jornada.ts:117, apps/tamiz/src/lib/documento/molde/almacen.ts:35, packages/dla-onnx/src/runtime.ts:78, packages/scanner-core/obs-base/buffer.ts:70
+- `iou` (4×): packages/dla-onnx/src/worker.ts:429, packages/layout-core/src/geom.ts:22, packages/scanner-core/molde/banda-fina.ts:156, packages/scanner-core/molde/universal-engine.ts:2126
 - `linea` (4×): apps/tamiz/src/lib/logger.ts:6, packages/scanner-core/molde/arnes-geometrico.test.ts:25, packages/scanner-core/molde/extraccion-relacional.test.ts:24, packages/scanner-core/molde/identificacion-impresos.test.ts:21
-- `abrir` (3×): apps/molde-studio/src/lib/repo-idb.ts:31, apps/tamiz/src/components/e14/hooks/useSesionCamara.ts:214, packages/scanner-core/obs-base/buffer.ts:38
+- `abrir` (3×): apps/molde-studio/src/lib/repo-idb.ts:31, apps/tamiz/src/components/documento/hooks/useSesionCamara.ts:199, packages/scanner-core/obs-base/buffer.ts:38
 - `campo` (3×): packages/scanner-core/molde/banda-fina.test.ts:16, packages/scanner-core/molde/extraccion-relacional.test.ts:215, packages/scanner-core/molde/numero.test.ts:7
-- `guardar` (3×): apps/molde-studio/src/components/studio/EditorTab.tsx:860, apps/molde-studio/src/components/studio/LayoutAssistant.tsx:682, apps/tamiz/src/components/e14/PanelClasificacion.tsx:185
-- `num` (3×): apps/molde-studio/src/lib/molde/importar-e14.ts:56, apps/tamiz/src/lib/e14/flags.ts:108, packages/scanner-core/dominio/clasificador.ts:110
-- `POST` (3×): apps/molde-studio/src/app/api/moldes/route.ts:16, apps/molde-studio/src/app/api/pruebas/route.ts:66, apps/molde-studio/src/app/api/upload/route.ts:60
-- `recortar` (3×): apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts:348, packages/scanner-core/conversion/recortes.ts:43, packages/scanner-core/molde/universal-engine.ts:1056
-- `tick` (3×): apps/tamiz/src/components/e14/QuadEditor.tsx:219, apps/tamiz/src/components/e14/screens/AnalyzingView.tsx:148, apps/tamiz/src/lib/e14/core/frame-loop.ts:230
-- `cajas` (2×): packages/layout-core/scripts/spike-s.ts:42, packages/layout-core/tests/evaluar.test.ts:45
-- `dataUrlToBlob` (2×): apps/tamiz/src/components/e14/screens/ReviewView.tsx:61, packages/scanner-core/core/image-processor.ts:606
+- `guardar` (3×): apps/molde-studio/src/components/studio/EditorTab.tsx:860, apps/molde-studio/src/components/studio/LayoutAssistant.tsx:682, apps/tamiz/src/components/documento/PanelClasificacion.tsx:185
+- `num` (3×): apps/molde-studio/src/lib/molde/importar-e14.ts:56, apps/tamiz/src/lib/documento/flags.ts:108, packages/scanner-core/dominio/clasificador.ts:110
+- `POST` (3×): apps/molde-studio/src/app/api/moldes/route.ts:16, apps/molde-studio/src/app/api/pruebas/route.ts:66, apps/molde-studio/src/app/api/upload/[[...file]]/route.ts:74
+- `recortar` (3×): apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts:348, packages/scanner-core/conversion/recortes.ts:43, packages/scanner-core/molde/universal-engine.ts:1051
+- `tick` (3×): apps/tamiz/src/components/documento/QuadEditor.tsx:219, apps/tamiz/src/components/documento/screens/AnalyzingView.tsx:148, apps/tamiz/src/lib/documento/core/frame-loop.ts:230
+- `dataUrlToBlob` (2×): apps/tamiz/src/components/documento/screens/ReviewView.tsx:61, packages/scanner-core/core/image-processor.ts:606
 - `debug` (2×): apps/tamiz/src/lib/logger.ts:11, packages/scanner-core/dominio/logger.ts:102
 - `DELETE` (2×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:50, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:85
 - `descargarJson` (2×): apps/molde-studio/src/components/studio/MoldesTab.tsx:547, apps/molde-studio/src/components/studio/TabJson.tsx:49
-- `dirUploads` (2×): apps/molde-studio/src/app/api/upload/[file]/route.ts:31, apps/molde-studio/src/app/api/upload/route.ts:54
 - `dist` (2×): packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
-- `dniDe` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:45, apps/tamiz/src/lib/e14/conversion/visor-conversion.ts:147
-- `eliminarMolde` (2×): apps/molde-studio/src/lib/repo.ts:100, apps/tamiz/src/components/e14/screens/ResumenView.tsx:270
+- `dniDe` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:45, apps/tamiz/src/lib/documento/conversion/visor-conversion.ts:147
+- `eliminarMolde` (2×): apps/molde-studio/src/lib/repo.ts:100, apps/tamiz/src/components/documento/screens/ResumenView.tsx:270
 - `error` (2×): apps/tamiz/src/lib/logger.ts:20, packages/scanner-core/dominio/logger.ts:115
-- `exportarPdf` (2×): apps/tamiz/src/components/e14/screens/ActasView.tsx:370, apps/tamiz/src/components/e14/screens/ResumenView.tsx:85
-- `fechaLegible` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:66, packages/scanner-core/molde/universal-engine.ts:2109
+- `exportarPdf` (2×): apps/tamiz/src/components/documento/screens/ActasView.tsx:370, apps/tamiz/src/components/documento/screens/ResumenView.tsx:85
+- `fechaLegible` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:66, packages/scanner-core/molde/universal-engine.ts:2104
 - `fila` (2×): packages/scanner-core/molde/banda-fina.test.ts:27, packages/scanner-core/molde/respaldos.test.ts:13
 - `fixture` (2×): packages/scanner-core/src/contract/contrato-aditivo.test.ts:12, packages/scanner-core/src/contract/contrato.test.ts:12
-- `getWorker` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:92, apps/tamiz/src/lib/e14/bridge/ocr-worker.ts:29
+- `getWorker` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:92, apps/tamiz/src/lib/documento/bridge/ocr-worker.ts:29
 - `info` (2×): apps/tamiz/src/lib/logger.ts:14, packages/scanner-core/dominio/logger.ts:106
-- `iniciarPuenteSupervision` (2×): apps/tamiz/src/lib/e14/puente/enganche.ts:3, apps/tamiz/src/lib/e14/puente/envio.ts:74
+- `iniciarPuenteSupervision` (2×): apps/tamiz/src/lib/documento/puente/enganche.ts:3, apps/tamiz/src/lib/documento/puente/envio.ts:74
 - `lado` (2×): packages/scanner-core/core/calidad.ts:85, packages/scanner-core/core/quad-guardas.ts:60
 - `limpiar` (2×): apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts:38, packages/scanner-core/molde/numero.ts:16
-- `listarMoldes` (2×): apps/molde-studio/src/lib/repo.ts:57, apps/tamiz/src/lib/e14/molde/almacen.ts:69
-- `loadImage` (2×): apps/tamiz/src/lib/e14/fachada.ts:26, packages/scanner-core/core/image-processor.ts:37
-- `nombreDe` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:55, apps/tamiz/src/lib/e14/conversion/visor-conversion.ts:156
-- `norm` (2×): packages/scanner-core/dominio/senal-lectura.ts:47, packages/scanner-core/molde/universal-engine.ts:1608
-- `obtenerWorker` (2×): packages/scanner-core/qr/capa0-qr.client.ts:105, packages/scanner-core/src/captura/reescalo-worker.ts:68
-- `ocrLines` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:150, apps/tamiz/src/lib/e14/molde/ocr-proveedor.ts:20
-- `ocrTextoUnico` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:199, apps/tamiz/src/lib/e14/molde/ocr-proveedor.ts:51
+- `listarMoldes` (2×): apps/molde-studio/src/lib/repo.ts:57, apps/tamiz/src/lib/documento/molde/almacen.ts:69
+- `nombreDe` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:55, apps/tamiz/src/lib/documento/conversion/visor-conversion.ts:156
+- `norm` (2×): packages/scanner-core/dominio/senal-lectura.ts:49, packages/scanner-core/molde/universal-engine.ts:1603
+- `ocrLines` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:150, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:20
+- `ocrTextoUnico` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:199, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:51
 - `PUT` (2×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:17, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:57
-- `reconocerTexto` (2×): apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts:198, apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts:575
-- `rectAPx` (2×): apps/tamiz/src/lib/e14/conversion/chandra-bridge.ts:180, packages/scanner-core/molde/universal-engine.ts:1031
+- `reconocerTexto` (2×): apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts:198, apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts:575
+- `rectAPx` (2×): apps/tamiz/src/lib/documento/conversion/chandra-bridge.ts:180, packages/scanner-core/molde/universal-engine.ts:1026
 - `RootLayout` (2×): apps/molde-studio/src/app/layout.tsx:23, apps/tamiz/src/app/layout.tsx:65
-- `SearchIcon` (2×): apps/molde-studio/src/components/studio/SearchIcon.tsx:5, apps/tamiz/src/components/e14/icons.tsx:506
-- `SIN_ACENTOS` (2×): packages/scanner-core/molde/letras-numero.ts:13, packages/scanner-core/molde/respaldos.ts:41
-- `tri` (2×): apps/tamiz/src/lib/e14/bridge/deteccion-quad.ts:39, packages/scanner-core/core/image-processor.ts:224
-- `update` (2×): apps/molde-studio/src/hooks/use-toast.ts:148, apps/tamiz/src/components/e14/QuadEditor.tsx:195
-- `valorTexto` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:35, apps/tamiz/src/lib/e14/conversion/visor-conversion.ts:137
+- `SearchIcon` (2×): apps/molde-studio/src/components/studio/SearchIcon.tsx:5, apps/tamiz/src/components/documento/icons.tsx:427
+- `tri` (2×): apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:40, packages/scanner-core/core/image-processor.ts:224
+- `update` (2×): apps/molde-studio/src/hooks/use-toast.ts:148, apps/tamiz/src/components/documento/QuadEditor.tsx:195
+- `valorTexto` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:35, apps/tamiz/src/lib/documento/conversion/visor-conversion.ts:137
 - `vencido` (2×): packages/scanner-core/qr/identidad-qr.ts:360, packages/scanner-core/workers/capa0-qr.worker.ts:253
-- `warmUpScannerWorker` (2×): apps/tamiz/src/lib/e14/fachada.ts:42, packages/scanner-core/core/detector-client.ts:551
+- `warmUpScannerWorker` (2×): apps/tamiz/src/lib/documento/fachada.ts:40, packages/scanner-core/core/detector-client.ts:551
 - `warn` (2×): apps/tamiz/src/lib/logger.ts:17, packages/scanner-core/dominio/logger.ts:110
 - `WORKER_URL` (2×): packages/scanner-core/core/detector-client.ts:176, packages/scanner-core/qr/capa0-qr.client.ts:80
 
 ---
 
-Total: 1384 funciones, 4190 aristas de llamada, 285 botones, 263 archivos.
+Total: 1346 funciones, 4170 aristas de llamada, 285 botones, 250 archivos.
