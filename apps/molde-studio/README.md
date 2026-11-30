@@ -40,7 +40,7 @@ Producción: `bun run build` y luego `bun run start` (servidor standalone de Nex
 | `src/lib` | Utilidades y clientes (Prisma, OCR, motor universal) |
 | `scripts/` | Utilidades de calibración de OCR y creación de moldes de prueba |
 | `prisma/` | Esquema de la base de datos |
-| `public/` | Recursos estáticos y documentación del proyecto (`plan-creador-editor-moldes.md`) |
+| `public/` | Recursos estáticos servidos (`robots.txt`, WASM y modelos de Tesseract) |
 
 ## Notas
 

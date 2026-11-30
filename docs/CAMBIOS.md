@@ -7,6 +7,7 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 | # | Entrega | Fecha |
 |---|---|---|
+| 15 | Reducción fase 1: salidas del benchmark y `detection-worker` de `public/` fuera del índice (8.665 líneas, 73 archivos) | 2026-11-30 |
 | 14 | Retiro total: biblioteca y catálogo vacíos, cero imágenes de documento en el repo, informes fechados a `historial/` | 2026-11-30 |
 | 1 | Motor único Tesseract `4.0.0_fast` PSM 3 @1600 px (sin cascada, sin sonda, sin RapidOCR) | 2026-11-29 |
 | 2 | Corpus impreso en el arnés, identidad del catálogo y latencia medida del A56 | 2026-11-28 |
@@ -24,6 +25,53 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 Para el material analítico cerrado de esas mismas fechas:
 [`docs/historial/`](historial/README.md).
+
+---
+
+# Cambios — Reducción fase 1: lo regenerable y lo duplicado salen del índice (2026-11-30)
+
+- Fecha: 2026-11-30 · Rama: `feat/e14-desenlaces-honestos`
+- Orden del dueño: «necesitamos reducir el grafo y simplificarlo… revisa que es necesario
+  y que no y por qué», y al aprobar el plan: salidas regenerables fuera del repo + dedupe de
+  `.md`.
+- Método: grafo inverso de imports propio (resuelve alias `@/*` y el `exports` map de cada
+  paquete), `md5sum` sobre los archivos versionados para hallar duplicados byte a byte, y
+  `graphify` solo como índice. Todo número de esta entrada se midió, no se estimó.
+
+## 1. Qué salió del índice (8.665 líneas, 73 archivos; quedan 578 versionados)
+
+| Ruta | Líneas | Por qué es seguro |
+|---|---|---|
+| `docs/benchmark-v3/salidas/**` (72 archivos: `.json` de cajas, `.md`, `.html`) | 6.672 | Regenerable con el arnés de `scripts/entrega/bench-ocr` sobre el banco. Cuatro eran **byte-idénticos** entre sí (`recibo-impreso-01.md` ≡ `recibo-a-impreso-firmas-vacias-02.md`, ídem `-02.html`/`-03.md`): la salida no era información, era eco. Lo versionado es el código del banco y `docs/benchmark-v3/GOBERNANZA-DATASET.md` |
+| `apps/tamiz/public/scanner/detection-worker.js` | 1.938 | **Probado, no asumido**: borrado de disco, `bun scripts/construir-workers.mjs` lo regeneró con el mismo md5 (`8afc886a…`) desde `packages/scanner-core/assets/scanner/`, que es la fuente con el hash fijado en `assets.lock.json`. Era el único de los 6 workers de `public/scanner/` versionado; los otros 5 ya estaban ignorados (`.gitignore:71-75`) |
+| `apps/molde-studio/public/plan-creador-editor-moldes.md` → `docs/historial/2026-11-19-plan-creador-editor-moldes.md` | 157 (movido, no borrado) | Se servía como descargable describiendo un motor ya retirado; solo lo citaba `apps/molde-studio/README.md:43`, actualizado |
+
+Anclado en `.gitignore` con el motivo en el comentario (`/docs/benchmark-v3/salidas/` anclado
+a la raíz, lección FIX F2).
+
+## 2. Dos candidatas que NO se tocaron (y por qué)
+
+- **`apps/tamiz/public/guia/molde-universal-chat.md` ≡ `docs/PROMPT-MOLDE-CHAT.md`** (330
+  líneas duplicadas). Parece deuda y no lo es: `apps/tamiz/tests/guia-chat-molde.test.ts:18`
+  fija que las dos copias sean idénticas a propósito — una se descarga en campo desde la app,
+  la otra se lee en el repo. Ningún script las genera, así que desversionar una rompería el
+  test y el botón de descarga en un clone fresco. Intención, no deuda.
+- **`scripts/entrega/bench-ocr/` (≈4.500 líneas)**. Iba en el borrado de «scripts sin
+  consumidor» y apareció el consumidor: `scripts/verificar-impresos.ts:143` ancla su
+  `createRequire` en `scripts/entrega/bench-ocr/package.json` para resolver `jpeg-js`, `pngjs`
+  y `tesseract.js`. Borrar el arnés deja sin harness para reproducir los números del banco,
+  que es el criterio no negociable del AGENTS.md raíz. Sale cuando `depsArnes()` apunte a otra
+  parte.
+
+## 3. Verificación
+
+- `cd apps/tamiz && bun test` → **238 pass / 0 fail** (630 expect, 17 archivos).
+- `node scripts/verificar-dato-personal.mjs` → **578 archivos rastreados, 544 de texto
+  revisados, 0 infracciones**.
+- `git ls-files docs/benchmark-v3/salidas apps/tamiz/public/scanner` → 0 archivos.
+
+Cuenta versionada tras la fase: código TS/JS 96.360 líneas en 396 archivos · `.md` 14.207 en
+91 · `.json`/`.html`/`.css` 10.799 en 39.
 
 ---
 

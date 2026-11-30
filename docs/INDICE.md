@@ -39,7 +39,7 @@ script).
 | [benchmark-v3/RESULTADOS.md](benchmark-v3/RESULTADOS.md) | 2026-11-27 | Resultados consolidados del benchmark V3 (latencia, calidad, tinta, fidelidad). |
 | [benchmark-v3/MOTORES.md](benchmark-v3/MOTORES.md) | 2026-11-27 | Fichas de motores y compatibilidad `onnxruntime-web` 1.31.1; veredicto Chandra. |
 | [benchmark-v3/GOBERNANZA-DATASET.md](benchmark-v3/GOBERNANZA-DATASET.md) | 2026-11-27 | Reglas del dataset (V6: nada de documentos reales versionados). |
-| [benchmark-v3/LEEME-RESULTADOS.md](benchmark-v3/LEEME-RESULTADOS.md) | 2026-11-27 | Cómo leer/regenerar las 72 salidas medidas (24 del acta E-14 real retiradas 2026-11-29). |
+| [benchmark-v3/LEEME-RESULTADOS.md](benchmark-v3/LEEME-RESULTADOS.md) | 2026-11-27 | Cómo leer/regenerar las 72 salidas medidas (24 del acta E-14 real retiradas 2026-11-29). Desde el 2026-11-30 `salidas/` es LOCAL y regenerable: está en `.gitignore`, lo versionado es el código del arnés. |
 
 ## Referencia
 

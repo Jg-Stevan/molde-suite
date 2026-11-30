@@ -65,14 +65,18 @@ apps/tamiz/public/vendor/tesseract/
 apps/tamiz/public/vendor/onnxruntime/
 apps/tamiz/public/models/tess/
 apps/tamiz/public/models/rapidocr/
-# Los 4 IIFE se COMPILAN desde packages/scanner-core/workers/*.ts en `preparar`
+# Los IIFE se COMPILAN desde packages/scanner-core/workers/*.ts en `preparar`
 # (scripts/construir-workers.mjs). heartbeat.worker.js es un artefacto huérfano:
-# ningún código lo pide. detection-worker.js SÍ va al repo (no tiene fuente).
+# ningún código lo pide. detection-worker.js no tiene fuente COMPILABLE, pero SÍ
+# fuente versionada: `packages/scanner-core/assets/scanner/` con su md5 fijado en
+# assets.lock.json, y `construir-workers.mjs:54,99` lo copia a public/ en cada
+# `preparar`. Versionarlo dos veces no añade garantía: el md5 ya lo fija.
 apps/tamiz/public/scanner/capa0-qr.worker.js
 apps/tamiz/public/scanner/db-postprocess.worker.js
 apps/tamiz/public/scanner/fallback-canvas.worker.js
 apps/tamiz/public/scanner/reescalar-import.worker.js
 apps/tamiz/public/scanner/heartbeat.worker.js
+apps/tamiz/public/scanner/detection-worker.js
 
 # Scratch local de verificación (volcados de BD, capturas)
 _verificacion/
@@ -127,8 +131,13 @@ scripts/resultados/
 /apps/molde-studio/public/actas-e14/
 /apps/molde-studio/templates/e14/referencia-p1.png
 /apps/molde-studio/templates/e14/referencia-p2.png
-/docs/benchmark-v3/salidas/bruto/04-ACTA-E14-2PAG/
-/docs/benchmark-v3/salidas/md/04-ACTA-E14-2PAG/
+# Salidas del benchmark V3 (OCR bruto, .md y .html por imagen): son REGENERABLES
+# con el arnés de scripts/entrega/bench-ocr sobre el banco, y estaban llenando el
+# grafo y los diffs (6.672 líneas en 72 archivos, 4 de ellos duplicados byte a
+# byte). Lo versionado es el CÓDIGO del banco y su gobernanza
+# (docs/benchmark-v3/GOBERNANZA-DATASET.md), no los dumps. Antes de verificar:
+# generar. La carpeta 04-ACTA-E14-2PAG además era dato de particulares (V6).
+/docs/benchmark-v3/salidas/
 
 # V3 (PLAN-BENCHMARK-V3.md §5/§8): bundle del arnés bench-ocr (`bun build`
 # → public/_bench/), servido por el conductor CDP en local. Anclado a la
