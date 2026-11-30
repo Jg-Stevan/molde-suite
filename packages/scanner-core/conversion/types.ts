@@ -45,7 +45,13 @@ export interface PaginaChandra {
   page: number;
 }
 
-/** Documento convertido completo (mismo esquema que consume importar-chandra.ts). */
+/** Documento convertido completo. OJO con la frase «mismo esquema»: es el
+ *  esquema que Tamiz EMITE. El importador del Studio (`molde/importar-chandra.ts`)
+ *  declara su propia versión DEFENSIVA y no la puede fundir con esta: parsea
+ *  JSON ajeno producido a mano por Chandra, así que ahí TODO es opcional y
+ *  `bbox` es `number[]` (validado en runtime por `rectDesdeBbox`, que exige
+ *  ≥4 entradas finitas). Exigir la tupla `BBox` en la entrada del parser sería
+ *  rechazar documentos válidos y legibles. */
 export interface ConversionChandra {
   children: PaginaChandra[];
   metadata: {
