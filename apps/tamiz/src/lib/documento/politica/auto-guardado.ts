@@ -33,7 +33,7 @@
 import type { ActaStatus, ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 
 /** Motivos HONESTOS de NO auto-guardado (telemetría/aviso del operador). */
-export type MotivoNoAutoGuardado =
+ type MotivoNoAutoGuardado =
   | 'FLAG_APAGADA'
   | 'RECHAZADA'
   | 'EN_REVISION_HUMANA'
@@ -42,7 +42,7 @@ export type MotivoNoAutoGuardado =
   | 'SIN_TINTA'
   | 'SIN_EVIDENCIA_DE_CAMPOS';
 
-export interface EntradaAutoGuardado {
+ interface EntradaAutoGuardado {
   status: ActaStatus;
   /** Foto procesada sin tinta (warp degenerado) — acta «sin tinta». */
   procesadaVacia?: boolean;

@@ -95,7 +95,7 @@ function validacionesDe(molde: MoldeUniversal, filas: ResumenMoldeCampo[]): Resu
   }
 }
 
-export interface ResultadoReevaluacion {
+ interface ResultadoReevaluacion {
   /** Resumen re-derivado (mismo moldeNombre, campos con overrides aplicados). */
   resumen: ResumenMoldeActa;
   /** Veredicto nuevo del acta (SOLO si el resumen era el veredicto — enrutado). */

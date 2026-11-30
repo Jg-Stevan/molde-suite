@@ -12,7 +12,7 @@
 export const OBJETIVO_LADO_CAPTURA = 2048;
 export const MINIMO_LADO_CAPTURA = 1600;
 
-export interface PlanRefuerzo {
+ interface PlanRefuerzo {
   width: { ideal: number };
   height: { ideal: number };
 }

@@ -22,7 +22,7 @@
 import type { ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import { nuncaOk } from '@molde-suite/scanner-core/molde/veredicto-campo';
 
-export interface DesenlaceMolde {
+ interface DesenlaceMolde {
   /** Obligatorios sin `ok` cuya AUSENCIA quedó comprobada. */
   ausentes: ResumenMoldeCampo[];
   /** Obligatorios sin `ok` y sin evidencia para afirmar ausencia (zona sin

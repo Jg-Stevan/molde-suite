@@ -18,7 +18,7 @@ import { getWorker, marcarReconocimientoTesseract } from './ocr-worker';
  *  usa tal cual. La regla vive en el paquete; esto es solo el nombre local. */
 export const LADO_OCR_PAGINA = LADO_OCR_MOTOR;
 
-export interface LecturaPagina {
+ interface LecturaPagina {
   texto: string;
   lineas: LineaOcr[];
   conf: number | null;

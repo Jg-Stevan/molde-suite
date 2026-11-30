@@ -48,7 +48,7 @@ import {
   type ShutterHealth,
 } from "./quality";
 
-export interface FrameLoopTelemetry {
+ interface FrameLoopTelemetry {
   /** Quad en fracciones 0–1 del frame (TL,TR,BR,BL) o null sin detección. */
   corners: Quad | null;
   /** Score compuesto 0–1 (null si aún no hay muestra). */
@@ -63,7 +63,7 @@ export interface FrameLoopTelemetry {
   precision: boolean;
 }
 
-export interface FrameLoopCallbacks {
+ interface FrameLoopCallbacks {
   /** Cada frame procesado (máx ~15/s; el estado ya viene throttleado). */
   onFrame: (t: FrameLoopTelemetry) => void;
   /** k-de-n cumplido → auto-captura (el llamador respeta su propio cooldown). */

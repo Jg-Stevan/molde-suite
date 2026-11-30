@@ -12,7 +12,7 @@ import type { ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types'
  */
 const MAX_VALOR = 72;
 
-export interface CabezaDiagnostico {
+ interface CabezaDiagnostico {
   moldeNombre: string;
   ok: number;
   total: number;

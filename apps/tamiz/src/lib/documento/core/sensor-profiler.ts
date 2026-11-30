@@ -25,7 +25,7 @@ export function getSensorSafeCap(): number {
 
 /** Margen del tope (KIT captura-fluida-v1): sensores que anuncian el tope
  *  +48 px (Galaxy A56: 4080) no pagan un re-encode por 48 px. */
-export const MARGEN_TOPE_PX = 64;
+ const MARGEN_TOPE_PX = 64;
 
 /** ¿El lado mayor cae dentro del tope (margen incluido)? */
 export function dentroDelTope(lado: number, capPx: number): boolean {

@@ -46,8 +46,8 @@ import { logger } from "@/lib/logger";
  *  (D1/gate-v2): dice el hecho y la salida, sin guía larga. Los 6 s porque el
  *  operario suele estar con el dedo en el obturador y la franja debe alcanzar a
  *  leerse antes del siguiente disparo. */
-export const MSG_HEIC_TOPADO = "FOTO HEIC MUY GRANDE · PASA LA ACTA A JPEG";
-export const HEIC_AVISO_MS = 6000;
+ const MSG_HEIC_TOPADO = "FOTO HEIC MUY GRANDE · PASA LA ACTA A JPEG";
+ const HEIC_AVISO_MS = 6000;
 
 // Fuente: apps/scanner-lab/src/components/scanner/CameraView.tsx L245-L290
 // (downscaleImage — función de módulo del lab, canvas puro. NO existe en el
