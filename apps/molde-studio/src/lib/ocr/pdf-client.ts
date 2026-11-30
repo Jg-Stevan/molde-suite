@@ -10,13 +10,13 @@ import { dimsSinAgrandar, LADO_OCR_MOTOR } from '@molde-suite/scanner-core/molde
 // fueron ajustadas sobre paginas de 1000 px de ancho: mantener esa escala.
 const TARGET_WIDTH = 1000;
 
-export interface OpcionesRender {
+ interface OpcionesRender {
   /** Lado MAYOR máximo del canvas de salida (techo, nunca objetivo). Sin este
    *  valor se mantiene el render de calibración del editor (ancho 1000). */
   lado?: number;
 }
 
-export interface RenderizadoDocumento {
+ interface RenderizadoDocumento {
   canvases: HTMLCanvasElement[];
   numPaginas: number;
   renderMsPorPagina: number[];

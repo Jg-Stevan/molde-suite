@@ -29,10 +29,10 @@ import {
   ANCLA_SCORE_MIN,
 } from '@/lib/molde/universal-engine';
 
-export type NivelRiesgo = 'ok' | 'medio' | 'alto';
+ type NivelRiesgo = 'ok' | 'medio' | 'alto';
 
 /** Sugerencia de ancla de respaldo para un campo sin respaldo. */
-export interface RespaldoSugerido {
+ interface RespaldoSugerido {
   texto: string;
   conf: number;
   /** Distancia vertical (0-1) entre la candidata y el ancla del campo. */
@@ -40,7 +40,7 @@ export interface RespaldoSugerido {
 }
 
 /** Informe de robustez de UN campo contra el OCR de la página auditada. */
-export interface InformeCampo {
+ interface InformeCampo {
   id: string;
   etiqueta: string;
   tipo: string;

@@ -40,7 +40,7 @@ import type {
 import type { LineaOcr } from '@/lib/molde/types';
 import { useStudio } from '@/lib/studio-store';
 
-export interface TabPropiedadesProps {
+ interface TabPropiedadesProps {
   campoSel: CampoUniversal | null;
   campoSelOtraPagina: boolean;
   dimsPx: string;
