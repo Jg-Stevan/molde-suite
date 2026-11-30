@@ -12,7 +12,7 @@
 | **T1** privacidad V6 (Opción A) | **HECHA** | `git ls-files` sin NINGUNA imagen/JSON de documento real (check §1.3 = 31 coincidencias TODAS justificadas una a una en §3); 200 archivos fuera del índice, en disco (banco A56 usable); commit `c1502ce`; saneo de datos personales en `test-faro-relacional.ts` |
 | **T2** prueba aceptación REC-A (C1-C5) | **HECHA con contingencia C6** | Matriz §4: C2/C3/C4/C5 en verde; C1 llega a veredicto del molde real REC-A enrutado (10/12, RECHAZADA honesta por firmas) — la ÓPTIMA con la foto real queda bloqueada por calidad de la toma (causa por campo documentada, §4-C6); el camino positivo ÓPTIMA→ENVIADO AUTOMÁTICAMENTE demostrado en navegador con el banco SIM (como §7 del cierre) |
 | **T3** matiz V5 multipágina | **HECHA** | `procedeArchivadoAutomatico(status)` puro + guard en el lote fallido + reúso en una página (paridad estructural); +3 tests; tamiz 135/135; commit `62b3e09` |
-| **T4** docs y cierre | **HECHA** | Este reporte + `CAMBIOS.md` + lección P13 (`lessons/recibo_pago/2026-11-27-gitignore-no-desrastrea.md` + INDEX) — PR/merge pendiente del dueño (sin credenciales de push en este entorno) |
+| **T4** docs y cierre | **HECHA** | Este reporte + `docs/CAMBIOS.md` + lección P13 (`lessons/recibo_pago/2026-11-27-gitignore-no-desrastrea.md` + INDEX) — PR/merge pendiente del dueño (sin credenciales de push en este entorno) |
 
 ## 2. Comandos ejecutados y resultado
 
@@ -88,6 +88,13 @@ estaba cubierto como directorio (no se duplican patrones).
   capturas de `verificacion-agente-b/` — **SIM confirmado visualmente**
   (muestra: `02-pc-optima-auto-guardado.png` muestra la E-14 sintética con
   «ENVIADO AUTOMÁTICAMENTE»).
+
+  > **Corrección (2026-11-29)**: ese punto era **falso**. Las cuatro imágenes de
+  > `apps/molde-studio/public/actas-e14/` y `apps/molde-studio/templates/e14/` no
+  > eran sintéticas: el reverso del acta lleva firmas manuscritas y cédulas de
+  > cuatro jurados. Quedaron retiradas del repo el 2026-11-29 con autorización
+  > del dueño (regla V6 y estado del retiro en `AGENTS.md`). Las demás cifras de
+  > esta lista siguen valiendo: quedan 53 imágenes versionadas.
 - Nota menor: 2 lecciones (`lessons/recibo_pago/2026-11-26-*.md`) citan el
   n° de recibo real `REC-2026-0157` (sin nombres/DNI/CIF/IBAN). Se conservan
   por trazabilidad; el dueño puede genericizarlas si prefiere.
@@ -165,7 +172,7 @@ c1502ce privacy(v6): retira del índice material de documentos reales (decisión
 (+ commit docs T4)
 
 205 files changed, 97 insertions(+), 33712 deletions(-)  [tras T3]
-(+ CAMBIOS.md, docs/REPORTE-AGENTE-C.md, lessons ×2 en T4)
+(+ docs/CAMBIOS.md, docs/REPORTE-AGENTE-C.md, lessons ×2 en T4)
 ```
 
 ## 7. Decisiones tomadas y supuestos
@@ -239,7 +246,7 @@ como prueba de campo.
 ## 10. Opción B ejecutada — reescritura del historial (2026-11-27)
 
 Orden explícita del dueño («elimina los blobs antiguos del historial»), tras
-la Opción A de §3. Detalle operativo en `CAMBIOS.md` (sección Opción B) y
+la Opción A de §3. Detalle operativo en `docs/CAMBIOS.md` (sección Opción B) y
 lección P14; aquí el resumen verificable:
 
 - **Purga:** `git filter-repo --invert-paths --paths-from-file <los 200 paths

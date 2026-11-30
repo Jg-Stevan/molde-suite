@@ -2,7 +2,7 @@
 
 Suite de herramientas para **digitalización documental guiada por moldes**: un editor para crear y calibrar el *molde* de cada tipo de documento, y un digitalizador automático que usa ese molde para identificar, verificar y aceptar (o rechazar) documentos capturados con cámara o importados como archivo.
 
-El proyecto es una **plataforma genérica de validación documental**, no una app de un formulario concreto. Un molde declara los **requisitos de validez** de un tipo de documento (campos obligatorios y opcionales, anclas/zonas, patrones, HTR, reglas de layout y validaciones semánticas/aritméticas); el motor es **agnóstico al tipo de documento**. El **acta E-14** es el caso de referencia y el banco de pruebas que calibra el motor por su complejidad (multipágina, manuscritos, firmas, aritmética), **no el alcance del producto**: otros documentos se añaden como moldes adicionales. Todo es offline-first: sin backend, sin cuentas y sin subir documentos.
+El proyecto es una **plataforma genérica de validación documental**, no una app de un formulario concreto. Un molde declara los **requisitos de validez** de un tipo de documento (campos obligatorios y opcionales, anclas/zonas, patrones, HTR, reglas de layout y validaciones semánticas/aritméticas); el motor es **agnóstico al tipo de documento**. El **acta E-14** es el caso de referencia y el banco de pruebas que calibra el motor por su complejidad (multipágina, manuscritos, firmas, aritmética), **no el alcance del producto**: otros documentos se añaden como moldes adicionales. **Tamiz funciona íntegramente sin red**: ese es su contrato de producto (sin servidor remoto, sin cuentas, sin subir documentos). Molde Studio sí tiene backend, pero **local**: Prisma + SQLite y rutas `/api/*` de Next.js. Una futura sincronización entre dispositivos o multiusuario sería **aditiva** — nunca requisito para digitalizar (ver `AGENTS.md`, R1).
 
 ## Las dos aplicaciones
 
@@ -42,14 +42,49 @@ molde-suite/
 ├── apps/
 │   ├── molde-studio/   ← editor de moldes (app completa, ejecutable)
 │   └── tamiz/          ← digitalizador automático (capa UI)
+├── packages/
+│   ├── scanner-core/   ← contrato del molde + motor universal v3 (compartido)
+│   ├── layout-core/    ← gate de estructura (reglas de layout, NMS, dividir)
+│   └── dla-onnx/       ← detector PP-DocLayout sobre onnxruntime-web
+├── lessons/            ← causas raíz por tipo de documento (P1…P14)
+├── docs/               ← toda la documentación (índice en docs/INDICE.md)
+├── moldes-finales/     ← moldes exportados
+├── scripts/            ← arnés de verificación y benchmarks
+├── tests/              ← pruebas del paquete y de las fases
 ├── index.html          ← landing del proyecto (GitHub Pages)
-├── package.json        ← manifiesto de workspaces (bun/npm)
-└── README.md
+└── package.json        ← manifiesto de workspaces (bun/npm)
 ```
+
+## Documentación
+
+La raíz tiene **solo los cuatro documentos de contrato**; el resto está en
+[`docs/INDICE.md`](docs/INDICE.md).
+
+| Doc | Para qué |
+| --- | --- |
+| [`AGENTS.md`](AGENTS.md) | Reglas de trabajo: doctrina de veredictos, qué no se toca, límites de datos. **Leer primero.** |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Capas, frontera `packages/` ↔ `apps/` y contrato del molde. |
+| [`SECURITY.md`](SECURITY.md) | Superficie expuesta, tokens de API y política de datos. |
+| [`docs/MOLDE-UNIVERSAL.md`](docs/MOLDE-UNIVERSAL.md) | Esquema vigente del molde v3.4.0 y sus validadores. |
+| [`docs/CAMBIOS.md`](docs/CAMBIOS.md) | Log de entregas (una entrada por ronda). |
+| [`docs/historial/`](docs/historial/README.md) | Informes cerrados: causa raíz, mediciones y decisiones de fechas pasadas. |
 
 ## Estado de las entregas (léelo antes de clonar)
 
-- **Molde Studio** está completo: se instala y ejecuta como cualquier app Next.js (instrucciones en [`apps/molde-studio/README.md`](apps/molde-studio/README.md)). Los documentos escaneados de prueba, la base de datos local y los entornos (`.env`) no se publican en este repositorio.
+- **Molde Studio** está completo: se instala y ejecuta como cualquier app Next.js
+  (instrucciones en
+  [`apps/molde-studio/README.md`](apps/molde-studio/README.md)). La base de datos
+  local y los entornos (`.env`) no se publican en este repositorio. **Sí** se
+  publican 53 imágenes (~7 MB) del banco de pruebas, y todas son **sintéticas** o
+  **documento público**: los recibos de `scripts/resultados/fixtures/` llevan DNI,
+  fechas y firmas inventados, y las actas E-26 de
+  `apps/molde-studio/public/moldes-genericos/` son publicación oficial de la
+  Registraduría. El acta E-14 real que estaba en `public/actas-e14/` y
+  `templates/e14/` se retiró el 2026-11-29 porque llevaba firmas y cédulas de
+  jurados (regla V6 en `AGENTS.md`). Ojo con una trampa: `scripts/resultados/`
+  figura en `.gitignore`, así que las imágenes que ya había entraron con
+  `git add -f` y cualquier fixture **nuevo** en esa ruta se descarta en silencio
+  (misma causa raíz que FIX F2).
 - **Tamiz** es **ejecutable** desde el plan de implementación de 2026-11 (decisión D8, opción B): el contrato vive en `packages/scanner-core` y los módulos de runtime (`pipeline`, `captura`, `calidad`, `ocr`, `politica/umbrales`, observabilidad, puente, hooks de cámara…) están implementados en `apps/tamiz/src/lib/e14/`. `typecheck`, `lint` y el build estático están en verde. Los límites del núcleo mínimo (detector sin perspectivas completas, OCR de bandas sin calibrar con el corpus, puente sin hub) están documentados en [`docs/auditoria/03-informe-final.md`](docs/auditoria/03-informe-final.md) y [`apps/tamiz/README.md`](apps/tamiz/README.md).
 
 ## Motor universal compartido + DLA (rama feature/dla-integracion)

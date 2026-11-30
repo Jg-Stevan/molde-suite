@@ -14,8 +14,12 @@ de actas E-14 ni de un formulario concreto:
   documento **cumple** (ÓPTIMA / ADVERTENCIA / RECHAZADA), mostrando qué falta.
 - El motor (captura, warp, calidad, OCR, layout ONNX, gate) es **agnóstico al
   tipo de documento**. Cambiar de documento = cambiar de molde, no de motor.
-- Todo es **offline-first**: sin backend propio, sin cuentas, sin nube y sin
-  subir documentos, fotos ni moldes.
+- Todo es **offline-first**: el ciclo completo (capturar → evaluar → verificar)
+  funciona sin conexión, sin cuentas y sin subir documentos, fotos ni moldes a
+  ningún servidor. Esto es un REQUISITO de funcionamiento, no una prohibición de
+  arquitectura: los datos viven en el dispositivo o en la máquina de quien edita
+  (Tamiz en IndexedDB; Studio en SQLite local). El detalle normativo está en
+  «Restricciones duras».
 - El **E-14 es el banco de pruebas** del sistema (multipágina, manuscritos,
   firmas, aritmética, 28 reglas de layout). No es el alcance del producto.
 - En este repo, «entrenar» significa **calibrar moldes**, nunca reentrenar
@@ -123,17 +127,27 @@ reescriben aquí.
 | `apps/tamiz` | App de campo: captura → análisis → validación contra el molde |
 
 Ver también `ARCHITECTURE.md` (flujo de datos), `.agent/repo-map.md` (mapa
-determinista generado) y el `AGENTS.md` fractal de cada workspace.
+determinista generado) y los `AGENTS.md` fractales que EXISTEN: raíz,
+`apps/tamiz/AGENTS.md`, `apps/molde-studio/AGENTS.md` y
+`packages/scanner-core/AGENTS.md`. `packages/layout-core` y `packages/dla-onnx`
+**no tienen el suyo**: sus reglas viven aquí y en `docs/adr/`.
 
 ## Comandos verificados (usa EXACTAMENTE estos)
 
 ```bash
 bun install                    # desde la raíz (workspaces Bun)
 bun run agent:map              # regenera .agent/repo-map.md (raíz)
-cd packages/scanner-core && bun test            # tests golden del contrato
+bun run studio:db              # SQLite de Studio (generate + db:push)
+bun run studio:dev             # Studio en http://localhost:3000
+cd packages/scanner-core && bun test            # tests golden del contrato Y del motor
+cd packages/scanner-core && bun run typecheck   # el paquete entero, no solo src/
 cd packages/layout-core  && bun test            # tests del evaluador layout
 cd apps/tamiz      && bun run test && bun run typecheck && bun run lint
 cd apps/molde-studio && bun run typecheck && bun run lint
+# Los tres paquetes/apps de arriba son el gate de CI (.github/workflows/
+# quality.yml). Hasta 2026-11-29 CI NO corría `bun test`: se podía fundir un
+# veredicto del motor en verde. Si cambias el motor, los golden fixtures son la
+# única red — coríelos antes de proponer nada.
 # Build de studio (checkout fresco): ANTES corre `bun run db:generate` en
 # apps/molde-studio — sin el cliente Prisma generado, `next build` falla al
 # recolectar las rutas /api/* (Cannot find module '.prisma/client/default').
@@ -151,39 +165,81 @@ revisa el `package.json` de cada workspace antes de llamar.
 2. **Contrato del molde**: fuente única en
    `packages/scanner-core/src/contract/` (`./contract` y `./contract/sobre`).
    Studio produce el sobre con checksum; Tamiz lo verifica. Cualquier cambio
-   del esquema: actualiza `MOLDE-SPEC.md`, `TEMPLATES.md`, las guardas de
+   del esquema: actualiza `docs/MOLDE-UNIVERSAL.md`,
+   `apps/molde-studio/docs/FORMATO-MOLDE.md`, las guardas de
    `src/contract/` y añade/actualiza fixtures golden en `__fixtures__/`
    (`bun test` en scanner-core debe pasar).
 3. **Capa host vs paquete**: zustand, IndexedDB, `window`/`navigator`,
    Next.js y la política de producto (watchdog, observabilidad) viven en la
    app. Al paquete solo entra lógica UI-agnóstica reutilizable por ambas apps.
 
-## Restricciones duras (no reabrir)
+## Restricciones duras
 
 - **Modelos stock**: prohibido reentrenar, cuantizar, recortar o modificar los
   ONNX. `PP-DocLayout-S` es el candidato principal; plus-L es opcional.
-- **Local y offline**: prohibido enviar documentos, fotos o moldes a
-  servidores, y prohibido añadir backend, login, multiusuario o sincronización
-  en la nube.
+- **Offline-first es el contrato, no una fase** (reescrito 2026-11-29). El
+  producto completo TIENE que seguir funcionando sin conexión, sin cuentas y sin
+  servidor. Lo que **no** prohíbe esta regla es construir capas de sincronización
+  entre dispositivos o un backend multiusuario: quedan permitidas como piezas
+  **opcionales y aditivas**, nunca como requisito para que algo funcione, y cada
+  una se aprueba por separado. Lo prohibido es romper el modo sin red.
+  *(El texto anterior decía «prohibido añadir backend, login, multiusuario o
+  sincronización en la nube», que cerraba puertas que el dueño quiere abrir, y
+  contradecía a un repo que ya tiene Prisma y rutas `/api/*`.)*
+- **Dónde viven los datos**: Studio usa Prisma + **SQLite local**
+  (`apps/molde-studio/prisma/`) y rutas `src/app/api/*` servidas **en la misma
+  máquina**; Tamiz usa IndexedDB/localStorage. «Backend» en este repo significa
+  ese proceso local de Studio, no un servicio remoto. Nada viaja fuera sin
+  autorización explícita del dueño.
 - **Nada de pesos de modelos al repo**: nunca commitear ONNX ni bytes de
-  modelos (rompen el clone; los modelos son stock y se sirven por URL). Las
-  **fotos de documento de prueba SÍ se versionan**, por decisión del dueño
-  (2026-11-24): son el banco de verificación y viven en
-  `scripts/resultados/fixtures/`. Los artefactos de cada corrida (incluidos sus
-  recortes) viven en `scripts/resultados/`.
+  modelos (rompen el clone; los modelos son stock y se sirven por URL).
+  Las **fotos de documento de prueba SÍ se versionan, siempre que sean
+  sintéticas** (decisión del dueño, 2026-11-24): son el banco de verificación y
+  viven en `scripts/resultados/fixtures/`. Los artefactos de cada corrida
+  (incluidos sus recortes) viven en `scripts/resultados/`.
+  - El banco de recibos (`scripts/resultados/fixtures/recibo-*.png`) es
+    **sintético**: DNI `11.222.333`, `REC-9999-1234`, fecha 2027, firmas en
+    blanco. Coherente con V6.
+  - Las actas E-26 de `public/moldes-genericos/` son documento **público** de la
+    Registraduría: no son dato de particulares.
+  - El acta E-14 real **sí lo era**: el reverso lleva firmas manuscritas y
+    cédulas de cuatro jurados, personas que no dieron consentimiento, en un repo
+    público. **Resuelto 2026-11-29** con autorización del dueño — las cuatro
+    imágenes (`public/actas-e14/`, `templates/e14/`) y las 24 salidas OCR del
+    benchmark V3 de ese documento (`salidas/{bruto,md}/04-ACTA-E14-2PAG/`) salieron
+    del repo y la historia local se reescribió con `git filter-repo`. **Falta el
+    `push --force` a `main`, que solo ejecuta el dueño**: mientras no se haga, el
+    dato sigue visible en `origin`.
+  Regla permanente: nada de versionar imagen, recorte o salida OCR derivada de un
+  documento real, y nada de escribir en docs números de cédula o nombres de
+  particulares (ni como «ejemplo»). La guarda `scripts/verificar-dato-personal.mjs`
+  corre en CI y rompe el build si reaparece una de esas rutas o un patrón de cédula.
+  El molde `e14` sigue existiendo; documentarse ahora exige un acta **sintética**
+  que todavía no está hecha (tarea abierta).
 - **Push a `main` solo con autorización explícita del dueño.** El flujo por
   defecto es rama + PR.
-- **Sin dependencias nuevas** sin confirmación explícita del dueño.
+- **Sin dependencias nuevas** sin confirmación explícita del dueño. Para tipos
+  de Node que faltan en `packages/*`, se declaran en un `.d.ts` del propio
+  paquete (ver `packages/scanner-core/tipos-entorno.d.ts`) en lugar de añadir
+  `@types/node`.
 - **No romper el contrato del molde** (ver invariante 2).
 
 ## Antes y después de trabajar
 
-1. Antes de crear o modificar un molde: lee `MOLDE-SPEC.md`.
+1. Antes de crear o modificar un molde: lee `docs/MOLDE-UNIVERSAL.md` (formato,
+   §5 referencia de claves y §6 trampas medidas) y
+   `apps/molde-studio/docs/FORMATO-MOLDE.md` (contrato completo). No existe ya
+   un `MOLDE-SPEC.md`: se retiró el 2026-11-29 porque los moldes se rehacen
+   desde cero, y una spec anticipada describiría moldes que no existen.
 2. Antes de probar un documento: busca en `lessons/` por tipo de documento.
 3. Después de cada prueba real: registra una ficha con `lessons/TEMPLATE.md` y
    haz commit. Nunca subas una lección sin causa raíz verificable.
-4. `TEMPLATES.md` es el índice de plantillas validadas y se regenera desde las
-   lecciones con `resultado: exitoso`.
+4. **No hay índice de plantillas hasta que la plantilla funcione.** Un molde
+   solo se documenta cuando pasó Verificación con nota ≥98 contra TODAS sus
+   variantes **y** fue verificado en Tamiz. Antes de eso está en `validando` y
+   no tiene ficha ni entrada. `TEMPLATES.md` se retiró por describir plantillas
+   que se van a rehacer; la receta ya medida del acta E-14 quedó en
+   `lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md`.
 5. Molde único calibrado de referencia: `moldes-finales/e14_acta.molde.json`
    (v3.0.0, 28 reglas de layout; el motor corre v3.2.0 — cambio aditivo).
 6. Tras cambiar código de `packages/*`: corre `bun run agent:map` para dejar

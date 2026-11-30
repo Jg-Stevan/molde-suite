@@ -1,8 +1,10 @@
 name: Quality Gate
 
 # Gate en PR y push a main: typecheck + lint de las dos apps del monorepo
-# (apps/molde-studio y apps/tamiz). NO despliega (eso lo hace deploy-pages.yml).
-# Plantilla: quality.yml de web-scanner (Fase B3 de PLAN-ruta-pendiente-v2).
+# (apps/molde-studio y apps/tamiz), tests golden de los paquetes (scanner-core y
+# layout-core) y el typecheck del paquete. NO despliega (eso lo hace
+# deploy-pages.yml). Plantilla: quality.yml de web-scanner (Fase B3 de
+# PLAN-ruta-pendiente-v2).
 
 on:
   pull_request:
@@ -21,6 +23,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      # Guarda de privacidad V6 (AGENTS.md): ninguna ruta, blob ni cédula del acta
+      # E-14 real vuelve al repo. Barato y sin dependencias, así que va primero —
+      # si falla, no tiene sentido correr el resto del gate.
+      - name: Guarda de privacidad V6
+        run: node scripts/verificar-dato-personal.mjs
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -45,3 +53,17 @@ jobs:
 
       - name: Lint — apps/tamiz
         run: cd apps/tamiz && bun run lint
+
+      # Los golden fixtures del contrato y del motor son la única red contra
+      # cambios de VEREDICTO (el criterio no negociable de AGENTS.md). Este gate
+      # solo corrían typecheck y lint: se podía fundir un veredicto en verde.
+      - name: Tests — packages/scanner-core (contrato + motor)
+        run: cd packages/scanner-core && bun test
+
+      - name: Tests — packages/layout-core
+        run: cd packages/layout-core && bun test
+
+      # El typecheck de las apps ya arrastra los .ts del paquete que importan,
+      # pero no `src/index.ts` ni los workers: este paso cubre el resto.
+      - name: Type check — packages/scanner-core
+        run: cd packages/scanner-core && bun run typecheck

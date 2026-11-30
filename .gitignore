@@ -1,8 +1,16 @@
 # dependencias y builds
 node_modules/
 .next/
-out/
-build/
+# Lección FIX F2 (ver abajo, línea de /upload/): un patrón suelto matchea a
+# CUALQUIER profundidad. `out/` y `build/` sueltos se comían cualquier
+# src/app/api/out/ o components/build/ futuro en silencio. Anclados a la raíz,
+# y la salida real del export de Tamiz (next.config → output:"export") se
+# nombra explícita. `.next/` se queda suelto a propósito: la generan las dos
+# apps y ninguna ruta de código se llama así.
+/out/
+/build/
+apps/tamiz/out/
+apps/tamiz/build/
 *.tsbuildinfo
 next-env.d.ts
 
@@ -75,10 +83,16 @@ _verificacion/
 # Fixtures servidos al teléfono durante el banco E2E (los originales viven en
 # scripts/resultados/fixtures/; se copian aquí solo para que el dev server los
 # sirva a Chrome Android, que no puede leer /sdcard vía CDP).
-# REGLA DE PRIVACIDAD (plan de cierre §3.3 y §9-1): el repo es PÚBLICO —
-# NADA de fotos de documentos reales se versiona, ni aquí ni en
-# scripts/resultados/. Las fotos del banco viven SOLO en local; subirán
-# únicamente si el dueño confirma que son sintéticas/anonimizadas.
+# REGLA DE PRIVACIDAD (plan de cierre §3.3 y §9-1): el repo es PÚBLICO — nada
+# de material derivado de documentos REALES. Lo que se versiona del banco son
+# fixtures SINTÉTICOS (DNI inventados, fechas futuras, firmas en blanco).
+# ⚠️ TRAMPA FIX F2 AQUÍ: `scripts/resultados/` se ignora como directorio, pero
+# 36 de sus imágenes ya estaban en el índice (entraron con `git add -f` en
+# 91a8d24). gitignore NO aplica sobre archivos rastreados, así que siguen
+# publicadas; y cualquier fixture NUEVO en esta ruta se descarta en silencio.
+# Si añades uno, fuerza el add y dilo en el PR. El acta E-14 real con cédulas de
+# jurados que estaba aquí se retiró el 2026-11-29 (patrón explícito más abajo
+# y la guarda scripts/verificar-dato-personal.mjs).
 apps/tamiz/public/dev-fixtures/
 scripts/resultados/
 
@@ -109,6 +123,16 @@ scripts/resultados/
 /scripts/entrega/verificar-reales.mjs
 /scripts/entrega/verificar-recorte-reales.mjs
 
+# Acta E-14 REAL retirada del repo el 2026-11-29 (firmas y cédulas de jurados;
+# regla V6 en AGENTS.md). Estos patrones frenan un re-add despistado; la guarda
+# scripts/verificar-dato-personal.mjs lo rompe además por contenido (blob) y por
+# número de cédula, aunque cambie el nombre del archivo.
+/apps/molde-studio/public/actas-e14/
+/apps/molde-studio/templates/e14/referencia-p1.png
+/apps/molde-studio/templates/e14/referencia-p2.png
+/docs/benchmark-v3/salidas/bruto/04-ACTA-E14-2PAG/
+/docs/benchmark-v3/salidas/md/04-ACTA-E14-2PAG/
+
 # V3 (PLAN-BENCHMARK-V3.md §5/§8): bundle del arnés bench-ocr (`bun build`
 # → public/_bench/), servido por el conductor CDP en local. Anclado a la
 # raíz por la lección FIX F2 — un patrón suelto silenciaría cualquier
@@ -116,3 +140,7 @@ scripts/resultados/
 # /upload/ (línea 28) y scripts/resultados/ (línea 83, incluye
 # fixtures-reales/) van de punta a punta.
 /public/_bench/
+
+# Grafo generado por graphify (11 MB, incluye texto de los docs): artefacto
+# local, jamás al repo público. Anclado a la raíz (lección FIX F2).
+/graphify-out/
