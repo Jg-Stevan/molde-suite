@@ -24,7 +24,7 @@
 
 import { escapar } from "@molde-suite/scanner-core/conversion";
 import type { Acta } from "@molde-suite/scanner-core/dominio/types";
-import type { DocumentoEnCurso } from "@/lib/e14/store/tipos";
+import type { DocumentoEnCurso } from "@/lib/documento/store/tipos";
 import {
   convertirActaAChandra,
   type CampoResumenVisor,

@@ -20,7 +20,7 @@ import { TECHO_SIN_SENAL } from '../politica/umbrales';
 // KIT e14-recorte-manual-v1 (T1, upstream): el warp del editor mide 14–17.4 s
 // en el equipo del mantenedor — con 15 s el recorte manual VENCE el timeout y
 // el acta vuelve RECHAZADA ILEGIBLE con el parcial (no aplica). 30 s = upstream
-// (apps/digielect14/src/lib/e14/bridge/pipeline-recorte.ts:115).
+// (apps/digielect14/src/lib/documento/bridge/pipeline-recorte.ts:115).
 export const RECORTE_TIMEOUT_MS = 30_000;
 
 /** Parcial YA HORNEADO del recorte (se llena apenas el warp completa). */

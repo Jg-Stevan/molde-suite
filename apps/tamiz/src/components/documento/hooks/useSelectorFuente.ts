@@ -4,8 +4,8 @@
 // con reintentos de sesión cuando el navegador la bloquea.
 
 import { useCallback, useState, type ChangeEvent, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import type { FuenteCaptura } from '@/lib/e14/fachada';
-import { TEXTO_MOTIVO } from '@/lib/e14/errores';
+import type { FuenteCaptura } from '@/lib/documento/fachada';
+import { TEXTO_MOTIVO } from '@/lib/documento/errores';
 
 export function useSelectorFuente({
   procesandoRef,

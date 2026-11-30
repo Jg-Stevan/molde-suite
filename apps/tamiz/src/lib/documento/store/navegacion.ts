@@ -2,7 +2,7 @@
  * R-27 (H-17, auditoría 2026-11-16) — SLICE NAVEGACIÓN/CONEXIÓN: la vista
  * activa, el destello de captura del shell y el estado de red (con su
  * alternancia y el re-estampado del hash al volver online). Extraído de la
- * ex tienda-dios `src/lib/e14/store.ts` — mismo estado, mismas acciones,
+ * ex tienda-dios `src/lib/documento/store.ts` — mismo estado, mismas acciones,
  * cero cambio de comportamiento.
  */
 import { sha256HexDeDataUrl } from "../hash";

@@ -3,15 +3,15 @@
 // Panel de diagnóstico (DEV): estado del puente, sesión y modo dev.
 
 import { useEffect, useState } from 'react';
-import { useE14Store } from '@/lib/e14/store';
-import { estadoPuente, hubEnUso } from '@/lib/e14/puente/envio';
-import { sesionActual } from '@/lib/e14/rastreo/motor';
+import { useE14Store } from '@/lib/documento/store';
+import { estadoPuente, hubEnUso } from '@/lib/documento/puente/envio';
+import { sesionActual } from '@/lib/documento/rastreo/motor';
 import { alternarModoDev, useModoDev } from './puente';
 // FASE 0 (blueprint DLA): molde activo (motor universal compartido) + flags DLA.
 // F6: la importación/activación de moldes vive en PanelMoldes (archivo, JSON,
 // QR y biblioteca IndexedDB); F5 agrega PanelModelos (S/plus-L/storage).
-import { desactivarMolde, moldeActivo } from '@/lib/e14/molde/registry';
-import { leerFlags } from '@/lib/e14/flags';
+import { desactivarMolde, moldeActivo } from '@/lib/documento/molde/registry';
+import { leerFlags } from '@/lib/documento/flags';
 import { PanelMoldes } from '../PanelMoldes';
 import { PanelModelos } from '../PanelModelos';
 import type { MoldeUniversal } from '@molde-suite/scanner-core/molde/universal-types';

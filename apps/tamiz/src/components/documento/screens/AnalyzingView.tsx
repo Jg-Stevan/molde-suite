@@ -11,10 +11,10 @@
  * (~350 ms) y navega a REVISIÓN (mismo feel de ~2.5 s de la fase gráfica).
  */
 import { useEffect, useRef, useState } from "react";
-import { useE14Store } from "@/lib/e14/store";
-import { leerFlags } from "@/lib/e14/flags";
-import { useWakeLock } from "@/lib/e14/core/wake-lock";
-import type { EtapaAnalisis, ProgresoAnalisis } from "@/lib/e14/fachada";
+import { useE14Store } from "@/lib/documento/store";
+import { leerFlags } from "@/lib/documento/flags";
+import { useWakeLock } from "@/lib/documento/core/wake-lock";
+import type { EtapaAnalisis, ProgresoAnalisis } from "@/lib/documento/fachada";
 import { DocScannerIcon, ShieldCheckIcon, WarnTriangleIcon } from "../icons";
 
 const ETAPAS = [

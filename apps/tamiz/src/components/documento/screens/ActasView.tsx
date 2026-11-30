@@ -21,9 +21,9 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { useE14Store } from "@/lib/e14/store";
-import { downloadBlob, nombrePdf, pdfConsolidadoDeActas, type DocPdf } from "@/lib/e14/core/pdf-export";
-import type { HistorialRow } from "@/lib/e14/fachada";
+import { useE14Store } from "@/lib/documento/store";
+import { downloadBlob, nombrePdf, pdfConsolidadoDeActas, type DocPdf } from "@/lib/documento/core/pdf-export";
+import type { HistorialRow } from "@/lib/documento/fachada";
 import {
   ChevronDownIcon,
   DocLineIcon,

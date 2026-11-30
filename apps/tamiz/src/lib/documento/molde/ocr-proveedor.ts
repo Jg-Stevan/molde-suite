@@ -63,7 +63,7 @@ export async function ocrTextoUnico(
     // tesseract.js v7 no expone getParameters, así que la restauración es
     // explícita al estado que el OCR de página completa espera: PSM AUTO ('3',
     // el default de createWorker) sin whitelist — el mismo valor que asumen
-    // ocrLines (aquí) y el OCR de bandas de E-14 (lib/e14/ocr/tesseract.ts).
+    // ocrLines (aquí) y el OCR de bandas de E-14 (lib/documento/ocr/tesseract.ts).
     const cambio = Boolean(opts?.psm || opts?.whitelist !== undefined);
     if (cambio) {
       await worker.setParameters({

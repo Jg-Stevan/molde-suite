@@ -29,7 +29,7 @@ import { quadSesgado } from '@molde-suite/scanner-core/molde/homografia';
 import {
   ANCHO_MEDIDA_TINTA,
   razonTintaDePixeles,
-} from '../src/lib/e14/pipeline';
+} from '../src/lib/documento/pipeline';
 
 import type { Quad } from '@molde-suite/scanner-core/core/types';
 

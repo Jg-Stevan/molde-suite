@@ -10,7 +10,7 @@ import {
   esTituloDeDocumento,
   mapLineasAConversion,
   regionesDesdeCampos,
-} from "../src/lib/e14/conversion/chandra-bridge";
+} from "../src/lib/documento/conversion/chandra-bridge";
 import type { LineaOcr, RegionLayout } from "@molde-suite/scanner-core/conversion";
 
 function linea(texto: string, x0: number, y0: number, x1: number, y1: number, conf = 0.9): LineaOcr {

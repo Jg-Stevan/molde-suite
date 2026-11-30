@@ -68,13 +68,13 @@ md5.ts         MD5 puro sin deps para los nombres `{hash}_img.jpg` + helpers bas
 
 ## Consumo en Tamiz (integrado)
 
-`apps/tamiz/src/lib/e14/conversion/chandra-bridge.ts` construye el
+`apps/tamiz/src/lib/documento/conversion/chandra-bridge.ts` construye el
 `SalidaPipeline` desde el acta real (OCR del proveedor Tamiz + regiones
 sintetizadas: campos del molde con su rect medido + bandas de líneas restantes
 + recortes de firma) y llama `convertirTodo`. Desde 2026-11-27 el acceso por UI
 es el **visor dev de conversión**: un chip temporal en la píldora del score de la
-revisión (`apps/tamiz/src/components/e14/dev/BotonConversionDev.tsx` +
-`src/lib/e14/conversion/visor-conversion.ts`) que abre una pestaña con el HTML
+revisión (`apps/tamiz/src/components/documento/dev/BotonConversionDev.tsx` +
+`src/lib/documento/conversion/visor-conversion.ts`) que abre una pestaña con el HTML
 renderizado y el `.md`/`.json` en texto plano — visible solo con
 `localStorage.tamiz.dev = '1'`. El JSON sigue siendo el que consume
 `importar-chandra.ts` de Molde Studio (loop «escanear en el celular → recalibrar

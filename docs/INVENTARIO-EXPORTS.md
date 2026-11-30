@@ -2,7 +2,7 @@
 
 > Determinista: orden alfabético por archivo y símbolo; sin timestamps ni rutas absolutas. Dos ejecuciones seguidas sin cambios de código producen diff vacío.
 
-## apps/tamiz/src/lib/e14/adaptacion/plan.ts
+## apps/tamiz/src/lib/documento/adaptacion/plan.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -11,7 +11,7 @@
 | `TierDispositivo` | typealias | 7 | `any` |
 | `topeLadoLargoPx` | function | 31 | `() => number` |
 
-## apps/tamiz/src/lib/e14/bridge/calidad.ts
+## apps/tamiz/src/lib/documento/bridge/calidad.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -20,7 +20,7 @@
 | `esquinasDeActa` | function | 75 | `(fotoProcesada: string) => Promise<{ completa: boolean; ladoEsquina: string; }>` |
 | `scoreDeCalidad` | function | 62 | `(q: PageQuality) => number` |
 
-## apps/tamiz/src/lib/e14/bridge/captura.ts
+## apps/tamiz/src/lib/documento/bridge/captura.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -31,26 +31,26 @@
 | `esperarWorkerCaliente` | function | 56 | `() => Promise<void>` |
 | `QUAD_IDENTITY` | variable | 8 | `Quad` |
 
-## apps/tamiz/src/lib/e14/bridge/estructura.ts
+## apps/tamiz/src/lib/documento/bridge/estructura.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `evaluarEstructuraDelActa` | function | 32 | `(fotoProcesada: string) => Promise<EstructuraActa>` |
 
-## apps/tamiz/src/lib/e14/bridge/ocr-dinamico.ts
+## apps/tamiz/src/lib/documento/bridge/ocr-dinamico.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `ocrBandaDinamicaSiDisponible` | function | 15 | `(fotoProcesada: string, parte: "sup" \| "inf") => Promise<string>` |
 
-## apps/tamiz/src/lib/e14/bridge/ocr-worker.ts
+## apps/tamiz/src/lib/documento/bridge/ocr-worker.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `getWorker` | function | 18 | `() => Promise<TesseractWorkerLike>` |
 | `TesseractWorkerLike` | typealias | 9 | `any` |
 
-## apps/tamiz/src/lib/e14/bridge/ocr.ts
+## apps/tamiz/src/lib/documento/bridge/ocr.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -60,7 +60,7 @@
 | `reconocerRapidOcrCascada` | function | 44 | `(dataUrl: string) => Promise<string>` |
 | `reconocerRapidOcrEscalonado` | function | 36 | `(dataUrl: string) => Promise<string>` |
 
-## apps/tamiz/src/lib/e14/bridge/pipeline-recorte.ts
+## apps/tamiz/src/lib/documento/bridge/pipeline-recorte.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -69,7 +69,7 @@
 | `ParcialRecorte` | interface | 20 | `any` |
 | `RECORTE_TIMEOUT_MS` | variable | 17 | `15000` |
 
-## apps/tamiz/src/lib/e14/bridge/progreso.ts
+## apps/tamiz/src/lib/documento/bridge/progreso.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -77,7 +77,7 @@
 | `ORDEN_ETAPAS` | variable | 19 | `{}` |
 | `PESOS` | variable | 7 | `Record<EtapaAnalisis, number>` |
 
-## apps/tamiz/src/lib/e14/bridge/protocolo.ts
+## apps/tamiz/src/lib/documento/bridge/protocolo.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -103,13 +103,13 @@
 | `ResultadoGate` | interface | 117 | `any` |
 | `senalDeContenido` | function | 73 | `(texto: string, clasificacion: ClasificacionE14) => boolean` |
 
-## apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts
+## apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `RealCoreBridge` | class | 131 | `typeof RealCoreBridge` |
 
-## apps/tamiz/src/lib/e14/checklist.ts
+## apps/tamiz/src/lib/documento/checklist.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -127,19 +127,19 @@
 | `tonoDeGrupo` | function | 305 | `(g: GrupoChecklist) => TonoChecklist` |
 | `tonoDeStatus` | function | 312 | `(status: ActaStatus) => TonoChecklist` |
 
-## apps/tamiz/src/lib/e14/core/pdf-export.ts
+## apps/tamiz/src/lib/documento/core/pdf-export.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `downloadBlob` | function | 3 | `(blob: Blob, nombre: string) => void` |
 
-## apps/tamiz/src/lib/e14/core/quality.ts
+## apps/tamiz/src/lib/documento/core/quality.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `SHUTTER_SCORE` | variable | 4 | `0.55` |
 
-## apps/tamiz/src/lib/e14/core/sensor-profiler.ts
+## apps/tamiz/src/lib/documento/core/sensor-profiler.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -147,13 +147,13 @@
 | `profileActiveSensor` | function | 16 | `(stream: MediaStream) => SensorProfile` |
 | `SensorProfile` | interface | 7 | `any` |
 
-## apps/tamiz/src/lib/e14/core/wake-lock.ts
+## apps/tamiz/src/lib/documento/core/wake-lock.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `useWakeLock` | function | 8 | `(activo: boolean) => void` |
 
-## apps/tamiz/src/lib/e14/dla/plusl.ts
+## apps/tamiz/src/lib/documento/dla/plusl.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -168,7 +168,7 @@
 | `urlPlusL` | function | 33 | `() => string` |
 | `usoAlmacenamiento` | function | 186 | `() => Promise<{ uso: number; cuota: number; }>` |
 
-## apps/tamiz/src/lib/e14/errores.ts
+## apps/tamiz/src/lib/documento/errores.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -176,7 +176,7 @@
 | `MotivoOperador` | typealias | 4 | `any` |
 | `TEXTO_MOTIVO` | variable | 21 | `Record<MotivoOperador, string>` |
 
-## apps/tamiz/src/lib/e14/fachada.ts
+## apps/tamiz/src/lib/documento/fachada.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -201,7 +201,7 @@
 | `warmUpScannerWorker` | function | 18 | `() => void` |
 | `zonasDe` | function | 131 | `(base: DivipolBase, dep: string, mun: string) => {}` |
 
-## apps/tamiz/src/lib/e14/flags.ts
+## apps/tamiz/src/lib/documento/flags.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -209,19 +209,19 @@
 | `leerFlags` | function | 49 | `() => Flags` |
 | `refrescarFlags` | function | 38 | `() => void` |
 
-## apps/tamiz/src/lib/e14/get-bridge.ts
+## apps/tamiz/src/lib/documento/get-bridge.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `getBridge` | function | 8 | `() => E14Bridge` |
 
-## apps/tamiz/src/lib/e14/hash.ts
+## apps/tamiz/src/lib/documento/hash.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `sha256HexDeDataUrl` | function | 4 | `(dataUrl: string) => Promise<string>` |
 
-## apps/tamiz/src/lib/e14/jornada.ts
+## apps/tamiz/src/lib/documento/jornada.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -234,7 +234,7 @@
 | `mesasRealesDe` | function | 398 | `(archivadas: Record<string, ActaArchivada>, puesto: PuestoActual, total: number) => {}` |
 | `TOPE_HISTORIAL` | variable | 45 | `200` |
 
-## apps/tamiz/src/lib/e14/molde/almacen.ts
+## apps/tamiz/src/lib/documento/molde/almacen.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -245,7 +245,7 @@
 | `listarMoldes` | function | 69 | `() => Promise<{}>` |
 | `migrarDesdeLocalStorage` | function | 118 | `() => Promise<void>` |
 
-## apps/tamiz/src/lib/e14/molde/enrutamiento.ts
+## apps/tamiz/src/lib/documento/molde/enrutamiento.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -262,20 +262,20 @@
 | `veredictoDeResumen` | function | 217 | `(r: ResumenMoldeActa) => VeredictoMolde` |
 | `VeredictoMolde` | interface | 205 | `any` |
 
-## apps/tamiz/src/lib/e14/molde/evaluacion.ts
+## apps/tamiz/src/lib/documento/molde/evaluacion.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `evaluarMoldeEnActa` | function | 175 | `(fotoProcesada: string, contexto?: ContextoE14Acta) => Promise<ResumenMoldeActa>` |
 
-## apps/tamiz/src/lib/e14/molde/importar.ts
+## apps/tamiz/src/lib/documento/molde/importar.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `importarMoldeDesdeTexto` | function | 78 | `(texto: string) => Promise<ResultadoImportacion>` |
 | `ResultadoImportacion` | typealias | 30 | `any` |
 
-## apps/tamiz/src/lib/e14/molde/ocr-proveedor.ts
+## apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -283,7 +283,7 @@
 | `ocrTextoUnico` | function | 73 | `(canvas: HTMLCanvasElement, opts?: { whitelist?: string; psm?: "6" \| "7" \| "8" \| "13"; }) => Promise<{ texto: string; conf: number; }>` |
 | `proveedorOcrTamiz` | variable | 108 | `ProveedorOcr` |
 
-## apps/tamiz/src/lib/e14/molde/registry.ts
+## apps/tamiz/src/lib/documento/molde/registry.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -291,7 +291,7 @@
 | `desactivarMolde` | function | 50 | `() => void` |
 | `moldeActivo` | function | 18 | `() => MoldeUniversal` |
 
-## apps/tamiz/src/lib/e14/obs/captura.tsx
+## apps/tamiz/src/lib/documento/obs/captura.tsx
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -300,7 +300,7 @@
 | `instalarCaptura` | function | 25 | `() => void` |
 | `MuestraPerfActa` | interface | 8 | `any` |
 
-## apps/tamiz/src/lib/e14/obs/dispositivo.ts
+## apps/tamiz/src/lib/documento/obs/dispositivo.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -308,56 +308,56 @@
 | `redActual` | function | 9 | `() => RedInfo` |
 | `RedInfo` | interface | 3 | `any` |
 
-## apps/tamiz/src/lib/e14/obs/hang.ts
+## apps/tamiz/src/lib/documento/obs/hang.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `iniciarDetectorHang` | function | 6 | `() => void` |
 
-## apps/tamiz/src/lib/e14/obs/heartbeat.client.ts
+## apps/tamiz/src/lib/documento/obs/heartbeat.client.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `iniciarSensorHangEnCurso` | function | 7 | `() => void` |
 
-## apps/tamiz/src/lib/e14/obs/lcp-cls.ts
+## apps/tamiz/src/lib/documento/obs/lcp-cls.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `instalarObserverLcpCls` | function | 24 | `() => void` |
 | `SCRIPT_LCP_CLS` | variable | 5 | `"(function(){try{\nvar lcp=0,cls=0,po;\nif(window.PerformanceObserver){\npo=new PerformanceObserver(function(list){\nfor(var i=0;i<list.getEntries().length;i++){\nvar e=list.getEntries()[i];\nif(e.ent` |
 
-## apps/tamiz/src/lib/e14/obs/transporte.ts
+## apps/tamiz/src/lib/documento/obs/transporte.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `iniciarTransporte` | function | 9 | `() => void` |
 
-## apps/tamiz/src/lib/e14/obs/uso.ts
+## apps/tamiz/src/lib/documento/obs/uso.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `iniciarUso` | function | 8 | `() => void` |
 
-## apps/tamiz/src/lib/e14/ocr/rapidocr.ts
+## apps/tamiz/src/lib/documento/ocr/rapidocr.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `rapidOcrPrecalentar` | function | 8 | `() => Promise<void>` |
 
-## apps/tamiz/src/lib/e14/ocr/tesseract.ts
+## apps/tamiz/src/lib/documento/ocr/tesseract.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `tessPrecalentar` | function | 7 | `() => void` |
 
-## apps/tamiz/src/lib/e14/pipeline.ts
+## apps/tamiz/src/lib/documento/pipeline.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `correrPipelineL2` | function | 51 | `(opciones: OpcionesEscaneoConTimeout, entrada: EntradaPipeline, parcial: ParcialPipeline, emitir: (p: ProgresoAnalisis) => void, pasos: PasosPipelineL2) => Promise<Acta>` |
 
-## apps/tamiz/src/lib/e14/politica/umbrales.ts
+## apps/tamiz/src/lib/documento/politica/umbrales.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -370,19 +370,19 @@
 | `TIMEOUT_MEDIO_MS` | variable | 21 | `240000` |
 | `UMBRAL_RECHAZO_SCORE` | variable | 5 | `6.5` |
 
-## apps/tamiz/src/lib/e14/puente/cola.ts
+## apps/tamiz/src/lib/documento/puente/cola.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `contarPendientes` | function | 3 | `() => Promise<number>` |
 
-## apps/tamiz/src/lib/e14/puente/enganche.ts
+## apps/tamiz/src/lib/documento/puente/enganche.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `iniciarPuenteSupervision` | function | 3 | `() => void` |
 
-## apps/tamiz/src/lib/e14/puente/envio.ts
+## apps/tamiz/src/lib/documento/puente/envio.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -394,20 +394,20 @@
 | `iniciarPuenteSupervision` | function | 74 | `() => void` |
 | `sincronizarAhora` | function | 56 | `() => Promise<{ detalle: string; enviadas: number; }>` |
 
-## apps/tamiz/src/lib/e14/puente/tipos.ts
+## apps/tamiz/src/lib/documento/puente/tipos.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `EstadoPuente` | exportspecifier | 3 | `any` |
 
-## apps/tamiz/src/lib/e14/rastreo/motor.ts
+## apps/tamiz/src/lib/documento/rastreo/motor.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `iniciarRastreo` | function | 7 | `() => void` |
 | `sesionActual` | function | 14 | `() => string` |
 
-## apps/tamiz/src/lib/e14/simulacion-imagenes.ts
+## apps/tamiz/src/lib/documento/simulacion-imagenes.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -416,7 +416,7 @@
 | `ImagenSimulada` | interface | 19 | `any` |
 | `ImagenSimuladaId` | typealias | 7 | `any` |
 
-## apps/tamiz/src/lib/e14/store/envio.ts
+## apps/tamiz/src/lib/documento/store/envio.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -425,14 +425,14 @@
 | `registrarEnvio` | function | 125 | `(set: { (partial: any, replace?: false): void; (state: E14Store \| ((state: E14Store) => E14Store), replace: true): void; }, get: () => E14Store, tituloPagina: string) => Promise<{ online: boolean; hor` |
 | `tituloPaginaActual` | function | 226 | `(get: () => E14Store) => string` |
 
-## apps/tamiz/src/lib/e14/store/guion.ts
+## apps/tamiz/src/lib/documento/store/guion.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `marcarPaginaOK` | function | 9 | `(mesas: {}, pagina: PaginaObjetivo) => {}` |
 | `refrescarMesasDeArchivo` | function | 27 | `(set: { (partial: any, replace?: false): void; (state: E14Store \| ((state: E14Store) => E14Store), replace: true): void; }, get: () => E14Store) => void` |
 
-## apps/tamiz/src/lib/e14/store/index.ts
+## apps/tamiz/src/lib/documento/store/index.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -447,13 +447,13 @@
 | `useE14Store` | variable | 341 | `UseBoundStore<StoreApi<E14Store>>` |
 | `Vista` | exportspecifier | 24 | `any` |
 
-## apps/tamiz/src/lib/e14/store/navegacion.ts
+## apps/tamiz/src/lib/documento/store/navegacion.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `crearNavegacion` | function | 12 | `(set: { (partial: any, replace?: false): void; (state: E14Store \| ((state: E14Store) => E14Store), replace: true): void; }, get: () => E14Store) => Pick<E14Store, "vista" \| "vistaPrevia" \| "destelloKe` |
 
-## apps/tamiz/src/lib/e14/store/tipos.ts
+## apps/tamiz/src/lib/documento/store/tipos.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
@@ -466,7 +466,7 @@
 | `PuestoActual` | interface | 292 | `any` |
 | `Vista` | typealias | 24 | `any` |
 
-## apps/tamiz/src/lib/e14/ui/ZoomableVisor.tsx
+## apps/tamiz/src/lib/documento/ui/ZoomableVisor.tsx
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|

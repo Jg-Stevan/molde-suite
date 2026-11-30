@@ -19,7 +19,7 @@ import {
   nombresDeOperador,
   planDeDuplicados,
   urlDelMolde,
-} from "../src/lib/e14/molde/catalogo";
+} from "../src/lib/documento/molde/catalogo";
 
 const CARPETA_MOLDES = join(import.meta.dir, "..", "public", "moldes");
 

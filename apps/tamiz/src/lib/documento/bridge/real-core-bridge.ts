@@ -1,5 +1,5 @@
 /**
- * RealCoreBridge — el motor REAL del repo (`src/lib/e14/core/`, SPEC-fase-logica §5).
+ * RealCoreBridge — el motor REAL del repo (`src/lib/documento/core/`, SPEC-fase-logica §5).
  * FASE LÓGICA L2: fuente ARCHIVO completa —
  *   fileToCaptureDataUrl → detectDocumentEdges → processImage →
  *   evaluateQuality → requestOcr → mapeo §4 → Acta.

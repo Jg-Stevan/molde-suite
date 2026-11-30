@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
-import { textoDiagnosticoChat } from '@/lib/e14/molde/diagnostico-chat';
+import { textoDiagnosticoChat } from '@/lib/documento/molde/diagnostico-chat';
 
 function campo(p: Partial<ResumenMoldeCampo> & { id: string; etiqueta: string }): ResumenMoldeCampo {
   return {

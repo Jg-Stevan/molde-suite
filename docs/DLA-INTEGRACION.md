@@ -9,7 +9,7 @@
 
 | Fase | Qué | Archivos |
 | --- | --- | --- |
-| **0** | Motor universal v3 unificado en `packages/scanner-core/molde/` con **proveedor OCR inyectable** (`configurarProveedorOcr`); Tamiz ejecuta moldes tras el gate (paso `evaluarMolde` inyectado, `acta.evaluacionMolde`). | `packages/scanner-core/molde/*`, `apps/tamiz/src/lib/e14/molde/*`, `pipeline.ts`, `protocolo.ts`, `real-core-bridge.ts` |
+| **0** | Motor universal v3 unificado en `packages/scanner-core/molde/` con **proveedor OCR inyectable** (`configurarProveedorOcr`); Tamiz ejecuta moldes tras el gate (paso `evaluarMolde` inyectado, `acta.evaluacionMolde`). | `packages/scanner-core/molde/*`, `apps/tamiz/src/lib/documento/molde/*`, `pipeline.ts`, `protocolo.ts`, `real-core-bridge.ts` |
 | **A1** | **Port SPARTAN**: retícula de tablas desde la IMAGEN (aperturas H/V + proyección) con caída a la vía por palabras OCR. Las columnas OMR vacías se detectan. | `molde/tabla-imagen.ts`, `molde/tabla-detect.ts` (`detectarTablaCompleta`), `EditorTab.tsx` |
 | **A2** | **Port checkbox-extractor**: marca por forma/topología (caja hueca + componente interior) + **SÍ/NO diferencial de la v2 recuperado en v3** (`campo.si_no`). Discordancia tinta↔forma → `forma_discrepa` + revisión. | `molde/marca.ts`, `universal-engine.ts`, `universal-types.ts` |
 | **A3** | **Homografía real de 4 puntos** (Gauss 8x8) + `warpPerspectiva` bilineal + **deskew por perfil de proyección** (≤10°, kill-switch por flag). Fin del recorte por bounding box. | `molde/homografia.ts`, `core/image-processor.ts` (`processImage`) |

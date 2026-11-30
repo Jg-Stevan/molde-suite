@@ -1,5 +1,5 @@
 // Hashes SHA-256 (Fase 2a — migración scanner-core). ABSORBIDO desde
-// apps/tamiz/src/lib/e14/hash.ts (sha256HexDeDataUrl) y ampliado con las
+// apps/tamiz/src/lib/documento/hash.ts (sha256HexDeDataUrl) y ampliado con las
 // variantes bytes/texto que necesita el contrato (sobre con checksum).
 // WebCrypto puro, sin DOM; null sin crypto.subtle (contexto inseguro) —
 // jamás inventa un hash.

@@ -20,23 +20,23 @@
  *      - RECHAZADA sin clasificación y SIN molde identificado: mensaje
  *        «DOCUMENTO NO IDENTIFICADO — SIN PLANTILLA CONOCIDA».
  *
- * Los datos siguen siendo los MISMOS data-driven de lib/e14/checklist.ts
+ * Los datos siguen siendo los MISMOS data-driven de lib/documento/checklist.ts
  * (cero lógica nueva en el motor, solo la piel del mock).
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { Acta } from '@/lib/e14/fachada';
+import type { Acta } from '@/lib/documento/fachada';
 import type { ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
-import { mandaElMolde } from '@/lib/e14/ui/banner';
-import { textoDiagnosticoChat } from '@/lib/e14/molde/diagnostico-chat';
+import { mandaElMolde } from '@/lib/documento/ui/banner';
+import { textoDiagnosticoChat } from '@/lib/documento/molde/diagnostico-chat';
 import {
   construirChecklist,
   tonoDeStatus,
   type EstadoChecklist,
   type ItemChecklist,
   type TonoChecklist,
-} from '@/lib/e14/checklist';
+} from '@/lib/documento/checklist';
 
 /** Texto del badge de porcentaje del header, por tono del gate. */
 const PALABRA_TONO: Record<TonoChecklist, string> = {

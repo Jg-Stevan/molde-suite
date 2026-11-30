@@ -28,29 +28,29 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { Acta } from "@/lib/e14/fachada";
-import { useE14Store } from "@/lib/e14/store";
-import { downloadBlob, nombrePdf, pdfConsolidadoDeActas, type DocPdf } from "@/lib/e14/core/pdf-export";
-import { construirChecklist } from "@/lib/e14/checklist";
+import type { Acta } from "@/lib/documento/fachada";
+import { useE14Store } from "@/lib/documento/store";
+import { downloadBlob, nombrePdf, pdfConsolidadoDeActas, type DocPdf } from "@/lib/documento/core/pdf-export";
+import { construirChecklist } from "@/lib/documento/checklist";
 // KIT e14-puente-supervision-v1 (§7): tarjeta del puente al panel de
 // supervisión — estado del singleton + sincronización manual inline.
-import type { EstadoPuente } from "@/lib/e14/puente/tipos";
+import type { EstadoPuente } from "@/lib/documento/puente/tipos";
 import {
   estadoPuente,
   sincronizarAhora,
   hubEnUso,
   esOrigenLocal,
   fijarHubLocal,
-} from "@/lib/e14/puente/envio";
-import { contarPendientes } from "@/lib/e14/puente/cola";
+} from "@/lib/documento/puente/envio";
+import { contarPendientes } from "@/lib/documento/puente/cola";
 // KIT e14-observabilidad-v1 (agente 2 · C1): puerta del modo desarrollador.
 import { TuercaResumen } from "../dev/TuercaResumen";
 // KIT e14-observabilidad-v1 (agente 2 · C4): panel completo del modo dev.
 import { PanelDev } from "../dev/PanelDev";
 import { DocLineIcon, StitchDocIcon } from "../icons";
-import { importarMoldeDesdeTexto } from "@/lib/e14/molde/importar";
-import { activarMolde, desactivarMolde, moldeActivo } from "@/lib/e14/molde/registry";
-import { guardarMolde } from "@/lib/e14/molde/almacen";
+import { importarMoldeDesdeTexto } from "@/lib/documento/molde/importar";
+import { activarMolde, desactivarMolde, moldeActivo } from "@/lib/documento/molde/registry";
+import { guardarMolde } from "@/lib/documento/molde/almacen";
 import { rutaPublica } from "@/lib/rutas";
 
 /** Registro LOCAL del molde personalizado (localStorage del dispositivo). */

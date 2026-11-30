@@ -2,7 +2,7 @@
 
 // Galería de imágenes simuladas (selector del modo SIMULACIÓN).
 
-import { IMAGENES_SIMULADAS, type ImagenSimuladaId } from '@/lib/e14/simulacion-imagenes';
+import { IMAGENES_SIMULADAS, type ImagenSimuladaId } from '@/lib/documento/simulacion-imagenes';
 
 interface Props {
   abierta: boolean;

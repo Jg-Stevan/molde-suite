@@ -23,19 +23,19 @@
  * persistente (píldoras, banner, píldora flotante, feedback en botón).
  */
 import { useEffect, useMemo, useState } from "react";
-import type { Acta } from "@/lib/e14/fachada";
-import { useE14Store } from "@/lib/e14/store";
-import type { DocumentoEnCurso } from "@/lib/e14/store/tipos";
-import { defaultQuad } from "@/lib/e14/fachada";
+import type { Acta } from "@/lib/documento/fachada";
+import { useE14Store } from "@/lib/documento/store";
+import type { DocumentoEnCurso } from "@/lib/documento/store/tipos";
+import { defaultQuad } from "@/lib/documento/fachada";
 // G4 (KIT camara-visor-v1): descarga de la foto PROCESADA. downloadBlob y
 // sanitizeFileName YA están publicados en el core (pdf-export 0.1.0) —
 // dataUrlToBlob NO existe en el tarball (la instrucción la citaba; se porta
 // como helper local de 5 líneas con fetch → blob, cero dependencias nuevas).
-import { downloadBlob } from "@/lib/e14/core/pdf-export";
-import { nombreExportacion } from "@/lib/e14/fachada";
+import { downloadBlob } from "@/lib/documento/core/pdf-export";
+import { nombreExportacion } from "@/lib/documento/fachada";
 import { QuadEditor } from "../QuadEditor";
-import { ZoomableVisor } from "@/lib/e14/ui/ZoomableVisor";
-import { estaClasificado, estaIdentificado, notaDelBanner, textoDelBanner, tituloDelAviso } from "@/lib/e14/ui/banner";
+import { ZoomableVisor } from "@/lib/documento/ui/ZoomableVisor";
+import { estaClasificado, estaIdentificado, notaDelBanner, textoDelBanner, tituloDelAviso } from "@/lib/documento/ui/banner";
 import { PanelClasificacion } from "../PanelClasificacion";
 // VERIFICACIÓN DOCUMENTAL (mock del mantenedor, 2026-11-16) — P4 del plan
 // PLAN-AJUSTES-VISUALES (adaptación E-14 del zip): overlay sobre la foto con

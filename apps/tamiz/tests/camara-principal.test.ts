@@ -12,7 +12,7 @@ import {
   huellaDispositivos,
   lenteCoincide,
   type CameraProbeResult,
-} from "../src/lib/e14/core/camara-principal";
+} from "../src/lib/documento/core/camara-principal";
 
 function sonda(parcial: Partial<CameraProbeResult> & { deviceId: string }): CameraProbeResult {
   return {

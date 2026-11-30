@@ -78,7 +78,7 @@ const ESPERADO = {
 };
 
 /** Los tres desenlaces: «NO SE PUDO VERIFICAR» es el texto real del banner
- *  EN_REVISION_HUMANA (lib/e14/ui/banner.ts:tituloDelAviso). */
+ *  EN_REVISION_HUMANA (lib/documento/ui/banner.ts:tituloDelAviso). */
 const ESTADOS_RE = "ÓPTIMA|ADVERTENCIA|RECHAZADA|NO SE PUDO VERIFICAR|REVISIÓN HUMANA";
 const ESTADOS = new RegExp(ESTADOS_RE);
 

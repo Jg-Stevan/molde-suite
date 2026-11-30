@@ -39,9 +39,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
-import { detectDocumentEdges, loadImage } from "@/lib/e14/fachada";
-import { defaultQuad } from "@/lib/e14/fachada";
-import type { Point, Quad } from "@/lib/e14/fachada";
+import { detectDocumentEdges, loadImage } from "@/lib/documento/fachada";
+import { defaultQuad } from "@/lib/documento/fachada";
+import type { Point, Quad } from "@/lib/documento/fachada";
 // KIT a11y-diálogos-v1 (plan 4.2.2 — U5): focus-trap + retorno del foco para
 // este diálogo role="dialog" (Tab cíclico, Escape cierra, foco inicial a
 // [data-autofocus] — el botón APLICAR).

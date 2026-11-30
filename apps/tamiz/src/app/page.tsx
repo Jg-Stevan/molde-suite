@@ -27,44 +27,44 @@ import { useEffect } from "react";
 // (cargarla con un import diferido retrasaría el primer paint útil).
 // Los props/firmas de cada vista NO cambian: dynamic los transmite tal cual.
 import dynamic from "next/dynamic";
-import { useE14Store } from "@/lib/e14/store";
-import { TopBar } from "@/components/e14/TopBar";
-import { BottomNav } from "@/components/e14/BottomNav";
-import { SideNav } from "@/components/e14/SideNav";
-import { ScanView } from "@/components/e14/screens/ScanView"; // vista inicial — EAGER
+import { useE14Store } from "@/lib/documento/store";
+import { TopBar } from "@/components/documento/TopBar";
+import { BottomNav } from "@/components/documento/BottomNav";
+import { SideNav } from "@/components/documento/SideNav";
+import { ScanView } from "@/components/documento/screens/ScanView"; // vista inicial — EAGER
 const AnalyzingView = dynamic(
-  () => import("@/components/e14/screens/AnalyzingView").then((m) => m.AnalyzingView),
+  () => import("@/components/documento/screens/AnalyzingView").then((m) => m.AnalyzingView),
   { ssr: false }
 );
 // ReviewCtas viaja en el MISMO módulo que ReviewView: ambos dynamic apuntan al
 // mismo chunk (el módulo se evalúa una sola vez y el bundler lo deduplica).
 const ReviewView = dynamic(
-  () => import("@/components/e14/screens/ReviewView").then((m) => m.ReviewView),
+  () => import("@/components/documento/screens/ReviewView").then((m) => m.ReviewView),
   { ssr: false }
 );
 const ReviewCtas = dynamic(
-  () => import("@/components/e14/screens/ReviewView").then((m) => m.ReviewCtas),
+  () => import("@/components/documento/screens/ReviewView").then((m) => m.ReviewCtas),
   { ssr: false }
 );
 const ActasView = dynamic(
-  () => import("@/components/e14/screens/ActasView").then((m) => m.ActasView),
+  () => import("@/components/documento/screens/ActasView").then((m) => m.ActasView),
   { ssr: false }
 );
 const ResumenView = dynamic(
-  () => import("@/components/e14/screens/ResumenView").then((m) => m.ResumenView),
+  () => import("@/components/documento/screens/ResumenView").then((m) => m.ResumenView),
   { ssr: false }
 );
 // F-PWA (kit H6): registro del Service Worker + banner E-04 «Nueva versión
 // lista» — montaje único, no renderiza nada. La instalación la ofrece el
 // banner OFICIAL de Chrome (sin píldora propia).
-import { PwaRegister } from "@/components/e14/PwaRegister";
+import { PwaRegister } from "@/components/documento/PwaRegister";
 // Task 4: guía de uso (onboarding 1.ª visita + «?»/«h» + SideNav).
-import { AyudaOverlay, abrirAyuda } from "@/components/e14/AyudaOverlay";
+import { AyudaOverlay, abrirAyuda } from "@/components/documento/AyudaOverlay";
 // KIT e14-observabilidad-v1 (A1-C7): bootstrap del rastreo — captura de
 // errores + ErrorBoundary + breadcrumbs + uso + salud (modo dev) +
 // transporte (stub → agente 3) + refresco de flags. TODO idempotente y
 // silencioso (§2.4): la app se comporta IDÉNTICA con esto en marcha.
-import { ErrorBoundaryObs, instalarCaptura } from "@/lib/e14/obs/captura";
+import { ErrorBoundaryObs, instalarCaptura } from "@/lib/documento/obs/captura";
 import { iniciarBreadcrumbs } from "@molde-suite/scanner-core/obs-base/breadcrumbs";
 import {
   iniciarDetectorHang, // ANEXO Agente C (Pieza 2) — sensor de congelones
@@ -77,16 +77,16 @@ import {
   // con buffered:true si el script no corrió) y publica el evento obs perf
   // "obs:lcp-cls" al buffer + window.__e14LcpCls. Idempotente y silencioso.
   instalarObserverLcpCls,
-} from "@/lib/e14/obs/sensores";
+} from "@/lib/documento/obs/sensores";
 // KIT e14-puente-supervision-v1 (§7): auto-push de actas ENVIADAS hacia el
 // panel de supervisión (hub Workers) — idempotente, silencioso, con cola
 // propia; jamás rompe el bootstrap (misma regla §2.4 del rastreo).
-import { iniciarPuenteSupervision } from "@/lib/e14/puente/enganche";
-import { refrescarFlags } from "@/lib/e14/flags";
+import { iniciarPuenteSupervision } from "@/lib/documento/puente/enganche";
+import { refrescarFlags } from "@/lib/documento/flags";
 // KIT e14-rastreo-tiempos-v1: bootstrap del rastreo de tiempos (idempotente,
 // silencioso) — retoma la sesión activa si quedó de una recarga. La sesión
 // se activa/detiene desde el modo desarrollador (PanelDev §9).
-import { iniciarRastreo } from "@/lib/e14/rastreo/motor";
+import { iniciarRastreo } from "@/lib/documento/rastreo/motor";
 
 export default function Page() {
   const vista = useE14Store((s) => s.vista);

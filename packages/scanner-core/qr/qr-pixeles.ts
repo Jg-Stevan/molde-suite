@@ -387,7 +387,7 @@ export function nitidezQrDePixeles(pix: PixelesQr): PixelesQr {
 
 /** e64-qr T-1.2 · BINARIZADA (umbral local adaptativo) — Blanco-negro puro
  *  con umbral LOCAL (ventana integral — patrón EXACTO del que ya usa
- *  marcasEsquina en src/lib/e14/integridad.ts:74-100, con luma 8 bits
+ *  marcasEsquina en src/lib/documento/integridad.ts:74-100, con luma 8 bits
  *  COMPLETA en Uint32 — KIT perf/qr-uint32-v1 (P1-7b del REPORTE-perfil-
  *  medio-rendimiento-v1): el integral de (w+1)×(h+1) en Float64 era 33.6 MB
  *  para 2048² y la mitad del bandwidth; la suma máxima de luma es

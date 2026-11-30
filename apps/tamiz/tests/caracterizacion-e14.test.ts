@@ -28,9 +28,9 @@ import {
   tonoDeGrupo,
   tonoDeStatus,
   type GrupoChecklist,
-} from "../src/lib/e14/checklist";
-import { mesasRealesDe } from "../src/lib/e14/jornada";
-import { TEXTO_MOTIVO, type MotivoOperador } from "../src/lib/e14/errores";
+} from "../src/lib/documento/checklist";
+import { mesasRealesDe } from "../src/lib/documento/jornada";
+import { TEXTO_MOTIVO, type MotivoOperador } from "../src/lib/documento/errores";
 import {
   SHUTTER_SCORE_VISOR,
   TECHO_ESCUDO_FONDO,
@@ -40,7 +40,7 @@ import {
   TIMEOUT_BAJO_MS,
   TIMEOUT_MEDIO_MS,
   UMBRAL_RECHAZO_SCORE,
-} from "../src/lib/e14/politica/umbrales";
+} from "../src/lib/documento/politica/umbrales";
 
 // ───────────────────────── Fixtures base ─────────────────────────
 

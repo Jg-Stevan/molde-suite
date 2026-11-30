@@ -465,7 +465,7 @@ export async function guardarCrudaEnIdb(entrada: {
 /**
  * Guion REAL de mesas a partir de la jornada archivada — la fuente de
  * verdad de «qué falta» cuando NO hay simulación.
- * Fuente: src/components/e14/screens/ActasView.tsx L156-204 (mesasDelPuesto)
+ * Fuente: src/components/documento/screens/ActasView.tsx L156-204 (mesasDelPuesto)
  * — MISMA lógica de mapeo (prefijo de clave DIVIPOL → número de mesa →
  * huecos OK/RESCANEO), extraída para que el STORE también pueda derivar el
  * guion al arrancar la jornada persistida y al APAGAR el SIM (antes el
