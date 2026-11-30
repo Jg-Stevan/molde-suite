@@ -14,6 +14,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { canvasMotor } from '@/lib/ocr/ocr-client';
+import { reducirALado } from '@/lib/ocr/pdf-client';
 import { dimsSinAgrandar, LADO_OCR_MOTOR } from '@molde-suite/scanner-core/molde/escala-ocr';
 
 /** Canvas mínimo: a `canvasMotor` solo le interesan dims, contexto y drawImage. */
@@ -81,6 +82,29 @@ describe('canvasMotor (E-1: techo 1600, sin agrandar)', () => {
       const out = canvasMotor(canvasFalso(w, h));
       expect([out.width, out.height]).toEqual([esperado.w, esperado.h]);
       expect(Math.max(out.width, out.height)).toBeLessThanOrEqual(LADO_OCR_MOTOR);
+    }
+  });
+});
+
+// E-3: el render de la pestaña Verificación usa la MISMA función, con el mismo
+// techo. Si `canvasMotor` y `reducirALado` llegaran a divergir, el laboratorio
+// volvería a tener dos imágenes.
+describe('reducirALado — un solo re-muestreo para OCR y para tinta (E-3)', () => {
+  test('lado arbitrario respeta el techo sin agrandar nunca', () => {
+    for (const [w, h] of DIMS) {
+      for (const lado of [800, LADO_OCR_MOTOR, 2048]) {
+        const esperado = dimsSinAgrandar(w, h, lado);
+        const out = reducirALado(canvasFalso(w, h), lado);
+        expect([out.width, out.height]).toEqual([esperado.w, esperado.h]);
+      }
+    }
+  });
+
+  test('canvasMotor es reducirALado al techo del motor (misma salida)', () => {
+    for (const [w, h] of DIMS) {
+      const a = canvasMotor(canvasFalso(w, h));
+      const b = reducirALado(canvasFalso(w, h), LADO_OCR_MOTOR);
+      expect([a.width, a.height]).toEqual([b.width, b.height]);
     }
   });
 });

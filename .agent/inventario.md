@@ -6,7 +6,7 @@
 
 ## 1. Qué llama cada función
 
-Total: 4236 aristas.
+Total: 4243 aristas.
 
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: DELETE** → `protegerEscritura`
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: PUT** → `esMoldeUniversal`, `protegerEscritura`
@@ -198,7 +198,8 @@ Total: 4236 aristas.
 - **apps/molde-studio/src/lib/molde/importar-e14.ts :: anclaDePatron** → `limpiarRegex`
 - **apps/molde-studio/src/lib/molde/importar-e14.ts :: importarMoldeE14** → `anclaDePatron`, `nuevoIdCampo`, `tipoUniversal`, `zonaARelativa`, `zonaFijaARect`
 - **apps/molde-studio/src/lib/molde/importar-e14.ts :: zonaARelativa** → `num`
-- **apps/molde-studio/src/lib/molde/normalizar.ts :: normalizarPagina** → `anguloDeskew`, `canvasDesdeDataUrl`, `corregirDeskew`, `defaultQuad`, `escalarCanvas`, `processImage`, `quadSesgado`
+- **apps/molde-studio/src/lib/molde/normalizar.ts :: ajustar** → `escalarCanvas`, `reducirALado`
+- **apps/molde-studio/src/lib/molde/normalizar.ts :: normalizarPagina** → `ajustar`, `anguloDeskew`, `canvasDesdeDataUrl`, `corregirDeskew`, `defaultQuad`, `processImage`, `quadSesgado`
 - **apps/molde-studio/src/lib/molde/resumen-corrida.ts :: esFecha** → `esFirma`, `txt`
 - **apps/molde-studio/src/lib/molde/resumen-corrida.ts :: esFormaPago** → `esFirma`, `txt`
 - **apps/molde-studio/src/lib/molde/resumen-corrida.ts :: esImporte** → `esFirma`, `txt`
@@ -211,7 +212,7 @@ Total: 4236 aristas.
 - **apps/molde-studio/src/lib/molde/resumen-corrida.ts :: filaParte** → `estadoDe`, `nombreDe`, `valorTexto`
 - **apps/molde-studio/src/lib/molde/resumen-corrida.ts :: resumenDeCorrida** → `dniDe`, `esFecha`, `esFormaPago`, `esImporte`, `esNumeroRecibo`, `etiquetaFecha`, `fechaLegible`, `filaDeCampo`, `filaParte`, `txt`, `valorTexto`
 - **apps/molde-studio/src/lib/molde/universal-engine.ts :: (módulo)** → `configurarProveedorOcr`
-- **apps/molde-studio/src/lib/ocr/ocr-client.ts :: canvasMotor** → `dimsSinAgrandar`
+- **apps/molde-studio/src/lib/ocr/ocr-client.ts :: canvasMotor** → `reducirALado`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: conRecuperacion** → `getWorker`, `op`, `resetOcrWorker`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: crearWorker** → `createWorker`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: getWorker** → `crearWorker`
@@ -220,9 +221,11 @@ Total: 4236 aristas.
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: ocrLinesMotor** → `canvasMotor`, `escala`, `ocrLines`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: ocrTextoUnico** → `conRecuperacion`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: relecturaId** → `canvasGrayscale`, `conRecuperacion`, `otsuThreshold`
+- **apps/molde-studio/src/lib/ocr/pdf-client.ts :: drawScaled** → `dibujarEn`
 - **apps/molde-studio/src/lib/ocr/pdf-client.ts :: escalarCanvas** → `drawScaled`
+- **apps/molde-studio/src/lib/ocr/pdf-client.ts :: reducirALado** → `dibujarEn`, `dimsSinAgrandar`
 - **apps/molde-studio/src/lib/ocr/pdf-client.ts :: renderArchivos** → `renderDocumento`
-- **apps/molde-studio/src/lib/ocr/pdf-client.ts :: renderDocumento** → `drawScaled`, `loadPdfjs`
+- **apps/molde-studio/src/lib/ocr/pdf-client.ts :: renderDocumento** → `drawScaled`, `loadPdfjs`, `reducirALado`
 - **apps/molde-studio/src/lib/repo-idb.ts :: (módulo)** → `ahora`, `pedir`, `revocarArchivo`, `seguro`
 - **apps/molde-studio/src/lib/repo-idb.ts :: abrir** → `reject`, `resolve`
 - **apps/molde-studio/src/lib/repo-idb.ts :: pedir** → `abrir`, `fn`, `reject`, `resolve`
@@ -953,33 +956,33 @@ Total: 285 elementos con manejador.
 | `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 575 | Input | 'Zona ${k}'} | `onChange=(e) => onUpdate(campoSel.id, { zona: { ...campoSel.zona, [k]: parseFloat(e.target.value) \|` | `onUpdate` |
 | `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 606 | button | Calcula el umbral a partir de los ratios de tinta medidos en las corridas guardadas (trazo más fino × 0.7) | `onClick=() => void onSugerirUmbral()` | `onSugerirUmbral` |
 | `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 628 | Input | (sin texto) | `onChange=(e) => onUpdate(campoSel.id, { patron: e.target.value \|\| undefined })` | `onUpdate` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 731 | Button | Ir a la Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 777 | button | Volver al Editor | `onClick=() => setPestana('editor')` | `setPestana` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 809 | button | FASE 1 — normalizar imágenes antes de evaluar (deskew por REUTILIZACIÓN de scanner-core: processImage + anguloDeskew/corregirDeskew). Apágalo para comparar A/B sin corrección. | `onClick=() => setNormalizarActivo((v) => !v)` | `setNormalizarActivo` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 828 | button | Añadir foto de comparación (foto o PDF) | `onClick=anadirFoto` | `anadirFoto` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 850 | button | '${p.archivo} · ${p.score ?? '—'}%${desactualizada
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 734 | Button | Ir a la Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 780 | button | Volver al Editor | `onClick=() => setPestana('editor')` | `setPestana` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 812 | button | FASE 1 — normalizar imágenes antes de evaluar (deskew por REUTILIZACIÓN de scanner-core: processImage + anguloDeskew/corregirDeskew). Apágalo para comparar A/B sin corrección. | `onClick=() => setNormalizarActivo((v) => !v)` | `setNormalizarActivo` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 831 | button | Añadir foto de comparación (foto o PDF) | `onClick=anadirFoto` | `anadirFoto` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 853 | button | '${p.archivo} · ${p.score ?? '—'}%${desactualizada
                           ? ' · DESACTUALIZADA (última ejecución antes del último cambio del molde — ${new Date(
                               p.updatedAt ?? p.createdAt,
                             ).toLocaleString()})'
                           : ''}'} | `onClick=() => seleccionarCorrida(p)` | `seleccionarCorrida` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 871 | button | 'Eliminar corrida ${i + 1} (${p.archivo})'} | `onClick=() => eliminarCorrida(p.id)` | `eliminarCorrida` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 888 | button | Página anterior | `onClick=() => setPaginaIdx((i) => Math.max(0, i - 1))` | `setPaginaIdx` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 915 | button | Página siguiente | `onClick=() => setPaginaIdx((i) => Math.min(paginasVisibles.length - 1, i + 1))` | `setPaginaIdx` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 948 | Button | Re-ejecutar con cambios guardados | `onClick=() => detalle && void reejecutarCorrida(detalle)` | `reejecutarCorrida` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 958 | Button | Guardar molde | `onClick=guardarDesdeBanner` | `guardarDesdeBanner` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 993 | Button | Añadir foto de comparación | `onClick=anadirFoto` | `anadirFoto` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1055 | button | Vista Completa | `onClick=() => setVista('todos')` | `setVista` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1058 | button | Recortes: Firmas y Manuscritos ( ) | `onClick=() => setVista('crops')` | `setVista` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1062 | button | Datos Variables (Lista) | `onClick=() => setVista('variables')` | `setVista` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1066 | button | Anclas OCR (Lista) | `onClick=() => setVista('anclas')` | `setVista` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1071 | Button | Reporte JSON | `onClick=() => setModalReporte(true)` | `setModalReporte` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1279 | Button | Subir foto o PDF | `onClick=anadirFoto` | `anadirFoto` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1431 | div | (sin texto) | `onClick=() => setModalReporte(false)` | `setModalReporte` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1436 | div | Reporte forense para agente de código | `onClick=(e) => e.stopPropagation()` | — |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1457 | button | Cerrar reporte | `onClick=() => setModalReporte(false)` | `setModalReporte` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1476 | Button | Copiar al Portapapeles | `onClick=copiarReporte` | `copiarReporte` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1483 | Button | Cerrar | `onClick=() => setModalReporte(false)` | `setModalReporte` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1497 | input | (sin texto) | `onChange=onArchivosInput` | `onArchivosInput` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 874 | button | 'Eliminar corrida ${i + 1} (${p.archivo})'} | `onClick=() => eliminarCorrida(p.id)` | `eliminarCorrida` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 891 | button | Página anterior | `onClick=() => setPaginaIdx((i) => Math.max(0, i - 1))` | `setPaginaIdx` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 918 | button | Página siguiente | `onClick=() => setPaginaIdx((i) => Math.min(paginasVisibles.length - 1, i + 1))` | `setPaginaIdx` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 951 | Button | Re-ejecutar con cambios guardados | `onClick=() => detalle && void reejecutarCorrida(detalle)` | `reejecutarCorrida` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 961 | Button | Guardar molde | `onClick=guardarDesdeBanner` | `guardarDesdeBanner` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 996 | Button | Añadir foto de comparación | `onClick=anadirFoto` | `anadirFoto` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1058 | button | Vista Completa | `onClick=() => setVista('todos')` | `setVista` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1061 | button | Recortes: Firmas y Manuscritos ( ) | `onClick=() => setVista('crops')` | `setVista` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1065 | button | Datos Variables (Lista) | `onClick=() => setVista('variables')` | `setVista` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1069 | button | Anclas OCR (Lista) | `onClick=() => setVista('anclas')` | `setVista` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1074 | Button | Reporte JSON | `onClick=() => setModalReporte(true)` | `setModalReporte` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1282 | Button | Subir foto o PDF | `onClick=anadirFoto` | `anadirFoto` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1434 | div | (sin texto) | `onClick=() => setModalReporte(false)` | `setModalReporte` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1439 | div | Reporte forense para agente de código | `onClick=(e) => e.stopPropagation()` | — |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1460 | button | Cerrar reporte | `onClick=() => setModalReporte(false)` | `setModalReporte` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1479 | Button | Copiar al Portapapeles | `onClick=copiarReporte` | `copiarReporte` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1486 | Button | Cerrar | `onClick=() => setModalReporte(false)` | `setModalReporte` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1500 | input | (sin texto) | `onChange=onArchivosInput` | `onArchivosInput` |
 | `apps/molde-studio/src/components/studio/ZonaCampo.tsx` | 47 | div | 'Zona ${etiqueta}'} | `onClick=(e) => e.stopPropagation()` | — |
 | `apps/molde-studio/src/components/studio/ZonaCampo.tsx` | 77 | span | Redimensionar zona | `onClick=(e) => e.stopPropagation()` | — |
 | `apps/tamiz/src/components/documento/AyudaOverlay.tsx` | 191 | div | Cómo funciona el Digitalizador de Documentos | `onClick=cerrarYRecordar` | `cerrarYRecordar` |
@@ -1127,7 +1130,7 @@ Total: 285 elementos con manejador.
 ### 3.2 Copia con nombres cambiados (hash estructural): 10 grupos
 
 - {areaDeQuad, quadArea} en apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:38, packages/scanner-core/core/image-processor.ts:222
-- {cerrar, onKey} en apps/molde-studio/src/components/studio/VerificacionTab.tsx:163, apps/tamiz/src/components/documento/screens/ReviewView.tsx:473
+- {cerrar, onKey} en apps/molde-studio/src/components/studio/VerificacionTab.tsx:166, apps/tamiz/src/components/documento/screens/ReviewView.tsx:473
 - {clamp01, CLAMP01} en apps/tamiz/src/lib/documento/bridge/estructura.ts:100, packages/dla-onnx/src/worker.ts:414, packages/scanner-core/molde/tabla-detect.ts:52
 - {dist} en packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
 - {getSensorSafeCap, hardKillsQrWorker} en apps/tamiz/src/lib/documento/core/sensor-profiler.ts:22, packages/scanner-core/qr/capa0-qr.client.ts:96
@@ -1164,7 +1167,7 @@ Total: 285 elementos con manejador.
 - `fechaLegible` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:66, packages/scanner-core/molde/universal-engine.ts:2104
 - `fila` (2×): packages/scanner-core/molde/banda-fina.test.ts:27, packages/scanner-core/molde/respaldos.test.ts:13
 - `fixture` (2×): packages/scanner-core/src/contract/contrato-aditivo.test.ts:12, packages/scanner-core/src/contract/contrato.test.ts:12
-- `getWorker` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:95, apps/tamiz/src/lib/documento/bridge/ocr-worker.ts:29
+- `getWorker` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:98, apps/tamiz/src/lib/documento/bridge/ocr-worker.ts:29
 - `info` (2×): apps/tamiz/src/lib/logger.ts:14, packages/scanner-core/dominio/logger.ts:106
 - `iniciarPuenteSupervision` (2×): apps/tamiz/src/lib/documento/puente/enganche.ts:3, apps/tamiz/src/lib/documento/puente/envio.ts:80
 - `lado` (2×): packages/scanner-core/core/calidad.ts:85, packages/scanner-core/core/quad-guardas.ts:60
@@ -1172,8 +1175,8 @@ Total: 285 elementos con manejador.
 - `listarMoldes` (2×): apps/molde-studio/src/lib/repo.ts:57, apps/tamiz/src/lib/documento/molde/almacen.ts:69
 - `nombreDe` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:55, apps/tamiz/src/lib/documento/conversion/visor-conversion.ts:156
 - `norm` (2×): packages/scanner-core/dominio/senal-lectura.ts:49, packages/scanner-core/molde/universal-engine.ts:1603
-- `ocrLines` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:154, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:20
-- `ocrTextoUnico` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:204, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:51
+- `ocrLines` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:148, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:20
+- `ocrTextoUnico` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:198, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:51
 - `PUT` (2×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:17, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:57
 - `reconocerTexto` (2×): apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts:198, apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts:575
 - `rectAPx` (2×): apps/tamiz/src/lib/documento/conversion/chandra-bridge.ts:180, packages/scanner-core/molde/universal-engine.ts:1026
@@ -1189,4 +1192,4 @@ Total: 285 elementos con manejador.
 
 ---
 
-Total: 1358 funciones, 4236 aristas de llamada, 285 botones, 257 archivos.
+Total: 1361 funciones, 4243 aristas de llamada, 285 botones, 257 archivos.
