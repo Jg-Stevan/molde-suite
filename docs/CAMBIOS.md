@@ -60,6 +60,13 @@ originales del acta E-14 real están en `../retirado-dato-personal-2026-11-29/`.
 el dueño los necesita para la prueba manual; nunca se publican y la guarda los bloquea por
 ruta. Sacarlos del árbol es decisión pendiente del dueño, no de esta entrega.
 
+**Lo que queda y por qué es funcional:** el repo pesa 16,24 MB rastreados, y 9,6 MB son el
+runtime Tesseract de Studio (`public/tesseract/`: los 2 `tesseract-core*.wasm.js` y
+`spa.traineddata.gz`). La regla «nada de pesos de modelos al repo» no los cubre por
+accidente: se sirven por mismo origen porque el build `relaxedsimd` que tesseract.js elige
+solo está roto (hallazgo P1). La excepción quedó escrita en `AGENTS.md`. Los de Tamiz sí se
+bajan en el dispositivo: `.gitignore` deja `public/vendor/tesseract/` y `public/models/tess/`.
+
 ## 2. Las tres costuras de código que dependían de los moldes
 
 - `apps/molde-studio/src/lib/repo-idb.ts` −149 L: fuera `ID_SEMILLA_E14`,
