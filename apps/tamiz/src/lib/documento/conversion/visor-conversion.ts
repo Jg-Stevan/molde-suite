@@ -363,7 +363,7 @@ ${cap.html}
 `;
 }
 
-export interface PreparadoVisor {
+ interface PreparadoVisor {
   url: string;
   bytes: number;
   paginas: number;

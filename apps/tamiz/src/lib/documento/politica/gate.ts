@@ -22,7 +22,7 @@ import { TECHO_ESCUDO_FONDO } from "../politica/umbrales";
  *  operador VIO el papel al recortar: a lo sumo su crop cortó impresión. */
 export const TECHO_MANUAL = 7.9;
 
-export interface EntradaPoliticaUniversal {
+ interface EntradaPoliticaUniversal {
   /** Score BRUTO de scoreDeCalidad (C3 se aplica AQUÍ). */
   score: number;
   /** Nivel de LECTURA del texto ya leído (OCR manda). */
@@ -37,7 +37,7 @@ export interface EntradaPoliticaUniversal {
   manual: boolean;
 }
 
-export interface SalidaPoliticaUniversal {
+ interface SalidaPoliticaUniversal {
   score: number;
   /** true ⇒ el llamador NO debe vetar por INCOMPLETA (degrada a escudo). */
   vetoIncompleta: boolean;

@@ -23,31 +23,31 @@ import type { Quad } from "@molde-suite/scanner-core/core/types";
 // ─── Constantes DADAS (NO recalcular — origen: quality.ts del usuario) ──────
 
 /** v3 §5-F2: ponderación del score compuesto. */
-export const WEIGHTS = { sharpness: 0.4, exposure: 0.3, stability: 0.3 } as const;
+ const WEIGHTS = { sharpness: 0.4, exposure: 0.3, stability: 0.3 } as const;
 
 /** Saturación de Var(Laplacian) medida sobre el crop a 400-clase. */
-export const SHARPNESS_NORM = 300;
+ const SHARPNESS_NORM = 300;
 
 /** isBlur si la varianza cruda < 100 (compara la VARIANZA, no el score). */
-export const BLUR_THRESHOLD = 100.0;
+ const BLUR_THRESHOLD = 100.0;
 
 /** Píxel con valor < 30 cuenta como subexpuesto. */
-export const UNDER_EXPOSED_PX = 30;
+ const UNDER_EXPOSED_PX = 30;
 
 /** Píxel con valor > 225 cuenta como sobreexpuesto. */
-export const OVER_EXPOSED_PX = 225;
+ const OVER_EXPOSED_PX = 225;
 
 /** Píxel con valor > 248 = especular, info IRRECUPERABLE. */
-export const SPECULAR_PX = 248;
+ const SPECULAR_PX = 248;
 
 /** >3% de píxeles especulares → warning "evita el reflejo". */
-export const SPECULAR_RATIO_WARN = 0.03;
+ const SPECULAR_RATIO_WARN = 0.03;
 
 /** Varianza de posiciones de quads (px²) normalizada a 400-clase. */
 export const STABILITY_VAR_NORM = 20.0;
 
 /** Ventana TEMPORAL de estabilidad en ms (por timestamp, no por índice). */
-export const STABILITY_WINDOW_MS = 600;
+ const STABILITY_WINDOW_MS = 600;
 
 /** Trigger de disparo: score compuesto por encima de 0.8. */
 export const SHUTTER_SCORE = 0.8;
@@ -55,14 +55,14 @@ export const SHUTTER_SCORE = 0.8;
 /** Ventana TEMPORAL pura del disparo (ms): se usan TODAS las muestras
  * dentro de la ventana, no un slice fijo — la decisión es invariante al
  * FPS de análisis del dispositivo (FIX v9). */
-export const SHUTTER_SPAN_MS = 1200;
+ const SHUTTER_SPAN_MS = 1200;
 
 /** F-STAB v9 — tramo continuo bueno mínimo (ms) hacia atrás desde la
  * última muestra. FIX v9: 260 → 400. Un barrido rápido en el que el score
  * solo sea bueno ~200 ms sigue sin disparar; 400 ms es alcanzable en
  * cualquier dispositivo con fps efectivo ≥ 2 (a 2 fps basta UNA muestra
  * buena si el hueco anterior cae dentro de la tolerancia dinámica). */
-export const SHUTTER_SUSTAIN_MS = 400;
+ const SHUTTER_SUSTAIN_MS = 400;
 
 /** Sin detección >8s → escape a captura manual. */
 export const NO_DETECT_TIMEOUT_MS = 8000;
@@ -75,7 +75,7 @@ export const MAX_NO_DETECT_NOTICES = 2;
 export const CAPTURE_COOLDOWN_MS = 1500;
 
 /** Margen de excentricidad: fracción del lado corto del frame. */
-export const ECCENTRICITY_MARGIN = 0.05;
+ const ECCENTRICITY_MARGIN = 0.05;
 
 // ─── Tipos ──────────────────────────────────────────────────────────────────
 
@@ -92,7 +92,7 @@ export interface ScoreSample {
 }
 
 /** Resultado de la métrica de exposición. */
-export interface ExposureResult {
+ interface ExposureResult {
   score: number;
   specularRatio: number;
   specularWarn: boolean;
@@ -372,7 +372,7 @@ export function shouldTriggerShutter(history: ScoreSample[]): boolean {
  *  si el quad detectado toca el borde, el warp recorta el filo del acta y
  *  el gate la marca INCOMPLETA (falta una marca fiducial) aunque a la vista
  *  se lea bien. El trigger se posterga hasta que el operador aleje el papel. */
-export const EDGE_MARGIN = 0.02;
+ const EDGE_MARGIN = 0.02;
 
 /** true si alguna esquina del quad cae dentro del margen del borde. */
 export function quadTouchesEdge(
