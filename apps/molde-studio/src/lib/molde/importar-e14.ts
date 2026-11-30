@@ -1,4 +1,4 @@
-// Importador: convierte el molde E-14 v2 (e14.schema.v2.json) al formato
+// Importador: convierte el molde E-14 v2 (docs/esquema-molde-e14-v2.json) al formato
 // universal v3, preservando la semántica del motor:
 // - fila/banda/casilla_firma -> ancla_relativa con x_absoluto=true
 //   (x es columna absoluta del documento, y se offsetea desde el ancla)
