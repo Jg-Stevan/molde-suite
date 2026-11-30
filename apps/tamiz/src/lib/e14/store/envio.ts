@@ -8,7 +8,7 @@
  * análisis/edición/captura las reutilizan SIN importar la fachada).
  */
 import { getBridge } from "../get-bridge";
-import { redActual } from "../obs/dispositivo";
+import { redActual } from "../obs/sensores";
 import { sha256HexDeDataUrl } from "../hash";
 import {
   claveDeMesa,
@@ -19,6 +19,7 @@ import {
 } from "@molde-suite/scanner-core/dominio/clasificador";
 import { etiquetaFormulario } from "../checklist";
 import type { HistorialRow } from "@molde-suite/scanner-core/dominio/types";
+import { loadImageMemo } from "@molde-suite/scanner-core/dominio/image-utils";
 import { marcarPaginaOK, refrescarMesasDeArchivo } from "./guion";
 import { guardarCrudaEnIdb } from "../jornada";
 import type { ActaArchivada, E14Get, E14Set, E14Store, HuecoArchivado, PuestoActual } from "./tipos";
@@ -459,9 +460,7 @@ export function crearEnvio(
 /** JPEG ≤1280 px para el libro de PDF (memoria acotada — nunca 12 MP). */
 async function fotoParaLibro(dataUrl: string): Promise<string | null> {
   try {
-    const img = new Image();
-    img.src = dataUrl;
-    await img.decode();
+    const img = await loadImageMemo(dataUrl);
     const long = Math.max(img.naturalWidth, img.naturalHeight);
     if (!long) return null;
     const escala = Math.min(1, 1280 / long);

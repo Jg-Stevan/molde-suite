@@ -4,6 +4,7 @@
 import type { Acta, ActaStatus, EtapaAnalisis, FuenteCaptura, HistorialRow, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
 import type { ClasificacionE14, DivipolRef } from '@molde-suite/scanner-core/dominio/clasificador';
 import type { Quad } from '@molde-suite/scanner-core/core/types';
+import { loadImageMemo } from '@molde-suite/scanner-core/dominio/image-utils';
 import { defaultQuad } from '@molde-suite/scanner-core/core/types';
 import {
   ErrorRescateHeic,
@@ -22,12 +23,9 @@ export { defaultQuad, getBridge };
 
 export type Point = Quad[number];
 
-/** loadImage (contrato upstream del QuadEditor): decodifica un data URL. */
-export function loadImage(dataUrl: string): Promise<HTMLImageElement> {
-  const img = new Image();
-  img.src = dataUrl;
-  return img.decode().then(() => img);
-}
+/** loadImage (contrato upstream del QuadEditor): decodifica un data URL — es
+ *  directamente el decode memoizado del paquete (LRU tope 2). */
+export const loadImage = loadImageMemo;
 
 export { ErrorRescateHeic, fileToCaptureDataUrl, jpegDimensionsFromBlob };
 

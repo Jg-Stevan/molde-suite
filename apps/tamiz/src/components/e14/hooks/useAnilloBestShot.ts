@@ -6,6 +6,7 @@
 
 import { useCallback, useRef } from 'react';
 import type { RefObject } from 'react';
+import { ladoProporcional, varianzaLaplaciano } from '@/lib/e14/core/lap-var';
 
 interface Frame {
   canvas: HTMLCanvasElement;
@@ -34,24 +35,8 @@ export function useAnilloBestShot({ videoRef }: { videoRef: RefObject<HTMLVideoE
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return 0;
     const W = 120;
-    const H = Math.max(1, Math.round((canvas.height / canvas.width) * W));
-    const d = ctx.getImageData(0, 0, W, H).data;
-    const g = new Float32Array(W * H);
-    for (let i = 0, p = 0; i < g.length; i++, p += 4) g[i] = (d[p] + d[p + 1] + d[p + 2]) / 3;
-    let suma = 0;
-    let suma2 = 0;
-    let n = 0;
-    for (let y = 1; y < H - 1; y++) {
-      for (let x = 1; x < W - 1; x++) {
-        const i = y * W + x;
-        const l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - W] - g[i + W];
-        suma += l;
-        suma2 += l * l;
-        n++;
-      }
-    }
-    const media = suma / n;
-    return suma2 / n - media * media;
+    const H = ladoProporcional(canvas.width, canvas.height, W);
+    return varianzaLaplaciano(ctx.getImageData(0, 0, W, H).data, W, H);
   }, []);
 
   const capturar = useCallback((): Frame | null => {

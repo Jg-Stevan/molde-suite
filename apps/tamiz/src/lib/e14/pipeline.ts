@@ -10,6 +10,7 @@ import {
   type ClasificacionE14,
 } from '@molde-suite/scanner-core/dominio/clasificador';
 import { processImage, processImageDual } from '@molde-suite/scanner-core/core/image-processor';
+import { loadImageMemo } from '@molde-suite/scanner-core/dominio/image-utils';
 import { defaultQuad, type PageFilter } from '@molde-suite/scanner-core/core/types';
 import type { Acta, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
 import type { OpcionesEscaneo } from '@molde-suite/scanner-core/dominio/bridge';
@@ -89,9 +90,7 @@ export function razonTintaDePixeles(
 
 /** Densidad de tinta de una foto procesada (0..1) — para procesadaVacia. */
 async function razonTinta(dataUrl: string): Promise<number> {
-  const img = new Image();
-  img.src = dataUrl;
-  await img.decode();
+  const img = await loadImageMemo(dataUrl);
   const W = ANCHO_MEDIDA_TINTA;
   const H = Math.max(1, Math.round((img.naturalHeight / img.naturalWidth) * W));
   const c = document.createElement('canvas');

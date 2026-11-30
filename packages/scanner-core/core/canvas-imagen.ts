@@ -5,7 +5,10 @@
 // (estructura.ts:103), dataUrlAGris (calidad.ts:7) y el realce p5-p95
 // histórico del pipeline (D2). Se porta el
 // algoritmo EXACTO (mismos redondeos y máximos) para no cambiar
-// comportamiento. Sin dependencias; canvas puro.
+// comportamiento. Ninguna dependencia de npm; la única arista interna es
+// dominio/percentiles (el barrido p5-p95 que se compartía a mano con imageproc).
+
+import { percentilesP5P95 } from '../dominio/percentiles';
 
 export type OpcionesCanvasDesdeDataUrl = {
   /** Escala a este ancho exacto (semántica de fotoACanvas). */
@@ -74,26 +77,7 @@ export function estirarContrasteEnCanvas(c: HTMLCanvasElement): void {
   for (let i = 0; i < px.length; i += 4) {
     hist[(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) | 0]++;
   }
-  const totalPx = px.length / 4;
-  let acc = 0;
-  let p5 = 0;
-  let p95 = 255;
-  for (let v = 0; v < 256; v++) {
-    acc += hist[v];
-    if (acc >= totalPx * 0.05) {
-      p5 = v;
-      break;
-    }
-  }
-  acc = 0;
-  for (let v = 0; v < 256; v++) {
-    acc += hist[v];
-    if (acc >= totalPx * 0.95) {
-      p95 = v;
-      break;
-    }
-  }
-  const span = Math.max(8, p95 - p5);
+  const { p5, p95, span } = percentilesP5P95(hist, px.length / 4);
   for (let i = 0; i < px.length; i += 4) {
     const v = Math.min(255, Math.max(0, ((0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2] - p5) * 255) / span));
     px[i] = px[i + 1] = px[i + 2] = v;

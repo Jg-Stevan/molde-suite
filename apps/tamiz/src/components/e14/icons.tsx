@@ -85,19 +85,6 @@ export const DocScannerIcon = ({ className = "w-9 h-9" }: IconProps) => (
   </svg>
 );
 
-export const SensorsIcon = ({ className = "w-3 h-3" }: IconProps) => (
-  <svg
-    className={`${className} stroke-current stroke-2 fill-none`}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    viewBox="0 0 24 24"
-    aria-hidden
-  >
-    <path d="M12 12a2 2 0 1 0 0-.001" />
-    <path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2" />
-  </svg>
-);
-
 export const CheckIcon = ({
   className = "w-3.5 h-3.5",
   strokeWidth = 2,
@@ -126,17 +113,6 @@ export const DownloadIcon = ({ className = "w-3.5 h-3.5" }: IconProps) => (
 
 /** Sliders (F2 — gatillo FILTROS de la barra de revisión; trazo calca el
  *  `sliders-horizontal` de lucide, mismo patrón SVG inline del archivo). */
-export const SlidersIcon = ({ className = "w-4 h-4" }: IconProps) => (
-  <svg
-    className={`${className} stroke-current stroke-2 fill-none`}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    viewBox="0 0 24 24"
-    aria-hidden
-  >
-    <path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" />
-  </svg>
-);
 
 /** Sparkles (F4 — DETECCIÓN AUTOMÁTICA del editor de recorte; trazo calca el
  *  `sparkles` de lucide, mismo patrón SVG inline del archivo). */
@@ -156,53 +132,12 @@ export const SparklesIcon = ({ className = "w-4 h-4" }: IconProps) => (
 
 /** ScanText (F-OCR/D39 — botón TEXTO de la barra + título del sheet; trazo
  *  calca el `scan-text` de lucide, mismo patrón SVG inline del archivo). */
-export const ScanTextIcon = ({ className = "w-4 h-4" }: IconProps) => (
-  <svg
-    className={`${className} stroke-current stroke-2 fill-none`}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    viewBox="0 0 24 24"
-    aria-hidden
-  >
-    <path d="M3 7V5a2 2 0 0 1 2-2h2" />
-    <path d="M17 3h2a2 2 0 0 1 2 2v2" />
-    <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
-    <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
-    <path d="M7 8h8" />
-    <path d="M7 12h10" />
-    <path d="M7 16h6" />
-  </svg>
-);
 
 /** Copy (F-OCR/D39 — botón «Copiar texto» del sheet; trazo calca el `copy`
  *  de lucide, mismo patrón SVG inline del archivo). */
-export const CopyIcon = ({ className = "w-4 h-4" }: IconProps) => (
-  <svg
-    className={`${className} stroke-current stroke-2 fill-none`}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    viewBox="0 0 24 24"
-    aria-hidden
-  >
-    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-  </svg>
-);
 
 /** LoaderCircle (F-OCR/D39 — spinner «Reconociendo texto…»; trazo calca el
  *  `loader-circle` de lucide; se usa con clase animate-spin). */
-export const LoaderIcon = ({ className = "w-4 h-4" }: IconProps) => (
-  <svg
-    className={`${className} stroke-current stroke-2 fill-none`}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    viewBox="0 0 24 24"
-    aria-hidden
-  >
-    <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
-    <path d="M21 3v5h-5" />
-  </svg>
-);
 
 /** MapPin (SPEC-cabecera-clasificacion §5 — cabecera del panel de corrección
  *  de ubicación; trazo calca el `map-pin` de lucide, mismo patrón SVG inline). */
@@ -337,20 +272,6 @@ export const StitchDocIcon = ({ className = "w-5 h-5" }: IconProps) => (
 );
 
 /** Cuadrícula 2×2 del ítem RESUMEN de la nav (mock, strokeWidth 1.8). */
-export const StitchGrid2Icon = ({ className = "w-5 h-5" }: IconProps) => (
-  <svg
-    className={`${className} stroke-current fill-none`}
-    strokeWidth="1.8"
-    viewBox="0 0 24 24"
-    aria-hidden
-  >
-    <path
-      d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
 
 /** Lupa-ojo del CTA REVISIÓN HUMANA (mock rechazada_2, strokeWidth 2). */
 export const StitchEyeIcon = ({ className = "w-4 h-4" }: IconProps) => (
@@ -492,7 +413,7 @@ export const StitchScanGlyphIcon = ({ className = "w-8 h-8" }: IconProps) => (
 );
 
 /** Cuadrícula sólida 2×2 del ítem PLANTILLAS (mock: 4 cuadrados redondeados
- *  LLENOS — variante sólida de StitchGrid2Icon, que sigue en la SideNav). */
+ *  LLENOS). Es la única variante de rejilla que consume la navegación. */
 export const StitchGridSolidIcon = ({ className = "w-5 h-5" }: IconProps) => (
   <svg className={`${className} fill-current`} viewBox="0 0 24 24" aria-hidden>
     <rect x="3.2" y="3.2" width="8.2" height="8.2" rx="2.6" />

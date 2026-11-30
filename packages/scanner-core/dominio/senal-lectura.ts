@@ -10,7 +10,7 @@
  * consume el texto YA leído por el pipeline.
  */
 
-import { plegarDiacriticos } from "../molde/texto";
+import { normalizarSimbolo } from "../molde/texto";
 
 export type NivelLectura = "FUERTE" | "MEDIA" | "DEBIL";
 
@@ -44,12 +44,10 @@ export const ANCLAS_LECTURA: [string, RegExp][] = [
   ["dirección/entidad", /DIRECCI[ÓO]N|ENTIDAD|DEPENDENCIA|OFICINA|SECRETAR[ÍI]A/i],
 ];
 
-/** Plegado IDÉNTICO al upstream (pitfall §9.10):
- *  upper → NFD sin diacríticos → [^A-Z0-9]+ → " " → trim. */
+/** El mismo plegado del motor (pitfall §9.10), ahora literalmente el mismo:
+ *  delega en normalizarSimbolo de molde/texto. */
 export function norm(s: string): string {
-  return plegarDiacriticos(s.toUpperCase())
-    .replace(/[^A-Z0-9]+/g, " ")
-    .trim();
+  return normalizarSimbolo(s);
 }
 
 /** Señal de lectura del documento (§3 del kit, reglas universales):

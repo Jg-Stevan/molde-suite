@@ -24,18 +24,8 @@
  */
 import type { ReactNode } from "react";
 import { useE14Store, type Vista } from "@/lib/e14/store";
-import {
-  StitchClockIcon,
-  StitchGridSolidIcon,
-  StitchScanGlyphIcon,
-} from "./icons";
-
-type ItemLateral = { vista: Vista; label: string; Icon: typeof StitchClockIcon };
-
-const LATERALES: [ItemLateral, ItemLateral] = [
-  { vista: "actas", label: "HISTORIAL", Icon: StitchClockIcon },
-  { vista: "resumen", label: "PLANTILLAS", Icon: StitchGridSolidIcon },
-];
+import { StitchScanGlyphIcon } from "./icons";
+import { LATERALES, type ItemNav } from "./items-nav";
 
 export function BottomNav({
   mode = "dark",
@@ -48,7 +38,7 @@ export function BottomNav({
   const navegar = useE14Store((s) => s.navegar);
   const actasSesion = useE14Store((s) => s.actasSesion);
 
-  const itemLateral = ({ vista: v, label, Icon }: ItemLateral) => {
+  const itemLateral = ({ vista: v, label, Icon }: ItemNav) => {
     const activo = vista === v;
     return (
       <button
@@ -74,7 +64,7 @@ export function BottomNav({
               : "text-gray-300 group-hover:text-gray-100"
           }`}
         >
-          {label}
+          {label.toUpperCase()}
         </span>
       </button>
     );
