@@ -10,6 +10,12 @@
 
 import { percentilesP5P95 } from '../dominio/percentiles';
 
+/** Techo del lado mayor para el canvas de DETECCIÓN de layout (Fase E-2). Es UN
+ *  número para laboratorio y campo: Tamiz lo usa en `bridge/estructura` y Studio
+ *  en su asistente de layout, ambos a través de `canvasDesdeDataUrl`. Vive aquí
+ *  porque la única función que lo interpreta (`maxLado`) también vive aquí. */
+export const LADO_LAYOUT = 2048;
+
 export type OpcionesCanvasDesdeDataUrl = {
   /** Escala a este ancho exacto (semántica de fotoACanvas). */
   ancho?: number;

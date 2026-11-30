@@ -54,6 +54,8 @@ import {
   type ResultadoEstructura,
 } from '@jg-stevan/layout-core';
 import { configuracionLista, configurarModelo, crearDetectorLayout, type Deteccion } from '@jg-stevan/dla-onnx';
+// Fase E-2: el canvas de layout se construye con la primitiva y el techo compartidos.
+import { canvasDesdeDataUrl, LADO_LAYOUT } from '@molde-suite/scanner-core/core/canvas-imagen';
 import {
   nuevoIdCampo,
   type CampoUniversal,
@@ -196,19 +198,11 @@ function cortesValidos(c: number[]): boolean {
 /** Carga la referencia en un canvas (resuelve claves idb en modo estático). */
 async function urlACanvas(url: string): Promise<HTMLCanvasElement> {
   const resuelta = (await repo.resolverUrl(url)) ?? url;
-  const img = new Image();
-  img.src = resuelta;
-  await img.decode();
-  // Límite defensivo: el worker reescala a la entrada del modelo (800 px);
-  // un canvas gigante solo gastaría memoria en el bitmap intermedio.
-  const MAX_LADO = 2000;
-  const escala = Math.min(1, MAX_LADO / Math.max(img.naturalWidth, img.naturalHeight, 1));
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(img.naturalWidth * escala));
-  c.height = Math.max(1, Math.round(img.naturalHeight * escala));
-  const ctx = c.getContext('2d');
-  if (ctx) ctx.drawImage(img, 0, 0, c.width, c.height);
-  return c;
+  // Fase E-2: el MISMO primitivo y el MISMO techo (2048) que usa el campo
+  // (`apps/tamiz/.../bridge/estructura.ts`). El laboratorio tenía su propio
+  // MAX_LADO = 2000 y su propio drawImage sin smoothing: el detector de layout
+  // veía una imagen ligeramente distinta a la que Tamiz va a evaluar.
+  return canvasDesdeDataUrl(resuelta, { maxLado: LADO_LAYOUT });
 }
 
 // ---- Overlay visual (memoizado) ----------------------------------------------
