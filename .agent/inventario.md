@@ -6,7 +6,7 @@
 
 ## 1. Qué llama cada función
 
-Total: 4170 aristas.
+Total: 4204 aristas.
 
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: DELETE** → `protegerEscritura`
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: PUT** → `esMoldeUniversal`, `protegerEscritura`
@@ -103,10 +103,10 @@ Total: 4170 aristas.
 - **apps/molde-studio/src/components/studio/TabLayout.tsx :: TabLayout** → `setMoldeActual`, `toast`, `useStudio`, `useToast`
 - **apps/molde-studio/src/components/studio/TabOcr.tsx :: TabOcr** → `onAjustarZona`, `onBusqueda`, `onCrearCampo`, `onDestacar`, `onUsarComoAncla`
 - **apps/molde-studio/src/components/studio/TabPropiedades.tsx :: TabPropiedades** → `faroDesdeRect`, `onAplicarSugerencia`, `onEliminar`, `onProbarFaro`, `onSugerirUmbral`, `onUpdate`, `toast`, `umbralEfectivo`, `useStudio`, `useToast`
+- **apps/molde-studio/src/components/studio/verificacion-veredictos.ts :: detalleObligatorio** → `veredictoDe`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: cerrar** → `setModalReporte`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: copiarReporte** → `toast`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: correrArchivos** → `cargarPruebas`, `crearPrueba`, `evaluarDocumentoUniversal`, `normalizarCanvases`, `renderArchivos`, `renderDocumento`, `setDeskewPorPagina`, `setOcrProgress`, `setProcesando`, `setProgresoMsg`, `setPruebaId`, `subirFuente`, `toast`
-- **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: detalleObligatorio** → `veredictoDe`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: eliminarCorrida** → `cargarPruebas`, `eliminarPrueba`, `setPruebaId`, `toast`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: esCorridaDesactualizada** → `corridaDesactualizada`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: guardarDesdeBanner** → `guardarMoldeActual`, `setGuardandoBanner`
@@ -116,8 +116,8 @@ Total: 4170 aristas.
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: onDropArchivos** → `correrArchivos`, `setArrastrandoArchivos`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: seleccionarCorrida** → `corridaDesactualizada`, `reejecutarCorrida`, `setPruebaId`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: subirFuente** → `setProgresoMsg`, `subirArchivo`
-- **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: TarjetaRecorte** → `veredictoDe`
 - **apps/molde-studio/src/components/studio/VerificacionTab.tsx :: VerificacionTab** → `actualizarPrueba`, `cargar`, `cargarPruebas`, `chipVeredicto`, `consumirBandera`, `consumirReejecucion`, `crearPrueba`, `detalleObligatorio`, `eliminarCorrida`, `esCorridaDesactualizada`, `evaluarDocumentoUniversal`, `filtroCls`, `idx`, `normalizarCanvases`, `normalizarPagina`, `obtenerPrueba`, `reejecutarCorrida`, `renderArchivos`, `renderDocumento`, `resolverUrl`, `seleccionarCorrida`, `setCargando`, `setDeskewPorPagina`, `setDetalleCargado`, `setModalReporte`, `setNormalizarActivo`, `setOcrProgress`, `setPaginacion`, `setPaginaIdx`, `setPestana`, `setProcesando`, `setProgresoMsg`, `setPruebaId`, `setVista`, `toast`, `useStudio`, `useToast`, `veredictoDe`
+- **apps/molde-studio/src/components/studio/VerificacionTarjetas.tsx :: TarjetaRecorte** → `veredictoDe`
 - **apps/molde-studio/src/components/studio/ZonaCampo.tsx :: ZonaCampo** → `onArrastreZona`, `onSeleccion`
 - **apps/molde-studio/src/components/ui/accordion.tsx :: AccordionContent** → `cn`
 - **apps/molde-studio/src/components/ui/accordion.tsx :: AccordionItem** → `cn`
@@ -724,6 +724,11 @@ Total: 4170 aristas.
 - **packages/scanner-core/molde/valor-relacional.ts :: lineaDelAncla** → `solape`
 - **packages/scanner-core/molde/valor-relacional.ts :: lineaSiguiente** → `solape`
 - **packages/scanner-core/molde/valor-relacional.ts :: valorRelacionalDe** → `bboxDe`, `confMedia`, `lineaDelAncla`, `lineaSiguiente`, `palabrasEnBanda`, `palabrasResto`, `textoDe`
+- **packages/scanner-core/molde/veredicto-campo.test.ts :: (módulo)** → `banderasDelCodigo`, `corregidoPorOperador`, `dictaminarCampo`, `lecturaVerificada`, `motivosContraOk`, `nuncaOk`, `sinConfianza`
+- **packages/scanner-core/molde/veredicto-campo.test.ts :: banderasDelCodigo** → `esComentario`
+- **packages/scanner-core/molde/veredicto-campo.ts :: lecturaVerificada** → `nuncaOk`
+- **packages/scanner-core/molde/veredicto-campo.ts :: motivosContraOk** → `presentes`
+- **packages/scanner-core/molde/veredicto-campo.ts :: nuncaOk** → `corregidoPorOperador`, `motivosContraOk`
 - **packages/scanner-core/obs-base/breadcrumbs.ts :: breadcrumb** → `registrarBreadcrumb`
 - **packages/scanner-core/obs-base/breadcrumbs.ts :: detalleDeTarget** → `closest`, `getAttribute`
 - **packages/scanner-core/obs-base/breadcrumbs.ts :: onClic** → `detalleDeTarget`, `registrarBreadcrumb`
@@ -942,33 +947,33 @@ Total: 285 elementos con manejador.
 | `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 575 | Input | 'Zona ${k}'} | `onChange=(e) => onUpdate(campoSel.id, { zona: { ...campoSel.zona, [k]: parseFloat(e.target.value) \|` | `onUpdate` |
 | `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 606 | button | Calcula el umbral a partir de los ratios de tinta medidos en las corridas guardadas (trazo más fino × 0.7) | `onClick=() => void onSugerirUmbral()` | `onSugerirUmbral` |
 | `apps/molde-studio/src/components/studio/TabPropiedades.tsx` | 628 | Input | (sin texto) | `onChange=(e) => onUpdate(campoSel.id, { patron: e.target.value \|\| undefined })` | `onUpdate` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 885 | Button | Ir a la Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 931 | button | Volver al Editor | `onClick=() => setPestana('editor')` | `setPestana` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 963 | button | FASE 1 — normalizar imágenes antes de evaluar (deskew por REUTILIZACIÓN de scanner-core: processImage + anguloDeskew/corregirDeskew). Apágalo para comparar A/B sin corrección. | `onClick=() => setNormalizarActivo((v) => !v)` | `setNormalizarActivo` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 982 | button | Añadir foto de comparación (foto o PDF) | `onClick=anadirFoto` | `anadirFoto` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1004 | button | '${p.archivo} · ${p.score ?? '—'}%${desactualizada
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 731 | Button | Ir a la Biblioteca | `onClick=() => setPestana('moldes')` | `setPestana` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 777 | button | Volver al Editor | `onClick=() => setPestana('editor')` | `setPestana` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 809 | button | FASE 1 — normalizar imágenes antes de evaluar (deskew por REUTILIZACIÓN de scanner-core: processImage + anguloDeskew/corregirDeskew). Apágalo para comparar A/B sin corrección. | `onClick=() => setNormalizarActivo((v) => !v)` | `setNormalizarActivo` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 828 | button | Añadir foto de comparación (foto o PDF) | `onClick=anadirFoto` | `anadirFoto` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 850 | button | '${p.archivo} · ${p.score ?? '—'}%${desactualizada
                           ? ' · DESACTUALIZADA (última ejecución antes del último cambio del molde — ${new Date(
                               p.updatedAt ?? p.createdAt,
                             ).toLocaleString()})'
                           : ''}'} | `onClick=() => seleccionarCorrida(p)` | `seleccionarCorrida` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1025 | button | 'Eliminar corrida ${i + 1} (${p.archivo})'} | `onClick=() => eliminarCorrida(p.id)` | `eliminarCorrida` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1042 | button | Página anterior | `onClick=() => setPaginaIdx((i) => Math.max(0, i - 1))` | `setPaginaIdx` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1069 | button | Página siguiente | `onClick=() => setPaginaIdx((i) => Math.min(paginasVisibles.length - 1, i + 1))` | `setPaginaIdx` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1102 | Button | Re-ejecutar con cambios guardados | `onClick=() => detalle && void reejecutarCorrida(detalle)` | `reejecutarCorrida` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1112 | Button | Guardar molde | `onClick=guardarDesdeBanner` | `guardarDesdeBanner` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1147 | Button | Añadir foto de comparación | `onClick=anadirFoto` | `anadirFoto` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1209 | button | Vista Completa | `onClick=() => setVista('todos')` | `setVista` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1212 | button | Recortes: Firmas y Manuscritos ( ) | `onClick=() => setVista('crops')` | `setVista` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1216 | button | Datos Variables (Lista) | `onClick=() => setVista('variables')` | `setVista` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1220 | button | Anclas OCR (Lista) | `onClick=() => setVista('anclas')` | `setVista` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1225 | Button | Reporte JSON | `onClick=() => setModalReporte(true)` | `setModalReporte` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1433 | Button | Subir foto o PDF | `onClick=anadirFoto` | `anadirFoto` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1585 | div | (sin texto) | `onClick=() => setModalReporte(false)` | `setModalReporte` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1590 | div | Reporte forense para agente de código | `onClick=(e) => e.stopPropagation()` | — |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1611 | button | Cerrar reporte | `onClick=() => setModalReporte(false)` | `setModalReporte` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1630 | Button | Copiar al Portapapeles | `onClick=copiarReporte` | `copiarReporte` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1637 | Button | Cerrar | `onClick=() => setModalReporte(false)` | `setModalReporte` |
-| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1651 | input | (sin texto) | `onChange=onArchivosInput` | `onArchivosInput` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 871 | button | 'Eliminar corrida ${i + 1} (${p.archivo})'} | `onClick=() => eliminarCorrida(p.id)` | `eliminarCorrida` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 888 | button | Página anterior | `onClick=() => setPaginaIdx((i) => Math.max(0, i - 1))` | `setPaginaIdx` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 915 | button | Página siguiente | `onClick=() => setPaginaIdx((i) => Math.min(paginasVisibles.length - 1, i + 1))` | `setPaginaIdx` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 948 | Button | Re-ejecutar con cambios guardados | `onClick=() => detalle && void reejecutarCorrida(detalle)` | `reejecutarCorrida` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 958 | Button | Guardar molde | `onClick=guardarDesdeBanner` | `guardarDesdeBanner` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 993 | Button | Añadir foto de comparación | `onClick=anadirFoto` | `anadirFoto` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1055 | button | Vista Completa | `onClick=() => setVista('todos')` | `setVista` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1058 | button | Recortes: Firmas y Manuscritos ( ) | `onClick=() => setVista('crops')` | `setVista` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1062 | button | Datos Variables (Lista) | `onClick=() => setVista('variables')` | `setVista` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1066 | button | Anclas OCR (Lista) | `onClick=() => setVista('anclas')` | `setVista` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1071 | Button | Reporte JSON | `onClick=() => setModalReporte(true)` | `setModalReporte` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1279 | Button | Subir foto o PDF | `onClick=anadirFoto` | `anadirFoto` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1431 | div | (sin texto) | `onClick=() => setModalReporte(false)` | `setModalReporte` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1436 | div | Reporte forense para agente de código | `onClick=(e) => e.stopPropagation()` | — |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1457 | button | Cerrar reporte | `onClick=() => setModalReporte(false)` | `setModalReporte` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1476 | Button | Copiar al Portapapeles | `onClick=copiarReporte` | `copiarReporte` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1483 | Button | Cerrar | `onClick=() => setModalReporte(false)` | `setModalReporte` |
+| `apps/molde-studio/src/components/studio/VerificacionTab.tsx` | 1497 | input | (sin texto) | `onChange=onArchivosInput` | `onArchivosInput` |
 | `apps/molde-studio/src/components/studio/ZonaCampo.tsx` | 47 | div | 'Zona ${etiqueta}'} | `onClick=(e) => e.stopPropagation()` | — |
 | `apps/molde-studio/src/components/studio/ZonaCampo.tsx` | 77 | span | Redimensionar zona | `onClick=(e) => e.stopPropagation()` | — |
 | `apps/tamiz/src/components/documento/AyudaOverlay.tsx` | 191 | div | Cómo funciona el Digitalizador de Documentos | `onClick=cerrarYRecordar` | `cerrarYRecordar` |
@@ -1116,7 +1121,7 @@ Total: 285 elementos con manejador.
 ### 3.2 Copia con nombres cambiados (hash estructural): 10 grupos
 
 - {areaDeQuad, quadArea} en apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:38, packages/scanner-core/core/image-processor.ts:222
-- {cerrar, onKey} en apps/molde-studio/src/components/studio/VerificacionTab.tsx:317, apps/tamiz/src/components/documento/screens/ReviewView.tsx:473
+- {cerrar, onKey} en apps/molde-studio/src/components/studio/VerificacionTab.tsx:163, apps/tamiz/src/components/documento/screens/ReviewView.tsx:473
 - {clamp01, CLAMP01} en apps/tamiz/src/lib/documento/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414, packages/scanner-core/molde/tabla-detect.ts:52
 - {dist} en packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
 - {getSensorSafeCap, hardKillsQrWorker} en apps/tamiz/src/lib/documento/core/sensor-profiler.ts:22, packages/scanner-core/qr/capa0-qr.client.ts:96
@@ -1178,4 +1183,4 @@ Total: 285 elementos con manejador.
 
 ---
 
-Total: 1346 funciones, 4170 aristas de llamada, 285 botones, 250 archivos.
+Total: 1355 funciones, 4204 aristas de llamada, 285 botones, 254 archivos.

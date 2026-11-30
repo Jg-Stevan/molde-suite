@@ -31,6 +31,7 @@
 
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { BANDERAS_NO_LECTURA } from '@molde-suite/scanner-core/molde/veredicto-campo';
 
 // ---- argumentos ----
 // Uso: bun scripts/verificar-molde.ts [ruta-imagen] [--url http://localhost:3000] [--molde Nombre]
@@ -83,17 +84,20 @@ interface ReporteUniversal {
 }
 
 /**
- * Banderas que anulan la lectura: el campo NO es un acierto genuino.
- * §9.3 del diagnóstico (2026-11-24, docs/historial/2026-11-24-recortes-forenses.md): `forma_sin_caja`
- * entra aquí — una firma "sí" medida SIN caja impresa detectada (fuente
- * 'ancla' geométrica, sin bypass) es señal blanda: la tinta puede ser texto
- * impreso vecino, no una rúbrica. El endurecedor del motor (v3.2.0) ya anula
- * el caso bypass (`ancla_solo_textual` → `ancla_sin_geometria`); esta línea
- * hace que el SCORE GENUINO del arnés también descuente el caso geométrico
- * blando SIN cambiar veredictos del motor (evita regresiones en los fixtures
- * limpios, donde la banda `umbral_al_borde` ya degrada lo dudoso).
+ * Qué anula un `ok` lo define el paquete: `BANDERAS_NO_LECTURA` en
+ * `packages/scanner-core/molde/veredicto-campo.ts`. Este archivo tenía su propia
+ * lista de 5, que divergía de la regla 2 del AGENTS (le faltaban
+ * `lectura_degenerada`, `conf_baja` y `ancla_sin_geometria`) y agregaba
+ * `forma_sin_caja` a propósito (§9.3,
+ * docs/historial/2026-11-24-recortes-forenses.md · CAMBIOS.md:1274). Se importa en
+ * vez de copiar: la cuarta lista deja de existir en lugar de nacer una quinta.
+ *
+ * `HIST` conserva el conjunto con el que se midieron las entregas hasta 2026-11-30
+ * SOLO para poder recalcular el número antiguo sobre el MISMO artefacto
+ * (`score_genuino_hist`). El cambio de definición queda así como un delta visible,
+ * no como una serie rota: regla 5c, los números se reproducen, no se transcriben.
  */
-export const BANDERAS_NO_LECTURA = [
+const BANDERAS_NO_LECTURA_HIST: readonly string[] = [
   'ancla_no_encontrada',
   'ocr_vacio',
   'zona_vacia',
@@ -115,17 +119,22 @@ export function normalizarCampos(r: ReporteUniversal): CampoReporte[] {
 export function metricas(campos: CampoReporte[]) {
   const ok = campos.filter((c) => c.estado === 'ok');
   const sucias = ok.filter((c) => (c.banderas ?? []).some((b) => BANDERAS_NO_LECTURA.includes(b)));
+  const suciasHist = ok.filter((c) => (c.banderas ?? []).some((b) => BANDERAS_NO_LECTURA_HIST.includes(b)));
   const vacias = ok.filter(
     (c) => (c.valor === null || c.valor === undefined || String(c.valor).replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñü]/g, '').length < 2) && c.valor !== true,
   );
   const noGenuinas = new Set([...sucias, ...vacias].map((c) => c.id));
+  const noGenuinasHist = new Set([...suciasHist, ...vacias].map((c) => c.id));
+  const tanto = (malos: Set<string>) =>
+    campos.length ? Math.round(((ok.length - malos.size) / campos.length) * 1000) / 10 : 0;
   return {
     total: campos.length,
     ok: ok.length,
     score: campos.length ? Math.round((ok.length / campos.length) * 1000) / 10 : 0,
-    score_genuino: campos.length
-      ? Math.round(((ok.length - noGenuinas.size) / campos.length) * 1000) / 10
-      : 0,
+    score_genuino: tanto(noGenuinas),
+    /** Con las 5 banderas históricas del arnés. La diferencia contra
+     *  `score_genuino` es exactamente lo que la definición débil dejaba pasar. */
+    score_genuino_hist: tanto(noGenuinasHist),
     no_genuinas: [...noGenuinas],
   };
 }
@@ -363,6 +372,7 @@ Pasos que automatiza (referencia manual):
         molde_etiqueta: NOMBRE_MOLDE,
         score_arnes: m.score,
         score_genuino_arnes: m.score_genuino,
+        score_genuino_arnes_hist: m.score_genuino_hist,
         campos_no_genuinos: m.no_genuinas,
       },
       ...reporte,
@@ -380,6 +390,7 @@ Pasos que automatiza (referencia manual):
     console.log(`archivo:            ${reporte.archivo}`);
     console.log(`score motor:        ${reporte.score} (ok ${reporte.ok_count ?? ok.length}/${reporte.total ?? m.total})`);
     console.log(`score arnés:        ${m.score}  ·  genuino: ${m.score_genuino} (ok ${m.ok}/${m.total})`);
+    console.log(`  regla 2 del paquete: ${m.score_genuino}  ·  las 5 banderas de antes: ${m.score_genuino_hist}  ·  delta por definir: ${(m.score_genuino_hist - m.score_genuino).toFixed(1)}`);
     if (m.no_genuinas.length) console.log(`  ok no genuinos:   ${m.no_genuinas.join(', ')}`);
     console.log(`requiere_revision:  ${reporte.requiere_revision}`);
     console.log(`estados:            ok ${ok.length} · revisión ${revision.length} · no_encontrado ${noEncontrado.length}`);

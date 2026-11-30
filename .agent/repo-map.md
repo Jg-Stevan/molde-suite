@@ -846,6 +846,22 @@
 | `ValorRelacional` | interface | 21 | `any` |
 | `valorRelacionalDe` | function | 181 | `(campo: CampoUniversal, lineas: {}, anclaRect: RectNorm, canvasW: number, canvasH: number) => ValorRelacional` |
 
+### packages/scanner-core/molde/veredicto-campo.ts
+
+| Símbolo | Clase | Línea | Firma |
+|---|---|---|---|
+| `BANDERA_EDICION` | variable | 64 | `"valor_editado_operador"` |
+| `BANDERAS_DE_EVIDENCIA` | variable | 114 | `{}` |
+| `BANDERAS_DE_VALOR` | variable | 71 | `{}` |
+| `BANDERAS_NO_LECTURA` | variable | 50 | `{}` |
+| `CONF_MIN` | variable | 31 | `0.5` |
+| `corregidoPorOperador` | function | 159 | `(c: EvidenciaDeCampo) => boolean` |
+| `EvidenciaDeCampo` | interface | 142 | `any` |
+| `lecturaVerificada` | function | 177 | `(c: EvidenciaDeCampo) => boolean` |
+| `motivosContraOk` | function | 164 | `(c: EvidenciaDeCampo) => {}` |
+| `nuncaOk` | function | 171 | `(c: EvidenciaDeCampo) => boolean` |
+| `sinConfianza` | function | 184 | `(c: EvidenciaDeCampo) => boolean` |
+
 ### packages/scanner-core/obs-base/breadcrumbs.ts
 
 | Símbolo | Clase | Línea | Firma |
@@ -1081,4 +1097,4 @@
 
 ---
 
-Total: 698 símbolos en 73 archivos de 3 paquetes.
+Total: 709 símbolos en 74 archivos de 3 paquetes.

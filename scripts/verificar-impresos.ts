@@ -68,6 +68,10 @@ import {
   valorRelacionalDe,
 } from '@molde-suite/scanner-core/molde/valor-relacional';
 import { binarizeNoLines, inkRatio } from '@molde-suite/scanner-core/molde/imageproc';
+import {
+  nuncaOk,
+  sinConfianza,
+} from '@molde-suite/scanner-core/molde/veredicto-campo';
 import { aplicarRespaldos } from '@molde-suite/scanner-core/molde/respaldos';
 import {
   dictaminarCampo,
@@ -128,7 +132,17 @@ interface SalidaImagen {
   autoGuardado: DecisionAutoGuardado | null;
   archivable: boolean;
   desenlace: ReturnType<typeof clasificarDesenlace>;
+  /** Criterio HISTÓRICO y débil: `ok` de tipo texto con valor vacío o fuera del
+   *  patrón. Nunca mira `banderas` ni `conf`, así que «0 falsos ok» dicho con este
+   *  número midió menos que la regla 2 del AGENTS. Se deja intacto para que las
+   *  series anteriores sigan comparables. */
   falsosOk: string[];
+  /** Regla 2 REAL (los `ok` con bandera de no-lectura), contada con el predicado
+   *  del paquete. NO suma fallos a propósito: la Fase A mide, no cambia el exit. */
+  okConBanderaNoLectura: string[];
+  /** `ok` cuya confianza no llegó o quedó bajo `CONF_MIN`. Va aparte porque
+   *  `sin_confianza_ocr` (:1640) y `conf_baja` (:1745) no siempre van juntas. */
+  okSinConfianza: string[];
   fallos: string[];
   error?: string;
 }
@@ -576,6 +590,8 @@ async function verificarImagen(
     archivable: false,
     desenlace: null,
     falsosOk: [],
+    okConBanderaNoLectura: [],
+    okSinConfianza: [],
     fallos: [],
   };
   try {
@@ -639,6 +655,10 @@ async function verificarImagen(
     salida.filas = filas;
     salida.validaciones = validaciones;
     salida.falsosOk = falsosOk(molde, filas);
+    // Regla 2 contada con la verdad del paquete, sin tocar el criterio histórico ni
+    // los `fallos`: esto informa, no aprueba ni suspende el corpus.
+    salida.okConBanderaNoLectura = filas.filter((f) => f.estado === 'ok' && nuncaOk(f)).map((f) => f.id);
+    salida.okSinConfianza = filas.filter((f) => f.estado === 'ok' && sinConfianza(f)).map((f) => f.id);
 
     const resumen = construirResumen(molde, filas, validaciones, elegido.hit, elegido.ocr.ms, performance.now() - motorT0);
     salida.veredicto = veredictoDeResumen(resumen);
@@ -842,6 +862,12 @@ async function principal(): Promise<void> {
     exclusivas: resultados.filter((r) => !r.fallos.includes('exclusividad') && !r.fallos.includes('identificacion') && r.identificado).length,
     rechazos: resultados.filter((r) => r.fallos.includes('falso_rechazo')).length,
     falsosOk: resultados.filter((r) => r.fallos.includes('falso_ok')).length,
+    // Medición de la Fase A: cuántos `ok` prohibía la regla 2 y el criterio
+    // histórico de arriba no contaba. Se imprime, no falla.
+    okRegla2: resultados.reduce((s, r) => s + r.okConBanderaNoLectura.length, 0),
+    imagenesRegla2: resultados.filter((r) => r.okConBanderaNoLectura.length > 0).length,
+    okSinConfianza: resultados.reduce((s, r) => s + r.okSinConfianza.length, 0),
+    imagenesSinConfianza: resultados.filter((r) => r.okSinConfianza.length > 0).length,
     errores: resultados.filter((r) => r.fallos.includes('error')).length,
     firmasPendientes: resultados.reduce((s, r) => s + (r.desenlace?.firmasPendientes.length ?? 0), 0),
     enRevision: resultados.filter((r) => r.veredicto?.status === 'EN_REVISION_HUMANA').length,
@@ -853,6 +879,8 @@ async function principal(): Promise<void> {
   console.log(
     `RESUMEN: ${totales.identificadas}/${totales.imagenes} identificadas (≥2 anclas exclusivas: ${totales.exclusivas}) · ` +
       `rechazos: ${totales.rechazos} · falsos ok: ${totales.falsosOk} · errores: ${totales.errores} · ` +
+      `regla 2: ${totales.okRegla2} ok con bandera de no-lectura en ${totales.imagenesRegla2} imgs · ` +
+      `${totales.okSinConfianza} ok sin confianza en ${totales.imagenesSinConfianza} imgs · ` +
       `ÓPTIMA/ADVERTENCIA/REVISIÓN: ${totales.optimas}/${totales.advertidas}/${totales.enRevision} · ` +
       `firmas pendientes: ${totales.firmasPendientes} · ${(totales.msTotal / 1000).toFixed(1)} s`,
   );
@@ -862,14 +890,15 @@ async function principal(): Promise<void> {
 
   // ── informes (sin texto personal salvo --texto) ──
   const filasMd: string[] = [];
-  filasMd.push('| papel | archivo | orient | OCR ms | identificado | anclas | otro molde | veredicto | auto-guardado | ok/total |');
-  filasMd.push('|---|---|---|---|---|---|---|---|---|---|');
+  filasMd.push('| papel | archivo | orient | OCR ms | identificado | anclas | otro molde | veredicto | auto-guardado | ok/total | regla 2 · sin conf |');
+  filasMd.push('|---|---|---|---|---|---|---|---|---|---|---|');
   for (const r of resultados) {
     filasMd.push(
       `| ${r.carpeta} | ${r.archivo} | ${r.orientacion ?? '—'} | ${Math.round(r.ocrMs)} | ${r.identificado ? 'sí' : 'NO'} | ` +
         `${r.hit ? `${r.hit.hits}/${r.hit.minimo}` : '—'} | ${r.otro ? `${r.otro.hits}/${r.otro.minimo}` : '—'} | ` +
         `${r.veredicto?.status ?? (r.error ? 'ERROR' : '—')} | ${r.autoGuardado ? (r.autoGuardado.autoEnviar ? 'sí' : `no (${r.autoGuardado.motivo ?? '—'})`) : '—'} | ` +
-        `${r.filas.filter((f) => f.estado === 'ok').length}/${r.filas.length} |`,
+        `${r.filas.filter((f) => f.estado === 'ok').length}/${r.filas.length} | ` +
+        `${r.okConBanderaNoLectura.length} · ${r.okSinConfianza.length} |`,
     );
   }
   const md = [
@@ -878,11 +907,12 @@ async function principal(): Promise<void> {
     `- Corpus externo (no copiado al repo). Imágenes: ${totales.imagenes} (5 recibo de pago + 4 comprobante de entrega).`,
     `- Motor: Tesseract 4.0.0_fast (spa, PSM 3 y reintento PSM 6 si la identificación no sale) sobre lado mayor ${LADO_OCR} px; enderezado por orientación (la app usa warp de quad).`,
     `- Identificadas: ${totales.identificadas}/${totales.imagenes} · exclusivas: ${totales.exclusivas} · rechazos: ${totales.rechazos} · falsos ok: ${totales.falsosOk} · errores: ${totales.errores}.`,
+    `- Regla 2 (banderas de no-lectura sobre un \`ok\`): ${totales.okRegla2} campos en ${totales.imagenesRegla2} imágenes. Sin confianza medida o bajo \`CONF_MIN\`: ${totales.okSinConfianza} campos en ${totales.imagenesSinConfianza} imágenes. El número de la línea anterior es el criterio histórico (valor vacío o fuera de patrón) y mide MENOS que la regla: ambas cifras van juntas desde aquí.`,
     `- Veredictos ÓPTIMA/ADVERTENCIA/EN_REVISION_HUMANA: ${totales.optimas}/${totales.advertidas}/${totales.enRevision}. Firmas pendientes (ADVERTENCIA archivable): ${totales.firmasPendientes}.`,
     '',
     ...filasMd,
     '',
-    'Criterio: un papel válido nunca sale RECHAZADA; las firmas en blanco son `firma_pendiente` (ADVERTENCIA archivable); ningún campo `ok` sin patrón cumplido.',
+    'Criterio: un papel válido nunca sale RECHAZADA; las firmas en blanco son `firma_pendiente` (ADVERTENCIA archivable); ningún campo `ok` sin patrón cumplido. Qué anula un `ok` lo define `BANDERAS_NO_LECTURA` de `packages/scanner-core/molde/veredicto-campo.ts`, no este informe.',
   ].join('\n');
   if (salidaMd) {
     fs.writeFileSync(path.resolve(salidaMd), md, 'utf8');
