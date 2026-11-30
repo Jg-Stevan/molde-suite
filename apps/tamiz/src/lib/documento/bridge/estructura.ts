@@ -11,14 +11,11 @@
 import { evaluarEstructura, normalizarClase } from '@jg-stevan/layout-core';
 import type { CajaLayout } from '@jg-stevan/layout-core';
 import type { EstructuraActa } from '@molde-suite/scanner-core/dominio/types';
-import { canvasDesdeDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen';
+import { canvasDesdeDataUrl, LADO_LAYOUT } from '@molde-suite/scanner-core/core/canvas-imagen';
 import '../dla/config';
 import { moldeActivo } from '../molde/registry';
 import { leerFlags } from '../flags';
 import { logger } from '../../logger';
-
-/** Tope del lado mayor del canvas de detección (la memoria del móvil manda). */
-const LADO_MAX = 2048;
 
 /**
  * Gate estructural del acta con el molde activo, o null cuando NO aplica:
@@ -46,7 +43,7 @@ export async function evaluarEstructuraDelActa(
   if (!detector) return null; // modelo no configurado → Nivel 1 intacto
   try {
     const t0 = performance.now();
-    const canvas = await canvasDesdeDataUrl(fotoProcesada, { maxLado: LADO_MAX });
+    const canvas = await canvasDesdeDataUrl(fotoProcesada, { maxLado: LADO_LAYOUT });
     const W = canvas.width;
     const H = canvas.height;
     const detecciones = await detector.detectar(canvas);

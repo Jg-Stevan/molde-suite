@@ -6,7 +6,7 @@
 
 ## 1. Qué llama cada función
 
-Total: 4235 aristas.
+Total: 4236 aristas.
 
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: DELETE** → `protegerEscritura`
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: PUT** → `esMoldeUniversal`, `protegerEscritura`
@@ -80,7 +80,7 @@ Total: 4235 aristas.
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: probarMolde** → `conModelo`, `correrDeteccion`, `evaluarEstructura`, `setDet`, `setDetectando`, `setResultado`, `toast`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: toggleAbrir** → `abrirRegla`, `setAbierto`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: toggleDividir** → `abrirRegla`, `setAbierto`
-- **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: urlACanvas** → `resolverUrl`
+- **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: urlACanvas** → `canvasDesdeDataUrl`, `resolverUrl`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: abrirDialogoImportar** → `setChandraPagina`, `setChandraParse`, `setDialogImportar`, `setModoImport`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: abrirEditor** → `abrirMolde`, `setPestana`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: abrirPruebas** → `abrirMolde`, `setPestana`
@@ -862,31 +862,31 @@ Total: 285 elementos con manejador.
 | `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2266 | Input | 'Celda renglón ${f + 1} columna ${c + 1}'} | `onChange=(e) => setTablaDialog((d) => d ? { ...d, textos: d.textos.map((rf, i) => i === f ? rf.map(` | `setTablaDialog` |
 | `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2295 | Button | Cancelar | `onClick=() => { setTablaDialog(null); setTablaDetectada(null); }` | `setTablaDetectada`, `setTablaDialog` |
 | `apps/molde-studio/src/components/studio/EditorTab.tsx` | 2304 | Button | Generar campos de tabla | `onClick=generarCamposTabla` | `generarCamposTabla` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 233 | div | 'Zona ${b.etiqueta}'} | `onClick=b.onClick` | `onClick` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 282 | button | title} | `onClick=onClick` | `onClick` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 776 | button | (sin texto) | `onClick=() => setBorrador((b) => ({ ...b, modeloPreferido: m.id }))` | `setBorrador` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 803 | Button | (sin texto) | `onClick=detectarEstructura` | `detectarEstructura` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 816 | Button | Probar molde | `onClick=probarMolde` | `probarMolde` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 833 | Button | Crear reglas desde campos | `onClick=crearDesdeCampos` | `crearDesdeCampos` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 845 | Button | Crear reglas desde campos | `onClick=crearDesdeCampos` | `crearDesdeCampos` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 950 | Button | Añadir regla | `onClick=anadirReglaManual` | `anadirReglaManual` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 971 | Button | Cancelar | `onClick=() => setFusionFuente(null)` | `setFusionFuente` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1018 | button | (sin texto) | `onClick=() => toggleAbrir(r.id)` | `toggleAbrir` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1033 | button | Alternar obligatoria/opcional | `onClick=() => mutarRegla(r.id, { obligatorio: !r.obligatorio })` | `mutarRegla` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1049 | BotonIcono | Fusionar con esta regla | `onClick=() => fusionar(fusionActiva.id, r.id)` | `fusionar` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1057 | BotonIcono | Partir en cortes | `onClick=() => toggleDividir(r.id)` | `toggleDividir` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1064 | BotonIcono | Fusionar con otra regla | `onClick=() => setFusionFuente((f) => (f === r.id ? null : r.id))` | `setFusionFuente` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1071 | BotonIcono | Descartar regla | `onClick=() => descartar(r.id)` | `descartar` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1096 | Input | (sin texto) | `onChange=(e) => mutarRegla(r.id, { etiqueta: e.target.value })` | `mutarRegla` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1108 | Input | (sin texto) | `onChange=(e) => { const v = Math.max(0, Math.floor(Number(e.target.value) \|\| 0)); mutarRegla(r.id, ` | `mutarRegla` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1128 | Input | (sin texto) | `onChange=(e) => { const v = Math.max(0, Math.floor(Number(e.target.value) \|\| 0)); mutarRegla(r.id, ` | `mutarRegla` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1171 | Input | (sin texto) | `onChange=(e) => setNuevoCampoEtiqueta(e.target.value)` | `setNuevoCampoEtiqueta` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1180 | Button | Crear | `onClick=confirmarNuevoCampo` | `confirmarNuevoCampo` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1188 | Button | Cancelar | `onClick=() => setNuevoCampoPara(null)` | `setNuevoCampoPara` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1217 | Input | (sin texto) | `onChange=(e) => { setDivCortes(e.target.value); aplicarDividir(r.id, e.target.value, divEtiquetas);` | `aplicarDividir`, `setDivCortes` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1237 | Input | (sin texto) | `onChange=(e) => { setDivEtiquetas(e.target.value); aplicarDividir(r.id, divCortes, e.target.value);` | `aplicarDividir`, `setDivEtiquetas` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1276 | Button | Quitar layout del molde | `onClick=onQuitarLayout` | `onQuitarLayout` |
-| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1285 | Button | Guardar en el molde | `onClick=guardar` | `guardar` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 227 | div | 'Zona ${b.etiqueta}'} | `onClick=b.onClick` | `onClick` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 276 | button | title} | `onClick=onClick` | `onClick` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 770 | button | (sin texto) | `onClick=() => setBorrador((b) => ({ ...b, modeloPreferido: m.id }))` | `setBorrador` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 797 | Button | (sin texto) | `onClick=detectarEstructura` | `detectarEstructura` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 810 | Button | Probar molde | `onClick=probarMolde` | `probarMolde` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 827 | Button | Crear reglas desde campos | `onClick=crearDesdeCampos` | `crearDesdeCampos` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 839 | Button | Crear reglas desde campos | `onClick=crearDesdeCampos` | `crearDesdeCampos` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 944 | Button | Añadir regla | `onClick=anadirReglaManual` | `anadirReglaManual` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 965 | Button | Cancelar | `onClick=() => setFusionFuente(null)` | `setFusionFuente` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1012 | button | (sin texto) | `onClick=() => toggleAbrir(r.id)` | `toggleAbrir` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1027 | button | Alternar obligatoria/opcional | `onClick=() => mutarRegla(r.id, { obligatorio: !r.obligatorio })` | `mutarRegla` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1043 | BotonIcono | Fusionar con esta regla | `onClick=() => fusionar(fusionActiva.id, r.id)` | `fusionar` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1051 | BotonIcono | Partir en cortes | `onClick=() => toggleDividir(r.id)` | `toggleDividir` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1058 | BotonIcono | Fusionar con otra regla | `onClick=() => setFusionFuente((f) => (f === r.id ? null : r.id))` | `setFusionFuente` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1065 | BotonIcono | Descartar regla | `onClick=() => descartar(r.id)` | `descartar` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1090 | Input | (sin texto) | `onChange=(e) => mutarRegla(r.id, { etiqueta: e.target.value })` | `mutarRegla` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1102 | Input | (sin texto) | `onChange=(e) => { const v = Math.max(0, Math.floor(Number(e.target.value) \|\| 0)); mutarRegla(r.id, ` | `mutarRegla` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1122 | Input | (sin texto) | `onChange=(e) => { const v = Math.max(0, Math.floor(Number(e.target.value) \|\| 0)); mutarRegla(r.id, ` | `mutarRegla` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1165 | Input | (sin texto) | `onChange=(e) => setNuevoCampoEtiqueta(e.target.value)` | `setNuevoCampoEtiqueta` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1174 | Button | Crear | `onClick=confirmarNuevoCampo` | `confirmarNuevoCampo` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1182 | Button | Cancelar | `onClick=() => setNuevoCampoPara(null)` | `setNuevoCampoPara` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1211 | Input | (sin texto) | `onChange=(e) => { setDivCortes(e.target.value); aplicarDividir(r.id, e.target.value, divEtiquetas);` | `aplicarDividir`, `setDivCortes` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1231 | Input | (sin texto) | `onChange=(e) => { setDivEtiquetas(e.target.value); aplicarDividir(r.id, divCortes, e.target.value);` | `aplicarDividir`, `setDivEtiquetas` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1270 | Button | Quitar layout del molde | `onClick=onQuitarLayout` | `onQuitarLayout` |
+| `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1279 | Button | Guardar en el molde | `onClick=guardar` | `guardar` |
 | `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 603 | Button | Importar JSON / Chandra | `onClick=() => abrirDialogoImportar()` | `abrirDialogoImportar` |
 | `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 611 | Button | Crear desde cero | `onClick=() => setDialogNuevo(true)` | `setDialogNuevo` |
 | `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 625 | input | Buscar moldes | `onChange=(e) => setBusqueda(e.target.value)` | `setBusqueda` |
@@ -1118,7 +1118,7 @@ Total: 285 elementos con manejador.
 
 ### 3.1 Cuerpo idéntico (hash exacto): 5 grupos
 
-- `clamp01` en apps/tamiz/src/lib/documento/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414
+- `clamp01` en apps/tamiz/src/lib/documento/bridge/estructura.ts:100, packages/dla-onnx/src/worker.ts:414
 - `dist` en packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
 - `pedir` en apps/tamiz/src/lib/documento/jornada.ts:117, packages/scanner-core/obs-base/buffer.ts:70
 - `tri` en apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:40, packages/scanner-core/core/image-processor.ts:224
@@ -1128,18 +1128,18 @@ Total: 285 elementos con manejador.
 
 - {areaDeQuad, quadArea} en apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:38, packages/scanner-core/core/image-processor.ts:222
 - {cerrar, onKey} en apps/molde-studio/src/components/studio/VerificacionTab.tsx:163, apps/tamiz/src/components/documento/screens/ReviewView.tsx:473
-- {clamp01, CLAMP01} en apps/tamiz/src/lib/documento/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414, packages/scanner-core/molde/tabla-detect.ts:52
+- {clamp01, CLAMP01} en apps/tamiz/src/lib/documento/bridge/estructura.ts:100, packages/dla-onnx/src/worker.ts:414, packages/scanner-core/molde/tabla-detect.ts:52
 - {dist} en packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
 - {getSensorSafeCap, hardKillsQrWorker} en apps/tamiz/src/lib/documento/core/sensor-profiler.ts:22, packages/scanner-core/qr/capa0-qr.client.ts:96
 - {norm, normTxt} en packages/scanner-core/dominio/senal-lectura.ts:49, packages/scanner-core/molde/universal-engine.ts:64
 - {pedir} en apps/tamiz/src/lib/documento/jornada.ts:117, packages/scanner-core/obs-base/buffer.ts:70
 - {tri} en apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:40, packages/scanner-core/core/image-processor.ts:224
-- {unionRect, unirRect} en apps/molde-studio/src/components/studio/LayoutAssistant.tsx:169, packages/scanner-core/molde/banda-fina.ts:35
+- {unionRect, unirRect} en apps/molde-studio/src/components/studio/LayoutAssistant.tsx:171, packages/scanner-core/molde/banda-fina.ts:35
 - {vencido} en packages/scanner-core/qr/identidad-qr.ts:360, packages/scanner-core/workers/capa0-qr.worker.ts:253
 
 ### 3.3 Mismo nombre en varios archivos: 47 grupos
 
-- `clamp01` (6×): apps/molde-studio/src/components/studio/LayoutAssistant.tsx:131, apps/molde-studio/src/lib/molde/importar-chandra.ts:85, apps/tamiz/src/lib/documento/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414, packages/layout-core/src/geom.ts:34, packages/scanner-core/core/image-processor.ts:234
+- `clamp01` (6×): apps/molde-studio/src/components/studio/LayoutAssistant.tsx:133, apps/molde-studio/src/lib/molde/importar-chandra.ts:85, apps/tamiz/src/lib/documento/bridge/estructura.ts:100, packages/dla-onnx/src/worker.ts:414, packages/layout-core/src/geom.ts:34, packages/scanner-core/core/image-processor.ts:234
 - `onKey` (6×): apps/molde-studio/src/components/studio/EditorTab.tsx:322, apps/tamiz/src/app/page.tsx:145, apps/tamiz/src/components/documento/AyudaOverlay.tsx:172, apps/tamiz/src/components/documento/QuadEditor.tsx:451, apps/tamiz/src/components/documento/screens/ActasView.tsx:425, apps/tamiz/src/components/documento/screens/ReviewView.tsx:473
 - `GET` (5×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:9, apps/molde-studio/src/app/api/moldes/route.ts:7, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:8, apps/molde-studio/src/app/api/pruebas/route.ts:23, apps/molde-studio/src/app/api/upload/[[...file]]/route.ts:128
 - `pedir` (5×): apps/molde-studio/src/lib/repo-idb.ts:55, apps/tamiz/src/lib/documento/jornada.ts:117, apps/tamiz/src/lib/documento/molde/almacen.ts:35, packages/dla-onnx/src/runtime.ts:78, packages/scanner-core/obs-base/buffer.ts:70
@@ -1147,7 +1147,7 @@ Total: 285 elementos con manejador.
 - `linea` (4×): apps/tamiz/src/lib/logger.ts:6, packages/scanner-core/molde/arnes-geometrico.test.ts:25, packages/scanner-core/molde/extraccion-relacional.test.ts:24, packages/scanner-core/molde/identificacion-impresos.test.ts:21
 - `abrir` (3×): apps/molde-studio/src/lib/repo-idb.ts:31, apps/tamiz/src/components/documento/hooks/useSesionCamara.ts:199, packages/scanner-core/obs-base/buffer.ts:38
 - `campo` (3×): packages/scanner-core/molde/banda-fina.test.ts:16, packages/scanner-core/molde/extraccion-relacional.test.ts:215, packages/scanner-core/molde/numero.test.ts:7
-- `guardar` (3×): apps/molde-studio/src/components/studio/EditorTab.tsx:860, apps/molde-studio/src/components/studio/LayoutAssistant.tsx:682, apps/tamiz/src/components/documento/PanelClasificacion.tsx:185
+- `guardar` (3×): apps/molde-studio/src/components/studio/EditorTab.tsx:860, apps/molde-studio/src/components/studio/LayoutAssistant.tsx:676, apps/tamiz/src/components/documento/PanelClasificacion.tsx:185
 - `num` (3×): apps/molde-studio/src/lib/molde/importar-e14.ts:56, apps/tamiz/src/lib/documento/flags.ts:108, packages/scanner-core/dominio/clasificador.ts:110
 - `POST` (3×): apps/molde-studio/src/app/api/moldes/route.ts:16, apps/molde-studio/src/app/api/pruebas/route.ts:66, apps/molde-studio/src/app/api/upload/[[...file]]/route.ts:74
 - `recortar` (3×): apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts:348, packages/scanner-core/conversion/recortes.ts:43, packages/scanner-core/molde/universal-engine.ts:1051
@@ -1189,4 +1189,4 @@ Total: 285 elementos con manejador.
 
 ---
 
-Total: 1358 funciones, 4235 aristas de llamada, 285 botones, 256 archivos.
+Total: 1358 funciones, 4236 aristas de llamada, 285 botones, 257 archivos.

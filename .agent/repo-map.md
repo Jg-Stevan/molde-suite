@@ -377,11 +377,12 @@
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `canvasDesdeDataUrl` | function | 23 | `(dataUrl: string, opciones?: OpcionesCanvasDesdeDataUrl) => Promise<HTMLCanvasElement>` |
-| `estirarContrasteEnCanvas` | function | 72 | `(c: HTMLCanvasElement) => void` |
-| `grisesDesdeCanvas` | function | 57 | `(c: HTMLCanvasElement) => { g: Float32Array; w: number; h: number; }` |
-| `OpcionesCanvasDesdeDataUrl` | typealias | 13 | `any` |
-| `rotarDataUrl90` | function | 91 | `(dataUrl: string) => Promise<string>` |
+| `canvasDesdeDataUrl` | function | 29 | `(dataUrl: string, opciones?: OpcionesCanvasDesdeDataUrl) => Promise<HTMLCanvasElement>` |
+| `estirarContrasteEnCanvas` | function | 78 | `(c: HTMLCanvasElement) => void` |
+| `grisesDesdeCanvas` | function | 63 | `(c: HTMLCanvasElement) => { g: Float32Array; w: number; h: number; }` |
+| `LADO_LAYOUT` | variable | 17 | `2048` |
+| `OpcionesCanvasDesdeDataUrl` | typealias | 19 | `any` |
+| `rotarDataUrl90` | function | 97 | `(dataUrl: string) => Promise<string>` |
 
 ### packages/scanner-core/core/detector-client.ts
 
@@ -1105,4 +1106,4 @@
 
 ---
 
-Total: 712 símbolos en 75 archivos de 3 paquetes.
+Total: 713 símbolos en 75 archivos de 3 paquetes.
