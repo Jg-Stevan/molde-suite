@@ -29,6 +29,16 @@ import { MOLDE_UNIVERSAL_VERSION, type CampoUniversal, type MoldeUniversal, type
 import { plegarDiacriticos } from '@molde-suite/scanner-core/molde/texto';
 
 // ---- Formato datalab-convert (verificado con los anexos reales del dueño) ----
+//
+// Fase F-4 (medida, no fundida): el paquete tiene `BloqueChandra` y
+// `ConversionChandra` en `@molde-suite/scanner-core/conversion`, que describen
+// lo que Tamiz EMITE — campos TODOS obligatorios, `bbox` como tupla `BBox` y
+// `polygon` como `Punto[]`. Lo de abajo describe lo que este parser ACEPTA: JSON
+// ajeno que un humano sacó de Chandra, donde cada clave puede faltar y el bbox
+// puede venir corto o con basura. Fundirlas obligaría a tipar como válido algo
+// que el runtime rechaza (o a rechazar en la puerta de entrada papel que sí se
+// puede importar), así que conviven dos tipos con el mismo nombre de familia.
+// Lo compartido es el NOMBRE de las claves, y eso lo fija el parser con guardas.
 
 export interface BloqueChandra {
   id?: string;
