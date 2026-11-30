@@ -37,6 +37,7 @@
     "./molde/marca": "./molde/marca.ts",
     "./molde/homografia": "./molde/homografia.ts",
     "./molde/texto": "./molde/texto.ts",
+    "./molde/veredicto-campo": "./molde/veredicto-campo.ts",
     "./core/detector-client": "./core/detector-client.ts",
     "./dominio/entorno": "./dominio/entorno.ts",
     "./dominio/image-utils": "./dominio/image-utils.ts",

@@ -11,7 +11,8 @@
     "inventario": "bun run scripts/inventario.ts",
     "studio:db": "cd apps/molde-studio && bun run db:generate && bun run db:push",
     "studio:dev": "cd apps/molde-studio && bun run db:generate && bun run dev",
-    "privacidad": "node scripts/verificar-dato-personal.mjs"
+    "privacidad": "node scripts/verificar-dato-personal.mjs",
+    "falsos-ok": "bun scripts/medir-falsos-ok-lab.ts"
   },
   "devDependencies": {
     "typescript": "^5",
