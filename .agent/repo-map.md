@@ -609,6 +609,14 @@
 | `planDeBanda` | function | 123 | `(zona: RectNorm, canvasW: number, canvasH: number, escalaDeseada?: number, ladoMaxPx?: number) => PlanBanda` |
 | `TriggerBanda` | interface | 19 | `any` |
 
+### packages/scanner-core/molde/escala-ocr.ts
+
+| Símbolo | Clase | Línea | Firma |
+|---|---|---|---|
+| `dimsSinAgrandar` | function | 39 | `(w: number, h: number, lado?: number) => { w: number; h: number; escala: number; }` |
+| `escalaSinAgrandar` | function | 31 | `(ladoMayor: number, lado?: number) => number` |
+| `LADO_OCR_MOTOR` | variable | 23 | `1600` |
+
 ### packages/scanner-core/molde/homografia.ts
 
 | Símbolo | Clase | Línea | Firma |
@@ -1097,4 +1105,4 @@
 
 ---
 
-Total: 709 símbolos en 74 archivos de 3 paquetes.
+Total: 712 símbolos en 75 archivos de 3 paquetes.
