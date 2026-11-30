@@ -11,13 +11,13 @@ import { describe, expect, test } from 'bun:test';
 
 import type { MoldeUniversal, ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import type { MoldeUniversal as MoldeDef } from '@molde-suite/scanner-core/molde/universal-types';
-import { MOLDE_DEMO_RECIBO } from '../src/lib/e14/molde/enrutamiento';
+import { MOLDE_DEMO_RECIBO } from '../src/lib/documento/molde/enrutamiento';
 import {
   BANDERA_EDICION,
   campoEditable,
   reevaluarResumenConEdiciones,
-} from '../src/lib/e14/molde/edicion';
-import { decidirAutoGuardado } from '../src/lib/e14/politica/auto-guardado';
+} from '../src/lib/documento/molde/edicion';
+import { decidirAutoGuardado } from '../src/lib/documento/politica/auto-guardado';
 
 function fila(parciales: Partial<ResumenMoldeCampo> & { id: string; etiqueta: string }): ResumenMoldeCampo {
   return {

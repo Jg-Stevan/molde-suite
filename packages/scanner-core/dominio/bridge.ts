@@ -1,6 +1,6 @@
 // Contrato del bridge de análisis (D8 opción B): lo que la UI de Tamiz puede
 // pedirle al núcleo de escaneo. La implementación real vive en
-// apps/tamiz/src/lib/e14/bridge/real-core-bridge.ts.
+// apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts.
 
 import type {
   Acta,

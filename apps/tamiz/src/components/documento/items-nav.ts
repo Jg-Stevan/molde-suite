@@ -5,7 +5,7 @@
 // lateral y BottomNav lo pinta con toUpperCase(), que reproduce exacto el texto
 // que tenía hardcodeado ("Historial" → "HISTORIAL", "Plantillas" → "PLANTILLAS").
 
-import type { Vista } from "@/lib/e14/store/tipos";
+import type { Vista } from "@/lib/documento/store/tipos";
 import { StitchCameraIcon, StitchClockIcon, StitchGridSolidIcon } from "./icons";
 
 export type ItemNav = {

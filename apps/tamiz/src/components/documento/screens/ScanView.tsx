@@ -71,29 +71,29 @@
  * captura). En SIMULACIÓN/IMPORTAR la vista queda EXACTAMENTE como en L2.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { warmUpScannerWorker } from "@/lib/e14/fachada";
-import { SHUTTER_SCORE } from "@/lib/e14/core/quality";
+import { warmUpScannerWorker } from "@/lib/documento/fachada";
+import { SHUTTER_SCORE } from "@/lib/documento/core/quality";
 // F-SENSOR-PROFILER (PASO 2): tipo del perfil del sensor — el ref es
 // propietario de ScanView (lo llena useSesionCamara vía profileActiveSensor;
 // lo lee useDestello vía archivoDentroDeTope).
-import type { SensorProfile } from "@/lib/e14/core/sensor-profiler";
-import { useE14Store } from "@/lib/e14/store";
+import type { SensorProfile } from "@/lib/documento/core/sensor-profiler";
+import { useE14Store } from "@/lib/documento/store";
 // KIT errores-operador-v1 (plan 3.1): TEXTO_MOTIVO pinta el aviso del store
 // en la franja del visor (bloque de error persistente, 4.3.1).
-import { TEXTO_MOTIVO } from "@/lib/e14/errores";
+import { TEXTO_MOTIVO } from "@/lib/documento/errores";
 // KIT e14-remediacion-movil-v1 (A2 — P0 #5): Wake Lock del escaneo.
-import { useWakeLock } from "@/lib/e14/core/wake-lock";
+import { useWakeLock } from "@/lib/documento/core/wake-lock";
 // KIT e14-ocr-tessbest-v1 (GO-B): pre-warm de TESSERACT — ÚNICO motor del
 // escaneo desde el plan 2026-11-29 (motor único): el worker compartido y sus
 // assets arrancan al abrir el visor y el SW los cachea ⇒ la 1.ª captura ya
 // compite con assets calientes.
-import { tessPrecalentar } from "@/lib/e14/ocr/tesseract";
-import { leerFlags } from "@/lib/e14/flags";
+import { tessPrecalentar } from "@/lib/documento/ocr/tesseract";
+import { leerFlags } from "@/lib/documento/flags";
 // KIT e14-simulacion-imagenes-v1: galería «Imágenes simuladas» (icono de
 // simulación del header) — catálogo compartido con el bridge en
-// lib/e14/simulacion-imagenes.
+// lib/documento/simulacion-imagenes.
 import { GaleriaSimulacion } from "../GaleriaSimulacion";
-import type { ImagenSimuladaId } from "@/lib/e14/simulacion-imagenes";
+import type { ImagenSimuladaId } from "@/lib/documento/simulacion-imagenes";
 import {
   CameraNavIcon,
   FolderImportIcon,

@@ -11,7 +11,7 @@
  * «CÓMO FUNCIONA» abre el AyudaOverlay (módulo propio, cero lógica de
  * negocio).
  */
-import { useE14Store } from "@/lib/e14/store";
+import { useE14Store } from "@/lib/documento/store";
 import { ITEMS_NAV } from "./items-nav";
 import { abrirAyuda } from "./AyudaOverlay";
 

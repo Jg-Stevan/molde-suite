@@ -22,7 +22,7 @@
  * nativos estilizados — touch ≥ 44 px, campos en max-h-96 con scroll).
  */
 import { useEffect, useMemo, useState } from "react";
-import { useE14Store } from "@/lib/e14/store";
+import { useE14Store } from "@/lib/documento/store";
 import {
   cargarDivipol,
   departamentosDe,
@@ -31,8 +31,8 @@ import {
   puestosDe,
   zonasDe,
   type DivipolBase,
-} from "@/lib/e14/fachada";
-import type { ClasificacionE14, TipoCopia } from "@/lib/e14/fachada";
+} from "@/lib/documento/fachada";
+import type { ClasificacionE14, TipoCopia } from "@/lib/documento/fachada";
 import { CheckIcon, MapPinIcon, RefreshIcon } from "./icons";
 import { PrimaryBtn } from "./primitives";
 

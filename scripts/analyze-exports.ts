@@ -15,7 +15,7 @@ import ts from 'typescript';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const RAICES_DEFAULT = ['packages/scanner-core', 'apps/tamiz/src/lib/e14'];
+const RAICES_DEFAULT = ['packages/scanner-core', 'apps/tamiz/src/lib/documento'];
 const DIRS_EXCLUIDOS = new Set(['node_modules', '__fixtures__', 'tests', '.next']);
 
 function listarArchivosTs(dir: string): string[] {

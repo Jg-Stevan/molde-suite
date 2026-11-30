@@ -10,7 +10,7 @@ import {
   necesitaRefuerzo,
   OBJETIVO_LADO_CAPTURA,
   planRefuerzo,
-} from "../src/lib/e14/core/captura-refuerzo";
+} from "../src/lib/documento/core/captura-refuerzo";
 
 describe("contrato de captura — umbrales", () => {
   test("el contrato queda en 1600/2048", () => {

@@ -80,13 +80,13 @@ import {
 } from '@molde-suite/scanner-core/molde/universal-engine';
 import type { ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 
-import { veredictoDeResumen, type VeredictoMolde } from '../apps/tamiz/src/lib/e14/molde/enrutamiento';
+import { veredictoDeResumen, type VeredictoMolde } from '../apps/tamiz/src/lib/documento/molde/enrutamiento';
 import {
   decidirAutoGuardado,
   procedeArchivadoAutomatico,
   type DecisionAutoGuardado,
-} from '../apps/tamiz/src/lib/e14/politica/auto-guardado';
-import { clasificarDesenlace } from '../apps/tamiz/src/lib/e14/molde/desenlaces';
+} from '../apps/tamiz/src/lib/documento/politica/auto-guardado';
+import { clasificarDesenlace } from '../apps/tamiz/src/lib/documento/molde/desenlaces';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..');

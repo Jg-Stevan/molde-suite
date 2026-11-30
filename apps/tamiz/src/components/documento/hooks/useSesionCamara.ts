@@ -7,21 +7,21 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
-import type { SensorProfile } from '@/lib/e14/core/sensor-profiler';
+import type { SensorProfile } from '@/lib/documento/core/sensor-profiler';
 import {
   clampBlobToSafeCap,
   getSensorSafeCap,
   profileActiveSensor,
-} from '@/lib/e14/core/sensor-profiler';
-import { TEXTO_MOTIVO } from '@/lib/e14/errores';
-import { leerFlags } from '@/lib/e14/flags';
-import { abrirCamaraTrasera } from '@/lib/e14/core/camara-principal';
-import { ladoProporcional, varianzaLaplaciano } from '@/lib/e14/core/lap-var';
-import { alcanzaMinimo, MINIMO_LADO_CAPTURA, planRefuerzo } from '@/lib/e14/core/captura-refuerzo';
+} from '@/lib/documento/core/sensor-profiler';
+import { TEXTO_MOTIVO } from '@/lib/documento/errores';
+import { leerFlags } from '@/lib/documento/flags';
+import { abrirCamaraTrasera } from '@/lib/documento/core/camara-principal';
+import { ladoProporcional, varianzaLaplaciano } from '@/lib/documento/core/lap-var';
+import { alcanzaMinimo, MINIMO_LADO_CAPTURA, planRefuerzo } from '@/lib/documento/core/captura-refuerzo';
 // P2-D (tarea D): TIPO del bucle del core — la clase se importa DINÁMICAMENTE
 // solo con el flag ON (import type no viaja al bundle; con el flag OFF ni
 // siquiera se carga el módulo: mismo grafo que hoy).
-import type { CameraFrameLoop } from '@/lib/e14/core/frame-loop';
+import type { CameraFrameLoop } from '@/lib/documento/core/frame-loop';
 import { logger } from '@/lib/logger';
 
 export type CamEstado = 'iniciando' | 'viva' | 'denegada' | 'sin-camara' | 'cerrada';
@@ -340,7 +340,7 @@ export function useSesionCamara(config: Config): {
       void (async () => {
         try {
           const { CameraFrameLoop: CamaraFrameLoop } = await import(
-            '@/lib/e14/core/frame-loop'
+            '@/lib/documento/core/frame-loop'
           );
           if (detenido) return; // el desmonte ganó la carrera del import
           const bucle = new CamaraFrameLoop();

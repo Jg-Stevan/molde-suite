@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { configuracionLista } from '@jg-stevan/dla-onnx/runtime';
-import '@/lib/e14/dla/config';
+import '@/lib/documento/dla/config';
 import { MODELOS_LAYOUT } from '@jg-stevan/layout-core';
 import {
   borrarPlusL,
@@ -24,7 +24,7 @@ import {
   persistenciaActiva,
   type ProgresoPlusL,
   usoAlmacenamiento,
-} from '@/lib/e14/dla/plusl';
+} from '@/lib/documento/dla/plusl';
 
 export function PanelModelos() {
   const s = MODELOS_LAYOUT.s;

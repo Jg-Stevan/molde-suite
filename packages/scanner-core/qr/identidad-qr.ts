@@ -2,8 +2,8 @@
  * KIT e63m-capa0-qr-identidad-v1 — CAPA 0: IDENTIDAD QR PRE-OCR (F1/F2).
  *
  * UBICACIÓN (eliminación del módulo masiva): este módulo era
- * `src/lib/e14/masiva/identidad-qr.ts`; con la retirada de la cola MASIVA
- * se reubica a `src/lib/e14/qr/` porque el flujo INDIVIDUAL de cámara lo
+ * `src/lib/documento/masiva/identidad-qr.ts`; con la retirada de la cola MASIVA
+ * se reubica a `src/lib/documento/qr/` porque el flujo INDIVIDUAL de cámara lo
  * consume (capa 0 QR del bridge + brújula de orientación-qr). Código
  * INTACTO salvo la unión local `EstadoOriginalQr` (los estados de fila
  * vivían en masiva/tipos.ts).

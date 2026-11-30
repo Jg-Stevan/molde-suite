@@ -27,7 +27,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   MotionStabilizer,
   requestMotionPermission,
-} from "../src/lib/e14/core/motion-stabilizer";
+} from "../src/lib/documento/core/motion-stabilizer";
 import {
   computeShutterDecision,
   computeStabilityScore,
@@ -36,8 +36,8 @@ import {
   shouldTriggerShutter,
   type QuadSample,
   type ScoreSample,
-} from "../src/lib/e14/core/quality";
-import { leerFlags, refrescarFlags } from "../src/lib/e14/flags";
+} from "../src/lib/documento/core/quality";
+import { leerFlags, refrescarFlags } from "../src/lib/documento/flags";
 import type { Quad } from "@molde-suite/scanner-core/core/types";
 
 // ───────────────────────── Utilidades de inyección (sin DOM) ───────────────

@@ -12,7 +12,7 @@ import {
   esLegible,
   obligatorioValido,
   procedeArchivadoAutomatico,
-} from '../src/lib/e14/politica/auto-guardado';
+} from '../src/lib/documento/politica/auto-guardado';
 
 function campo(parciales: Partial<ResumenMoldeCampo> & { id: string; etiqueta: string }): ResumenMoldeCampo {
   return {

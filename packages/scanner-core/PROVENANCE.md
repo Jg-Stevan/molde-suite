@@ -52,5 +52,9 @@
 - Las rutas históricas de Tamiz (`src/lib/e14/hash.ts`,
   `src/lib/e14/bridge/calidad.ts`, …) se conservan como **shims de
   re-export** hacia el paquete: los consumidores viejos no cambian.
+  *(2026-11-30: la capa de Tamiz salió del namespace electoral —hoy es
+  `src/lib/documento/`—. Las rutas de arriba son las de antes del renombrado y
+  se dejan escritas tal cual: son procedencia, no estado. Los shims siguen
+  vivos en `src/lib/documento/hash.ts` y `src/lib/documento/bridge/calidad.ts`.)*
 - El sobre con checksum es protocolo **byte a byte**
   (`JSON.stringify(molde)` + SHA-256): la serialización absorbida no cambió.

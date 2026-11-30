@@ -9,10 +9,10 @@
 import { describe, expect, test } from "bun:test";
 
 import { rotarDataUrl90 } from "@molde-suite/scanner-core/core/canvas-imagen";
-import { downloadBlob, pdfConsolidadoDeActas, pdfDeActa, type DocPdf } from "../src/lib/e14/core/pdf-export";
-import { aplicarPoliticaUniversal, TECHO_MANUAL } from "../src/lib/e14/politica/gate";
+import { downloadBlob, pdfConsolidadoDeActas, pdfDeActa, type DocPdf } from "../src/lib/documento/core/pdf-export";
+import { aplicarPoliticaUniversal, TECHO_MANUAL } from "../src/lib/documento/politica/gate";
 import { ANCLAS_LECTURA, norm, senalDeLectura } from "@molde-suite/scanner-core/dominio/senal-lectura";
-import { RealCoreBridge } from "../src/lib/e14/bridge/real-core-bridge";
+import { RealCoreBridge } from "../src/lib/documento/bridge/real-core-bridge";
 import {
   MOLDE_DEMO_RECIBO,
   UMBRAL_RUTA_ANCLAS,
@@ -21,7 +21,7 @@ import {
   elegirCandidato,
   moldeElectoral,
   veredictoDeResumen,
-} from "../src/lib/e14/molde/enrutamiento";
+} from "../src/lib/documento/molde/enrutamiento";
 import type { MoldeUniversal } from "@molde-suite/scanner-core/molde/universal-types";
 
 /** Plantilla mínima con las anclas de `MOLDE_DEMO_RECIBO` — para medir AL

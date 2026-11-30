@@ -18,8 +18,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MoldeUniversal } from '@molde-suite/scanner-core/molde/universal-types';
-import { activarMolde } from '@/lib/e14/molde/registry';
-import { importarMoldeDesdeTexto } from '@/lib/e14/molde/importar';
+import { activarMolde } from '@/lib/documento/molde/registry';
+import { importarMoldeDesdeTexto } from '@/lib/documento/molde/importar';
 import {
   activarGuardado,
   borrarMolde,
@@ -27,8 +27,8 @@ import {
   listarMoldes,
   migrarDesdeLocalStorage,
   type GuardadoMolde,
-} from '@/lib/e14/molde/almacen';
-import { CATALOGO_NOMBRES } from '@/lib/e14/molde/catalogo';
+} from '@/lib/documento/molde/almacen';
+import { CATALOGO_NOMBRES } from '@/lib/documento/molde/catalogo';
 
 // ── Tipos mínimos de BarcodeDetector (no está en lib.dom) ──────────────────
 interface LecturaQR {

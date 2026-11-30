@@ -6,7 +6,7 @@
 
 import { useCallback, useRef } from 'react';
 import type { RefObject } from 'react';
-import { ladoProporcional, varianzaLaplaciano } from '@/lib/e14/core/lap-var';
+import { ladoProporcional, varianzaLaplaciano } from '@/lib/documento/core/lap-var';
 
 interface Frame {
   canvas: HTMLCanvasElement;

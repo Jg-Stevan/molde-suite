@@ -11,8 +11,8 @@
  * La lógica de datos (palabra real por estado, score real, alternar
  * conexión) queda INTACTA de D1 — solo re-vestida.
  */
-import { useE14Store } from "@/lib/e14/store";
-import type { Acta, ActaStatus } from "@/lib/e14/fachada";
+import { useE14Store } from "@/lib/documento/store";
+import type { Acta, ActaStatus } from "@/lib/documento/fachada";
 import { StitchArrowLeftIcon, StitchCloudCheckIcon } from "./icons";
 // KIT e14-observabilidad-v1 (agente 2 · C2): badge DEV — chip no intrusivo
 // que recuerda que el modo de diagnóstico está activo. Re-render barato:

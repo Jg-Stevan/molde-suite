@@ -26,14 +26,14 @@ import {
   fileToCaptureDataUrl,
   jpegDimensionsFromBlob,
   loadImage,
-} from "@/lib/e14/fachada";
-import { leerFlags, opcionesRescateHeic } from "@/lib/e14/flags";
-import { getSensorSafeCap, dentroDelTope, type SensorProfile } from "@/lib/e14/core/sensor-profiler";
-import type { Acta } from "@/lib/e14/fachada";
+} from "@/lib/documento/fachada";
+import { leerFlags, opcionesRescateHeic } from "@/lib/documento/flags";
+import { getSensorSafeCap, dentroDelTope, type SensorProfile } from "@/lib/documento/core/sensor-profiler";
+import type { Acta } from "@/lib/documento/fachada";
 // KIT e14-remediacion-movil-v1 (D5 — #19): vibración con guard de gesto — sin
 // ella, la llamada sin gesto activo ensuciaba la consola del campo.
-import { vibrarSeguro } from "@/lib/e14/core/vibrar";
-import { useE14Store } from "@/lib/e14/store";
+import { vibrarSeguro } from "@/lib/documento/core/vibrar";
+import { useE14Store } from "@/lib/documento/store";
 import { logger } from "@/lib/logger";
 
 /** Destello de captura ~320 ms (spec §7 — duración en globals.css). Vive en

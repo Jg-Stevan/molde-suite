@@ -10,12 +10,12 @@ import type {
   ResumenMoldeActa,
   ResumenMoldeCampo,
 } from "@molde-suite/scanner-core/dominio/types";
-import { veredictoDeResumen } from "../src/lib/e14/molde/enrutamiento";
+import { veredictoDeResumen } from "../src/lib/documento/molde/enrutamiento";
 import {
   ausenciaComprobada,
   clasificarDesenlace,
   etiquetasInseguras,
-} from "../src/lib/e14/molde/desenlaces";
+} from "../src/lib/documento/molde/desenlaces";
 
 const RECT = { x: 0.1, y: 0.2, w: 0.3, h: 0.05 };
 

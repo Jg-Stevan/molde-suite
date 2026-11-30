@@ -23,7 +23,7 @@
  * la barra, igual que antes.
  */
 import type { ReactNode } from "react";
-import { useE14Store, type Vista } from "@/lib/e14/store";
+import { useE14Store, type Vista } from "@/lib/documento/store";
 import { StitchScanGlyphIcon } from "./icons";
 import { LATERALES, type ItemNav } from "./items-nav";
 

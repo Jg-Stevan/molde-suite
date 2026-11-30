@@ -11,8 +11,8 @@ import {
   armarDocumentoVisorConv,
   fotosAConvertir,
   type MetaVisorConversion,
-} from "../src/lib/e14/conversion/visor-conversion";
-import type { ResultadoConversionChandra } from "../src/lib/e14/conversion/chandra-bridge";
+} from "../src/lib/documento/conversion/visor-conversion";
+import type { ResultadoConversionChandra } from "../src/lib/documento/conversion/chandra-bridge";
 
 const META: MetaVisorConversion = {
   actaId: "acta-7",

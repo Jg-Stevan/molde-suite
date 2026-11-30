@@ -16,12 +16,12 @@ ciclo completo funciona sin conexión y sin cuentas.
 
 | Capa | Ruta | Contenido |
 |---|---|---|
-| Bridge (host del paquete) | `src/lib/e14/bridge/` | `real-core-bridge.ts` implementa `E14Bridge` (watchdog, rescate, política de producto); OCR Tesseract (worker compartido `ocr-worker.ts`); gate estructural delega en `@jg-stevan/layout-core` |
-| Molde | `src/lib/e14/molde/` | Importación/verificación del `.molde.json` (usa `contract/sobre`), registry (localStorage), almacén (IndexedDB), enrutamiento universal, evaluación (registra el proveedor OCR y llama al motor universal) |
-| Store | `src/lib/e14/store/` | Zustand: sesiones, navegación, envío (capa host — NUNCA al paquete) |
-| Observabilidad | `src/lib/e14/obs/` | Breadcrumbs (consume `obs-base/breadcrumbs` del paquete), LCP/CLS, hang, dispositivo |
-| DLA | `src/lib/e14/dla/` | Integración ONNX (`@jg-stevan/dla-onnx`), bandas dinámicas |
-| UI | `src/components/e14/` | React: panel de moldes, verificación documental, visor |
+| Bridge (host del paquete) | `src/lib/documento/bridge/` | `real-core-bridge.ts` implementa `E14Bridge` (watchdog, rescate, política de producto); OCR Tesseract (worker compartido `ocr-worker.ts`); gate estructural delega en `@jg-stevan/layout-core` |
+| Molde | `src/lib/documento/molde/` | Importación/verificación del `.molde.json` (usa `contract/sobre`), registry (localStorage), almacén (IndexedDB), enrutamiento universal, evaluación (registra el proveedor OCR y llama al motor universal) |
+| Store | `src/lib/documento/store/` | Zustand: sesiones, navegación, envío (capa host — NUNCA al paquete) |
+| Observabilidad | `src/lib/documento/obs/` | Breadcrumbs (consume `obs-base/breadcrumbs` del paquete), LCP/CLS, hang, dispositivo |
+| DLA | `src/lib/documento/dla/` | Integración ONNX (`@jg-stevan/dla-onnx`), bandas dinámicas |
+| UI | `src/components/documento/` | React: panel de moldes, verificación documental, visor |
 
 ## Cómo se consume scanner-core (frontera pública)
 

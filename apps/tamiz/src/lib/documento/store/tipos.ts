@@ -1,7 +1,7 @@
 /**
  * R-27 (H-17, auditoría 2026-11-16) — CONTRATO compartido de la tienda e14.
- * La ex tienda-dios `src/lib/e14/store.ts` quedó partida en slices de dominio
- * (`src/lib/e14/store/*.ts`); ESTE módulo es la única fuente de la forma del
+ * La ex tienda-dios `src/lib/documento/store.ts` quedó partida en slices de dominio
+ * (`src/lib/documento/store/*.ts`); ESTE módulo es la única fuente de la forma del
  * estado: la interfaz completa (campos + acciones, con su documentación) y
  * los tipos que cruzan slices (Vista, ActaArchivada, PuestoActual) o que la
  * fachada re-exporta a los consumidores.
@@ -20,7 +20,7 @@ import type { AvisoOperador, MotivoOperador } from "../errores";
 import type { ImagenSimuladaId } from "../simulacion-imagenes";
 
 // NOTA (eliminación del módulo masiva): la vista "masiva" salió de la unión
-// junto con la cola/bandeja (src/lib/e14/masiva/ y MasivaView retirados).
+// junto con la cola/bandeja (src/lib/documento/masiva/ y MasivaView retirados).
 export type Vista = "escanear" | "analizando" | "revision" | "actas" | "resumen";
 
 /** KIT e14-simulacion-imagenes-v1: opciones de simulación por imagen.

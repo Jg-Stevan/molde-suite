@@ -77,7 +77,7 @@ import { AnimatePresence, animate, motion, useMotionValue } from "framer-motion"
 // KIT e14-remediacion-movil-v1 (D5 — #19): única desviación del contrato de
 // pureza de la copia vendorizada — la vibración de comparación la dispara un
 // setTimeout (sin gesto) y navigator.vibrate directo ensuciaba la consola.
-import { vibrarSeguro } from "@/lib/e14/core/vibrar";
+import { vibrarSeguro } from "@/lib/documento/core/vibrar";
 
 /** F-ZOOM — límites del zoom del visor. */
 const ZOOM_MIN = 1;

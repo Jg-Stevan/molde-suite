@@ -1,5 +1,5 @@
 /**
- * Tests del banner de REVISIÓN con AUTO (2026-11-27). `src/lib/e14/ui/banner.ts`
+ * Tests del banner de REVISIÓN con AUTO (2026-11-27). `src/lib/documento/ui/banner.ts`
  * es puro (tipos del dominio + strings) → se prueba sin DOM ni React, que es
  * justo la razón de extraer los textos del componente.
  */
@@ -14,7 +14,7 @@ import {
   notaDelBanner,
   textoDelBanner,
   tituloDelAviso,
-} from "../src/lib/e14/ui/banner";
+} from "../src/lib/documento/ui/banner";
 
 /** Acta mínima: solo lo que leen los helpers. */
 function acta(parte: Partial<Acta>): Acta {

@@ -3,7 +3,7 @@
 // esquinas cortadas. Todo sobre canvas — sin dependencias.
 //
 // Fase 2a (migración scanner-core): ABSORBIDO verbatim desde
-// apps/tamiz/src/lib/e14/bridge/calidad.ts (única fuente de la lógica;
+// apps/tamiz/src/lib/documento/bridge/calidad.ts (única fuente de la lógica;
 // tamiz ahora re-exporta). Comportamiento idéntico, mismo redondeo.
 
 import type { PageQuality } from './types';

@@ -10,15 +10,15 @@
 
 | Archivo del zip (táctico) | Equivalente E-14 (aplicado aquí) | Acción |
 |---|---|---|
-| `resultado-view.tsx` (P4+P5) | `src/components/e14/VerificacionDocumental.tsx` + `src/components/e14/screens/ReviewView.tsx` | **P4 + P5 adaptados** |
-| `fit-scale.tsx` (nuevo) | `src/components/e14/fit-scale.tsx` (nuevo) | **Portado** |
+| `resultado-view.tsx` (P4+P5) | `src/components/documento/VerificacionDocumental.tsx` + `src/components/documento/screens/ReviewView.tsx` | **P4 + P5 adaptados** |
+| `fit-scale.tsx` (nuevo) | `src/components/documento/fit-scale.tsx` (nuevo) | **Portado** |
 | `page.tsx` (raíz `h-dvh` + `overflow-hidden`) | `src/app/page.tsx` — el shell E-14 YA lo tiene (D38: `h-dvh ... overflow-hidden`) | **Ya existía — sin cambio** |
-| `demo-data.ts` (5.º demo «NO IDENTIFICADO») | `src/lib/e14/simulacion-imagenes.ts` — caso `no-identificado` en el ciclo SIM | **Adaptado (pipeline real)** |
+| `demo-data.ts` (5.º demo «NO IDENTIFICADO») | `src/lib/documento/simulacion-imagenes.ts` — caso `no-identificado` en el ciclo SIM | **Adaptado (pipeline real)** |
 | `historial-view.tsx` | `screens/ActasView.tsx` — el historial E-14 ya registra cada acta con contadores | **Sin cambio (ya cumplía)** |
 | `plantillas-view.tsx` (fix bug de sintaxis) | `PanelMoldes.tsx` — **el bug (`ICONO_TIPO.tipo]`) no existe en E-14** | **Nada que corregir** |
 | `escaneo-view.tsx` / `procesando-view.tsx` / `bottom-nav.tsx` (NO TOCAR) | `ScanView.tsx` / `AnalyzingView.tsx` / `BottomNav.tsx` + `SideNav` | **Sin cambios (mandato respetado)** |
 
-**Puerto de la app completa:** el sandbox recibe el TAMIZ E-14 standalone (ruta `/`): `src/components/e14/**`, `src/lib/e14/**`, paquetes locales `packages/scanner-core`, `packages/layout-core`, `packages/dla-onnx` (señales OFF sin modelos, como en producción sin URLs), OCR tesseract.js vía CDN, `proxy.ts` con COOP/COEP condicionales. Único ajuste de sandbox: `PwaRegister` no registra SW (no se despliega `sw.js` — guard con HEAD para evitar 404 en consola).
+**Puerto de la app completa:** el sandbox recibe el TAMIZ E-14 standalone (ruta `/`): `src/components/documento/**`, `src/lib/documento/**`, paquetes locales `packages/scanner-core`, `packages/layout-core`, `packages/dla-onnx` (señales OFF sin modelos, como en producción sin URLs), OCR tesseract.js vía CDN, `proxy.ts` con COOP/COEP condicionales. Único ajuste de sandbox: `PwaRegister` no registra SW (no se despliega `sw.js` — guard con HEAD para evitar 404 en consola).
 
 ---
 
@@ -87,15 +87,15 @@ El bug del táctico (`const Icono = ICONO_TIPO.tipo] ?? FileText`) **no existe e
 | Archivo | Acción |
 |---|---|
 | `src/app/page.tsx` + `layout.tsx` + `globals.css` | Shell E-14 portado (sin cambios de piel) |
-| `src/components/e14/**` | Portado íntegro |
-| `src/lib/e14/**` + `logger.ts` + `rutas.ts` | Portado íntegro |
+| `src/components/documento/**` | Portado íntegro |
+| `src/lib/documento/**` + `logger.ts` + `rutas.ts` | Portado íntegro |
 | `src/proxy.ts` | COOP/COEP condicionales (no rompe el iframe del preview) |
 | `packages/scanner-core` / `layout-core` / `dla-onnx` | Paquetes del motor como módulos locales (tsconfig paths) |
-| `src/components/e14/fit-scale.tsx` | **Nuevo** — helper de escala (P5) |
-| `src/components/e14/VerificacionDocumental.tsx` | **P4 + overlay** |
-| `src/components/e14/screens/ReviewView.tsx` | **P5 (visor flexible + overlay)** |
-| `src/lib/e14/simulacion-imagenes.ts` | **3 casos SIM nuevos**: «Óptima» (nitidez alta → auto-envío), «Rechazada» (E-14 borrosa) y «No identificado» (P4) |
-| `src/components/e14/PwaRegister.tsx` | Guard de sandbox (sin sw.js en el preview) |
+| `src/components/documento/fit-scale.tsx` | **Nuevo** — helper de escala (P5) |
+| `src/components/documento/VerificacionDocumental.tsx` | **P4 + overlay** |
+| `src/components/documento/screens/ReviewView.tsx` | **P5 (visor flexible + overlay)** |
+| `src/lib/documento/simulacion-imagenes.ts` | **3 casos SIM nuevos**: «Óptima» (nitidez alta → auto-envío), «Rechazada» (E-14 borrosa) y «No identificado» (P4) |
+| `src/components/documento/PwaRegister.tsx` | Guard de sandbox (sin sw.js en el preview) |
 | `public/manifest.webmanifest`, `icon-192/512.svg`, `offline.html` | Assets PWA portados (sin `sw.js`) |
 
 **Fuera de alcance (mandato respetado):** ScanView (cámara), AnalyzingView (carga), BottomNav/SideNav/TopBar, motor, store, backend.

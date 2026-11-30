@@ -25,14 +25,14 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { useE14Store } from "@/lib/e14/store";
+import { useE14Store } from "@/lib/documento/store";
 import { logger } from "@/lib/logger";
-import { claveRevisionVisor } from "@/lib/e14/hash";
+import { claveRevisionVisor } from "@/lib/documento/hash";
 import {
   abrirUrlVisor,
   fotosAConvertir,
   prepararVisorConversionDev,
-} from "@/lib/e14/conversion/visor-conversion";
+} from "@/lib/documento/conversion/visor-conversion";
 
 type Estado = "idle" | "ocupado" | "bloqueado" | "error";
 

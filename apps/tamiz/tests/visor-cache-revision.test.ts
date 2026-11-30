@@ -3,7 +3,7 @@
  *  re-proceso full-res) reutilizaba el HTML de la lectura anterior. */
 import { describe, expect, test } from "bun:test";
 
-import { claveRevisionVisor } from "../src/lib/e14/hash";
+import { claveRevisionVisor } from "../src/lib/documento/hash";
 
 const A = "data:image/png;base64,AAAA";
 const B = "data:image/png;base64,BBBB";
