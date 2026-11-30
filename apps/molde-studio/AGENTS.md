@@ -35,8 +35,11 @@ Son intención, no deuda: no los borres ni los fusiones.
 
 ## EditorTab: léelo antes de tocarlo
 
-`src/components/studio/EditorTab.tsx` es el archivo más grande del repo (~4.000
-líneas, un solo componente). Dos reglas para no romperlo:
+`src/components/studio/EditorTab.tsx` eran ~4.000 líneas; medido el 2026-11-30 son **2.306**
+tras dividirse en hojas y hooks, y ya no es el archivo más grande del repo (ese es
+`packages/scanner-core/molde/universal-engine.ts`, 3.541). Sigue un solo componente grande,
+y NO se parte más: su JSX cierra sobre ~30 variables de estado, extraerlo renombra el
+problema en forma de props. Dos reglas para no romperlo:
 
 1. **Tras cualquier `await`, el estado se lee con `useStudio.getState().molde`,
    nunca con el closure `molde`.** El closure es un snapshot de cuando entró el
