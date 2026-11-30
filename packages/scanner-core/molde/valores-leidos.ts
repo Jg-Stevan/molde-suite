@@ -1,16 +1,12 @@
-// Valores leídos: los tres primitivos de presentación que Studio (autoría) y
+// Valores leídos: los primitivos de presentación (cuatro) que Studio (autoría) y
 // Tamiz (campo) tenían copiados, palabra por palabra, en su capa de resumen.
 //
 // Fase F (dedupe): `apps/molde-studio/src/lib/molde/resumen-corrida.ts` y
-// `apps/tamiz/src/lib/documento/conversion/visor-conversion.ts` definen hoy el
-// mismo `valorTexto`, el mismo `dniDe` (solo cambiaba `m[1]!` vs `(m[1] ?? '')`)
-// y la MISMA `RE_DATA_JPEG` que guardia el `src` de una firma. Dos copias de una
-// regla de exhibición significa dos oportunidades de que el HTML exportado y el
-// panel del laboratorio digan cosas distintas del mismo papel.
-//
-// `nombreDe` NO entra aquí a propósito: las dos copias difieren (Studio limpia
-// además los rótulos «recibe/entrega») y unificarlo cambia el texto que se ve en
-// el acta exportada de Tamiz. Va en commit propio.
+// `apps/tamiz/src/lib/documento/conversion/visor-conversion.ts` definían el mismo
+// `valorTexto`, el mismo `dniDe` (solo cambiaba `m[1]!` vs `(m[1] ?? '')`) y la
+// MISMA `RE_DATA_JPEG` que guardia el `src` de una firma. Dos copias de una regla
+// de exhibición significa dos oportunidades de que el HTML exportado y el panel
+// del laboratorio digan cosas distintas del mismo papel.
 
 /** data URL JPEG canónica: lo único que puede terminar en un `src` de firma.
  *  Tamiz exporta HTML y la CSP permite `img-src data:`, así que la guarda tiene
@@ -35,4 +31,33 @@ export function dniDe(texto: string): string | null {
   const cifras = (m[1] ?? '').replace(/\D/g, '');
   if (cifras.length !== 8) return null;
   return cifras + (m[2] ? m[2].toUpperCase() : '');
+}
+
+const TRATAMIENTO = /^(D\.|Dña\.|Don|Doña)\s+/i;
+// Dos reemplazos SECUENCIALES (no una alternación): así «Recibí de: entrega X» se
+// desploma igual que lo hacía la copia del laboratorio.
+const ROTULO_RECIBI_DE = /^.*?\brecib[ií]\s+de\b\s*:?\s*/i;
+const ROTULO_PARTE = /^.*?\b(?:recibe|entrega)\b\s*:?\s+/i;
+
+/** Nombre de una parte (quién recibe / quién entrega): sin el tratamiento
+ *  («D./Dña./Don/Doña») y sin la cola «, con DNI …», que ya tiene su propia fila.
+ *
+ *  `opts.quitarRotulo` es la diferencia REAL que había entre las dos copias: el
+ *  laboratorio limpia además la cabeza «Recibí de:», «recibe» o «entrega»; el acta
+ *  exportada de Tamiz NO — el rótulo forma parte del HTML que ve el operador. Por
+ *  eso es un parámetro con default conservador y no una fundición a secas.
+ *
+ *  Fundición NEUTRA, medida (no afirmada): 17 entradas de borde — tratamiento solo
+ *  («D. », «Don »), rótulo sin nombre («Recibe:  »), cadena vacía, cadena que
+ *  empieza por la cola (', con DNI 1…') — dan en las dos apps exactamente la misma
+ *  salida antes y después. Las colas `|| sinRotulo || corte` del return son
+ *  inalcanzables con el `trim` previo (un tratamiento suelto nunca queda vacío);
+ *  se dejan por fidelidad con las copias que reemplazan. */
+export function nombreDe(texto: string, opts?: { quitarRotulo?: boolean }): string {
+  const corte = texto.split(/,\s*con\s+DNI\b/i)[0]?.trim() ?? '';
+  const sinRotulo = opts?.quitarRotulo
+    ? corte.replace(ROTULO_RECIBI_DE, '').replace(ROTULO_PARTE, '').trim()
+    : corte;
+  const limpio = sinRotulo.replace(TRATAMIENTO, '');
+  return limpio || sinRotulo || corte || texto;
 }

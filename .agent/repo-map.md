@@ -319,24 +319,24 @@
 | `htmlPicture` | exportspecifier | 37 | `(filename: string) => string` |
 | `htmlSeccion` | exportspecifier | 37 | `(nivel: number, lineas: {}) => string` |
 | `htmlTexto` | exportspecifier | 37 | `(lineas: {}, opts?: OpcionesTexto) => string` |
-| `LineaOcr` | interface | 60 | `any` |
+| `LineaOcr` | interface | 73 | `any` |
 | `MAPEO_CLASES` | variable | 40 | `Record<string, string>` |
 | `md5Hex` | exportspecifier | 36 | `(bytes: Uint8Array) => string` |
 | `nombreArchivoImagen` | exportspecifier | 36 | `(jpegBytes: Uint8Array) => string` |
-| `OpcionesConversion` | interface | 165 | `any` |
+| `OpcionesConversion` | interface | 173 | `any` |
 | `ordenarRegiones` | exportspecifier | 31 | `(regiones: {}) => {}` |
 | `PaginaChandra` | interface | 39 | `any` |
-| `PaginaPipeline` | interface | 145 | `any` |
+| `PaginaPipeline` | interface | 156 | `any` |
 | `pareceChandraPropio` | function | 287 | `(conv: ConversionChandra) => ChequeoEsquema` |
 | `Punto` | typealias | 12 | `any` |
 | `recortarConCanvas` | exportspecifier | 35 | `(fuente: CanvasImageSource, bbox: BBox, calidad?: number) => Promise<string>` |
 | `recortarConOffscreen` | exportspecifier | 35 | `(fuente: CanvasImageSource, bbox: BBox, calidad?: number) => Promise<string>` |
 | `recortarTodos` | exportspecifier | 35 | `(fuente: CanvasImageSource, regiones: {}, calidad?: number) => Promise<number>` |
-| `RecorteImagen` | interface | 94 | `any` |
-| `RegionLayout` | interface | 110 | `any` |
-| `Retricula` | interface | 75 | `any` |
-| `SalidaPipeline` | interface | 163 | `any` |
-| `SegmentoV` | interface | 93 | `any` |
+| `RecorteImagen` | interface | 106 | `any` |
+| `RegionLayout` | interface | 122 | `any` |
+| `Retricula` | interface | 88 | `any` |
+| `SalidaPipeline` | interface | 172 | `any` |
+| `SegmentoV` | interface | 104 | `any` |
 
 ### packages/scanner-core/conversion/tablas.ts
 
@@ -354,17 +354,17 @@
 |---|---|---|---|
 | `BBox` | typealias | 19 | `any` |
 | `BloqueChandra` | interface | 22 | `any` |
-| `ConversionChandra` | interface | 49 | `any` |
-| `LineaOcr` | interface | 63 | `any` |
-| `OpcionesConversion` | interface | 159 | `any` |
+| `ConversionChandra` | interface | 55 | `any` |
+| `LineaOcr` | interface | 69 | `any` |
+| `OpcionesConversion` | interface | 165 | `any` |
 | `PaginaChandra` | interface | 37 | `any` |
-| `PaginaPipeline` | interface | 134 | `any` |
+| `PaginaPipeline` | interface | 140 | `any` |
 | `Punto` | typealias | 18 | `any` |
-| `RecorteImagen` | interface | 92 | `any` |
-| `RegionLayout` | interface | 106 | `any` |
-| `Retricula` | interface | 72 | `any` |
-| `SalidaPipeline` | interface | 151 | `any` |
-| `SegmentoV` | interface | 85 | `any` |
+| `RecorteImagen` | interface | 98 | `any` |
+| `RegionLayout` | interface | 112 | `any` |
+| `Retricula` | interface | 78 | `any` |
+| `SalidaPipeline` | interface | 157 | `any` |
+| `SegmentoV` | interface | 91 | `any` |
 
 ### packages/scanner-core/core/calidad.ts
 
@@ -862,9 +862,10 @@
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `dniDe` | function | 32 | `(texto: string) => string` |
-| `RE_DATA_JPEG` | variable | 18 | `{}` |
-| `valorTexto` | function | 22 | `(v: string \| boolean) => string` |
+| `dniDe` | function | 28 | `(texto: string) => string` |
+| `nombreDe` | function | 56 | `(texto: string, opts?: { quitarRotulo?: boolean; }) => string` |
+| `RE_DATA_JPEG` | variable | 14 | `{}` |
+| `valorTexto` | function | 18 | `(v: string \| boolean) => string` |
 
 ### packages/scanner-core/molde/veredicto-campo.ts
 
@@ -1117,4 +1118,4 @@
 
 ---
 
-Total: 719 símbolos en 76 archivos de 3 paquetes.
+Total: 720 símbolos en 76 archivos de 3 paquetes.

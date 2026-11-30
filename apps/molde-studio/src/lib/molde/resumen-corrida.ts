@@ -11,9 +11,17 @@ import type {
   ResultadoCampoUniversal,
   ResultadoUniversal,
 } from '@/lib/molde/universal-types';
-// Fase F (dedupe): `valorTexto`, `dniDe` y la guarda del data URL de firma son
-// UNA sola vez en el monorepo — Tamiz exporta su acta con los mismos criterios.
-import { dniDe, RE_DATA_JPEG, valorTexto } from '@molde-suite/scanner-core/molde/valores-leidos';
+// Fase F (dedupe): `valorTexto`, `dniDe`, `nombreDe` y la guarda del data URL de
+// firma son UNA sola vez en el monorepo — Tamiz exporta el acta con los mismos
+// criterios. Aquí se pide `quitarRotulo` (la cabeza «Recibí de:», «recibe» o
+// «entrega»); el acta de Tamiz conserva el rótulo porque forma parte del HTML que
+// el operador ve hoy.
+import {
+  dniDe,
+  nombreDe,
+  RE_DATA_JPEG,
+  valorTexto,
+} from '@molde-suite/scanner-core/molde/valores-leidos';
 
 export interface FilaResumenCorrida {
   /** id del campo (clave React). */
@@ -31,18 +39,6 @@ export interface ResumenCorrida {
   filas: FilaResumenCorrida[];
   otros: FilaResumenCorrida[];
   totalCampos: number;
-}
-
-/** Nombre de la parte sin el tratamiento, sin el rótulo («Recibí de: …») ni la
- *  cola «, con DNI …». */
-export function nombreDe(texto: string): string {
-  const corte = texto.split(/,\s*con\s+DNI\b/i)[0]?.trim() ?? '';
-  const sinRotulo = corte
-    .replace(/^.*?\brecib[ií]\s+de\b\s*:?\s*/i, '')
-    .replace(/^.*?\b(?:recibe|entrega)\b\s*:?\s+/i, '')
-    .trim();
-  const limpio = sinRotulo.replace(/^(D\.|Dña\.|Don|Doña)\s+/i, '');
-  return limpio || corte || texto;
 }
 
 /** Presentación de una fecha: el OCR a veces pega «de» + mes («defebrero»). */
@@ -93,7 +89,7 @@ function filaParte(c: ResultadoCampoUniversal, etiqueta: string): FilaResumenCor
   return {
     clave: c.id,
     etiqueta,
-    valor: nombreDe(valorTexto(c.valor)),
+    valor: nombreDe(valorTexto(c.valor), { quitarRotulo: true }),
     imagen: null,
     estado: estadoDe(c),
   };

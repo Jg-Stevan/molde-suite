@@ -24,7 +24,10 @@
 
 import { escapar } from "@molde-suite/scanner-core/conversion";
 // Fase F (dedupe): presentación de valores compartida con el laboratorio (Studio).
-import { dniDe, RE_DATA_JPEG, valorTexto } from "@molde-suite/scanner-core/molde/valores-leidos";
+// Fase F: los tres primitivos de presentación del resumen son compartidos con el
+// laboratorio. Aquí `nombreDe` va SIN `quitarRotulo`: en el acta exportada el
+// rótulo «Recibe» ya lo pone la etiqueta de la fila.
+import { dniDe, nombreDe, RE_DATA_JPEG, valorTexto } from "@molde-suite/scanner-core/molde/valores-leidos";
 import type { Acta } from "@molde-suite/scanner-core/dominio/types";
 import type { DocumentoEnCurso } from "@/lib/documento/store/tipos";
 import {
@@ -127,13 +130,6 @@ body:has(.wc input:checked) .sel-vacio{display:none}
 .resumen-vacio{font:11px/1.6 ui-monospace,monospace;color:#94a3b8;margin:6px 0 0}
 .resumen .otros{margin-top:8px}
 `.trim();
-
-/** Nombre del receptor sin el tratamiento ni la cola «, con DNI …». */
-function nombreDe(texto: string): string {
-  const corte = texto.split(/,\s*con\s+DNI\b/i)[0]?.trim() ?? "";
-  const limpio = corte.replace(/^(D\.|Dña\.|Don|Doña)\s+/i, "");
-  return limpio || texto;
-}
 
 /** Fecha de emisión desde el texto OCR cuando el molde no la resolvió
  *  (p. ej. la zona del molde cayó sobre el sello «PAGO REQUIERE REVISIÓN»). */

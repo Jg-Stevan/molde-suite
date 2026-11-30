@@ -6,7 +6,7 @@
 
 ## 1. Qué llama cada función
 
-Total: 4308 aristas.
+Total: 4324 aristas.
 
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: DELETE** → `protegerEscritura`
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: PUT** → `esMoldeUniversal`, `protegerEscritura`
@@ -85,7 +85,7 @@ Total: 4308 aristas.
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: analizarImport** → `importarChandra`, `pareceChandra`, `setChandraIncluir`, `setChandraNombre`, `setChandraOblig`, `setChandraParse`, `setChandraTotalPaginas`, `toast`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: crearDesdeChandra** → `cargarMoldes`, `crearMolde`, `setChandraNombre`, `setChandraParse`, `setDialogImportar`, `setImportando`, `setJsonImport`, `toast`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: crearNuevo** → `cargarMoldes`, `crearMolde`, `setCreando`, `setDialogNuevo`, `setDocumentoNuevo`, `setJsonMoldeNuevo`, `setNombreNuevo`, `setRefNuevo`, `toast`
-- **apps/molde-studio/src/components/studio/MoldesTab.tsx :: descargarJson** → `slugMolde`, `toast`
+- **apps/molde-studio/src/components/studio/MoldesTab.tsx :: descargarJson** → `descargarArchivo`, `slugMolde`, `toast`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: duplicar** → `cargarMoldes`, `crearMolde`, `nuevoIdCampo`, `toast`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: importar** → `analizarImport`, `cargarMoldes`, `crearMolde`, `esMoldeUniversal`, `importarMoldeE14`, `pareceMoldeE14`, `setDialogImportar`, `setImportando`, `setJsonImport`, `toast`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: leerArchivoJson** → `setJsonImport`
@@ -96,7 +96,8 @@ Total: 4308 aristas.
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: reparsearChandra** → `importarChandra`, `pareceChandra`, `setChandraIncluir`, `setChandraOblig`, `setChandraPagina`, `setChandraParse`, `toast`
 - **apps/molde-studio/src/components/studio/TabDiag.tsx :: TabDiag** → `onFortalecerRespaldo`
 - **apps/molde-studio/src/components/studio/TabJson.tsx :: aplicarJson** → `erroresMolde`, `esMoldeUniversal`, `setJsonAplicar`, `setMoldeActual`, `toast`
-- **apps/molde-studio/src/components/studio/TabJson.tsx :: descargarJsonConChecksum** → `crearSobreMolde`, `toast`
+- **apps/molde-studio/src/components/studio/TabJson.tsx :: descargarJson** → `descargarArchivo`
+- **apps/molde-studio/src/components/studio/TabJson.tsx :: descargarJsonConChecksum** → `crearSobreMolde`, `descargarArchivo`, `toast`
 - **apps/molde-studio/src/components/studio/TabJson.tsx :: TabJson** → `setJsonAplicar`, `toast`, `useStudio`, `useToast`
 - **apps/molde-studio/src/components/studio/TabLayout.tsx :: TabLayout** → `setMoldeActual`, `toast`, `useStudio`, `useToast`
 - **apps/molde-studio/src/components/studio/TabOcr.tsx :: TabOcr** → `onAjustarZona`, `onBusqueda`, `onCrearCampo`, `onDestacar`, `onUsarComoAncla`
@@ -172,6 +173,7 @@ Total: 4308 aristas.
 - **apps/molde-studio/src/hooks/use-toast.ts :: update** → `dispatch`
 - **apps/molde-studio/src/hooks/use-toast.ts :: useToast** → `dispatch`
 - **apps/molde-studio/src/lib/api-guard.ts :: protegerEscritura** → `ipDe`, `sobreLimite`
+- **apps/molde-studio/src/lib/descarga.ts :: descargarArchivo** → `descargarBlob`
 - **apps/molde-studio/src/lib/molde/auditoria.ts :: auditarCamposPagina** → `confEnRect`, `lineasQueMatchean`, `mejorDe`, `quitarLineasDe`, `resolverRectCampo`, `sugerirRespaldo`
 - **apps/molde-studio/src/lib/molde/auditoria.ts :: lineasQueMatchean** → `clampZona`, `editDistancePonderada`, `normTxt`
 - **apps/molde-studio/src/lib/molde/auditoria.ts :: quitarLineasDe** → `lineasQueMatchean`
@@ -737,7 +739,7 @@ Total: 4308 aristas.
 - **packages/scanner-core/molde/valor-relacional.ts :: lineaDelAncla** → `solape`
 - **packages/scanner-core/molde/valor-relacional.ts :: lineaSiguiente** → `solape`
 - **packages/scanner-core/molde/valor-relacional.ts :: valorRelacionalDe** → `bboxDe`, `confMedia`, `lineaDelAncla`, `lineaSiguiente`, `palabrasEnBanda`, `palabrasResto`, `textoDe`
-- **packages/scanner-core/molde/valores-leidos.test.ts :: (módulo)** → `dniDe`, `valorTexto`
+- **packages/scanner-core/molde/valores-leidos.test.ts :: (módulo)** → `dniDe`, `nombreDe`, `valorTexto`
 - **packages/scanner-core/molde/veredicto-campo.test.ts :: (módulo)** → `banderasDelCodigo`, `corregidoPorOperador`, `dictaminarCampo`, `lecturaVerificada`, `motivosContraOk`, `nuncaOk`, `sinConfianza`
 - **packages/scanner-core/molde/veredicto-campo.test.ts :: banderasDelCodigo** → `esComentario`
 - **packages/scanner-core/molde/veredicto-campo.ts :: lecturaVerificada** → `nuncaOk`
@@ -895,47 +897,47 @@ Total: 285 elementos con manejador.
 | `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1221 | Input | (sin texto) | `onChange=(e) => { setDivEtiquetas(e.target.value); aplicarDividir(r.id, divCortes, e.target.value);` | `aplicarDividir`, `setDivEtiquetas` |
 | `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1260 | Button | Quitar layout del molde | `onClick=onQuitarLayout` | `onQuitarLayout` |
 | `apps/molde-studio/src/components/studio/LayoutAssistant.tsx` | 1269 | Button | Guardar en el molde | `onClick=guardar` | `guardar` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 603 | Button | Importar JSON / Chandra | `onClick=() => abrirDialogoImportar()` | `abrirDialogoImportar` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 611 | Button | Crear desde cero | `onClick=() => setDialogNuevo(true)` | `setDialogNuevo` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 625 | input | Buscar moldes | `onChange=(e) => setBusqueda(e.target.value)` | `setBusqueda` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 646 | button | (sin texto) | `onClick=() => setFiltro(f.id)` | `setFiltro` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 757 | DropdownMenuItem | Editar | `onClick=() => abrirEditor(m.id)` | `abrirEditor` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 760 | DropdownMenuItem | Probar | `onClick=() => abrirPruebas(m.id)` | `abrirPruebas` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 763 | DropdownMenuItem | Duplicar | `onClick=() => duplicar(m.id)` | `duplicar` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 766 | DropdownMenuItem | Renombrar | `onClick=() => setDialogRenombrar({ id: m.id, nombre: m.nombre })` | `setDialogRenombrar` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 770 | DropdownMenuItem | Eliminar | `onClick=() => { if (confirm('¿Eliminar el molde "${m.nombre}" y sus pruebas?')) eliminarMolde(m.id` | `eliminarMolde` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 842 | Button | Abrir en Editor Visual | `onClick=() => abrirEditor(m.id)` | `abrirEditor` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 854 | Button | Descargar JSON del molde | `onClick=() => descargarJson(m)` | `descargarJson` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 894 | Input | (sin texto) | `onChange=(e) => setNombreNuevo(e.target.value)` | `setNombreNuevo` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 903 | Input | (sin texto) | `onChange=(e) => setDocumentoNuevo(e.target.value)` | `setDocumentoNuevo` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 912 | Input | Documento de referencia del nuevo molde | `onChange=procesarReferenciaNueva` | `procesarReferenciaNueva` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 935 | button | Quitar documento de referencia | `onClick=() => setRefNuevo(null)` | `setRefNuevo` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 948 | Input | Archivo JSON del molde | `onChange=leerMoldeJsonNuevo` | `leerMoldeJsonNuevo` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 966 | button | Quitar molde JSON | `onClick=() => setJsonMoldeNuevo(null)` | `setJsonMoldeNuevo` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 979 | Button | Cancelar | `onClick=() => setDialogNuevo(false)` | `setDialogNuevo` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 982 | Button | Crear molde | `onClick=crearNuevo` | `crearNuevo` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1004 | button | Molde JSON | `onClick=() => setModoImport('json')` | `setModoImport` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1016 | button | Salida Chandra (datalab-convert) | `onClick=() => setModoImport('chandra')` | `setModoImport` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1029 | Input | Cargar archivo JSON | `onChange=leerArchivoJson` | `leerArchivoJson` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1036 | Textarea | (sin texto) | `onChange=(e) => setJsonImport(e.target.value)` | `setJsonImport` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1075 | Input | (sin texto) | `onChange=(e) => setChandraNombre(e.target.value)` | `setChandraNombre` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1210 | Button | Volver al JSON | `onClick=() => setChandraParse(null)` | `setChandraParse` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1216 | Button | Crear molde ( campos) | `onClick=() => void crearDesdeChandra()` | `crearDesdeChandra` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1226 | Button | Cancelar | `onClick=() => setDialogImportar(false)` | `setDialogImportar` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1229 | Button | (sin texto) | `onClick=() => void importar()` | `importar` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1248 | Input | (sin texto) | `onChange=(e) => setDialogRenombrar((d) => (d ? { ...d, nombre: e.target.value } : d))` | `setDialogRenombrar` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1255 | Button | Cancelar | `onClick=() => setDialogRenombrar(null)` | `setDialogRenombrar` |
-| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1258 | Button | Guardar nombre | `onClick=renombrar` | `renombrar` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 600 | Button | Importar JSON / Chandra | `onClick=() => abrirDialogoImportar()` | `abrirDialogoImportar` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 608 | Button | Crear desde cero | `onClick=() => setDialogNuevo(true)` | `setDialogNuevo` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 622 | input | Buscar moldes | `onChange=(e) => setBusqueda(e.target.value)` | `setBusqueda` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 643 | button | (sin texto) | `onClick=() => setFiltro(f.id)` | `setFiltro` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 754 | DropdownMenuItem | Editar | `onClick=() => abrirEditor(m.id)` | `abrirEditor` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 757 | DropdownMenuItem | Probar | `onClick=() => abrirPruebas(m.id)` | `abrirPruebas` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 760 | DropdownMenuItem | Duplicar | `onClick=() => duplicar(m.id)` | `duplicar` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 763 | DropdownMenuItem | Renombrar | `onClick=() => setDialogRenombrar({ id: m.id, nombre: m.nombre })` | `setDialogRenombrar` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 767 | DropdownMenuItem | Eliminar | `onClick=() => { if (confirm('¿Eliminar el molde "${m.nombre}" y sus pruebas?')) eliminarMolde(m.id` | `eliminarMolde` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 839 | Button | Abrir en Editor Visual | `onClick=() => abrirEditor(m.id)` | `abrirEditor` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 851 | Button | Descargar JSON del molde | `onClick=() => descargarJson(m)` | `descargarJson` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 891 | Input | (sin texto) | `onChange=(e) => setNombreNuevo(e.target.value)` | `setNombreNuevo` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 900 | Input | (sin texto) | `onChange=(e) => setDocumentoNuevo(e.target.value)` | `setDocumentoNuevo` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 909 | Input | Documento de referencia del nuevo molde | `onChange=procesarReferenciaNueva` | `procesarReferenciaNueva` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 932 | button | Quitar documento de referencia | `onClick=() => setRefNuevo(null)` | `setRefNuevo` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 945 | Input | Archivo JSON del molde | `onChange=leerMoldeJsonNuevo` | `leerMoldeJsonNuevo` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 963 | button | Quitar molde JSON | `onClick=() => setJsonMoldeNuevo(null)` | `setJsonMoldeNuevo` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 976 | Button | Cancelar | `onClick=() => setDialogNuevo(false)` | `setDialogNuevo` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 979 | Button | Crear molde | `onClick=crearNuevo` | `crearNuevo` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1001 | button | Molde JSON | `onClick=() => setModoImport('json')` | `setModoImport` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1013 | button | Salida Chandra (datalab-convert) | `onClick=() => setModoImport('chandra')` | `setModoImport` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1026 | Input | Cargar archivo JSON | `onChange=leerArchivoJson` | `leerArchivoJson` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1033 | Textarea | (sin texto) | `onChange=(e) => setJsonImport(e.target.value)` | `setJsonImport` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1072 | Input | (sin texto) | `onChange=(e) => setChandraNombre(e.target.value)` | `setChandraNombre` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1207 | Button | Volver al JSON | `onClick=() => setChandraParse(null)` | `setChandraParse` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1213 | Button | Crear molde ( campos) | `onClick=() => void crearDesdeChandra()` | `crearDesdeChandra` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1223 | Button | Cancelar | `onClick=() => setDialogImportar(false)` | `setDialogImportar` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1226 | Button | (sin texto) | `onClick=() => void importar()` | `importar` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1245 | Input | (sin texto) | `onChange=(e) => setDialogRenombrar((d) => (d ? { ...d, nombre: e.target.value } : d))` | `setDialogRenombrar` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1252 | Button | Cancelar | `onClick=() => setDialogRenombrar(null)` | `setDialogRenombrar` |
+| `apps/molde-studio/src/components/studio/MoldesTab.tsx` | 1255 | Button | Guardar nombre | `onClick=renombrar` | `renombrar` |
 | `apps/molde-studio/src/components/studio/ResumenCorridaPanel.tsx` | 99 | button | Cerrar resumen | `onClick=onCerrar` | `onCerrar` |
 | `apps/molde-studio/src/components/studio/ResumenCorridaPanel.tsx` | 116 | button | Re-ejecutar con el molde actual | `onClick=onReejecutar` | `onReejecutar` |
 | `apps/molde-studio/src/components/studio/TabDiag.tsx` | 48 | Button | (sin texto) | `onClick=onAnalizar` | `onAnalizar` |
 | `apps/molde-studio/src/components/studio/TabDiag.tsx` | 103 | Button | Fortalecer campo sin respaldo | `onClick=onFortalecerTodo` | `onFortalecerTodo` |
 | `apps/molde-studio/src/components/studio/TabDiag.tsx` | 211 | Button | Usar | `onClick=() => onFortalecerRespaldo(inf.id, sug.texto)` | `onFortalecerRespaldo` |
-| `apps/molde-studio/src/components/studio/TabJson.tsx` | 89 | Button | Copiar | `onClick=() => navigator.clipboard.writeText(jsonVivo).then(() => toast({ title: 'JSON copiado' }))` | `toast` |
-| `apps/molde-studio/src/components/studio/TabJson.tsx` | 97 | Button | Descargar | `onClick=descargarJson` | `descargarJson` |
-| `apps/molde-studio/src/components/studio/TabJson.tsx` | 106 | Button | Descargar .molde.json (con checksum) | `onClick=descargarJsonConChecksum` | `descargarJsonConChecksum` |
-| `apps/molde-studio/src/components/studio/TabJson.tsx` | 121 | Textarea | (sin texto) | `onChange=(e) => setJsonAplicar(e.target.value)` | `setJsonAplicar` |
-| `apps/molde-studio/src/components/studio/TabJson.tsx` | 128 | Button | Aplicar al editor | `onClick=aplicarJson` | `aplicarJson` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 81 | Button | Copiar | `onClick=() => navigator.clipboard.writeText(jsonVivo).then(() => toast({ title: 'JSON copiado' }))` | `toast` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 89 | Button | Descargar | `onClick=descargarJson` | `descargarJson` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 98 | Button | Descargar .molde.json (con checksum) | `onClick=descargarJsonConChecksum` | `descargarJsonConChecksum` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 113 | Textarea | (sin texto) | `onChange=(e) => setJsonAplicar(e.target.value)` | `setJsonAplicar` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 120 | Button | Aplicar al editor | `onClick=aplicarJson` | `aplicarJson` |
 | `apps/molde-studio/src/components/studio/TabOcr.tsx` | 68 | Button | (sin texto) | `onClick=onAnalizar` | `onAnalizar` |
 | `apps/molde-studio/src/components/studio/TabOcr.tsx` | 88 | Input | Filtrar líneas OCR | `onChange=(e) => onBusqueda(e.target.value)` | `onBusqueda` |
 | `apps/molde-studio/src/components/studio/TabOcr.tsx` | 105 | button | Devuelve todas las líneas eliminadas a la capa OCR | `onClick=onRestaurar` | `onRestaurar` |
@@ -1144,7 +1146,7 @@ Total: 285 elementos con manejador.
 - {tri} en apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:40, packages/scanner-core/core/image-processor.ts:224
 - {vencido} en packages/scanner-core/qr/identidad-qr.ts:360, packages/scanner-core/workers/capa0-qr.worker.ts:253
 
-### 3.3 Mismo nombre en varios archivos: 46 grupos
+### 3.3 Mismo nombre en varios archivos: 45 grupos
 
 - `onKey` (6×): apps/molde-studio/src/components/studio/EditorTab.tsx:322, apps/tamiz/src/app/page.tsx:145, apps/tamiz/src/components/documento/AyudaOverlay.tsx:172, apps/tamiz/src/components/documento/QuadEditor.tsx:451, apps/tamiz/src/components/documento/screens/ActasView.tsx:425, apps/tamiz/src/components/documento/screens/ReviewView.tsx:473
 - `GET` (5×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:9, apps/molde-studio/src/app/api/moldes/route.ts:7, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:8, apps/molde-studio/src/app/api/pruebas/route.ts:23, apps/molde-studio/src/app/api/upload/[[...file]]/route.ts:128
@@ -1163,12 +1165,12 @@ Total: 285 elementos con manejador.
 - `dataUrlToBlob` (2×): apps/tamiz/src/components/documento/screens/ReviewView.tsx:61, packages/scanner-core/core/image-processor.ts:608
 - `debug` (2×): apps/tamiz/src/lib/logger.ts:11, packages/scanner-core/dominio/logger.ts:102
 - `DELETE` (2×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:50, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:85
-- `descargarJson` (2×): apps/molde-studio/src/components/studio/MoldesTab.tsx:547, apps/molde-studio/src/components/studio/TabJson.tsx:49
+- `descargarJson` (2×): apps/molde-studio/src/components/studio/MoldesTab.tsx:549, apps/molde-studio/src/components/studio/TabJson.tsx:51
 - `dist` (2×): packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
 - `eliminarMolde` (2×): apps/molde-studio/src/lib/repo.ts:100, apps/tamiz/src/components/documento/screens/ResumenView.tsx:270
 - `error` (2×): apps/tamiz/src/lib/logger.ts:20, packages/scanner-core/dominio/logger.ts:115
 - `exportarPdf` (2×): apps/tamiz/src/components/documento/screens/ActasView.tsx:370, apps/tamiz/src/components/documento/screens/ResumenView.tsx:85
-- `fechaLegible` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:49, packages/scanner-core/molde/universal-engine.ts:2104
+- `fechaLegible` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:45, packages/scanner-core/molde/universal-engine.ts:2104
 - `fila` (2×): packages/scanner-core/molde/banda-fina.test.ts:27, packages/scanner-core/molde/respaldos.test.ts:13
 - `fixture` (2×): packages/scanner-core/src/contract/contrato-aditivo.test.ts:12, packages/scanner-core/src/contract/contrato.test.ts:12
 - `getWorker` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:98, apps/tamiz/src/lib/documento/bridge/ocr-worker.ts:29
@@ -1177,7 +1179,6 @@ Total: 285 elementos con manejador.
 - `lado` (2×): packages/scanner-core/core/calidad.ts:85, packages/scanner-core/core/quad-guardas.ts:60
 - `limpiar` (2×): apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts:38, packages/scanner-core/molde/numero.ts:16
 - `listarMoldes` (2×): apps/molde-studio/src/lib/repo.ts:57, apps/tamiz/src/lib/documento/molde/almacen.ts:69
-- `nombreDe` (2×): apps/molde-studio/src/lib/molde/resumen-corrida.ts:38, apps/tamiz/src/lib/documento/conversion/visor-conversion.ts:132
 - `norm` (2×): packages/scanner-core/dominio/senal-lectura.ts:49, packages/scanner-core/molde/universal-engine.ts:1603
 - `ocrLines` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:148, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:20
 - `ocrTextoUnico` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:198, apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:51
@@ -1195,4 +1196,4 @@ Total: 285 elementos con manejador.
 
 ---
 
-Total: 1361 funciones, 4308 aristas de llamada, 285 botones, 260 archivos.
+Total: 1362 funciones, 4324 aristas de llamada, 285 botones, 261 archivos.
