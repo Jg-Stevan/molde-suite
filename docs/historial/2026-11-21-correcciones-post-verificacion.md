@@ -1,5 +1,12 @@
 # CORRECCIONES POST-VERIFICACIÓN — molde-suite
 
+> **Histórico.** Se conserva íntegro (109 L) porque es el único registro de la ronda
+> del 2026-11-21 sobre el zip verificado: D1 multi-página, la guarda F4-1 con sus
+> cuatro motivos y los desambiguadores O2 del molde E-14. Los cuatro motivos siguen
+> vivos en `sugerirUmbral()`: el caso de la auditoría `[0.0139, 0.079, 0.138]` ya no
+> sugiere 0,0097. Nada de lo de abajo es una instrucción vigente: las instrucciones
+> vigentes son `AGENTS.md` y `docs/MOLDE-UNIVERSAL.md`.
+
 **Origen:** informe "Verificación — molde-suite-mejoras.zip" (2026-11-21), sección 6 (hallazgos) y sección 7 (recomendaciones).
 **Base:** mismo árbol del zip verificado (upstream `e6efe38` + `cambios.patch`), con las correcciones aplicadas encima.
 **Método de esta ronda:** `tsc --noEmit` y `eslint .` limpios · 17/17 pruebas unitarias nuevas (`bun test tests/correcciones-post-verificacion.test.ts`) · contrato HTTP de `/api/upload` y `/api/pruebas` contra servidor real · E2E en navegador (Chrome headless) de la re-ejecución multi-página.

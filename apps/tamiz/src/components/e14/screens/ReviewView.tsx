@@ -959,7 +959,6 @@ export function ReviewView() {
         {/* Wrapper RELATIVO de la tarjeta del documento: la foto vive aquí
             con sus esquinas AR del color del estado (mock). */}
         <div className="relative flex-1 min-h-0 flex flex-col">
-        {status === "ENVIADA" ? (
           <div
             role="button"
             aria-label="Ver documento a pantalla completa"
@@ -991,39 +990,6 @@ export function ReviewView() {
             <div className="scanner-corner-br" style={cornerColor ? { borderColor: cornerColor } : undefined} />
             {contenidoFoto}
           </div>
-        ) : (
-          <div
-            role="button"
-            aria-label="Ver documento a pantalla completa"
-            tabIndex={hayFoto ? 0 : -1}
-            onClick={hayFoto ? () => setVisorAbierto(true) : undefined}
-            onKeyDown={
-              hayFoto
-                ? (e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setVisorAbierto(true);
-                    }
-                  }
-                : undefined
-            }
-            className="relative bg-[#10161f] rounded-2xl p-3 border border-slate-800 shadow-2xl w-full text-left flex flex-col flex-1 min-h-[120px] lg:min-h-[180px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10b981]/60"
-          >
-            {pillEnTarjeta && (
-              <span
-                data-testid="banner-revision"
-                className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 font-mono font-bold text-[11px] px-3.5 py-1.5 rounded-full uppercase tracking-wider whitespace-nowrap max-w-[92%] truncate shadow-md bg-[#10b981] text-[#090d12] shadow-[0_4px_18px_rgba(16,185,129,0.5)] font-extrabold"
-              >
-                {pillEnTarjeta.texto}
-              </span>
-            )}
-            <div className="scanner-corner-tl" style={cornerColor ? { borderColor: cornerColor } : undefined} />
-            <div className="scanner-corner-tr" style={cornerColor ? { borderColor: cornerColor } : undefined} />
-            <div className="scanner-corner-bl" style={cornerColor ? { borderColor: cornerColor } : undefined} />
-            <div className="scanner-corner-br" style={cornerColor ? { borderColor: cornerColor } : undefined} />
-            {contenidoFoto}
-          </div>
-        )}
         </div>
 
         {mostrandoOriginal && (

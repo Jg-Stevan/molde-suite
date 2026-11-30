@@ -370,6 +370,16 @@ export async function guardarActaEnRevision(acta: Acta | null): Promise<void> {
   }
 }
 
+/**
+ * TODO (sin decidir por el dueño): restaurar el acta en revisión al abrir la app.
+ *
+ * `guardarActaEnRevision` sí se llama (store/edicion.ts:117 y store/index.ts:706),
+ * pero NADIE llama a esta lectura ni consulta `acta/en-revision` en todo el repo:
+ * hoy el slot se escribe en cada edición —costando compactar fotos de MB en un
+ * móvil barato— y nunca se vuelve a leer. Es la mitad de una función de
+ * restauración sin cablear. No se borra ninguna de las dos porque ambas mitades
+ * son recuperables; hay que decidir si la restauración entra en el producto.
+ */
 export async function leerActaEnRevision(): Promise<Acta | null> {
   try {
     const db = await abrirJornada();

@@ -1,7 +1,7 @@
 # ADR-0002 — Fase 7 del PLAN: alineación previa ORB/SIFT — DECISIÓN: no implementar en esta entrega
 
 - **Estado:** Decidido (2026-11-25)
-- **Contexto:** PLAN-DESARROLLO.md Fase 7 ("Alineación previa ORB/SIFT", opción 3.2 de la
+- **Contexto:** docs/PLAN-DESARROLLO.md Fase 7 ("Alineación previa ORB/SIFT", opción 3.2 de la
   conversación de mejora) pide alinear la foto entrante contra la referencia ANTES de
   resolver zonas, para fotos de cámara en ángulo. ORB en celular; SIFT en masivo.
 - **Restricciones del repo:** sin dependencias nuevas sin OK explícito del dueño
@@ -37,4 +37,4 @@ referencia + bandera).
 - Cuando la Fase 8 del PLAN-AGENTE-LAYOUT (endurecimiento) mida que la tasa de
   `ancla_no_encontrada` por geometría justifica la alineación visual.
 - Nota UX-3 (§7 Fase 9, alineación multi-referencia): MISMA decisión — queda como
-  propuesta en PLAN-DESARROLLO.md; sin corpus no se implementa.
+  propuesta en docs/PLAN-DESARROLLO.md; sin corpus no se implementa.

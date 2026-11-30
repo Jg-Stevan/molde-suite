@@ -14,8 +14,8 @@
 | **B2** F6 import archivo/QR | **HECHA** (auditoría + límite documentado) | Import por archivo validado/activado y usado en escaneos (captura 03); lector QR completo ya existía (JSON crudo/MOLDE1:/LAN); límite documentado en el propio panel: Studio aún NO genera QR — camino verificado: archivo |
 | **B3** §5 verificación/actualización de datos | **HECHA** | Conf/estado por campo + lápiz + editor inline + EDITADO (capturas 04-07, 12-13); re-evaluación con override (`molde/edicion.ts`) + persistencia IDB + UNA fila EDITADO (`store/edicion.ts`); contrato aditivo en `Acta` |
 | **B4** §4 REGLA DE ORO | **HECHA** — NO parcial | Flag `autoGuardado` (default ON, kill-switch); decisión pura `decidirAutoGuardado` con los 4 tests obligatorios del plan en verde; hueco cerrado (ADVERTENCIA legible ahora SE GUARDA SOLA); EN_REVISION_HUMANA fuera de todo auto-archivo; multipágina bajo la misma regla; sin regresión del auto-envío D4 del E-14 (guard aditivo) |
-| **B5** docs e higiene | **HECHA** | `PLAN-DESARROLLO.md` §«Criterios verificables» marcados con medición; `CAMBIOS.md` y `REPORTE-PRUEBAS.md` actualizados; 2 lecciones nuevas con causa raíz (`lessons/app_tamiz/2026-11-26-*`) |
-| **B6** verificación §7 + reporte | **HECHA** | Checklist §7 completa en verde (PC + móvil 390×844 + estático offline) — tabla en `REPORTE-PRUEBAS.md` y capturas/lecturas en `scripts/resultados/verificacion-agente-b/` |
+| **B5** docs e higiene | **HECHA** | `PLAN-DESARROLLO.md` §«Criterios verificables» marcados con medición; `docs/CAMBIOS.md` y `docs/historial/2026-11-26-reporte-pruebas.md` actualizados; 2 lecciones nuevas con causa raíz (`lessons/app_tamiz/2026-11-26-*`) |
+| **B6** verificación §7 + reporte | **HECHA** | Checklist §7 completa en verde (PC + móvil 390×844 + estático offline) — tabla en `docs/historial/2026-11-26-reporte-pruebas.md` y capturas/lecturas en `scripts/resultados/verificacion-agente-b/` |
 | Transversal | **HECHA** | **Bloqueante encontrado y cerrado**: `ppocr_keys.txt` faltaba en `assets.lock.json` → TODO escaneo caía 404 desde checkout fresco de main. Agregado con URL+SHA-256 (protocolo `preparar-assets`) |
 
 ## 2. Comandos ejecutados y resultado
@@ -27,7 +27,7 @@
 | `cd apps/tamiz && bun run typecheck` | ✓ 0 errores |
 | `cd apps/tamiz && bun run lint` | ✓ 0 errores |
 | `cd apps/tamiz && BUILD_STATIC=1 bun run build` | ✓ export estático PWA (`out/`) |
-| Verificación en navegador (CDP/Chrome 158) | ✓ checklist §7 ítems 1-6 + extras B (ver `REPORTE-PRUEBAS.md`) |
+| Verificación en navegador (CDP/Chrome 158) | ✓ checklist §7 ítems 1-6 + extras B (ver `docs/historial/2026-11-26-reporte-pruebas.md`) |
 
 ## 3. Checklist §7 — resultado por ítem
 
@@ -48,7 +48,7 @@ JSON de lecturas de las corridas: `scripts/resultados/verificacion-agente-b/lect
 
 ## 4. `git diff --stat` contra main y SHA base
 
-- Base: `ccb85b1` · Cabeza de la rama al merge: ver `CAMBIOS.md` (SHAs finales).
+- Base: `ccb85b1` · Cabeza de la rama al merge: ver `docs/CAMBIOS.md` (SHAs finales).
 - `git diff --stat ccb85b1..HEAD` (resumen): **43 archivos, +1705/−85** — incluye 2 commits de la rama (`feat(b3+b4)` y `docs(b5)`), el molde de control y las capturas sintéticas de evidencia.
 - Nota sobre evidencia versionada: las capturas son de la UI con **fixtures sintéticos SIM** (regla §3.3: NINGUNA foto de documento real se versiona; las corridas reales quedan en local).
 

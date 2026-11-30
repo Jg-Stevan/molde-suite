@@ -55,7 +55,8 @@ Tamiz (molde/importar) ──verificarSobreMolde──▶ esMoldeUniversal/error
    (o lo harán de inmediato). La política de producto se queda en la app.
 2. **Cambio del contrato `.json`**: aditivo primero (v3.x retrocompatible),
    con fixtures golden actualizadas en `src/contract/__fixtures__/` y
-   `MOLDE-SPEC.md` + `TEMPLATES.md` al día. Romper la retrocompatibilidad
+   `docs/MOLDE-UNIVERSAL.md` + `apps/molde-studio/docs/FORMATO-MOLDE.md` al
+   día. Romper la retrocompatibilidad
    exige migración explícita y aprobación del dueño.
 3. **Dependencias**: cero dependencias nuevas sin confirmar. El paquete corre
    como fuente TS directa (sin build): cada app lo compila con su tsconfig.

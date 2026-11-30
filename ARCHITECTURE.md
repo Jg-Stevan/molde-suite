@@ -63,8 +63,11 @@ paquetes; layout-core depende de scanner-core (tipos de reglas). Ver
 - `campos[]`: `{ id, etiqueta, pagina, tipo, estrategia (ancla_relativa |
   ancla_relacional | x_absoluto), zona, ancla?, patron?, umbral, ... }`.
 - `layout`: reglas estructurales evaluadas por `layout-core` (v3.1+, opcional).
-- Especificación completa: `MOLDE-SPEC.md`; plantillas: `TEMPLATES.md`;
-  moldes calibrados: `moldes-finales/` (espejo en `apps/tamiz/public/moldes/`).
+- Especificación completa: `docs/MOLDE-UNIVERSAL.md` y
+  `apps/molde-studio/docs/FORMATO-MOLDE.md`; moldes calibrados:
+  `moldes-finales/` (espejo en `apps/tamiz/public/moldes/`). Ya no hay
+  `MOLDE-SPEC.md` ni `TEMPLATES.md`: retirados el 2026-11-29 al rehacer los
+  moldes desde cero (ver `AGENTS.md`, regla 4 de «Antes y después de trabajar»).
 
 ## 4. Fronteras (invariantes)
 

@@ -19,6 +19,7 @@
 // de documentos (esas viven en memoria/dataURLs de la app, sin URL cacheable).
 
 import { MODELOS_LAYOUT } from '@jg-stevan/layout-core';
+import { sha256HexDeBytes } from '@molde-suite/scanner-core/core/hash';
 import { rutaPublica } from '@/lib/rutas';
 
 /** Clave en Cache Storage: la URL real servida (respeta la subruta del deploy)
@@ -46,19 +47,8 @@ export type ResultadoDescarga =
   | { ok: true; bytes: number; sha256: string }
   | { ok: false; error: string };
 
-/** Buffer de origen → hex (minúsculas), en bloques para no explotar el stack
- *  con Function.prototype.apply sobre 130 MB. */
-function aHex(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  let hex = '';
-  for (let i = 0; i < bytes.length; i++) {
-    hex += bytes[i].toString(16).padStart(2, '0');
-  }
-  return hex;
-}
-
 /** Une los trozos del stream en UN buffer exacto (para digest y cache.put). */
-function combinarTrozos(trozos: Uint8Array[], total: number): Uint8Array {
+function combinarTrozos(trozos: Uint8Array[], total: number): Uint8Array<ArrayBuffer> {
   const todo = new Uint8Array(total);
   let offset = 0;
   for (const t of trozos) {
@@ -133,8 +123,13 @@ export async function descargarPlusL(
 
   // Verificación 2: SHA-256 del buffer COMPLETO (se concatena tras descargar).
   const combinado = combinarTrozos(trozos, recibidos);
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', combinado.buffer as ArrayBuffer);
-  const sha256 = aHex(digest);
+  const sha256 = await sha256HexDeBytes(combinado);
+  if (sha256 === null) {
+    return {
+      ok: false,
+      error: 'El contexto dejó de permitir SHA-256 a mitad de la descarga. No se guardó nada.',
+    };
+  }
   if (sha256 !== MODELO_PLUS_L.sha256) {
     return {
       ok: false,

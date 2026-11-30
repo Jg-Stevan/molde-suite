@@ -1,5 +1,8 @@
-// Tipos del molde e14.schema.v2.json y de los resultados del motor.
+// Tipos del molde e14.schema.v2.json (el que autorea Studio).
 // Port del motor de referencia verify-e14/simular_molde_v2.py a TypeScript (navegador).
+//
+// Los tipos de RESULTADOS del motor ya no viven aquí: son los del paquete
+// (`@molde-suite/scanner-core/molde/universal-types`) y los consumen las dos apps.
 
 export interface AnclaLinea {
   patron: string;
@@ -102,90 +105,3 @@ export interface Molde {
 // Fase 3 (migración scanner-core): los tipos OCR viven en el paquete (D4);
 // re-exportados aquí para conservar la ruta histórica '@ /lib/molde/types'.
 export type { PalabraOcr, LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
-
-// ---- Resultados ----
-
-export interface ResultadoCampo {
-  nombre: string;
-  tipo: string;
-  estado: 'ok' | 'no_encontrado';
-  valor: boolean | string | null;
-  ratio?: number | null;
-  n_componentes?: number;
-  umbral?: number | null;
-  zona?: [number, number, number, number] | null;
-  origen?: string | null;
-  confianza: number;
-  banderas: string[];
-}
-
-export interface CandidatoId {
-  valor: string;
-  fuente: string;
-  conf: number;
-}
-
-export interface ResultadoPagina {
-  pagina: number | null;
-  fuente_numero: string | null;
-  es_e14: boolean;
-  id_candidatos: CandidatoId[];
-  id_estimado: string | null;
-  ocr_texto: string;
-  ocr_confianza: number;
-  campos: Record<string, ResultadoCampo>;
-  tiempos: { render_ms: number; ocr_ms: number; motor_ms: number; id_ms: number };
-}
-
-export interface Validacion {
-  regla: string;
-  ok: boolean;
-  detalle: string;
-  tolerada?: boolean;
-}
-
-export interface ComparacionGt {
-  acta: string;
-  coincidencia: number;
-  total: number;
-  errores: { campo: string; tag: string }[];
-}
-
-export interface ResultadoActa {
-  documento_id: string | null;
-  id_politica: string;
-  raiz: string | null;
-  id_pagina_1: string | null;
-  paginas: ResultadoPagina[];
-  campos: Record<string, ResultadoCampo>;
-  validaciones: Validacion[];
-  requiere_revision: boolean;
-  confianza_global: number;
-  gt: ComparacionGt | null;
-}
-
-// Campo tal como lo devuelve la IA (VLM) para la comparación
-export interface CamposIa {
-  consulado_codigo?: string | null;
-  pais_codigo?: string | null;
-  pais_nombre?: string | null;
-  zona_codigo?: string | null;
-  puesto_codigo?: string | null;
-  mesa_codigo?: string | null;
-  lugar?: string | null;
-  documento_id_15?: string | null;
-  total_votantes_e11?: boolean | null;
-  total_votos_urna?: boolean | null;
-  total_votos_incinerados?: boolean | null;
-  votos_candidato_1?: boolean | null;
-  votos_candidato_2?: boolean | null;
-  votos_en_blanco?: boolean | null;
-  votos_nulos?: boolean | null;
-  votos_no_marcados?: boolean | null;
-  suma_total?: boolean | null;
-  constancias_presente?: boolean | null;
-  recuento_si?: boolean | null;
-  recuento_no?: boolean | null;
-  firmas_jurados?: number | null;
-  observaciones?: string | null;
-}

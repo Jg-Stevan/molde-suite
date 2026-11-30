@@ -233,7 +233,8 @@ curado (especificaciones + lectura visual; supuestos declarados):
 ## 11. Fuentes
 
 - Plan: `PLAN-BENCHMARK-V3.md` (§1 dataset, §4 prueba S, §5 reparto, §6 barridos, §8 reglas).
-- Repo: `INVESTIGACION-MOTORES.md` (Agent 1), `MOLDE-SPEC.md`, `AGENTS.md`,
+- Repo: `INVESTIGACION-MOTORES.md` (Agent 1), `AGENTS.md`,
+  `docs/MOLDE-UNIVERSAL.md`,
   `apps/tamiz/src/lib/e14/ocr/*`, `docs/investigacion/2026-11-22-pp-doclayout-en-navegador.md`.
 - Datos propios: `scripts/resultados/bench-ocr/salidas/resultados-salidas.json`,
   `tinta.json`, brutos Tesseract/RapidOCR de las 23 imágenes.

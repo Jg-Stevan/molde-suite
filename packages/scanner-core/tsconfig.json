@@ -3,14 +3,35 @@
     "target": "ES2020",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2020", "DOM", "DOM.Iterable", "WebWorker"],
+    // ES2022: el código usa `String.prototype.replaceAll` (11 sitios) y `at()`.
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
+    // Determinismo: el paquete no depende de tipos de Node. Lo que necesita del
+    // entorno está declarado en tipos-entorno.d.ts (ver comentario ahí).
+    "types": [],
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.test.ts"]
+  // Todo el fuente del paquete, no solo `src/`. Antes `include` era
+  // ["src/**/*.ts"] — 1 archivo de 56—, así que `tsc -p` aquí daba verde sin
+  // mirar el motor: un falso verde para cualquier agente que comprobara el
+  // paquete por su cuenta. (Las apps sí lo typecheckeaban entero al importarlo;
+  // este config ahora deja de mentir.)
+  "include": [
+    "*.d.ts",
+    "src/**/*.ts",
+    "molde/**/*.ts",
+    "core/**/*.ts",
+    "qr/**/*.ts",
+    "conversion/**/*.ts",
+    "dominio/**/*.ts",
+    "obs-base/**/*.ts",
+    "workers/**/*.ts"
+  ],
+  // `scripts/` son utilidades de calibración que coren con Bun directo (mismo
+  // criterio que el tsconfig de molde-studio).
+  "exclude": ["node_modules", "scripts", "**/*.test.ts"]
 }

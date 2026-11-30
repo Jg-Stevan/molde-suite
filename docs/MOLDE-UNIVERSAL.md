@@ -400,5 +400,7 @@ bun scripts/verificar-impresos.ts --corpus "C:/ruta/al/corpus"
 - `docs/PROBAR-EN-EL-CEL.md` — checklist de prueba real en el celular por LAN.
 - `apps/molde-studio/docs/FORMATO-MOLDE.md` — referencia completa del contrato
   (incluye `grupos`, `layout`, `fixtures`, `si_no`, voto de anclas).
-- `MOLDE-SPEC.md` — criterios de calidad para calibrar un molde a mano.
+- `lessons/INDEX.md` — patrones de fallo medidos (P1-P15); sustituyen al
+  retirado `MOLDE-SPEC.md`. Regla de documentación: un molde solo se documenta
+  cuando funciona y está verificado en Tamiz.
 - `lessons/INDEX.md` — patrones de fallo medidos (P1–P15) y sus mitigaciones.

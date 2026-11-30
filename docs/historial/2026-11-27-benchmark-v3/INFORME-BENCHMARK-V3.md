@@ -16,7 +16,7 @@
 | D — Corridas | ✅ Prueba M completa (M1/M2/M3) + barridos calidad/filtros + S6 | ✅ Prueba S completa (fidelidad, campos M2, tablas, puertas, tinta) |
 | E — Informe | ✅ `INFORME-MOTORES-MOLDES.md` | ✅ `INFORME-SALIDAS-ESTRUCTURA.md` |
 
-**Desviaciones declaradas honestas** (detalladas en cada informe): matcher de anclas del arnés A1 simplificado frente al de producción (los FR son cota superior del error); A2 usó arnés propio en Node porque la sincronización llegó antes de ARNÉS-READY; el barrido calidad/filtros quedó en A1 (A2 corrió a resolución nativa); el dataset entregó etiquetas inconsistentes y duplicados (ver [`GOBERNANZA-DATASET.md`](docs/benchmark-v3/GOBERNANZA-DATASET.md)).
+**Desviaciones declaradas honestas** (detalladas en cada informe): matcher de anclas del arnés A1 simplificado frente al de producción (los FR son cota superior del error); A2 usó arnés propio en Node porque la sincronización llegó antes de ARNÉS-READY; el barrido calidad/filtros quedó en A1 (A2 corrió a resolución nativa); el dataset entregó etiquetas inconsistentes y duplicados (ver [`GOBERNANZA-DATASET.md`](../../benchmark-v3/GOBERNANZA-DATASET.md)).
 
 ## 2. Respuestas a las preguntas del plan
 
@@ -65,7 +65,7 @@
 
 1. **OOM-sandbox en arneses largos**: con cgroup 4 GB, la memoria WASM del renderer de Chrome NO retorna al OS tras `Page.reload` — el único reciclaje fiable es matar el proceso Chrome completo y reinyectar estado (plan determinista ⇒ checkpoint cada N corridas + `idx = nº resultados`). Sin esto el arnés muere a las ~30 corridas (medido).
 2. **Matcher de anclas sobre texto RapidOCR suelda etiqueta+valor** («Fecha:02 defebrero de2026»): un matcher por tokens/espacios falla; hay que cortar sub-tokens por frontera no-alfanumérica + contención de línea — el motor de producción ya lo resuelve con `editDistancePonderada` por línea.
-3. **Umbral de tinta por familia**: un umbral calibrado sobre el escaneado limpio es invisible para la textura del papel impreso en fotos. La regla de MOLDE-SPEC §3 (`max(sin) < 0.5×min(con)`) debe verificarse SIEMPRE sobre la toma real más «sucia», y con zonas que no incluyan texto impreso vecino.
+3. **Umbral de tinta por familia**: un umbral calibrado sobre el escaneado limpio es invisible para la textura del papel impreso en fotos. La regla `max(sin) < 0.5×min(con)` (hoy en `lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md`) debe verificarse SIEMPRE sobre la toma real más «sucia», y con zonas que no incluyan texto impreso vecino.
 4. **Nomenclatura de pesos confirmada en corrida**: `4.0.0_fast` (2.0 MB gz) vs `4.0.0_best` (11.7 MB gz) — el best pesa 5.9× y solo se justifica en recortes (M1).
 5. **Manuscritos**: el método v2 (fondo local gaussiano + contraste agudo + oscuridad absoluta, umbral 0.02) logra 10/10 con 0 FP / 0 FN, pero el margen es estrecho (sombra 0.0197 vs firma más pequeña 0.0215) — para producción conviene combinar con contraste de borde sobre el recorte.
 6. **Granularidad de bloques**: matching bloque-a-bloque contra el GT Chandra se penaliza a sí mismo cuando el convertidor agrupa párrafos (E-26 p6: 38 bloques vs 17 GT, cobertura 0.77 con CER bajo) — la métrica debe alinear por región o usar layout semántico.
@@ -97,7 +97,7 @@ El dataset real vive en `scripts/resultados/fixtures-reales/3-DOCUMENTOS-IMPRESO
 3. **Recalibración a_real del comprobante** (zona solo sobre la rúbrica, con las fotos) y decisión sobre portar el método v2 de tinta al motor por recorte.
 4. **Convertidor v2 completo**: conectar PP-DocLayout S (ONNX WASM, 4.9 MB, Apache-2.0) para la rejilla de votos E-26 y sostener las puertas matemáticas desde el .md/.html.
 5. **Regenerar el GT Chandra** del banco escaneado vigente tras aplicar la gobernanza del dataset.
-6. **GitHub Support** para GC de `refs/pull/*` heredado de la purga Opción B (ajeno al benchmark, ya documentado en `CAMBIOS.md`).
+6. **GitHub Support** para GC de `refs/pull/*` heredado de la purga Opción B (ajeno al benchmark, ya documentado en `docs/CAMBIOS.md`).
 
 ---
 

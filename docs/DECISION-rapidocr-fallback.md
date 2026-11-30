@@ -1,6 +1,6 @@
 # Decisión — tarea E del PLAN-AGENTE-EXTERNO (RapidOCR .onnx): mantener como fallback SIN pesos
 
-- **Fecha:** 2025-11-25 (cierre de la entrega del plan completo en sandbox)
+- **Fecha:** 2026-11-25 (cierre de la entrega del plan completo en sandbox)
 - **Tarea:** E. "RapidOCR `.onnx` — BLOQUEADO por el dueño": faltan URL + SHA-256 de los
   3 modelos en `apps/tamiz/scripts/assets.lock.json`.
 

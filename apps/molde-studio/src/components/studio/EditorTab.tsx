@@ -6,7 +6,6 @@
 // con recorte 300 DPI + JSON en vivo. La lógica del motor universal intacta.
 
 import {
-  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -14,22 +13,16 @@ import {
   startTransition,
   useState,
 } from 'react';
-// Fase 3 (migración scanner-core): protocolo del sobre con checksum
-// compartido con Tamiz (D5) — el SHA-256 vive en el contrato.
-import { crearSobreMolde } from '@molde-suite/scanner-core/contract/sobre';
 import {
   AlertTriangle,
   ArrowLeft,
   ChevronRight,
   Copy,
   Crosshair,
-  Download,
   Eye,
   EyeOff,
-  FileDown,
   FileText,
   FileUp,
-  GripVertical,
   Link2,
   Loader2,
   Magnet,
@@ -45,22 +38,26 @@ import {
   ScanLine,
   ScanSearch,
   ScanText,
-  ShieldAlert,
-  ShieldCheck,
   SquareDashedMousePointer,
   Table,
   Trash2,
-  Wand2,
 } from 'lucide-react';
 
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
-import LayoutAssistant from '@/components/studio/LayoutAssistant';
 import ResumenCorridaPanel from '@/components/studio/ResumenCorridaPanel';
+import SearchIcon from '@/components/studio/SearchIcon';
+import TabDiag from '@/components/studio/TabDiag';
+import TabJson from '@/components/studio/TabJson';
+import TabLayout from '@/components/studio/TabLayout';
+import TabOcr from '@/components/studio/TabOcr';
+import TabPropiedades from '@/components/studio/TabPropiedades';
+import ZonaCampo from '@/components/studio/ZonaCampo';
+import { useCapaOcr } from '@/components/studio/hooks/useCapaOcr';
+import { useArrastreZonas } from '@/components/studio/hooks/useArrastreZonas';
+import { useDiagnostico } from '@/components/studio/hooks/useDiagnostico';
+import { useRecorteCampo } from '@/components/studio/hooks/useRecorteCampo';
+import { useRectRelacional } from '@/components/studio/hooks/useRectRelacional';
+import { useReferenciaImagen } from '@/components/studio/hooks/useReferenciaImagen';
+import { useUmbralSugerido } from '@/components/studio/hooks/useUmbralSugerido';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -82,214 +79,41 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import {
   editDistancePonderada,
   lineasEnFaro,
   normTxt,
   rectEditor,
-  resolverRectRelacional,
-  sugerirUmbralClustering,
-  umbralEfectivo,
 } from '@/lib/molde/universal-engine';
+import { ETIQUETA_OCR_MAX, TIPOS } from '@/lib/molde/tipos-campo';
+import { CLAMP, rectDeLineaOcr } from '@/lib/molde/geometria-editor';
 import type { LineaOcr } from '@/lib/molde/types';
 import { detectarTablaCompleta, type TablaDetectada } from '@/lib/molde/tabla-detect';
-import { auditarCamposPagina, type InformePagina } from '@/lib/molde/auditoria';
-import { canvasMotor1600, ocrLines, setOcrProgress } from '@/lib/ocr/ocr-client';
-import { escalarCanvas, renderDocumento } from '@/lib/ocr/pdf-client';
+import { canvasMotorDe } from '@/lib/molde/canvas-url';
 import {
-  MOLDE_UNIVERSAL_VERSION,
   erroresMolde,
-  esMoldeUniversal,
   hexTipo,
   nuevoIdCampo,
   type CampoUniversal,
   type EstrategiaCampo,
-  type MoldeUniversal,
   type RectNorm,
   type RelacionAncla,
   type ResultadoUniversal,
   type TipoCampo,
 } from '@/lib/molde/universal-types';
-import { repo, useUrlResuelta } from '@/lib/repo';
+import { repo } from '@/lib/repo';
 import { resumenDeCorrida, type ResumenCorrida } from '@/lib/molde/resumen-corrida';
 import { useStudio } from '@/lib/studio-store';
 
-const CLAMP = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-/** Set compartido «sin cajas eliminadas»: identidad estable para memo/deps. */
-const SIN_ELIMINADAS: ReadonlySet<number> = new Set();
-/** Set compartido «sin palabras señaladas»: identidad estable para memo/deps. */
-const SIN_PALABRAS: ReadonlySet<string> = new Set();
-
-/** Rect normalizado (0–1) de la caja de una línea OCR sobre la página. */
-function rectDeLineaOcr(l: LineaOcr, dims: { w: number; h: number }): RectNorm {
-  const [x0, y0, x1, y1] = l.bbox;
-  return {
-    x: x0 / dims.w,
-    y: y0 / dims.h,
-    w: (x1 - x0) / dims.w,
-    h: (y1 - y0) / dims.h,
-  };
-}
-
-/** Longitud máxima de la etiqueta de un campo creado desde una caja OCR. */
-const ETIQUETA_OCR_MAX = 48;
-
-const TIPOS: { id: TipoCampo; nombre: string; dot: string; grupo: string }[] = [
-  { id: 'presencia', nombre: 'Cifras', dot: 'bg-emerald-500', grupo: 'Dato Variable (Presencia)' },
-  { id: 'texto', nombre: 'Texto', dot: 'bg-sky-500', grupo: 'Manuscrito (Texto OCR)' },
-  { id: 'firma', nombre: 'Firma', dot: 'bg-violet-500', grupo: 'Firma (Firmas y sellos)' },
-  { id: 'checkbox', nombre: 'OMR', dot: 'bg-amber-500', grupo: 'Checkbox (OMR)' },
-];
-
-const NOMBRE_TIPO: Record<TipoCampo, string> = {
-  presencia: 'Cifras / Presencia',
-  texto: 'Manuscrito / Texto',
-  firma: 'Firma / Sello',
-  checkbox: 'Checkbox OMR',
-};
+// TIPOS / NOMBRE_TIPO / ETIQUETA_OCR_MAX → lib/molde/tipos-campo.ts
+// rectDeLineaOcr / faroDesdeRect / CLAMP → lib/molde/geometria-editor.ts
 
 // P2 (diagnóstico 2026-11-21 §3): las zonas del lienzo son componentes
-// MEMOIZADOS con props primitivas — seleccionar/mover un campo ya NO
-// re-renderiza todo el árbol de overlays (pointerdown de 640 ms medido en la
-// sesión trazada). Solo la zona cuyo rect o estado `activo` cambia se
-// re-renderiza; el resto compara props y descarta.
-interface ZonaCampoProps {
-  campoId: string;
-  etiqueta: string;
-  color: string;
-  activo: boolean;
-  verEtiquetas: boolean;
-  /** En modo Detectar tabla las zonas NO capturan puntero: el arrastre
-      sobre el lienzo es para delimitar la tabla, no para mover zonas. */
-  inerte: boolean;
-  rx: number;
-  ry: number;
-  rw: number;
-  rh: number;
-  onArrastreZona: (e: React.PointerEvent, campoId: string, modo: 'mover' | 'redimensionar') => void;
-  onSeleccion: (id: string | null) => void;
-}
-
-const ZonaCampo = memo(function ZonaCampo({
-  campoId,
-  etiqueta,
-  color,
-  activo,
-  verEtiquetas,
-  inerte,
-  rx,
-  ry,
-  rw,
-  rh,
-  onArrastreZona,
-  onSeleccion,
-}: ZonaCampoProps) {
-  return (
-    <div
-      role="button"
-      tabIndex={inerte ? -1 : 0}
-      aria-label={`Zona ${etiqueta}`}
-      className={`absolute border-2 transition-shadow ${inerte ? 'pointer-events-none' : 'cursor-move'} ${activo ? 'z-10 shadow-[0_0_0_2px_rgba(255,255,255,0.85),0_0_18px_rgba(99,102,241,0.65)]' : 'opacity-85'}`}
-      style={{
-        left: `${rx * 100}%`,
-        top: `${ry * 100}%`,
-        width: `${rw * 100}%`,
-        height: `${rh * 100}%`,
-        color,
-        borderColor: color,
-        backgroundColor: `${color}26`,
-        borderWidth: activo ? 3 : 1.6,
-      }}
-      onPointerDown={(e) => onArrastreZona(e, campoId, 'mover')}
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') onSeleccion(campoId);
-      }}
-    >
-      {verEtiquetas ? (
-        <span
-          className="absolute -top-5 left-0 max-w-full truncate rounded px-1.5 py-0.5 font-mono text-[9px] font-bold text-white"
-          style={{ backgroundColor: color }}
-        >
-          {etiqueta}
-        </span>
-      ) : null}
-      {activo ? (
-        <span
-          role="button"
-          aria-label="Redimensionar zona"
-          className="absolute -bottom-2 -right-2 h-4 w-4 cursor-se-resize rounded-full border-2 border-white shadow"
-          style={{ backgroundColor: color }}
-          onPointerDown={(e) => onArrastreZona(e, campoId, 'redimensionar')}
-          onClick={(e) => e.stopPropagation()}
-        />
-      ) : null}
-    </div>
-  );
-});
-
-async function imagenACanvas(url: string): Promise<HTMLCanvasElement> {
-  const img = new Image();
-  // En modo estático la URL puede ser una clave IndexedDB: se resuelve a object URL.
-  img.src = await repo.resolverUrl(url);
-  await img.decode();
-  const c = document.createElement('canvas');
-  c.width = img.naturalWidth;
-  c.height = img.naturalHeight;
-  c.getContext('2d')!.drawImage(img, 0, 0);
-  // Matiz 2 (Fase 2.6): el editor calibra y alinea sobre el MISMO render de
-  // 1000 px que usa el motor en la verificación (antes usaba la resolución
-  // natural de la foto y los rects capturados quedaban en otra escala).
-  return escalarCanvas(c, 1000);
-}
-
-// FIX (rendimiento): caché de canvases decodificados por URL. Antes, el recorte
-// del panel derecho re-decodificaba la imagen de referencia COMPLETA en cada
-// render (al arrastrar una zona se disparaban decenas de decodificaciones de
-// ~1000x3028 px -> tirones visibles). Las URLs de /uploads son UUID únicos e
-// inmutables, así que cachear por URL es seguro.
-const canvasCache = new Map<string, Promise<HTMLCanvasElement>>();
-function canvasDe(url: string): Promise<HTMLCanvasElement> {
-  let p = canvasCache.get(url);
-  if (!p) {
-    p = imagenACanvas(url);
-    canvasCache.set(url, p);
-    p.catch(() => canvasCache.delete(url));
-  }
-  return p;
-}
-
-// Render del MOTOR de OCR: se decodifica el ORIGINAL y se escala LITERALMENTE
-// a lado mayor = 1600 px (ancho ~1240 en papel vertical; agranda si el original
-// es menor, reduce si es mayor). El editor sigue calibrando sobre el render de
-// 1000 px; este canvas solo alimenta el motor OCR. Caché por URL inmutable.
-const canvasMotorCache = new Map<string, Promise<HTMLCanvasElement>>();
-async function imagenACanvasMotor(url: string): Promise<HTMLCanvasElement> {
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.src = await repo.resolverUrl(url);
-  await img.decode();
-  const c = document.createElement('canvas');
-  c.width = img.naturalWidth;
-  c.height = img.naturalHeight;
-  c.getContext('2d')!.drawImage(img, 0, 0);
-  return canvasMotor1600(c);
-}
-function canvasMotorDe(url: string): Promise<HTMLCanvasElement> {
-  let p = canvasMotorCache.get(url);
-  if (!p) {
-    p = imagenACanvasMotor(url);
-    canvasMotorCache.set(url, p);
-    p.catch(() => canvasMotorCache.delete(url));
-  }
-  return p;
-}
+// MEMOIZADOS con props primitivas — ver components/studio/ZonaCampo.tsx.
 
 export default function EditorTab() {
   const {
@@ -310,7 +134,6 @@ export default function EditorTab() {
   const [busqueda, setBusqueda] = useState('');
   const [filtroTipo, setFiltroTipo] = useState<'todos' | TipoCampo>('todos');
   const [pagina, setPagina] = useState(1);
-  const [subiendo, setSubiendo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [probando, setProbando] = useState(false);
   // ---- Resumen del documento (última corrida real del molde) ----
@@ -331,44 +154,14 @@ export default function EditorTab() {
     fecha: string;
     data: ResumenCorrida;
   } | null>(null);
-  const [jsonAplicar, setJsonAplicar] = useState('');
   const [zoom, setZoom] = useState(78);
   const [verAnclas, setVerAnclas] = useState(true);
   const [verEtiquetas, setVerEtiquetas] = useState(true);
   const [verGrid, setVerGrid] = useState(false);
-  // ---- Capa OCR (visualización del reconocimiento sobre el escaneo) ----
-  // El toggle activa la ejecución de OCR de página completa (ocrLines, motor
-  // único LiteRT PP-OCRv6-Small a lado EXACTAMENTE 1600) y resalta cada línea reconocida
-  // sobre el lienzo (velo de color, SIN cajas): feedback visual de QUÉ ve el
-  // OCR y DÓNDE — imprescindible para calibrar anclas y decidir estrategias.
-  const [verOcr, setVerOcr] = useState(false);
-  const [ocrCapa, setOcrCapa] = useState<{
-    key: string;
-    lines: LineaOcr[];
-    dims: { w: number; h: number };
-    conf: number | null;
-    ms: number;
-  } | null>(null);
-  const [ocrEstado, setOcrEstado] = useState<'inactivo' | 'cargando' | 'listo' | 'error'>('inactivo');
-  const [ocrProgreso, setOcrProgreso] = useState(0);
-  const [ocrError, setOcrError] = useState<string | null>(null);
-  // Reintento manual de la capa (botón «Reconocer texto» tras un error): cada
-  // incremento vuelve a disparar el efecto de ejecución para la misma clave.
-  const [ocrIntento, setOcrIntento] = useState(0);
-  // ---- Modo señalar texto: cajas por PALABRA clickeables sobre el escaneo,
-  // marca verde por palabra y barra con lo señalado (copiar/limpiar). ----
-  const [senalarTexto, setSenalarTexto] = useState(false);
-  const [palabrasMarcadas, setPalabrasMarcadas] = useState<{ key: string; set: Set<string> } | null>(null);
-  // ---- Capa OCR EDITABLE (mapear estructura): modo mapeo con resaltados clicables,
-  // menú contextual por línea, lista buscable y sugerencias de ancla. ----
-  const [mapearOcr, setMapearOcr] = useState(false);
+  // ---- Menú contextual y lista del modo mapeo (la capa vive en hooks/useCapaOcr.ts) ----
   const [ocrMenu, setOcrMenu] = useState<{ idx: number; leftPct: number; topPct: number } | null>(null);
   const [ocrDestacada, setOcrDestacada] = useState<number | null>(null);
   const [busquedaOcr, setBusquedaOcr] = useState('');
-  // Líneas eliminadas de la capa OCR (ruido: mal ubicadas o sin texto), por clave
-  // imagen@página: cambiar de página/referencia arranca con la capa limpia y
-  // re-ejecutar OCR resetea (los índices apuntaban al resultado anterior).
-  const [ocrExcluidas, setOcrExcluidas] = useState<{ key: string; set: Set<number> } | null>(null);
   // ---- Detectar tabla (generador de campos desde la capa OCR) ----
   // modoTabla: el usuario arrastra un rect sobre el lienzo; detectarTabla()
   // agrupa líneas en renglones e infiere columnas; el diálogo muestra la
@@ -388,20 +181,7 @@ export default function EditorTab() {
   const [pestanaDerecha, setPestanaDerecha] = useState<'propiedades' | 'diag' | 'ocr' | 'layout' | 'json'>('propiedades');
   const [ocultos, setOcultos] = useState<Set<string>>(new Set());
   const [coordenadas, setCoordenadas] = useState<{ x: number; y: number } | null>(null);
-  const [cropPreview, setCropPreview] = useState<string | null>(null);
-  const [cropDims, setCropDims] = useState<{ w: number; h: number } | null>(null);
-  // ---- FASE 2 (v3.2.0 — faro): previsualización en vivo del rect relacional ----
-  // Corre resolverRectRelacional (LA MISMA función del motor) contra la capa
-  // OCR de la página de referencia y pinta el rect resuelto en el lienzo.
-  const [pruebaRelacional, setPruebaRelacional] = useState<{
-    rect: RectNorm;
-    fuente: string;
-    banderas: string[];
-    score?: number;
-  } | null>(null);
   const contenedorRef = useRef<HTMLDivElement>(null);
-  const dragState = useRef<{ campoId: string; modo: 'mover' | 'redimensionar'; x0: number; y0: number; zona0: RectNorm } | null>(null);
-  const inputImagenRef = useRef<HTMLInputElement>(null);
 
   const moldeDB = moldes.find((m) => m.id === moldeId);
   const sucio = useMemo(
@@ -428,9 +208,11 @@ export default function EditorTab() {
     return [...set].sort((a, b) => a - b);
   }, [molde, pagina]);
 
-  const imagenRef = molde?.paginasRef?.find((p) => p.pagina === pagina)?.imagen ?? null;
-  // URL lista para <img> (resuelve claves idb: a object URLs en modo estático).
-  const imagenRefVisual = useUrlResuelta(imagenRef);
+  // ---- Referencia de imagen de la página ---- → hooks/useReferenciaImagen.ts
+  const { subiendo, inputImagenRef, imagenRef, imagenRefVisual, subirImagen } = useReferenciaImagen(
+    molde, pagina, setMoldeActual,
+  );
+
   const campoSel = molde?.campos.find((c) => c.id === campoSeleccionadoId) ?? null;
 
   const camposPagina = useMemo(() => {
@@ -454,108 +236,8 @@ export default function EditorTab() {
     })).filter((g) => g.items.length > 0);
   }, [camposPagina]);
 
-  // ---- Recorte 300 DPI del campo activo ----
-  // FIX: para campos `ancla_relativa`, zona.x/y es un OFFSET desde el ancla (no
-  // coordenada absoluta de página). Hay que resolver el rect final igual que lo
-  // hace el lienzo (rectEditor): ancla.rect + offset (o x_absoluto). Antes se
-  // usaba `zona` en crudo, por lo que el recorte del panel derecho salía
-  // desplazado (apuntaba a otra región de la página) para TODOS los campos con
-  // ancla — el bug reportado de "el recorte no muestra el recorte correctamente".
-  // FIX 2: el campo activo puede pertenecer a OTRA página (se seleccionó en la
-  // pág. 1 y se cambió a la 2). Recortar la imagen visible con coordenadas de
-  // otra página producía un recorte sin sentido (área vacía equivocada). Ahora
-  // solo se recorta si campoSel.pagina === pagina; si no, se limpia y la UI
-  // avisa en lugar de mostrar un recorte engañoso.
-  const recortarPreview = useCallback(async () => {
-    // F5.3: primera espera para que ningún setState corra síncronamente dentro
-    // del efecto que invoca esta función (react-hooks/set-state-in-effect).
-    await Promise.resolve();
-    if (!campoSel || !imagenRef || !campoSel.zona || campoSel.pagina !== pagina) {
-      setCropPreview(null);
-      setCropDims(null);
-      return;
-    }
-    const rect = rectEditor(campoSel);
-    if (!rect) {
-      setCropPreview(null);
-      setCropDims(null);
-      return;
-    }
-    try {
-      const base = await canvasDe(imagenRef);
-      // Recorte acotado a los límites del canvas de referencia.
-      const x0 = Math.max(0, Math.min(rect.x, 1)) * base.width;
-      const y0 = Math.max(0, Math.min(rect.y, 1)) * base.height;
-      const x1 = Math.max(0, Math.min(rect.x + rect.w, 1)) * base.width;
-      const y1 = Math.max(0, Math.min(rect.y + rect.h, 1)) * base.height;
-      const sx = x0;
-      const sy = y0;
-      const sw = Math.max(2, x1 - x0);
-      const sh = Math.max(2, y1 - y0);
-      if (sw < 2 || sh < 2) {
-        setCropPreview(null);
-        setCropDims(null);
-        return;
-      }
-      const escala = Math.min(3, Math.max(1, 300 / (base.width / 8.5))); // aprox 300 DPI de referencia
-      const c = document.createElement('canvas');
-      c.width = Math.round(sw * escala);
-      c.height = Math.round(sh * escala);
-      const ctx = c.getContext('2d')!;
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(base, sx, sy, sw, sh, 0, 0, c.width, c.height);
-      setCropPreview(c.toDataURL('image/png'));
-      // FIX: dimensiones REALES del recorte generado (antes se mostraba un
-      // cálculo fijo sobre 2480x3508 que no coincidía con el recorte real).
-      setCropDims({ w: c.width, h: c.height });
-    } catch {
-      setCropPreview(null);
-      setCropDims(null);
-    }
-  }, [campoSel, imagenRef, pagina]);
-
-  useEffect(() => {
-    // F5.3: el recorte se calcula en callback (patrón .then aceptado por
-    // react-hooks/set-state-in-effect).
-    void Promise.resolve().then(recortarPreview);
-  }, [recortarPreview]);
-
-  // FASE 2 (v3.2.0 — faro): la previsualización del rect relacional caduca al
-  // cambiar de campo (el rect de OTRO campo pintado en el lienzo sería un
-  // engaño). Antes del early return: reglas de hooks (orden fijo).
-  useEffect(() => {
-    void Promise.resolve().then(() => setPruebaRelacional(null));
-  }, [campoSeleccionadoId]);
-
-  // FIX: el pointerup puede ocurrir FUERA del viewport (soltar el mouse sobre
-  // otro panel, dedo que sale del área táctil, pointercancel del sistema) y
-  // entonces el drag queda "pegado": el siguiente movimiento del mouse seguía
-  // arrastrando la zona sin querer. Un listener global limpia el estado del
-  // arrastre en cuanto el pointer termina o se cancela. (Antes del early
-  // return de "sin molde": los hooks deben correr en todo render.)
-  useEffect(() => {
-    const limpiar = () => {
-      dragState.current = null;
-    };
-    window.addEventListener('pointerup', limpiar);
-    window.addEventListener('pointercancel', limpiar);
-    window.addEventListener('blur', limpiar);
-    return () => {
-      window.removeEventListener('pointerup', limpiar);
-      window.removeEventListener('pointercancel', limpiar);
-      window.removeEventListener('blur', limpiar);
-    };
-  }, []);
-
-  // ---- P2: handlers estables + actualizaciones no urgentes ----
-  // El componente suscribe el store completo; con estos handlers estables las
-  // zonas memoizadas solo se re-renderizan cuando CAMBIA su parte.
-  const moldeRef = useRef(molde);
-  // Sincronización en commit (no en render: react-hooks/refs). Los handlers
-  // de drag solo leen la ref tras el commit → siempre ven el molde vigente.
-  useEffect(() => {
-    moldeRef.current = molde;
-  });
+  // ---- Recorte 300 DPI del campo activo ---- → hooks/useRecorteCampo.ts
+  const { cropPreview, cropDims } = useRecorteCampo(campoSel, imagenRef, pagina);
 
   // P2: la selección es una actualización NO urgente — el pointerdown no debe
   // bloquearse re-renderizando el árbol completo (INP de 640 ms medido).
@@ -566,26 +248,9 @@ export default function EditorTab() {
     [setCampoSeleccionado],
   );
 
-  // P2: handler de arrastre estable (identidad fija para las zonas memoizadas).
-  // El campo se resuelve vía ref para no depender de la identidad de `molde`.
-  const onArrastreZona = useCallback(
-    (e: React.PointerEvent, campoId: string, modo: 'mover' | 'redimensionar') => {
-      e.stopPropagation();
-      const campo = moldeRef.current?.campos.find((c) => c.id === campoId);
-      if (!campo) return;
-      dragState.current = { campoId, modo, x0: e.clientX, y0: e.clientY, zona0: { ...campo.zona } };
-      seleccionarCampo(campoId);
-      // FIX: setPointerCapture lanza NotFoundError si el pointer ya no está
-      // activo (eventos sintéticos, dedo levantado en táctil antes del capture,
-      // o el nodo re-renderizado entre el down y el capture). Sin captura el
-      // arrastre igual funciona dentro del viewport, así que solo se ignora.
-      try {
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-      } catch {
-        /* sin captura: el drag continúa vía los handlers del viewport */
-      }
-    },
-    [seleccionarCampo],
+  // ---- Arrastre de zonas del lienzo ---- → hooks/useArrastreZonas.ts
+  const { onArrastreZona, onPointerMoveZona, onPointerUpZona } = useArrastreZonas(
+    molde, contenedorRef, seleccionarCampo, setMoldeActual,
   );
 
   // P2: rects resueltos UNA vez por render (antes rectEditor se llamaba 2-3
@@ -631,168 +296,26 @@ export default function EditorTab() {
     };
   }, []);
 
-  // ---- Capa OCR: OCR de página completa + overlay de líneas/palabras ----
-  // El motor ve el ORIGINAL escalado a lado EXACTAMENTE 1600 (LiteRT, el
-  // elegido por el dueño); el editor sigue calibrando sobre el render de
-  // 1000 px y este canvas solo alimenta el motor OCR. Cacheada por clave imagen@página: alternar el toggle o
-  // cambiar de página no re-ejecuta OCR salvo que la referencia de esa página
-  // cambie (las URLs /uploads son UUID únicos e inmutables — misma garantía
-  // que canvasCache).
-  const ocrCapaKey = imagenRef ? `${imagenRef}@p${pagina}` : null;
-  const ejecutarOcrCapa = useCallback(async () => {
-    if (!imagenRef || !moldeId) return;
-    setOcrEstado('cargando');
-    setOcrProgreso(0);
-    setOcrError(null);
-    setOcrProgress((m) => {
-      if (m.status === 'recognizing text') setOcrProgreso(Math.min(99, Math.round(m.progress * 100)));
-    });
-    const t0 = performance.now();
-    try {
-      // Motor único: LiteRT PP-OCRv6-Small (el más preciso del scorecard:
-      // 10/10 etiquetas, 9/9 campos) sobre el ORIGINAL escalado a lado mayor
-      // EXACTAMENTE 1600 (no sobre el render de 1000 px del editor, que sigue
-      // siendo el sistema de coordenadas de calibración).
-      const canvas = await canvasMotorDe(imagenRef);
-      const { lines, conf } = await ocrLines(canvas);
-      setOcrCapa({
-        key: `${imagenRef}@p${pagina}`,
-        lines,
-        dims: { w: canvas.width, h: canvas.height },
-        conf,
-        ms: Math.round(performance.now() - t0),
-      });
-      // Nueva lectura → índices nuevos: las líneas eliminadas y las palabras
-      // señaladas apuntaban al resultado anterior.
-      setOcrExcluidas(null);
-      setPalabrasMarcadas(null);
-      setOcrEstado('listo');
-      setOcrProgreso(100);
-      const lado = Math.max(canvas.width, canvas.height);
-      toast({
-        title: `Capa OCR: ${lines.length} línea${lines.length === 1 ? '' : 's'} reconocidas`,
-        description:
-          conf !== null
-            ? `Confianza media ${(conf * 100).toFixed(0)}% · ${Math.round(performance.now() - t0)} ms · LiteRT PP-OCRv6 a ${lado} px. El resaltado es lo que el OCR ve en esta página.`
-            : `Confianza no reportada por el motor · ${Math.round(performance.now() - t0)} ms · LiteRT PP-OCRv6 a ${lado} px.`,
-      });
-    } catch (e) {
-      setOcrEstado('error');
-      setOcrError((e as Error).message);
-      toast({
-        title: 'La capa OCR falló',
-        description: (e as Error).message,
-        variant: 'destructive',
-      });
-    } finally {
-      setOcrProgress(null);
-    }
-  }, [imagenRef, pagina, moldeId, toast]);
+  // ---- Capa OCR (motor único + overlay + líneas/palabras) ---- → hooks/useCapaOcr.ts
+  const {
+    verOcr, setVerOcr, ocrEstado, ocrProgreso, ocrError, ocrCapaKey, ocrCapa, ocrCapaVigente,
+    ocrExcluidasVigentes, setOcrExcluidas, setPalabrasMarcadas, ejecutarOcrCapa,
+    senalarTexto, setSenalarTexto, mapearOcr, setMapearOcr,
+    palabrasMarcadasLista, palabrasMarcadasVigentes, confMarcadas, nVaciasPendientes,
+    textoMarcado, alternarPalabra, reconocerTexto,
+  } = useCapaOcr(imagenRef, pagina, moldeId);
 
-  // Guarda de re-ejecución vía ref: solo corre el OCR cuando la clave
-  // imagen@página NO tiene resultado cacheado (activar toggle, cambiar de
-  // página o reemplazar la referencia dispara una clave nueva). El sync de la
-  // ref va en SU propio efecto para que corra antes del trigger en cada commit.
-  const ocrCapaKeyHecha = useRef<string | null>(null);
-  useEffect(() => {
-    ocrCapaKeyHecha.current = ocrCapa?.key ?? null;
-  });
+  // ---- FASE 2 (v3.2.0 — faro): previsualización del rect relacional ---- → hooks/useRectRelacional.ts
+  const { pruebaRelacional, probarFaroRelacional } = useRectRelacional(
+    campoSel,
+    ocrCapaVigente,
+    ocrExcluidasVigentes,
+    imagenRef,
+    campoSeleccionadoId,
+  );
 
-  // Al activar el toggle (o cambiar página/referencia con la capa activa) se
-  // ejecuta el OCR si no hay resultado cacheado para esa clave. Patrón .then
-  // (F5.3): nunca setState síncrono dentro del efecto. ocrIntento permite
-  // reintentar desde «Reconocer texto» tras un error sin cambiar la clave.
-  useEffect(() => {
-    if (!verOcr || !ocrCapaKey) return;
-    if (ocrCapaKeyHecha.current === ocrCapaKey) return;
-    void Promise.resolve().then(ejecutarOcrCapa);
-  }, [verOcr, ocrCapaKey, ejecutarOcrCapa, ocrIntento]);
-
-  // Capa OCR vigente para la página/referencia actual. NO depende del toggle
-  // del overlay: el tab «OCR» y las sugerencias de ancla usan el caché aunque
-  // las líneas estén ocultas en el lienzo.
-  const ocrCapaVigente = ocrCapa && ocrCapa.key === ocrCapaKey ? ocrCapa : null;
-
-  // Índices eliminados de la capa VIGENTE (sobre ocrCapa.lines). Si la clave no
-  // coincide (otra página/referencia), la capa arranca sin eliminadas.
-  const ocrExcluidasVigentes: ReadonlySet<number> =
-    ocrExcluidas && ocrCapaKey !== null && ocrExcluidas.key === ocrCapaKey ? ocrExcluidas.set : SIN_ELIMINADAS;
-  // Líneas sin texto reconocido aún NO eliminadas — alimenta la acción «Quitar vacías».
-  const nVaciasPendientes = useMemo(() => {
-    if (!ocrCapaVigente) return 0;
-    return ocrCapaVigente.lines.reduce(
-      (n, l, i) => (l.texto.trim() === '' && !ocrExcluidasVigentes.has(i) ? n + 1 : n),
-      0,
-    );
-  }, [ocrCapaVigente, ocrExcluidasVigentes]);
-
-  // Palabras señaladas de la capa VIGENTE (id = línea:palabra). Igual que las
-  // excluidas, la marca vive por clave imagen@página.
-  const palabrasMarcadasVigentes: ReadonlySet<string> =
-    palabrasMarcadas && ocrCapaKey !== null && palabrasMarcadas.key === ocrCapaKey
-      ? palabrasMarcadas.set
-      : SIN_PALABRAS;
-  const palabrasMarcadasLista = useMemo(() => {
-    if (!ocrCapaVigente || palabrasMarcadasVigentes.size === 0) return [];
-    const out: { id: string; texto: string; conf: number }[] = [];
-    ocrCapaVigente.lines.forEach((l, i) => {
-      if (ocrExcluidasVigentes.has(i)) return;
-      l.palabras.forEach((w, j) => {
-        const id = `${i}:${j}`;
-        if (palabrasMarcadasVigentes.has(id) && w.texto.trim() !== '') {
-          out.push({ id, texto: w.texto, conf: w.conf });
-        }
-      });
-    });
-    return out;
-  }, [ocrCapaVigente, ocrExcluidasVigentes, palabrasMarcadasVigentes]);
-  const confMarcadas = palabrasMarcadasLista.length
-    ? palabrasMarcadasLista.reduce((acc, p) => acc + (p.conf >= 0 ? p.conf : 0), 0) / palabrasMarcadasLista.length
-    : null;
-
-  /** Texto señalado en orden de lectura (una línea por renglón del OCR). */
-  function textoMarcado(): string {
-    if (!ocrCapaVigente) return '';
-    const lineas: string[] = [];
-    ocrCapaVigente.lines.forEach((l, i) => {
-      if (ocrExcluidasVigentes.has(i)) return;
-      const ws = l.palabras
-        .filter((w, j) => palabrasMarcadasVigentes.has(`${i}:${j}`) && w.texto.trim() !== '')
-        .map((w) => w.texto);
-      if (ws.length) lineas.push(ws.join(' '));
-    });
-    return lineas.join('\n');
-  }
-
-  function alternarPalabra(id: string) {
-    if (!ocrCapaKey) return;
-    setPalabrasMarcadas((prev) => {
-      const base = prev && prev.key === ocrCapaKey ? prev.set : new Set<string>();
-      const next = new Set(base);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return { key: ocrCapaKey, set: next };
-    });
-  }
-
-  /** Botón «Reconocer texto»: corre (o reutiliza) la capa OCR del motor único y
-      activa el modo señalar; un segundo clic sale del modo. */
-  function reconocerTexto() {
-    if (!imagenRef) {
-      toast({ title: 'Falta la imagen de referencia', description: 'Sube el escaneo de esta página.', variant: 'destructive' });
-      return;
-    }
-    if (senalarTexto) {
-      setSenalarTexto(false);
-      return;
-    }
-    setMapearOcr(false);
-    setVerOcr(true);
-    setSenalarTexto(true);
-    // Sin capa vigente (o tras un error) fuerza la ejecución aunque verOcr ya
-    // estuviera activo: el efecto depende de ocrIntento además de la clave.
-    if (!ocrCapaVigente && ocrEstado !== 'cargando') setOcrIntento((n) => n + 1);
-  }
+  // ---- Fase 2.1 + Fase 8: sugerir umbral desde TODAS las corridas ---- → hooks/useUmbralSugerido.ts
+  const { sugerirUmbralClick } = useUmbralSugerido(campoSel, moldeId, actualizarCampo);
 
   // Escape cierra el menú contextual de mapeo y cancela el modo tabla.
   useEffect(() => {
@@ -878,20 +401,8 @@ export default function EditorTab() {
     return puntuadas.filter((s) => s.score >= corte).sort((a, b) => b.score - a.score).slice(0, 3);
   }, [campoSel, ocrCapaVigente, ocrExcluidasVigentes]);
 
-  // ---- Diagnóstico de robustez (auditoría contra el OCR de la página) ----
-  // Corre la MISMA lógica del motor (buscarAncla/resolverRectCampo) y SIMULA
-  // fallos de campo: ¿qué fuente usa cada campo si mañana el OCR NO lee la
-  // ancla? ¿Y si tampoco lee el respaldo? La capa auditada es la vigente SIN
-  // las líneas eliminadas (mismo criterio del tab OCR y del motor en corridas
-  // con exclusión). Memoizada por capa/página/campos: no recomputa en cada render.
-  const informeDiagnostico = useMemo<InformePagina | null>(() => {
-    if (!molde || !ocrCapaVigente) return null;
-    const camposPagina = molde.campos.filter((c) => c.pagina === pagina);
-    if (camposPagina.length === 0) return null;
-    const { lines, dims } = ocrCapaVigente;
-    const vivas = lines.filter((_, i) => !ocrExcluidasVigentes.has(i));
-    return auditarCamposPagina(camposPagina, vivas, dims.w, dims.h, pagina);
-  }, [molde, ocrCapaVigente, ocrExcluidasVigentes, pagina]);
+  // ---- Diagnóstico de robustez (auditoría contra el OCR de la página) ---- → hooks/useDiagnostico.ts
+  const informeDiagnostico = useDiagnostico(molde, ocrCapaVigente, ocrExcluidasVigentes, pagina);
 
   if (!molde || !moldeId) {
     return (
@@ -952,19 +463,6 @@ export default function EditorTab() {
     });
   }
 
-  /** FASE 2 (v3.2.0): faro por defecto generoso alrededor de una posición —
-   *  el FARO es la zona aproximada (el mapa), la finura va en `zona`. */
-  function faroDesdeRect(r: RectNorm): RectNorm {
-    const x = Math.max(0, Math.min(0.98, r.x - 0.06));
-    const y = Math.max(0, Math.min(0.95, r.y - 0.05));
-    return {
-      x,
-      y,
-      w: Math.min(1 - x, Math.max(0.2, r.w + 0.12)),
-      h: Math.min(1 - y, Math.max(0.08, r.h + 0.1)),
-    };
-  }
-
   function nuevoCampo(estrategia: EstrategiaCampo) {
     if (!molde) return;
     const c: CampoUniversal = {
@@ -1004,50 +502,6 @@ export default function EditorTab() {
     if (campoSeleccionadoId === id) setCampoSeleccionado(null);
   }
 
-  // ---- FASE 2 (v3.2.0 — faro): previsualización en vivo del rect relacional ----
-  // Corre resolverRectRelacional (LA MISMA función que ejecuta la corrida)
-  // contra la capa OCR vigente de la página de referencia. Honestidad: muestra
-  // fuente, score y banderas — un fallback o una ambigüedad se ven, no se ocultan.
-  async function probarFaroRelacional() {
-    if (!campoSel || campoSel.estrategia !== 'ancla_relacional') return;
-    if (!ocrCapaVigente || !imagenRef) {
-      toast({
-        title: 'Falta la capa OCR de la página de referencia',
-        description: 'Pulsa «Reconocer texto» en la toolbar del lienzo y espera a que corra sobre el escaneo de referencia.',
-        variant: 'destructive',
-      });
-      return;
-    }
-    try {
-      // Mismo canvas que vio el motor (≤1600 px) y dims de la capa: las
-      // bboxes OCR y el rect de referencia deben compartir coordenadas.
-      const base = await canvasMotorDe(imagenRef);
-      const vivas = ocrCapaVigente.lines.filter((_, i) => !ocrExcluidasVigentes.has(i));
-      const r = resolverRectRelacional(campoSel, vivas, base.width, base.height, base);
-      if (!r) {
-        setPruebaRelacional(null);
-        toast({
-          title: 'El faro no resolvió rect',
-          description: 'Falta ancla.rect de referencia o zona_busqueda — sin faro no hay resolución.',
-          variant: 'destructive',
-        });
-        return;
-      }
-      setPruebaRelacional({
-        rect: r.rect,
-        fuente: r.fuente,
-        score: r.score,
-        banderas: [...(r.banderasRelacionales ?? []), ...(r.ambiguo ? ['relacion_ambigua'] : [])],
-      });
-      const detalles = r.banderasRelacionales?.length ? ` · ${r.banderasRelacionales.join(', ')}` : '';
-      toast({
-        title: `Faro resuelto (fuente: ${r.fuente}${r.score !== undefined ? `, score ${Math.round(r.score * 100)}%` : ''})${detalles}`,
-        description: `Rect final: x ${r.rect.x.toFixed(3)}, y ${r.rect.y.toFixed(3)}, w ${r.rect.w.toFixed(3)}, h ${r.rect.h.toFixed(3)}`,
-      });
-    } catch (e) {
-      toast({ title: 'Error probando el faro', description: (e as Error).message, variant: 'destructive' });
-    }
-  }
 
   function duplicarCampo(id: string) {
     if (!molde) return;
@@ -1400,180 +854,8 @@ export default function EditorTab() {
     });
   }
 
-  // ---- arrastre de zonas (movimiento: se mantiene urgente para feedback
-  // visual inmediato; el inicio del drag y la selección viven arriba como
-  // handlers estables para las zonas memoizadas) ----
-  function onPointerMoveZona(e: React.PointerEvent) {
-    const d = dragState.current;
-    const cont = contenedorRef.current;
-    if (!d || !cont || !molde) return;
-    const r = cont.getBoundingClientRect();
-    const dxN = (e.clientX - d.x0) / r.width;
-    const dyN = (e.clientY - d.y0) / r.height;
-    const campos = molde.campos.map((c) => {
-      if (c.id !== d.campoId) return c;
-      if (d.modo === 'mover') {
-        return {
-          ...c,
-          zona: { ...c.zona, x: CLAMP(d.zona0.x + dxN, -0.2, 0.98), y: CLAMP(d.zona0.y + dyN, -0.2, 0.98) },
-        };
-      }
-      return {
-        ...c,
-        zona: { ...c.zona, w: Math.max(0.008, d.zona0.w + dxN), h: Math.max(0.004, d.zona0.h + dyN) },
-      };
-    });
-    setMoldeActual({ ...molde, campos });
-  }
 
-  function onPointerUpZona() {
-    dragState.current = null;
-  }
 
-  // ---- referencia de imagen ----
-  /** Sube el escaneo de referencia de la página actual. Si el archivo es un
-      PDF multipágina, importa TODAS sus páginas de una sola vez: la página 1
-      del PDF cae en la página actual del molde y las siguientes se encadenan
-      a continuación (cada una con su escaneo listo para su capa OCR). */
-  async function subirImagen(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    if (!f || !molde) return;
-    // Fase 3.2 (G-12): aceptar también PDF como referencia — se rasteriza a
-    // PNG antes de subirla, así el editor siempre trabaja con imagen.
-    setSubiendo(true);
-    try {
-      if (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')) {
-        const doc = await renderDocumento(f);
-        if (doc.canvases.length === 0) throw new Error('El PDF no tiene páginas');
-        const base = f.name.replace(/\.pdf$/i, '');
-        const entradas: { pagina: number; imagen: string }[] = [];
-        for (let i = 0; i < doc.canvases.length; i++) {
-          const blob = await new Promise<Blob | null>((res) => doc.canvases[i].toBlob(res, 'image/png'));
-          if (!blob) throw new Error(`No se pudo rasterizar la página ${i + 1} del PDF`);
-          const archivo = new File([blob], `${base}-p${pagina + i}.png`, { type: 'image/png' });
-          const subida = await repo.subirArchivo(archivo, archivo.name);
-          if (!subida.ok) throw new Error(subida.error);
-          entradas.push({ pagina: pagina + i, imagen: subida.data.url });
-        }
-        const desde = pagina;
-        const hasta = pagina + doc.canvases.length - 1;
-        const otras = (molde.paginasRef ?? []).filter((p) => p.pagina < desde || p.pagina > hasta);
-        setMoldeActual({
-          ...molde,
-          paginasRef: [...otras, ...entradas].sort((a, b) => a.pagina - b.pagina),
-        });
-        toast({
-          title:
-            entradas.length > 1
-              ? `PDF importado: ${entradas.length} páginas → molde ${desde}–${hasta}`
-              : `Escaneo de referencia cargado (página ${pagina})`,
-          description:
-            entradas.length > 1
-              ? 'Cada página del molde recibió su escaneo. Activa la Capa OCR página por página para mapearlas.'
-              : undefined,
-        });
-      } else {
-        if (f.type && !/^image\/(png|jpe?g|webp|heic|heif)$/.test(f.type)) {
-          // Fase 3.2 (N-13): rechazo explícito, nunca silencioso.
-          toast({ title: 'Formato no soportado', description: `${f.name} (${f.type}) — usa PNG, JPEG, WebP, HEIC o PDF.`, variant: 'destructive' });
-          return;
-        }
-        const subida = await repo.subirArchivo(f, f.name);
-        if (!subida.ok) {
-          toast({ title: 'Error al subir imagen', description: subida.error, variant: 'destructive' });
-          return;
-        }
-        const url = subida.data.url;
-        const otras = (molde.paginasRef ?? []).filter((p) => p.pagina !== pagina);
-        setMoldeActual({
-          ...molde,
-          paginasRef: [...otras, { pagina, imagen: url }].sort((a, b) => a.pagina - b.pagina),
-        });
-        toast({ title: `Escaneo de referencia cargado (página ${pagina})` });
-      }
-    } catch (err) {
-      toast({ title: 'Error al procesar el archivo', description: (err as Error).message, variant: 'destructive' });
-    } finally {
-      setSubiendo(false);
-      if (inputImagenRef.current) inputImagenRef.current.value = '';
-    }
-  }
-
-  // ---- Fase 2.1 + Fase 8: sugerir umbral a partir de TODAS las corridas ----
-  // Fase 8 (variante 4.2, solución de fondo del matiz residual de F4): reúne
-  // los ratios del campo en TODAS las corridas del molde y separa ruido/tinta
-  // por clustering (k-means k=2 en log10) en vez del corte fijo 0.002. Con
-  // < 3 corridas el motor conserva el comportamiento anterior (primera
-  // corrida que sugiere, mismas guardas F4/F4-1).
-  // F4-1 (informe de verificación §6.1, mitigación c): cuando la guarda NO
-  // sugiere, el toast explica POR QUÉ — nunca el mensaje genérico.
-  async function sugerirUmbralClick() {
-    if (!campoSel || !moldeId) return;
-    const estado = useStudio.getState();
-    const candidatas = estado.pruebas.filter((p) => p.moldeId === moldeId);
-    if (!candidatas.length) {
-      toast({
-        title: 'Sin corridas para calibrar',
-        description: 'Corre al menos una verificación con este molde y vuelve a intentarlo.',
-        variant: 'destructive',
-      });
-      return;
-    }
-    const resultadosCorridas: ResultadoUniversal[] = [];
-    for (const p of candidatas) {
-      const r = await repo.obtenerPrueba(p.id);
-      if (!r.ok || !r.data.resultados) continue;
-      resultadosCorridas.push(r.data.resultados as ResultadoUniversal);
-    }
-    const s = sugerirUmbralClustering(resultadosCorridas, campoSel.id);
-    if (s.sugerido !== null) {
-      actualizarCampo(campoSel.id, { umbral: s.sugerido });
-      const trazos = `trazo más fino: ${((s.minConTinta as number) * 100).toFixed(2)}%`;
-      const ruido = s.maxSinTinta !== null ? ` · ruido máximo: ${((s.maxSinTinta as number) * 100).toFixed(2)}%` : '';
-      toast({
-        title: `Umbral sugerido: ${(s.sugerido * 100).toFixed(2)}%`,
-        description:
-          s.metodo === 'clustering'
-            ? `${trazos}${ruido} · clasificación por clustering (k=2) sobre ${s.corridasConMediciones} corridas · criterio: trazo × 0.7.`
-            : `${trazos}${ruido} · criterio: trazo × 0.7 · corridas con mediciones: ${s.corridasConMediciones} (con ${3 - s.corridasConMediciones} más se calibra por clustering).`,
-      });
-      return;
-    }
-    const medicion = (v: number | null | undefined) =>
-      v === null || v === undefined ? '—' : `${(v * 100).toFixed(2)}%`;
-    if (s.motivo === 'sin_celdas_vacias') {
-      toast({
-        title: 'No se puede verificar la separación contra el ruido',
-        description: `El campo SÍ tiene mediciones con tinta (trazo más fino ${medicion(s.minConTinta)}) pero ninguna celda VACÍA medida en ${s.corridasConMediciones} corridas: sin el ruido real no se puede garantizar que el umbral quede por encima de él (guarda F4-1). Corre una verificación con la casilla vacía y vuelve a calibrar.`,
-        variant: 'destructive',
-      });
-      return;
-    }
-    if (s.motivo === 'clases_entrelazadas') {
-      toast({
-        title: 'Ruido y tinta entrelazados: no se sugiere umbral',
-        description: `La celda vacía más «sucia» (${medicion(s.maxSinTinta)}) NO queda por debajo de la mitad del trazo más fino (${medicion(s.minConTinta)}): un umbral aquí marcaría casillas vacías como firmadas (guarda F4).`,
-        variant: 'destructive',
-      });
-      return;
-    }
-    if (s.motivo === 'sin_tinta') {
-      toast({
-        title: 'Ningún nivel de tinta demostrado en este campo',
-        description:
-          s.minConTinta !== null
-            ? `Las ${s.corridasConMediciones} corridas con mediciones NO demuestran tinta real: el nivel más alto medido (${medicion(s.minConTinta)}) no supera el techo de ruido del corpus (2%). Calibra manualmente o con un corpus con trazos más marcados.`
-            : `Las ${s.corridasConMediciones} corridas con mediciones midieron la zona a nivel de ruido (máximo ${medicion(s.maxSinTinta)}). Corre una verificación con la casilla diligenciada.`,
-        variant: 'destructive',
-      });
-      return;
-    }
-    toast({
-      title: 'Este campo no tiene mediciones',
-      description: 'Ninguna corrida guardada midió tinta en esta zona. Corre una verificación primero.',
-      variant: 'destructive',
-    });
-  }
 
   async function guardar() {
     // G-10: no se puede guardar un molde que el motor no pueda ejecutar
@@ -1596,69 +878,6 @@ export default function EditorTab() {
       setGuardando(false);
     }
   }
-
-  function aplicarJson() {
-    // G-9: validador REAL — antes un JSON sin `zona` pasaba el chequeo de
-    // forma y reventaba el editor al renderizar (campoSel.zona[k], .umbral.toFixed).
-    let obj: unknown;
-    try {
-      obj = JSON.parse(jsonAplicar);
-    } catch (e) {
-      toast({ title: 'JSON inválido', description: (e as Error).message, variant: 'destructive' });
-      return;
-    }
-    if (!esMoldeUniversal(obj)) {
-      const problemas = erroresMolde(obj).slice(0, 3).join(' · ');
-      toast({
-        title: 'Estructura de molde inválida',
-        description: problemas || 'Se espera { tipo: "universal", nombre, campos[] }',
-        variant: 'destructive',
-      });
-      return;
-    }
-    setMoldeActual(obj);
-    setJsonAplicar('');
-    toast({ title: 'JSON aplicado al editor', description: 'Recuerda guardar.' });
-  }
-
-  function descargarJson() {
-    if (!molde) return;
-    const blob = new Blob([JSON.stringify(molde, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${molde.nombre.replace(/\s+/g, '_')}.molde.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }
-
-  // F6 (PLAN-AGENTE-LAYOUT): exporte con SOBRE + checksum. Retrocompatible:
-  // el botón de arriba sigue exportando el MOLDE PLANO; este produce
-  // { tipo, version, nombre, checksum: <sha256 hex del cuerpo>, molde } —
-  // Tamiz recalcula el SHA-256 del cuerpo al importar (importarMoldeDesdeTexto)
-  // y rechaza si no coincide ("archivo corrompido o alterado").
-  async function descargarJsonConChecksum() {
-    if (!molde) return;
-    try {
-      // Fase 3 (migración): el sobre { tipo, version, nombre, checksum, molde }
-      // se construye con el protocolo compartido (scanner-core/contract/sobre).
-      const sobre = await crearSobreMolde(molde);
-      if (!sobre) throw new Error('contexto sin crypto.subtle');
-      const blob = new Blob([JSON.stringify(sobre, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${molde.nombre.replace(/\s+/g, '_')}.molde.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-      toast({
-        title: 'Descargado con checksum',
-        description: 'Tamiz verificará el SHA-256 del molde al importarlo.',
-      });
-    } catch {
-      toast({ title: 'No se pudo calcular el checksum', variant: 'destructive' });
-    }
-  }
-
-  const jsonVivo = JSON.stringify(molde, null, 2);
 
   async function alternarResumen() {
     if (resumenAbierto) {
@@ -2829,1041 +2048,77 @@ export default function EditorTab() {
             </div>
 
             <TabsContent value="propiedades" className="mt-0 min-h-0 flex-1 overflow-y-auto scroll-fino">
-              {campoSel ? (
-                <div className="space-y-3 p-3">
-                  {/* Recorte 300 DPI */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                        Recorte 300 DPI
-                      </span>
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[9px] text-slate-300">{dimsPx}</span>
-                    </div>
-                    <div className="flex h-28 items-center justify-center overflow-hidden rounded-lg border border-slate-700 bg-canvas-paper p-1.5 dark:bg-[#1a1712]">
-                      {campoSelOtraPagina ? (
-                        <span className="max-w-full px-2 text-center font-mono text-[10px] leading-4 text-slate-500">
-                          Campo de la página {campoSel.pagina} — cambia a esa página para ver su recorte.
-                        </span>
-                      ) : cropPreview ? (
-                        <img src={cropPreview} alt={`Recorte de ${campoSel.etiqueta}`} className="max-h-full max-w-full object-contain" />
-                      ) : (
-                        <span className="font-mono text-[10px] text-slate-500">sin recorte disponible</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Campo activo */}
-                  <div className="space-y-1.5">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">Campo activo</span>
-                    <div className="flex items-center justify-between gap-1 rounded-lg bg-slate-950 px-2.5 py-2">
-                      <span className="truncate font-mono text-xs font-semibold text-indigo-400">{campoSel.id}</span>
-                      <div className="flex shrink-0 items-center gap-0.5">
-                        <button
-                          type="button"
-                          aria-label="Copiar ID"
-                          title="Copiar ID"
-                          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-                          onClick={() => navigator.clipboard.writeText(campoSel.id).then(() => toast({ title: 'ID copiado' }))}
-                        >
-                          <Copy className="h-3.5 w-3.5" aria-hidden />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Eliminar campo"
-                          title="Eliminar campo"
-                          className="rounded p-1 text-rose-400 hover:bg-rose-950/60"
-                          onClick={() => eliminarCampo(campoSel.id)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                        </button>
-                      </div>
-                    </div>
-                    <p className="truncate text-[11px] text-slate-400">{campoSel.etiqueta}</p>
-                  </div>
-
-                  {/* 'anclas' abierto por defecto: el flujo de mapeo con la capa
-                      OCR edita anclas constantemente y las sugerencias deben ser
-                      visibles sin un clic extra. */}
-                  <Accordion type="multiple" defaultValue={['general', 'anclas']} className="space-y-2">
-                    {/* General & Tipo */}
-                    <AccordionItem value="general" className="rounded-lg border border-slate-800 bg-slate-950/60 px-3">
-                      <AccordionTrigger className="py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-200 hover:no-underline">
-                        General &amp; Tipo
-                      </AccordionTrigger>
-                      <AccordionContent className="space-y-3 pb-3">
-                        <div className="space-y-1">
-                          <Label htmlFor="insp-etiqueta" className="text-[11px] text-slate-400">Etiqueta legible</Label>
-                          <Input
-                            id="insp-etiqueta"
-                            value={campoSel.etiqueta}
-                            onChange={(e) => actualizarCampo(campoSel.id, { etiqueta: e.target.value })}
-                            className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-100"
-                          />
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <Label className="text-[11px] text-slate-400">Tipo</Label>
-                            <Select value={campoSel.tipo} onValueChange={(v) => actualizarCampo(campoSel.id, { tipo: v as TipoCampo })}>
-                              <SelectTrigger className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-100">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {TIPOS.map((t) => (
-                                  <SelectItem key={t.id} value={t.id}>
-                                    <span className="inline-flex items-center gap-2">
-                                      <span className={`h-2 w-2 rounded-full ${t.dot}`} aria-hidden />
-                                      {NOMBRE_TIPO[t.id]}
-                                    </span>
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-[11px] text-slate-400">Estrategia</Label>
-                            <Select
-                              value={campoSel.estrategia}
-                              onValueChange={(v) => {
-                                const nueva = v as EstrategiaCampo;
-                                // FASE 2 (v3.2.0): al pasar a relacional el campo nace CON faro
-                                // (sin faro el validador rechaza — no hay búsqueda global) y con
-                                // relación de banda adyacente. Faro por defecto: generoso alrededor
-                                // del ancla de referencia si existe (el mapa del humano se respeta).
-                                if (nueva === 'ancla_relacional' && campoSel.estrategia !== 'ancla_relacional') {
-                                  actualizarCampo(campoSel.id, {
-                                    estrategia: nueva,
-                                    ancla: campoSel.ancla ?? { texto: '' },
-                                    zona_busqueda:
-                                      campoSel.zona_busqueda ??
-                                      (campoSel.ancla?.rect
-                                        ? faroDesdeRect(campoSel.ancla.rect)
-                                        : { x: 0.08, y: 0.72, w: 0.55, h: 0.14 }),
-                                    relacion: campoSel.relacion ?? { direccion: 'arriba', que: 'zona', orden: 'mas_cercano' },
-                                  });
-                                  return;
-                                }
-                                actualizarCampo(campoSel.id, {
-                                  estrategia: nueva,
-                                  ancla: nueva === 'zona_fija' ? campoSel.ancla : campoSel.ancla ?? { texto: '' },
-                                });
-                              }}
-                            >
-                              <SelectTrigger className="h-8 border-slate-700 bg-slate-900 font-mono text-xs text-slate-100">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="zona_fija">zona_fija</SelectItem>
-                                <SelectItem value="ancla_relativa">ancla_relativa</SelectItem>
-                                <SelectItem value="ancla_relacional">ancla_relacional</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <Label htmlFor="insp-pagina" className="text-[11px] text-slate-400">Página</Label>
-                            <Input
-                              id="insp-pagina"
-                              type="number"
-                              min={1}
-                              value={campoSel.pagina}
-                              onChange={(e) => actualizarCampo(campoSel.id, { pagina: Math.max(1, Number(e.target.value) || 1) })}
-                              className="h-8 border-slate-700 bg-slate-900 font-mono text-xs text-slate-100"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label htmlFor="insp-obligatorio" className="text-[11px] text-slate-400">Obligatorio</Label>
-                            <div className="flex h-8 items-center justify-between rounded-lg border border-slate-700 bg-slate-900 px-2.5">
-                              <span className="font-mono text-[10px] text-slate-400">{campoSel.obligatorio ? 'SÍ' : 'NO'}</span>
-                              <Switch
-                                id="insp-obligatorio"
-                                checked={campoSel.obligatorio}
-                                onCheckedChange={(v) => actualizarCampo(campoSel.id, { obligatorio: v })}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                        <div className="space-y-1">
-                          <Label htmlFor="insp-nota" className="text-[11px] text-slate-400">Nota</Label>
-                          <Textarea
-                            id="insp-nota"
-                            className="min-h-14 border-slate-700 bg-slate-900 text-xs text-slate-100"
-                            value={campoSel.nota ?? ''}
-                            onChange={(e) => actualizarCampo(campoSel.id, { nota: e.target.value || undefined })}
-                          />
-                        </div>
-                      </AccordionContent>
-                    </AccordionItem>
-
-                    {/* Anclas OCR */}
-                    {campoSel.estrategia === 'ancla_relativa' || campoSel.estrategia === 'ancla_relacional' ? (
-                      <AccordionItem value="anclas" className="rounded-lg border border-amber-600/50 bg-amber-950/10 px-3">
-                        <AccordionTrigger className="py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300 hover:no-underline">
-                          <span className="flex items-center gap-2">
-                            <span className="h-2 w-2 rounded-full bg-amber-500 ring-2 ring-amber-400/40" aria-hidden />
-                            Anclas OCR ({campoSel.estrategia === 'ancla_relacional' ? 'Relacional' : 'Relativa'})
-                          </span>
-                        </AccordionTrigger>
-                        <AccordionContent className="space-y-2 pb-3">
-                          <Input
-                            placeholder="Texto del ancla (ej: MESA)"
-                            value={campoSel.ancla?.texto ?? ''}
-                            onChange={(e) =>
-                              actualizarCampo(campoSel.id, {
-                                ancla: { texto: e.target.value, rect: campoSel.ancla?.rect },
-                              })
-                            }
-                            className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-100"
-                            aria-label="Texto del ancla"
-                          />
-                          {sugerenciasAncla.length > 0 ? (
-                            <div className="space-y-1 rounded-md border border-teal-700/50 bg-teal-950/20 p-2">
-                              <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-teal-300">
-                                Sugerencias capa OCR
-                              </span>
-                              <div className="space-y-1">
-                                {sugerenciasAncla.map((s) => (
-                                  <button
-                                    key={`sug-ancla-${s.i}`}
-                                    type="button"
-                                    className="flex w-full items-center justify-between gap-2 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-left transition hover:border-teal-500 hover:bg-slate-800"
-                                    onClick={() => aplicarSugerenciaAncla(s)}
-                                    title="Aplicar este texto como ancla (fija texto + rect de la línea reconocida)"
-                                  >
-                                    <span className="truncate text-[11px] text-slate-200">{s.l.texto}</span>
-                                    <span className="shrink-0 font-mono text-[9px] text-teal-400">
-                                      {Math.round(s.score * 100)}%
-                                    </span>
-                                  </button>
-                                ))}
-                              </div>
-                              <p className="font-mono text-[8px] leading-3 text-slate-500">
-                                Similitud difusa con el texto del ancla (o cercanía al rect esperado). Un clic fija texto + rect.
-                              </p>
-                            </div>
-                          ) : null}
-                          <Input
-                            placeholder="Ancla de respaldo (opcional)"
-                            value={campoSel.ancla_respaldo ?? ''}
-                            onChange={(e) => actualizarCampo(campoSel.id, { ancla_respaldo: e.target.value || undefined })}
-                            className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-100"
-                            aria-label="Ancla de respaldo"
-                          />
-                          <p className="font-mono text-[10px] text-slate-400">
-                            Rect de referencia{' '}
-                            {campoSel.ancla?.rect
-                              ? `(x ${campoSel.ancla.rect.x.toFixed(3)}, y ${campoSel.ancla.rect.y.toFixed(3)})`
-                              : '(sin capturar)'}
-                          </p>
-                          {campoSel.ancla?.rect ? (
-                            <div className="grid grid-cols-4 gap-1.5">
-                              {(['x', 'y', 'w', 'h'] as const).map((k) => (
-                                <Input
-                                  key={k}
-                                  type="number"
-                                  step={0.005}
-                                  aria-label={`Ancla ${k}`}
-                                  value={campoSel.ancla!.rect![k]}
-                                  onChange={(e) =>
-                                    actualizarCampo(campoSel.id, {
-                                      ancla: {
-                                        ...campoSel.ancla!,
-                                        rect: { ...campoSel.ancla!.rect!, [k]: parseFloat(e.target.value) || 0 },
-                                      },
-                                    })
-                                  }
-                                  className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[11px] text-slate-100"
-                                />
-                              ))}
-                            </div>
-                          ) : null}
-                          <p className="flex items-start gap-1.5 text-[10px] leading-4 text-slate-500">
-                            <GripVertical className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-                            Usa «Reconocer texto» en la barra del lienzo, abre el modo Mapear y elige
-                            «Ancla del campo activo» sobre la línea reconocida.
-                          </p>
-                        </AccordionContent>
-                      </AccordionItem>
-                    ) : null}
-
-                    {/* FASE 2 (v3.2.0 — «EL MOLDE ES EL MAPA»): FARO + RELACIÓN */}
-                    {campoSel.estrategia === 'ancla_relacional' ? (
-                      <AccordionItem value="faro" className="rounded-lg border border-cyan-600/50 bg-cyan-950/10 px-3">
-                        <AccordionTrigger className="py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-300 hover:no-underline">
-                          <span className="flex items-center gap-2">
-                            <ScanSearch className="h-3.5 w-3.5" aria-hidden />
-                            Faro y relación
-                          </span>
-                        </AccordionTrigger>
-                        <AccordionContent className="space-y-3 pb-3">
-                          <p className="text-[10px] leading-4 text-slate-400">
-                            EL FARO es la zona aproximada donde vive el ancla: el motor busca SOLO dentro
-                            (nunca global — el «El abajo firmante acepta…» del párrafo legal jamás compite)
-                            y resuelve la caja relativa en ese contexto pequeño.
-                          </p>
-
-                          {/* zona_busqueda (EL FARO) */}
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between">
-                              <Label className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-                                zona_busqueda (faro)
-                              </Label>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (!campoSel.ancla?.rect) {
-                                    toast({
-                                      title: 'Sin ancla de referencia',
-                                      description: 'Captura primero el ancla (modo Mapear sobre la capa OCR) para expandir el faro desde ella.',
-                                      variant: 'destructive',
-                                    });
-                                    return;
-                                  }
-                                  actualizarCampo(campoSel.id, { zona_busqueda: faroDesdeRect(campoSel.ancla.rect) });
-                                }}
-                                className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 font-mono text-[9px] font-bold text-cyan-300 transition hover:bg-slate-800"
-                                title="Expande un faro generoso alrededor del ancla de referencia (el faro es generoso, la caja relativa es fina)"
-                              >
-                                Faro desde el ancla
-                              </button>
-                            </div>
-                            {campoSel.zona_busqueda ? (
-                              <div className="grid grid-cols-4 gap-1.5">
-                                {(['x', 'y', 'w', 'h'] as const).map((k) => (
-                                  <div key={k} className="space-y-0.5">
-                                    <span className="font-mono text-[9px] uppercase text-slate-500">{k}</span>
-                                    <Input
-                                      type="number"
-                                      step={0.005}
-                                      aria-label={`Faro ${k}`}
-                                      value={campoSel.zona_busqueda![k]}
-                                      onChange={(e) =>
-                                        actualizarCampo(campoSel.id, {
-                                          zona_busqueda: {
-                                            ...campoSel.zona_busqueda!,
-                                            [k]: parseFloat(e.target.value) || 0,
-                                          },
-                                        })
-                                      }
-                                      className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[11px] text-slate-100"
-                                    />
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <p className="rounded border border-rose-600/50 bg-rose-950/20 px-2 py-1 font-mono text-[10px] text-rose-300">
-                                SIN FARO: el validador rechaza el molde (sin faro NO hay búsqueda).
-                              </p>
-                            )}
-                          </div>
-
-                          {/* relacion */}
-                          <div className="space-y-1">
-                            <Label className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-                              relacion (caja relativa)
-                            </Label>
-                            <div className="grid grid-cols-3 gap-1.5">
-                              <div className="space-y-0.5">
-                                <span className="font-mono text-[9px] uppercase text-slate-500">direccion</span>
-                                <Select
-                                  value={campoSel.relacion?.direccion ?? 'arriba'}
-                                  onValueChange={(v) =>
-                                    actualizarCampo(campoSel.id, {
-                                      relacion: {
-                                        ...(campoSel.relacion ?? { que: 'zona', orden: 'mas_cercano' }),
-                                        direccion: v as RelacionAncla['direccion'],
-                                      },
-                                    })
-                                  }
-                                >
-                                  <SelectTrigger className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[10px] text-slate-100">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="arriba">arriba</SelectItem>
-                                    <SelectItem value="abajo">abajo</SelectItem>
-                                    <SelectItem value="izquierda">izquierda</SelectItem>
-                                    <SelectItem value="derecha">derecha</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                              <div className="space-y-0.5">
-                                <span className="font-mono text-[9px] uppercase text-slate-500">que</span>
-                                <Select
-                                  value={campoSel.relacion?.que ?? 'zona'}
-                                  onValueChange={(v) =>
-                                    actualizarCampo(campoSel.id, {
-                                      relacion: {
-                                        ...(campoSel.relacion ?? { direccion: 'arriba', orden: 'mas_cercano' }),
-                                        que: v as RelacionAncla['que'],
-                                      },
-                                    })
-                                  }
-                                >
-                                  <SelectTrigger className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[10px] text-slate-100">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="zona">zona (banda)</SelectItem>
-                                    <SelectItem value="linea">linea OCR</SelectItem>
-                                    <SelectItem value="caja">caja impresa</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                              <div className="space-y-0.5">
-                                <span className="font-mono text-[9px] uppercase text-slate-500">orden</span>
-                                <Select
-                                  value={campoSel.relacion?.orden ?? 'mas_cercano'}
-                                  onValueChange={(v) =>
-                                    actualizarCampo(campoSel.id, {
-                                      relacion: {
-                                        ...(campoSel.relacion ?? { direccion: 'arriba', que: 'zona' }),
-                                        orden: v as RelacionAncla['orden'],
-                                      },
-                                    })
-                                  }
-                                >
-                                  <SelectTrigger className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[10px] text-slate-100">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="mas_cercano">mas_cercano</SelectItem>
-                                    <SelectItem value="indice">indice</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                            </div>
-                            {campoSel.relacion?.orden === 'indice' ? (
-                              <div className="space-y-0.5">
-                                <span className="font-mono text-[9px] uppercase text-slate-500">indice (1 = más cercano)</span>
-                                <Input
-                                  type="number"
-                                  min={1}
-                                  step={1}
-                                  aria-label="Índice del candidato"
-                                  value={campoSel.relacion.indice ?? 1}
-                                  onChange={(e) =>
-                                    actualizarCampo(campoSel.id, {
-                                      relacion: {
-                                        ...campoSel.relacion!,
-                                        indice: Math.max(1, Math.round(parseFloat(e.target.value) || 1)),
-                                      },
-                                    })
-                                  }
-                                  className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[11px] text-slate-100"
-                                />
-                              </div>
-                            ) : null}
-                            <p className="font-mono text-[9px] leading-3 text-slate-500">
-                              zona (banda) = del borde del ancla al borde del faro · linea = línea vecina del OCR del faro ·
-                              caja = recuadro impreso hueco del faro. La finura fina va en «zona» de Coordenadas
-                              (w/h en 0 = heredar del candidato). Empate ambiguo = revisión, jamás pick silencioso.
-                            </p>
-                          </div>
-
-                          {/* Previsualización en vivo contra la capa OCR */}
-                          <div className="space-y-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void probarFaroRelacional()}
-                              disabled={ocrEstado !== 'listo' || !ocrCapaVigente}
-                              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-cyan-600/60 bg-cyan-950/40 py-1.5 font-mono text-[10px] font-bold text-cyan-200 transition hover:bg-cyan-900/40 disabled:cursor-not-allowed disabled:opacity-40"
-                              title="Corre resolverRectRelacional (LA MISMA función del motor) contra la capa OCR de la página de referencia y pinta el rect resuelto"
-                            >
-                              <ScanSearch className="h-3.5 w-3.5" aria-hidden /> Probar faro (OCR de referencia)
-                            </button>
-                            {ocrEstado !== 'listo' ? (
-                              <p className="font-mono text-[9px] text-slate-500">
-                                Activa «Reconocer texto» en la toolbar del lienzo para habilitar la prueba.
-                              </p>
-                            ) : null}
-                            {pruebaRelacional ? (
-                              <div className="rounded-md border border-cyan-700/50 bg-cyan-950/20 p-2">
-                                <p className="font-mono text-[10px] font-bold text-cyan-300">
-                                  {pruebaRelacional.fuente}
-                                  {pruebaRelacional.score !== undefined
-                                    ? ` · score ${Math.round(pruebaRelacional.score * 100)}%`
-                                    : ''}
-                                </p>
-                                <p className="font-mono text-[9px] leading-3 text-slate-400">
-                                  x {pruebaRelacional.rect.x.toFixed(3)} · y {pruebaRelacional.rect.y.toFixed(3)} · w{' '}
-                                  {pruebaRelacional.rect.w.toFixed(3)} · h {pruebaRelacional.rect.h.toFixed(3)}
-                                </p>
-                                {pruebaRelacional.banderas.length ? (
-                                  <p className="font-mono text-[9px] leading-3 text-amber-300">
-                                    {pruebaRelacional.banderas.join(' · ')}
-                                  </p>
-                                ) : null}
-                              </div>
-                            ) : null}
-                          </div>
-                        </AccordionContent>
-                      </AccordionItem>
-                    ) : null}
-
-                    {/* Coordenadas */}
-                    <AccordionItem value="coords" className="rounded-lg border border-slate-800 bg-slate-950/60 px-3">
-                      <AccordionTrigger className="py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-200 hover:no-underline">
-                        Coordenadas Normalizadas
-                      </AccordionTrigger>
-                      <AccordionContent className="space-y-2 pb-3">
-                        <p className="text-[10px] text-slate-500">
-                          {campoSel.estrategia === 'ancla_relacional'
-                            ? 'Finura sobre el candidato: x/y = offset · w/h = tamaño final (0 = heredar del candidato)'
-                            : campoSel.estrategia === 'ancla_relativa'
-                              ? 'x/y = offset desde el ancla · w/h = tamaño de la zona'
-                              : 'Rectángulo absoluto sobre la página (0–1)'}
-                        </p>
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {(['x', 'y', 'w', 'h'] as const).map((k) => (
-                            <div key={k} className="space-y-0.5">
-                              <span className="font-mono text-[9px] uppercase text-slate-500">{k}</span>
-                              <Input
-                                type="number"
-                                step={0.005}
-                                aria-label={`Zona ${k}`}
-                                value={campoSel.zona[k]}
-                                onChange={(e) =>
-                                  actualizarCampo(campoSel.id, {
-                                    zona: { ...campoSel.zona, [k]: parseFloat(e.target.value) || 0 },
-                                  })
-                                }
-                                className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[11px] text-slate-100"
-                              />
-                            </div>
-                          ))}
-                        </div>
-                      </AccordionContent>
-                    </AccordionItem>
-
-                    {/* Umbral & Reglas CV */}
-                    <AccordionItem value="cv" className="rounded-lg border border-slate-800 bg-slate-950/60 px-3">
-                      <AccordionTrigger className="py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-200 hover:no-underline">
-                        Umbral &amp; Reglas CV
-                      </AccordionTrigger>
-                      <AccordionContent className="space-y-3 pb-3">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <Label htmlFor="insp-umbral" className="text-[11px] text-slate-400">
-                              {/* v3.3.0 (F9): el campo puede heredar el umbral del tipo —
-                                  el inspector muestra el EFECTIVO del motor. */}
-                              Umbral tinta: <span className="font-mono text-indigo-400">{umbralEfectivo(campoSel, molde?.herencia).toFixed(3)}</span>
-                            </Label>
-                            <button
-                              type="button"
-                              onClick={sugerirUmbralClick}
-                              className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-300 transition hover:bg-slate-800"
-                              title="Calcula el umbral a partir de los ratios de tinta medidos en las corridas guardadas (trazo más fino × 0.7)"
-                            >
-                              ✨ Sugerir umbral
-                            </button>
-                          </div>
-                          <Slider
-                            id="insp-umbral"
-                            value={[umbralEfectivo(campoSel, molde?.herencia)]}
-                            min={0.001}
-                            max={0.4}
-                            step={0.001}
-                            onValueChange={(v) => actualizarCampo(campoSel.id, { umbral: v[0] })}
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <Label htmlFor="insp-patron" className="text-[11px] text-slate-400">
-                            Regex de validación (tipo texto)
-                          </Label>
-                          <Input
-                            id="insp-patron"
-                            className="h-8 border-slate-700 bg-slate-900 font-mono text-xs text-slate-100"
-                            placeholder={'Ej: \\d{3}'}
-                            value={campoSel.patron ?? ''}
-                            onChange={(e) => actualizarCampo(campoSel.id, { patron: e.target.value || undefined })}
-                          />
-                        </div>
-                      </AccordionContent>
-                    </AccordionItem>
-                  </Accordion>
-                </div>
-              ) : (
-                <div className="m-3 rounded-lg border border-dashed border-slate-700 p-6 text-center text-xs text-slate-500">
-                  Selecciona una zona en el lienzo o en la lista para editar sus propiedades y ver el recorte
-                  forense.
-                </div>
-              )}
+              <TabPropiedades
+                campoSel={campoSel}
+                campoSelOtraPagina={campoSelOtraPagina}
+                dimsPx={dimsPx}
+                cropPreview={cropPreview}
+                ocrEstado={ocrEstado}
+                hayCapaOcr={Boolean(ocrCapaVigente)}
+                pruebaRelacional={pruebaRelacional}
+                sugerenciasAncla={sugerenciasAncla}
+                onUpdate={actualizarCampo}
+                onEliminar={eliminarCampo}
+                onAplicarSugerencia={aplicarSugerenciaAncla}
+                onProbarFaro={probarFaroRelacional}
+                onSugerirUmbral={sugerirUmbralClick}
+              />
             </TabsContent>
 
             <TabsContent value="diag" className="mt-0 min-h-0 flex-1 overflow-y-auto scroll-fino p-3">
-              {!ocrCapaVigente ? (
-                <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
-                  <ShieldCheck className="h-8 w-8 text-emerald-400" aria-hidden />
-                  <p className="max-w-[250px] text-xs leading-5 text-slate-400">
-                    Ejecuta la capa OCR de la página {pagina} para auditar la robustez del molde: qué pasa si mañana el
-                    OCR de campo no lee una ancla.
-                  </p>
-                  <Button
-                    size="sm"
-                    disabled={!imagenRef || ocrEstado === 'cargando'}
-                    onClick={() => {
-                      setVerOcr(true);
-                      void Promise.resolve().then(ejecutarOcrCapa);
-                    }}
-                  >
-                    {ocrEstado === 'cargando' ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
-                    ) : (
-                      <ShieldCheck className="mr-2 h-4 w-4" aria-hidden />
-                    )}
-                    {ocrEstado === 'cargando' ? `Analizando… ${ocrProgreso}%` : 'Analizar página'}
-                  </Button>
-                </div>
-              ) : informeDiagnostico ? (
-                <div className="space-y-3">
-                  {/* Resumen de robustez de la página */}
-                  <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                        Robustez página {pagina}
-                      </span>
-                      <Badge
-                        className={
-                          informeDiagnostico.conteo.alto > 0
-                            ? 'bg-rose-950 text-rose-300 hover:bg-rose-950'
-                            : informeDiagnostico.conteo.medio > 0
-                              ? 'bg-amber-950 text-amber-300 hover:bg-amber-950'
-                              : 'bg-emerald-950 text-emerald-300 hover:bg-emerald-950'
-                        }
-                      >
-                        {informeDiagnostico.score}/100
-                      </Badge>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
-                      <span className="rounded bg-emerald-950/80 px-1.5 py-0.5 text-emerald-300">
-                        {informeDiagnostico.conteo.ok} sólidos
-                      </span>
-                      <span className="rounded bg-amber-950/80 px-1.5 py-0.5 text-amber-300">
-                        {informeDiagnostico.conteo.medio} medios
-                      </span>
-                      <span className="rounded bg-rose-950/80 px-1.5 py-0.5 text-rose-300">
-                        {informeDiagnostico.conteo.alto} frágiles
-                      </span>
-                    </div>
-                    <p className="text-[11px] leading-4 text-slate-400">
-                      La auditoría corre el MISMO motor y simula fallos de campo. Escalera de degradación:{' '}
-                      <span className="text-slate-200">ancla → respaldo → referencia guardada</span>. Caer un peldaño NO
-                      descuadra el formato; solo <span className="text-rose-300">colapso</span> (sin nada que resolver)
-                      lo rompe.
-                    </p>
-                    {(() => {
-                      const sugerencias = informeDiagnostico.campos.filter(
-                        (i) => i.respaldoSugerido && !i.tieneRespaldo,
-                      );
-                      if (sugerencias.length === 0) return null;
-                      return (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="w-full border-emerald-700 text-emerald-300 hover:bg-emerald-950/60"
-                          onClick={fortalecerTodo}
-                        >
-                          <Wand2 className="mr-2 h-4 w-4" aria-hidden />
-                          Fortalecer {sugerencias.length} campo{sugerencias.length === 1 ? '' : 's'} sin respaldo
-                        </Button>
-                      );
-                    })()}
-                  </div>
-
-                  {/* Informe por campo */}
-                  <div className="max-h-[460px] space-y-2 overflow-y-auto scroll-fino pr-1">
-                    {informeDiagnostico.campos.map((inf) => (
-                      <div
-                        key={inf.id}
-                        className={`space-y-1.5 rounded-lg border p-2.5 ${
-                          inf.nivel === 'alto'
-                            ? 'border-rose-800 bg-rose-950/20'
-                            : inf.nivel === 'medio'
-                              ? 'border-amber-800 bg-amber-950/15'
-                              : 'border-slate-800 bg-slate-950/50'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-xs font-semibold text-slate-100">{inf.etiqueta}</span>
-                          {inf.nivel === 'alto' ? (
-                            <Badge className="shrink-0 bg-rose-900 text-rose-100 hover:bg-rose-900">
-                              <ShieldAlert className="mr-1 h-3 w-3" aria-hidden />
-                              frágil
-                            </Badge>
-                          ) : inf.nivel === 'medio' ? (
-                            <Badge className="shrink-0 bg-amber-900 text-amber-100 hover:bg-amber-900">medio</Badge>
-                          ) : (
-                            <Badge className="shrink-0 bg-emerald-900 text-emerald-100 hover:bg-emerald-900">
-                              <ShieldCheck className="mr-1 h-3 w-3" aria-hidden />
-                              sólido
-                            </Badge>
-                          )}
-                        </div>
-
-                        {inf.estrategia === 'ancla_relativa' ? (
-                          <>
-                            {/* Escalera de degradación: ancla / respaldo / referencia */}
-                            <div className="flex flex-wrap items-center gap-1 font-mono text-[10px]">
-                              <span
-                                className={`rounded px-1.5 py-0.5 ${
-                                  inf.anclaEncontrada
-                                    ? 'bg-emerald-950 text-emerald-300'
-                                    : 'bg-rose-950 text-rose-300'
-                                }`}
-                              >
-                                ancla {inf.anclaEncontrada ? 'ok' : 'ausente'}
-                                {inf.anclaConf !== null ? ` · ${(inf.anclaConf * 100).toFixed(0)}%` : ''}
-                                {inf.ocurrencias >= 2 ? ` · ×${inf.ocurrencias}` : ''}
-                              </span>
-                              <ChevronRight className="h-3 w-3 shrink-0 text-slate-600" aria-hidden />
-                              <span
-                                className={`rounded px-1.5 py-0.5 ${
-                                  inf.simSinAncla === 'respaldo'
-                                    ? 'bg-emerald-950 text-emerald-300'
-                                    : inf.tieneRespaldo
-                                      ? 'bg-amber-950 text-amber-300'
-                                      : 'bg-slate-900 text-slate-400'
-                                }`}
-                              >
-                                {inf.tieneRespaldo
-                                  ? inf.simSinAncla === 'respaldo'
-                                    ? 'respaldo actúa'
-                                    : 'respaldo no actúa'
-                                  : 'sin respaldo'}
-                              </span>
-                              <ChevronRight className="h-3 w-3 shrink-0 text-slate-600" aria-hidden />
-                              <span
-                                className={`rounded px-1.5 py-0.5 ${
-                                  inf.simSinAnclaYRespaldo === 'referencia'
-                                    ? 'bg-emerald-950 text-emerald-300'
-                                    : 'bg-rose-950 text-rose-300'
-                                }`}
-                              >
-                                {inf.simSinAnclaYRespaldo === 'referencia'
-                                  ? 'referencia salvaguarda'
-                                  : inf.simSinAnclaYRespaldo === 'fija'
-                                    ? 'zona fija'
-                                    : 'colapso'}
-                              </span>
-                            </div>
-
-                            {inf.problemas.map((p) => (
-                              <p key={p} className="text-[10px] leading-4 text-amber-300/90">
-                                <AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden />
-                                {p}
-                              </p>
-                            ))}
-
-                            {inf.respaldoSugerido &&
-                              !inf.tieneRespaldo &&
-                              (() => {
-                                const sug = inf.respaldoSugerido;
-                                return (
-                                  <div className="flex items-center justify-between gap-2 rounded bg-slate-900 px-2 py-1.5">
-                                    <div className="min-w-0">
-                                      <span className="font-mono text-[9px] uppercase tracking-widest text-slate-500">
-                                        respaldo sugerido
-                                      </span>
-                                      <p className="truncate font-mono text-[11px] text-emerald-300">
-                                        {sug.texto}{' '}
-                                        <span className="text-slate-500">({(sug.conf * 100).toFixed(0)}%)</span>
-                                      </p>
-                                    </div>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-7 shrink-0 border-emerald-700 text-emerald-300 hover:bg-emerald-950/60"
-                                      onClick={() => fortalecerCampo(inf.id, sug.texto)}
-                                    >
-                                      Usar
-                                    </Button>
-                                  </div>
-                                );
-                              })()}
-                          </>
-                        ) : (
-                          <p className="text-[10px] text-slate-400">
-                            Zona fija: no depende de OCR, se resuelve siempre con el rect del molde.
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-lg border border-dashed border-slate-700 p-6 text-center text-xs text-slate-500">
-                  Esta página no tiene campos que auditar. Mapea campos o cambia a una página con zonas.
-                </div>
-              )}
+              <TabDiag
+                pagina={pagina}
+                hayCapaOcr={Boolean(ocrCapaVigente)}
+                informe={informeDiagnostico}
+                ocrEstado={ocrEstado}
+                ocrProgreso={ocrProgreso}
+                puedeAnalizar={Boolean(imagenRef) && ocrEstado !== 'cargando'}
+                onAnalizar={() => {
+                  setVerOcr(true);
+                  void Promise.resolve().then(ejecutarOcrCapa);
+                }}
+                onFortalecerTodo={fortalecerTodo}
+                onFortalecerRespaldo={fortalecerCampo}
+              />
             </TabsContent>
 
             <TabsContent value="ocr" className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden">
-              {!ocrCapaVigente ? (
-                <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center">
-                  <ScanLine className="h-8 w-8 text-teal-400" aria-hidden />
-                  <p className="max-w-[240px] text-xs leading-5 text-slate-400">
-                    Ejecuta la capa OCR sobre la página {pagina} para ver, buscar y mapear la estructura reconocida
-                    del documento.
-                  </p>
-                  <Button
-                    size="sm"
-                    disabled={!imagenRef || ocrEstado === 'cargando'}
-                    onClick={() => {
-                      setVerOcr(true);
-                      setMapearOcr(true);
-                      void Promise.resolve().then(ejecutarOcrCapa);
-                    }}
-                  >
-                    {ocrEstado === 'cargando' ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
-                    ) : (
-                      <ScanLine className="mr-2 h-4 w-4" aria-hidden />
-                    )}
-                    {ocrEstado === 'cargando' ? `Analizando… ${ocrProgreso}%` : 'Analizar página'}
-                  </Button>
-                  {ocrEstado === 'error' && ocrError ? (
-                    <p className="max-w-[260px] font-mono text-[10px] leading-4 text-rose-400">{ocrError.slice(0, 120)}</p>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <div className="border-b border-slate-800 p-2">
-                    <div className="relative">
-                      <SearchIcon />
-                      <Input
-                        value={busquedaOcr}
-                        onChange={(e) => setBusquedaOcr(e.target.value)}
-                        placeholder="Filtrar líneas reconocidas…"
-                        aria-label="Filtrar líneas OCR"
-                        className="h-8 border-slate-700 bg-slate-900 pl-8 text-xs text-slate-100"
-                      />
-                    </div>
-                    <p className="mt-1.5 px-0.5 font-mono text-[9px] text-slate-500">
-                      {lineasOcrFiltradas.length === ocrCapaVigente.lines.length
-                        ? `${ocrCapaVigente.lines.length} líneas`
-                        : `${lineasOcrFiltradas.length} de ${ocrCapaVigente.lines.length} líneas`}
-                      {ocrCapaVigente.conf !== null ? ` · conf ${(ocrCapaVigente.conf * 100).toFixed(0)}%` : ''}
-                    </p>
-                    {ocrExcluidasVigentes.size > 0 || nVaciasPendientes > 0 ? (
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 px-0.5">
-                        {ocrExcluidasVigentes.size > 0 ? (
-                          <button
-                            type="button"
-                            onClick={restaurarLineasOcr}
-                            title="Devuelve todas las líneas eliminadas a la capa OCR"
-                            className="inline-flex items-center gap-1 rounded border border-teal-700/60 bg-teal-950/60 px-1.5 py-0.5 font-mono text-[9px] text-teal-300 transition hover:bg-teal-900/60"
-                          >
-                            <RotateCw className="h-3 w-3" aria-hidden /> Restaurar ({ocrExcluidasVigentes.size})
-                          </button>
-                        ) : null}
-                        {nVaciasPendientes > 0 ? (
-                          <button
-                            type="button"
-                            onClick={eliminarVaciasOcr}
-                            title="Elimina de la capa todas las líneas sin texto reconocido"
-                            className="inline-flex items-center gap-1 rounded border border-rose-800/60 bg-rose-950/50 px-1.5 py-0.5 font-mono text-[9px] text-rose-300 transition hover:bg-rose-900/50"
-                          >
-                            <Trash2 className="h-3 w-3" aria-hidden /> Quitar vacías ({nVaciasPendientes})
-                          </button>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                  <div className="scroll-fino min-h-0 flex-1 overflow-y-auto p-1.5">
-                    {lineasOcrFiltradas.length === 0 ? (
-                      <p className="p-3 text-center text-xs text-slate-500">Ninguna línea coincide con la búsqueda.</p>
-                    ) : (
-                      <div className="space-y-1">
-                        {lineasOcrFiltradas.map(({ l, i }) => {
-                          const confMediaFila =
-                            l.palabras.length > 0
-                              ? l.palabras.reduce((acc, w) => acc + (w.conf >= 0 ? w.conf : 0), 0) / l.palabras.length
-                              : null;
-                          const activa = ocrDestacada === i;
-                          return (
-                            <div
-                              key={`ocr-fila-${i}`}
-                              className={`group rounded-md border px-2 py-1.5 transition ${
-                                activa
-                                  ? 'border-teal-500/70 bg-teal-950/40'
-                                  : 'border-transparent hover:border-slate-700 hover:bg-slate-800/60'
-                              }`}
-                            >
-                              <button
-                                type="button"
-                                className="block w-full text-left"
-                                onClick={() => {
-                                  setOcrDestacada(i);
-                                  setVerOcr(true);
-                                }}
-                                aria-label={`Destacar la línea ${i + 1} en el lienzo`}
-                              >
-                                <span className="line-clamp-2 text-[11px] leading-4 text-slate-200">{l.texto}</span>
-                                <span className="mt-0.5 flex items-center gap-2 font-mono text-[9px] text-slate-500">
-                                  <span>#{i + 1}</span>
-                                  {confMediaFila !== null ? (
-                                    <span
-                                      className={
-                                        confMediaFila >= 0.85
-                                          ? 'text-teal-400'
-                                          : confMediaFila >= 0.6
-                                            ? 'text-amber-400'
-                                            : 'text-rose-400'
-                                      }
-                                    >
-                                      {Math.round(confMediaFila * 100)}%
-                                    </span>
-                                  ) : null}
-                                </span>
-                              </button>
-                              <div className="mt-1 flex items-center gap-0.5 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
-                                <button
-                                  type="button"
-                                  title="Crear campo (zona fija) con el rect de esta caja"
-                                  aria-label="Crear campo zona fija aquí"
-                                  className="rounded p-1 text-slate-400 transition hover:bg-slate-700 hover:text-emerald-300"
-                                  onClick={() => crearCampoDesdeOcr(l, 'fija')}
-                                >
-                                  <Plus className="h-3.5 w-3.5" aria-hidden />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="Crear campo anclado a esta línea (ancla_relativa)"
-                                  aria-label="Crear campo anclado aquí"
-                                  className="rounded p-1 text-slate-400 transition hover:bg-slate-700 hover:text-sky-300"
-                                  onClick={() => crearCampoDesdeOcr(l, 'anclada')}
-                                >
-                                  <Link2 className="h-3.5 w-3.5" aria-hidden />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="Usar esta línea como ancla del campo activo"
-                                  aria-label="Usar como ancla del campo activo"
-                                  className="rounded p-1 text-slate-400 transition hover:bg-slate-700 hover:text-amber-300"
-                                  onClick={() => usarLineaComoAncla(l)}
-                                >
-                                  <Crosshair className="h-3.5 w-3.5" aria-hidden />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="Ajustar la zona del campo activo al rect de esta caja"
-                                  aria-label="Ajustar zona del campo activo a esta caja"
-                                  className="rounded p-1 text-slate-400 transition hover:bg-slate-700 hover:text-violet-300"
-                                  onClick={() => ajustarZonaActivaAOcr(l)}
-                                >
-                                  <Magnet className="h-3.5 w-3.5" aria-hidden />
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                  <div className="border-t border-slate-800 p-2">
-                    <p className="font-mono text-[9px] leading-4 text-slate-500">
-                      Activa «Mapear» en la barra del lienzo para cliquear los resaltados OCR directamente. Las acciones
-                      sobre el campo activo exigen que sea de esta página.
-                    </p>
-                  </div>
-                </div>
-              )}
+              <TabOcr
+                pagina={pagina}
+                capa={ocrCapaVigente}
+                lineasFiltradas={lineasOcrFiltradas}
+                busqueda={busquedaOcr}
+                onBusqueda={setBusquedaOcr}
+                nExcluidas={ocrExcluidasVigentes.size}
+                nVaciasPendientes={nVaciasPendientes}
+                destacada={ocrDestacada}
+                onDestacar={(i) => {
+                  setOcrDestacada(i);
+                  setVerOcr(true);
+                }}
+                ocrEstado={ocrEstado}
+                ocrProgreso={ocrProgreso}
+                ocrError={ocrError}
+                puedeAnalizar={Boolean(imagenRef) && ocrEstado !== 'cargando'}
+                onAnalizar={() => {
+                  setVerOcr(true);
+                  setMapearOcr(true);
+                  void Promise.resolve().then(ejecutarOcrCapa);
+                }}
+                onRestaurar={restaurarLineasOcr}
+                onQuitarVacias={eliminarVaciasOcr}
+                onCrearCampo={crearCampoDesdeOcr}
+                onUsarComoAncla={usarLineaComoAncla}
+                onAjustarZona={ajustarZonaActivaAOcr}
+              />
             </TabsContent>
 
             <TabsContent value="layout" className="mt-0 min-h-0 flex-1 overflow-y-auto scroll-fino">
-              {molde ? (
-                <LayoutAssistant
-                  /* Re-sincronización del borrador POR CLAVE: la key es la firma
-                     del layout persistido — si el layout cambia afuera (guardar,
-                     quitar, aplicar JSON) el asistente se remonta y adopta el
-                     nuevo estado; un push de campos nuevos NO cambia la key y NO
-                     borra el borrador en curso (prohibido setState en efectos). */
-                  key={molde.layout ? JSON.stringify(molde.layout) : 'sin-layout'}
-                  molde={molde}
-                  imagenUrl={imagenRefVisual}
-                  pagina={pagina}
-                  onGuardarLayout={(layout) => {
-                    // getState(): componer con el molde MÁS reciente — el asistente
-                    // puede llamar onCamposNuevos + onGuardarLayout en el mismo
-                    // evento y el closure `molde` quedaría desactualizado.
-                    const actual = useStudio.getState().molde;
-                    if (!actual) return;
-                    setMoldeActual({ ...actual, layout });
-                    toast({
-                      title: 'Layout guardado en el molde',
-                      description: `${layout.reglas.length} reglas estructurales (versión ${layout.version}). Recuerda guardar la plantilla.`,
-                    });
-                  }}
-                  onQuitarLayout={() => {
-                    const actual = useStudio.getState().molde;
-                    if (!actual) return;
-                    const resto = { ...actual };
-                    delete resto.layout;
-                    setMoldeActual(resto);
-                    toast({ title: 'Layout eliminado del molde' });
-                  }}
-                  onCamposNuevos={(nuevos) => {
-                    const actual = useStudio.getState().molde;
-                    if (!actual) return;
-                    setMoldeActual({ ...actual, campos: [...actual.campos, ...nuevos] });
-                  }}
-                />
-              ) : (
-                <p className="p-3 text-xs text-slate-400">Abre o crea un molde para configurar su layout estructural.</p>
-              )}
+              <TabLayout imagenUrl={imagenRefVisual} pagina={pagina} />
             </TabsContent>
 
             <TabsContent value="json" className="mt-0 min-h-0 flex-1 space-y-2 overflow-y-auto scroll-fino p-3">
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="flex-1 border-slate-700 bg-slate-950 text-xs text-slate-200 hover:bg-slate-800"
-                  onClick={() => navigator.clipboard.writeText(jsonVivo).then(() => toast({ title: 'JSON copiado' }))}
-                >
-                  <Copy className="mr-1.5 h-3.5 w-3.5" /> Copiar
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="flex-1 border-slate-700 bg-slate-950 text-xs text-slate-200 hover:bg-slate-800"
-                  onClick={descargarJson}
-                >
-                  <Download className="mr-1.5 h-3.5 w-3.5" /> Descargar
-                </Button>
-                {/* F6: exporte con sobre + SHA-256 (Tamiz verifica al importar). */}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="w-full border-slate-700 bg-slate-950 text-xs text-slate-200 hover:bg-slate-800"
-                  onClick={descargarJsonConChecksum}
-                  disabled={!molde}
-                >
-                  <FileDown className="mr-1.5 h-3.5 w-3.5" /> Descargar .molde.json (con checksum)
-                </Button>
-              </div>
-              <pre className="scroll-fino max-h-72 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-[10px] leading-relaxed text-slate-300">
-                {jsonVivo}
-              </pre>
-              <div className="space-y-1">
-                <Label htmlFor="json-aplicar" className="text-[11px] text-slate-400">Reemplazar por JSON</Label>
-                <Textarea
-                  id="json-aplicar"
-                  className="min-h-24 border-slate-700 bg-slate-950 font-mono text-[10px] text-slate-100"
-                  placeholder='{ "tipo": "universal", ... }'
-                  value={jsonAplicar}
-                  onChange={(e) => setJsonAplicar(e.target.value)}
-                />
-                <Button
-                  size="sm"
-                  className="w-full bg-indigo-600 text-xs hover:bg-indigo-700"
-                  onClick={aplicarJson}
-                  disabled={!jsonAplicar.trim()}
-                >
-                  <ScanLine className="mr-1.5 h-3.5 w-3.5" /> Aplicar al editor
-                </Button>
-              </div>
+              <TabJson />
             </TabsContent>
           </Tabs>
         </aside>
@@ -4049,20 +2304,3 @@ export default function EditorTab() {
   );
 }
 
-function SearchIcon() {
-  return (
-    <svg
-      className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
-  );
-}

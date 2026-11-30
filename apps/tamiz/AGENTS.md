@@ -9,8 +9,8 @@
 
 Tamiz aplica el molde en campo: captura (cámara o archivo) → detección y
 enderezado → OCR + layout → validación contra el molde activo → veredicto
-(ÓPTIMA / ADVERTENCIA / RECHAZADA) → revisión e historial. Offline-first,
-sin backend propio.
+(ÓPTIMA / ADVERTENCIA / RECHAZADA) → revisión e historial. Offline-first: el
+ciclo completo funciona sin conexión y sin cuentas.
 
 ## Capas (qué vive dónde)
 
@@ -53,13 +53,17 @@ cd packages/scanner-core && bun test   # si tocaste el contrato o el motor
 
 Después de cambios en `packages/*`: `bun run agent:map` desde la raíz.
 
-Estado del motor, decisiones tomadas y pendientes abiertos (con archivo:línea):
-`REPORTE-DIAG-AUTO-CAPTURA-A56.md` §9.
+Estado del motor, decisiones tomadas y pendientes abiertos:
+`scripts/resultados/README-VERIFICACION.md` y `lessons/` (fichas por tipo de
+documento). *(Apuntaba a `REPORTE-DIAG-AUTO-CAPTURA-A56.md`, que no existe en el
+repo: referencia muerta corregida 2026-11-29.)*
 
 ## Restricciones duras
 
-- Sin backend, sin cuentas, sin nube: los datos (moldes, actas, historial)
-  viven en el dispositivo (IndexedDB/localStorage).
+- **Funciona sin red**: los datos (moldes, actas, historial) viven en el
+  dispositivo (IndexedDB/localStorage) y ninguna etapa del ciclo necesita
+  servidor. Esto es un requisito de funcionamiento, no una prohibición de añadir
+  sincronización en el futuro — ver «Offline-first es el contrato» en la raíz.
 - Los modelos ONNX no van en el repo ni se modifican; se configuran por URL
   (`NEXT_PUBLIC_DLA_*`) y sin URL el Nivel 1 sigue funcionando igual.
 - Push a `main` solo con autorización del dueño (rama + PR por defecto).

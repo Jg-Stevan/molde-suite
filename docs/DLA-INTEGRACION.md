@@ -19,7 +19,7 @@
 | **B4** | Presencia de manuscrito (D-FINE) → bandera agregada `region_manuscrita_N`. JAMÁS lectura de texto (HTR sigue en revisión humana). | `dla-onnx/src/manuscrito.ts`, `molde/evaluacion.ts` |
 | **C** | Sidecar Python OPCIONAL (FastAPI :3070, RapidOCR + Chandra) para acelerar calibración de Molde Studio + script local de borradores. Tamiz JAMÁS depende de esto. | `services/sidecar-dla/*`, `apps/molde-studio/scripts/importar-borrador.ts` |
 
-## Principios respetados (AGENTS.md / MOLDE-SPEC)
+## Principios respetados (AGENTS.md)
 
 - **Honestidad primero**: los detectores aportan SEÑALES (confianza, banderas); el gate y el motor deciden. Nada inventa valores; todo dudoso → `requiere_revision`.
 - **Backward-compatible**: los shims `@/lib/molde/*` del Studio re-exportan del package; los moldes v3 existentes no cambian (los campos nuevos son OPCIONALES); el pipeline sin molde activo se comporta EXACTAMENTE igual que antes.

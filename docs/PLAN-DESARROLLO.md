@@ -1,7 +1,7 @@
 # PLAN DE DESARROLLO — molde-suite (de la conversación de mejora)
 
 **Origen:** análisis de la conversación DeepSeek (sesión 2026-11-21) sobre la auditoría técnica de `Jg-Stevan/molde-suite`.
-**Estado de este documento:** FASES 1-2 IMPLEMENTADAS y verificadas E2E (ver RESUMEN-IMPLEMENTACION.md). RONDA POST-VERIFICACIÓN aplicada (D1, F4-1, O1-O3 — ver CORRECCIONES-POST-VERIFICACION.md). FASE 8 IMPLEMENTADA (clustering para el umbral — ver su sección). **FASES 3, 4, 5, 6 y 9 IMPLEMENTADAS en v3.3.0 (2026-11-25, esta entrega — motor + editor + validadores + 37 pruebas unitarias; ver CAMBIOS.md). FASE 7 resuelta por DECISIÓN (ADR-0002: sin ORB/SIFT sin corpus/dependencia; deskew+homografía+anclas difusas quedan como camino oficial).**
+**Estado de este documento:** FASES 1-2 IMPLEMENTADAS y verificadas E2E (ver docs/historial/2026-11-21-envio-auditoria-y-6-fases.md). RONDA POST-VERIFICACIÓN aplicada (D1, F4-1, O1-O3 — ver docs/historial/2026-11-21-correcciones-post-verificacion.md). FASE 8 IMPLEMENTADA (clustering para el umbral — ver su sección). **FASES 3, 4, 5, 6 y 9 IMPLEMENTADAS en v3.3.0 (2026-11-25, esta entrega — motor + editor + validadores + 37 pruebas unitarias; ver docs/CAMBIOS.md). FASE 7 resuelta por DECISIÓN (ADR-0002: sin ORB/SIFT sin corpus/dependencia; deskew+homografía+anclas difusas quedan como camino oficial).**
 **Regla de subida:** ningún cambio se sube al repo sin autorización explícita del dueño.
 
 ---
@@ -29,8 +29,8 @@ Estructura §10 de la conversación, en la raíz del repo:
 
 ```
 AGENTS.md          # ~8 líneas: reglas de entrada para cualquier agente
-MOLDE-SPEC.md      # manual maestro (~100 líneas): herramientas, criterios de aprobación, flujo
-TEMPLATES.md       # índice de plantillas validadas (E-14 como primera entrada)
+MOLDE-SPEC.md      # [RETIRADO 2026-11-29] → docs/MOLDE-UNIVERSAL.md §5-§6
+TEMPLATES.md       # [RETIRADO 2026-11-29] → sin índice hasta que un molde se verifique en Tamiz
 lessons/
   INDEX.md         # patrones de fallo recurrentes (P1-P4)
   TEMPLATE.md      # ficha de lección (frontmatter + causa raíz + evidencia)
@@ -105,7 +105,7 @@ cambio de herramienta; se retira del backlog de este repo.
 
 ## Ronda post-verificación (APLICADA — 2026-11-21)
 
-Correcciones sobre el informe de verificación del zip de mejoras (detalles y evidencia en CORRECCIONES-POST-VERIFICACION.md):
+Correcciones sobre el informe de verificación del zip de mejoras (detalles y evidencia en docs/historial/2026-11-21-correcciones-post-verificacion.md):
 
 | Ítem | Severidad | Estado |
 |---|---|---|
@@ -122,7 +122,7 @@ Correcciones sobre el informe de verificación del zip de mejoras (detalles y ev
 
 ---
 
-## Criterios de aceptación (de MOLDE-SPEC.md)
+## Criterios de aceptación (conservados en `lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md`)
 
 - [ ] Ningún campo resuelve el mismo rect que otro (colisión = 0)
 - [ ] Cada campo obligatorio tiene ancla + respaldo, o ancla + desambiguadores
@@ -149,5 +149,6 @@ Marcados como verificables (estado medido + evidencia — plan
 ## Reglas de gobierno
 
 - Cada cambio se registra como lección en `lessons/` tras probar.
-- 3 lecciones con el mismo patrón → restricción dura en MOLDE-SPEC.md.
+- 3 lecciones con el mismo patrón → restricción dura en `AGENTS.md` (antes era
+  en `MOLDE-SPEC.md`, retirado).
 - Subida al repo: SOLO con autorización del dueño (este .zip es para análisis).

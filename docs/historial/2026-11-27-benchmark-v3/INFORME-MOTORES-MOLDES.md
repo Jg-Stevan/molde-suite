@@ -233,7 +233,8 @@ con tinta / ≤0.014 sin) y en el E-14 (0.02 vs firmas visibles). En cambio:
 - Falsos «sin tinta» (el error peligroso, rechazar documento válido): **0** en
   todo el dataset. El medidor es conservador y correcto; lo que falta es la
   calibración por familia (que es la filosofía del repo: «umbral de tinta con
-  separación clara: max(sin tinta) < 0.5 × min(con tinta)», MOLDE-SPEC §3).
+  separación clara: max(sin tinta) < 0.5 × min(con tinta)», rescatada en
+  `lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md`).
 
 ### 3.6 ZXing — línea base de códigos del E-14 (plan §6)
 
@@ -294,7 +295,7 @@ en `resultados-motores.json`.)
    motor de producción ya lo resuelve con `editDistancePonderada` por línea.
 3. **Umbral de tinta por familia**: un umbral calibrado sobre el escaneado
    limpio (0.0035/0.012) es invisible para la textura del papel impreso en
-   fotos (0.02-0.09). La regla de MOLDE-SPEC §3 (max(sin) < 0.5×min(con))
+   fotos (0.02-0.09). La regla de calibración (max(sin) < 0.5×min(con))
    debe verificarse SIEMPRE sobre la toma real más «sucia».
 4. **Nomenclatura confirmada en corrida**: `4.0.0_fast` (2.0 MB gz) vs
    `4.0.0_best` (11.7 MB gz, SHA `724c20ba…`): el best real es 5.9× el peso del

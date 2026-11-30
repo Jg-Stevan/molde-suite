@@ -1,3 +1,31 @@
+# CAMBIOS — registro de entregas (log-append, el más antiguo abajo)
+
+Log vivo del repo: **cada entrega añade su entrada arriba y no reescribe las
+anteriores**. Está aquí (no en la raíz) desde el 2026-11-29, cuando la raíz se quedó
+solo con los 4 documentos de contrato. Las entradas están en orden inverso salvo las
+tres últimas, que se pegaron en el orden en que llegaron.
+
+| # | Entrega | Fecha |
+|---|---|---|
+| 1 | Motor único Tesseract `4.0.0_fast` PSM 3 @1600 px (sin cascada, sin sonda, sin RapidOCR) | 2026-11-29 |
+| 2 | Corpus impreso en el arnés, identidad del catálogo y latencia medida del A56 | 2026-11-28 |
+| 3 | Ciclo cerrado del molde autorizado por chat (G-11, diagnóstico y guía) | 2026-11-28 |
+| 4 | Cierre del Benchmark OCR V3 (fusión de ramas, informe consolidado, `chandra-convert` oficial, E1/E2) | 2026-11-27 |
+| 5 | Opción B: purga de blobs del historial (`filter-repo` + force-push) | 2026-11-27 |
+| 6 | V6 aplicada (inventario retirado) + prueba REC-A C1-C5 | 2026-11-26 |
+| 7 | Cierre Agente A: rescate del mutex OCR, majors validados, cierre de ramas, fixes de CI | 2026-11-26 |
+| 8 | Agente B: regla de oro (§4), verificación/actualización de datos (§5), PWA F5 e import F6 | 2026-11-26 |
+| 9 | v3.3.0: Fases 3/4/5/6/9 del plan + backlog Tamiz A/B/D | 2026-11-25 |
+| 10 | Sincronización de la biblioteca de moldes servida por GitHub Pages (v1.3.1) | 2026-11-24 |
+| 11 | Prueba E2E en Chromium real del paquete verificado | 2026-11-24 |
+| 12 | Auditoría con variantes reales (post-ejecución Fases 1-4) | 2026-11-24 |
+| 13 | Benchmark OCR V3 · Agente 1: arnés + motores + moldes | 2026-11-27 |
+
+Para el material analítico cerrado de esas mismas fechas:
+[`docs/historial/`](historial/README.md).
+
+---
+
 # Cambios — Motor único: Tesseract fast PSM 3 a 1600 px, sin cascada, sonda ni RapidOCR (2026-11-29)
 
 - Fecha: 2026-11-29
@@ -270,15 +298,19 @@ Lectura: la identificación se cae por debajo de ~1300 px de lado (a 1000 falla 
 
 ## Fusión del Benchmark V3 (PRs #12/#13/#14)
 
-- **Agente 1** (`bench/agente-1-arnes-motores`): plan V3 + `INVESTIGACION-MOTORES.md` + arnés CDP
+- **Agente 1** (`bench/agente-1-arnes-motores`): plan V3 + investigación de motores (hoy
+  `docs/benchmark-v3/MOTORES.md`) + arnés CDP
   (`scripts/entrega/bench-ocr/`) + informe E1 con 262 corridas y la prueba M completa.
 - **Agente 2** (`bench/agente-2-salidas-estructura`): convertidores .md/.html estilo Chandra +
   arnés mínimo + evaluador + informe E2 + resultados versionados en `docs/benchmark-v3/`.
-- `docs/plan-bases-de-datos`: `PLAN-BASES-DE-DATOS.md` (referencia de persistencia).
+- ~~`docs/plan-bases-de-datos`: `PLAN-BASES-DE-DATOS.md` (referencia de persistencia)~~ —
+  retirada el 2026-11-29: era una propuesta sin aprobar y quedó obsoleta. Si se
+  reabre la capa de datos, se redacta desde cero contra el estado actual.
 
 ## Nuevo en este cierre (PRs #15-#19)
 
-1. **`INFORME-BENCHMARK-V3.md`** (raíz) — consolidado: respuestas Q1–Q5 con datos, matriz
+1. **`docs/benchmark-v3/RESULTADOS.md`** — consolidado (sustituye a `INFORME-BENCHMARK-V3.md`,
+   congelado en `docs/historial/2026-11-27-benchmark-v3/`): respuestas Q1–Q5 con datos, matriz
    documento→pipeline, estado de las metas del plan §7, hallazgos accionables con su estado,
    lecciones candidatas y pendientes. Fuente de verdad para las decisiones de pipeline.
 2. **`docs/benchmark-v3/motores/RESUMEN-MOTORES.json`** — agregados del arnés A1 versionados
@@ -673,7 +705,7 @@ Informe completo: `VERIFICACION-HALLAZGOS-CORRECCIONES.md` (entregado junto al p
 
 # Cambios — Benchmark OCR V3 · Agente 1: arnés + motores + moldes (2026-11-27)
 
-- Fecha: 2026-11-27 · Rama: `bench/agente-1-arnes-motores` · Plan: `PLAN-BENCHMARK-V3.md` §5
+- Fecha: 2026-11-27 · Rama: `bench/agente-1-arnes-motores` · Plan: V3 §5 (congelado en `docs/historial/2026-11-27-benchmark-v3/`)
 - Ejecutado por: Agente 1 (sandbox, ordén del dueño: «analiza y ejecuta el plan»)
 
 ## Qué entró al repo
@@ -685,7 +717,8 @@ Informe completo: `VERIFICACION-HALLAZGOS-CORRECCIONES.md` (entregado junto al p
   `bench-ocr.mjs`→`bench-ocr.ts` (conductor CDP crudo + análisis contra GT),
   `preparar.mjs` (assets con URL+SHA-256 — lección ppocr-keys-404) y
   `package.json` (deps fijadas; nodo aislado, no workspace).
-- `INFORME-MOTORES-MOLDES.md` — informe E1 con los resultados de las 262
+- `docs/benchmark-v3/RESULTADOS.md` §2-§6 (antes `INFORME-MOTORES-MOLDES.md`, informe E1)
+  — resultados de las 262
   corridas (fase D1): latencia, barrido calidad/filtros §6, prueba M completa
   (M1/M2/M3), S6 tinta, ZXing y coste de mantenimiento.
 - `CAMBIOS.md` — esta entrada.
