@@ -2515,3 +2515,8 @@ Defectos del host que añadió esta parte (misma decisión: reportar, no tocar):
 Además, las tres corridas quedaron EN_REVISION_HUMANA ⇒ `[store] sin auto-guardado`, y los stores
 `acta` y `crudas` de `e14-jornada-v1` siguen con 0 filas: la foto cruda de una captura viva no queda
 en ningún sitio recuperable, así que la comparación crudo/procesado solo es posible en el momento.
+
+**El informe completo de errores y diferencias, con el porqué de cada uno, está en
+[`auditoria/2026-12-02-informe-tamiz-a56.md`](auditoria/2026-12-02-informe-tamiz-a56.md)** (ronda #36,
+decisión «Solo reportar»: ningún archivo de `apps/tamiz` fue modificado). Añade la cuarta corrida —hoja
+con una firma puesta y la otra vacía— y la confirmación visual de que la caja derecha no tiene trazo.
