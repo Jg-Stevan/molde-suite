@@ -9,6 +9,7 @@
   "scripts": {
     "agent:map": "bun run scripts/agent-map.ts",
     "inventario": "bun run scripts/inventario.ts",
+    "medir:tintas": "bun run scripts/medir-tinta-firmas.ts",
     "studio:db": "cd apps/molde-studio && bun run db:generate && bun run db:push",
     "studio:dev": "cd apps/molde-studio && bun run db:generate && bun run dev",
     "privacidad": "node scripts/verificar-dato-personal.mjs"

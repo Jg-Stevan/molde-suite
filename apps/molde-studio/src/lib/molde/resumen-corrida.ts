@@ -8,6 +8,7 @@
 // la vista decide el marcado y no hay interpolación de strings en atributos.
 
 import type {
+  ConfigResumen,
   ResultadoCampoUniversal,
   ResultadoUniversal,
 } from '@/lib/molde/universal-types';
@@ -50,21 +51,66 @@ export function dniDe(texto: string): string | null {
   return cifras + (m[2] ? m[2].toUpperCase() : '');
 }
 
-/** Nombre de la parte sin el tratamiento, sin el rótulo («Recibí de: …») ni la
- *  cola «, con DNI …». */
+/** Quita los restos de línea/trazo que el OCR arrastra en los bordes
+ *  («_—Tramsferencia…», «…1332 o _») sin tocar el interior del texto. */
+export function limpiarRuido(t: string): string {
+  return t
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .replace(/[^\p{L}\p{N}\p{Sc})]+$/u, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Nombre de la parte sin el tratamiento, sin el rótulo («Recibí de: …»), sin
+ *  su DNI/CIF y sin la cola de cargo («, en calidad de …»). */
 export function nombreDe(texto: string): string {
-  const corte = texto.split(/,\s*con\s+DNI\b/i)[0]?.trim() ?? '';
+  const corte =
+    texto.split(/[,;]\s*(?:con\s+)?(?:DNI|NIF|NIE|CIF)\b|,\s*en\s+calidad\b/i)[0]?.trim() ?? '';
   const sinRotulo = corte
     .replace(/^.*?\brecib[ií]\s+de\b\s*:?\s*/i, '')
     .replace(/^.*?\b(?:recibe|entrega)\b\s*:?\s+/i, '')
     .trim();
-  const limpio = sinRotulo.replace(/^(D\.|Dña\.|Don|Doña)\s+/i, '');
+  const limpio = limpiarRuido(sinRotulo.replace(/^(D\.|Dña\.|Don|Doña)\s+/i, ''));
   return limpio || corte || texto;
 }
 
 /** Presentación de una fecha: el OCR a veces pega «de» + mes («defebrero»). */
 export function fechaLegible(valor: string): string {
   return valor.replace(/\bde(?=[a-záéíóúñ]{3,})/gi, 'de ');
+}
+
+/** Dato clave de una fecha: la primera fecha numérica del texto; si no hay,
+ *  el texto limpio. */
+export function valorFecha(v: string | boolean | null | undefined): string {
+  const t = valorTexto(v);
+  const m = /\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b/.exec(t);
+  if (m) return `${m[1]}/${m[2]}/${m[3]}`;
+  return fechaLegible(limpiarRuido(t)) || t;
+}
+
+/** Dato clave de un importe: la cifra (con € opcional), sin el importe en
+ *  letras entre paréntesis que a veces añade el papel. */
+export function valorImporte(v: string | boolean | null | undefined): string {
+  const t = valorTexto(v);
+  const m = /\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?\s*€?/.exec(t);
+  return m ? m[0].trim() : limpiarRuido(t) || t;
+}
+
+/** Dato clave de la forma de pago: el medio («Transferencia bancaria») sin el
+ *  número de cuenta/IBAN que sigue ni el ruido de borde. */
+export function valorFormaPago(v: string | boolean | null | undefined): string {
+  const t = limpiarRuido(valorTexto(v));
+  if (!t) return '—';
+  const corte = t.split(/\s*(?:[—–]|\bcuenta\b|\bIBAN\b)\s*/i)[0]?.replace(/[\s,;:.]+$/, '').trim();
+  return corte || t;
+}
+
+/** Dato clave del n.º de recibo: el identificador impreso si aparece; si no,
+ *  el texto limpio. */
+export function valorNumero(v: string | boolean | null | undefined): string {
+  const t = valorTexto(v);
+  const m = /\b[A-Z]{2,4}-\d{4}-\d{3,5}\b/.exec(t.toUpperCase());
+  return m ? m[0] : limpiarRuido(t) || t;
 }
 
 const txt = (c: ResultadoCampoUniversal) => `${c.id} ${c.etiqueta}`;
@@ -128,13 +174,15 @@ export function resumenDeCorrida(r: ResultadoUniversal | null | undefined): Resu
     filas.push({ ...filaDeCampo(tipoDoc), etiqueta: 'Tipo de documento' });
   }
 
-  // 1-2) Quién recibe y quién entrega, cada uno con su DNI.
+  // 1-2) Emisor (quien emite y cobra: el bloque «recibe») y Receptor (quien
+  // entrega el dinero), cada uno con su DNI. Rótulos decididos por el dueño
+  // (2026-11-30); siguen siendo editables por molde en `meta.resumen`.
   const receptor = campos.find(esReceptor);
   const pagador = campos.find(esPagador);
   const ambasPartes = Boolean(receptor && pagador);
   for (const [c, etiqueta, sufijo] of [
-    [receptor, 'Recibe', 'receptor'],
-    [pagador, 'Entrega', 'pagador'],
+    [receptor, 'Emisor', 'emisor'],
+    [pagador, 'Receptor', 'receptor'],
   ] as const) {
     if (!c) continue;
     usados.add(c.id);
@@ -159,7 +207,7 @@ export function resumenDeCorrida(r: ResultadoUniversal | null | undefined): Resu
     filas.push({
       ...filaDeCampo(c),
       etiqueta: etiquetaFecha(c),
-      valor: fechaLegible(valorTexto(c.valor)),
+      valor: valorFecha(c.valor),
     });
   }
 
@@ -167,19 +215,19 @@ export function resumenDeCorrida(r: ResultadoUniversal | null | undefined): Resu
   const importe = campos.find((c) => esImporte(c) && !usados.has(c.id));
   if (importe) {
     usados.add(importe.id);
-    filas.push({ ...filaDeCampo(importe), etiqueta: 'Importe' });
+    filas.push({ ...filaDeCampo(importe), etiqueta: 'Importe', valor: valorImporte(importe.valor) });
   }
 
   // 5) Forma de pago y 6) n.º de recibo.
   const formaPago = campos.find((c) => esFormaPago(c) && !usados.has(c.id));
   if (formaPago) {
     usados.add(formaPago.id);
-    filas.push({ ...filaDeCampo(formaPago), etiqueta: 'Forma de pago' });
+    filas.push({ ...filaDeCampo(formaPago), etiqueta: 'Forma de pago', valor: valorFormaPago(formaPago.valor) });
   }
   const numero = campos.find((c) => esNumeroRecibo(c) && !usados.has(c.id));
   if (numero) {
     usados.add(numero.id);
-    filas.push({ ...filaDeCampo(numero), etiqueta: 'N.º de recibo' });
+    filas.push({ ...filaDeCampo(numero), etiqueta: 'N.º de recibo', valor: valorNumero(numero.valor) });
   }
 
   // 7) Firmas como imagen recortada (receptor y pagador primero).
@@ -197,4 +245,50 @@ export function resumenDeCorrida(r: ResultadoUniversal | null | undefined): Resu
 
   const otros = campos.filter((c) => !usados.has(c.id)).map(filaDeCampo);
   return { filas, otros, totalCampos: campos.length };
+}
+
+/** Aplica la config del molde (`meta.resumen`) al resumen: DECLARACIÓN de
+ *  filas (`campos`, en orden), rótulos por fila y filas ocultas. Oculta por
+ *  ID DE CAMPO (`id` o `id:dni`), no por fila, para que esconder una parte
+ *  esconda también su DNI. No toca valores ni estados.
+ *
+ *  Con `campos` presente la lista es EXPLÍCITA: solo salen esos campos (los
+ *  declarados que la heurística mandó a «Otros» se PROMUEVEN y su DNI viaja
+ *  con su parte); `otros` queda vacío. Sin `campos` se mantiene la heurística. */
+export function aplicarConfigResumen(
+  r: ResumenCorrida,
+  config?: ConfigResumen | null,
+): ResumenCorrida {
+  if (!config) return r;
+  const ocultos = new Set((config.ocultos ?? []).filter(Boolean));
+  const etiquetas = config.etiquetas ?? {};
+  const aplica = (f: FilaResumenCorrida): FilaResumenCorrida | null => {
+    if (ocultos.has(f.clave) || ocultos.has(f.clave.split(':')[0])) return null;
+    const etiqueta = etiquetas[f.clave]?.trim();
+    return etiqueta ? { ...f, etiqueta } : f;
+  };
+
+  if (Array.isArray(config.campos)) {
+    const porBase = new Map<string, FilaResumenCorrida[]>();
+    for (const f of [...r.filas, ...r.otros]) {
+      const base = f.clave.split(':')[0];
+      const lista = porBase.get(base);
+      if (lista) lista.push(f);
+      else porBase.set(base, [f]);
+    }
+    const filas: FilaResumenCorrida[] = [];
+    for (const id of config.campos) {
+      for (const f of porBase.get(id) ?? []) {
+        const aplicada = aplica(f);
+        if (aplicada) filas.push(aplicada);
+      }
+    }
+    return { ...r, filas, otros: [] };
+  }
+
+  return {
+    ...r,
+    filas: r.filas.map(aplica).filter((f): f is FilaResumenCorrida => Boolean(f)),
+    otros: r.otros.map(aplica).filter((f): f is FilaResumenCorrida => Boolean(f)),
+  };
 }

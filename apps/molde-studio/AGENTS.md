@@ -70,3 +70,9 @@ app, pero **no** `bun test` de Studio: si añades guardas, corríelas a mano.
 - Cambiar el esquema del molde exige actualizar `docs/MOLDE-UNIVERSAL.md`,
   `docs/FORMATO-MOLDE.md` (este app), las guardas del contrato y los fixtures
   golden (invariante 2 de la raíz).
+- **Rojo con prueba (ronda #34, regla del dueño)**: una firma cuyo veredicto es
+  `ausente` muestra SU RECORTE B/W y las cifras de `ratio_rect` / `negro_rect`
+  (`recorteVisible` + `filasMedicionBruta` en `verificacion-veredictos.ts`). El color es
+  el veredicto y la imagen es la prueba; NO se borra el recorte por estar en rojo, y
+  tampoco se pinta la caja de un campo `fuente:'referencia'` — el filtro de tarjetas sigue
+  exigiendo `ubicacionVerificada`.

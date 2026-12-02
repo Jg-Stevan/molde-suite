@@ -55,6 +55,9 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     // Assets de terceros generados/minificados (cores WASM de tesseract.js):
     // nunca se linteaban antes de auto-hospedarlos (P1 2026-11-21).
     "public/tesseract/**",
+    // OpenCV.js 4.12.0 auto-hospedado (gitignored, lo materializa
+    // scripts/preparar-ocr.mjs): build minificado de terceros, 10 MB.
+    "public/vendor/**",
   ]
 }, {
   files: ["src/**/*.{ts,tsx}"],

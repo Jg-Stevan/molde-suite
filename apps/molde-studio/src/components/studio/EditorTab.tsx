@@ -24,6 +24,7 @@ import {
   FileText,
   FileUp,
   Link2,
+  ListPlus,
   Loader2,
   Magnet,
   Maximize2,
@@ -44,6 +45,7 @@ import {
 } from 'lucide-react';
 
 import ResumenCorridaPanel from '@/components/studio/ResumenCorridaPanel';
+import DeclararDatoResumen from '@/components/studio/DeclararDatoResumen';
 import SearchIcon from '@/components/studio/SearchIcon';
 import TabDiag from '@/components/studio/TabDiag';
 import TabJson from '@/components/studio/TabJson';
@@ -90,6 +92,11 @@ import {
 } from '@/lib/molde/universal-engine';
 import { ETIQUETA_OCR_MAX, TIPOS } from '@/lib/molde/tipos-campo';
 import { CLAMP, rectDeLineaOcr } from '@/lib/molde/geometria-editor';
+import {
+  agregarDeclaracion,
+  campoDeclaradoDesdePalabras,
+  type ModoLectura,
+} from '@/lib/molde/declaracion-resumen';
 import type { LineaOcr } from '@/lib/molde/types';
 import { detectarTablaCompleta, type TablaDetectada } from '@/lib/molde/tabla-detect';
 import { canvasMotorDe } from '@/lib/molde/canvas-url';
@@ -101,11 +108,10 @@ import {
   type EstrategiaCampo,
   type RectNorm,
   type RelacionAncla,
-  type ResultadoUniversal,
   type TipoCampo,
 } from '@/lib/molde/universal-types';
-import { repo } from '@/lib/repo';
-import { resumenDeCorrida, type ResumenCorrida } from '@/lib/molde/resumen-corrida';
+import { resumirImagenEditor } from '@/lib/molde/resumen-editor';
+import type { ResumenCorrida } from '@/lib/molde/resumen-corrida';
 import { useStudio } from '@/lib/studio-store';
 
 
@@ -124,7 +130,6 @@ export default function EditorTab() {
     setMoldeActual,
     guardarMoldeActual,
     cargarPruebas,
-    pruebas,
     setPruebaId,
     campoSeleccionadoId,
     setCampoSeleccionado,
@@ -136,21 +141,21 @@ export default function EditorTab() {
   const [pagina, setPagina] = useState(1);
   const [guardando, setGuardando] = useState(false);
   const [probando, setProbando] = useState(false);
-  // ---- Resumen del documento (última corrida real del molde) ----
-  // Réplica de «Lo importante» del visor de Tamiz: fecha, receptor con DNI y
-  // firmas como imagen recortada del propio documento. Se carga de forma
-  // perezosa al abrir el panel (el detalle de la corrida trae crops pesados).
-  // «Abierto» se guarda POR MOLDE: al cambiar de molde queda cerrado sin efecto.
+  // ---- Resumen del documento (vista previa con la imagen de referencia) ----
+  // Plan §7: el panel se arma con el escaneo del editor y las anclas del
+  // molde, usando el OCR ya reconocido (sidecar) — sin esperar una corrida.
+  // «Abierto» se guarda POR MOLDE; el recálculo es SOLO con «Leer documento».
   const [resumenAbiertoPara, setResumenAbiertoPara] = useState<string | null>(null);
-  const [resumenCargando, setResumenCargando] = useState(false);
+  const [resumenLeyendo, setResumenLeyendo] = useState(false);
   const [resumenError, setResumenError] = useState<string | null>(null);
-  const [resumenCargado, setResumenCargado] = useState<{
+  const [resumenEstado, setResumenEstado] = useState<string | null>(null);
+  // §8: declarar un dato del resumen marcando su rótulo en la capa OCR.
+  const [dialogoDeclarar, setDialogoDeclarar] = useState(false);
+  const [resumenEditor, setResumenEditor] = useState<{
     moldeId: string;
-    pruebaId: string;
-    /** updatedAt de la corrida al momento de cargar — la re-ejecución actualiza
-     *  la MISMA fila en sitio (mismo id), así que el id solo no distingue versiones. */
-    actualizado: string;
-    archivo: string;
+    /** JSON de `molde.campos` al leer: si cambia, la vista quedó vieja. */
+    huella: string;
+    imagen: string;
     fecha: string;
     data: ResumenCorrida;
   } | null>(null);
@@ -188,14 +193,6 @@ export default function EditorTab() {
     () => Boolean(molde && moldeDB && JSON.stringify(molde) !== moldeDB.json),
     [molde, moldeDB],
   );
-  // Última corrida del molde (updatedAt manda: una re-ejecución puede cambiar
-  // el resultado sin crear un registro nuevo en algunas rutas).
-  const ultimaPrueba = useMemo(() => {
-    const orden = pruebas
-      .filter((p) => p.moldeId === moldeId)
-      .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt));
-    return orden[0] ?? null;
-  }, [pruebas, moldeId]);
   const resumenAbierto = Boolean(moldeId) && resumenAbiertoPara === moldeId;
 
   /** Páginas navegables del molde: donde hay campos, donde hay escaneo de
@@ -879,55 +876,78 @@ export default function EditorTab() {
     }
   }
 
-  async function alternarResumen() {
-    if (resumenAbierto) {
-      setResumenAbiertoPara(null);
-      return;
-    }
-    if (!moldeId) return;
-    setResumenAbiertoPara(moldeId);
-    if (!ultimaPrueba) return;
-    const versionCorrida = ultimaPrueba.updatedAt ?? ultimaPrueba.createdAt;
-    if (
-      resumenCargado?.moldeId === moldeId &&
-      resumenCargado.pruebaId === ultimaPrueba.id &&
-      resumenCargado.actualizado === versionCorrida
-    )
-      return;
-    setResumenCargando(true);
+  function alternarResumen() {
+    setResumenAbiertoPara((prev) => (prev === moldeId ? null : moldeId));
+  }
+
+  /** «Leer documento»: arma el resumen con el OCR del editor + las anclas
+   *  actuales del molde. Única vía de recálculo (nunca automático al mover
+   *  anclas): el dueño pidió control explícito. */
+  async function leerResumen() {
+    if (!molde || !moldeId || !imagenRef || resumenLeyendo || probando) return;
+    setResumenLeyendo(true);
     setResumenError(null);
-    const r = await repo.obtenerPrueba(ultimaPrueba.id);
-    setResumenCargando(false);
-    if (!r.ok) {
-      setResumenError(`No se pudo leer la corrida: ${r.error}`);
+    setResumenEstado(null);
+    try {
+      const data = await resumirImagenEditor(molde, imagenRef, { onEstado: setResumenEstado });
+      setResumenEditor({
+        moldeId,
+        huella: JSON.stringify(molde.campos),
+        imagen: imagenRef,
+        fecha: new Date().toISOString(),
+        data,
+      });
+    } catch (e) {
+      setResumenError((e as Error)?.message ?? String(e));
+    } finally {
+      setResumenLeyendo(false);
+      setResumenEstado(null);
+    }
+  }
+
+  // La vista es una foto de LO QUE SE LEYÓ: si los campos del molde o la
+  // imagen de referencia cambian, queda vieja hasta «Leer documento» (o
+  // «Volver a leer») — el aviso lo pinta el propio panel.
+  const resumenDesactualizado = Boolean(
+    resumenEditor &&
+      (resumenEditor.moldeId !== moldeId ||
+        resumenEditor.imagen !== imagenRef ||
+        resumenEditor.huella !== JSON.stringify(molde?.campos ?? [])),
+  );
+  const campoSelOtraPagina = Boolean(campoSel && campoSel.pagina !== pagina);
+  const textoAnclaDeclaracion = palabrasMarcadasLista.map((p) => p.texto).join(' ');
+
+  /** §8: convierte las palabras marcadas (el rótulo impreso) en un campo
+   *  `ancla_relacional` y lo declara en `meta.resumen.campos` del molde. */
+  function declararDatoDelResumen(rotulo: string, modo: ModoLectura) {
+    if (!molde || !ocrCapaVigente) return;
+    const r = campoDeclaradoDesdePalabras({
+      lineas: ocrCapaVigente.lines,
+      palabras: palabrasMarcadasLista,
+      dims: ocrCapaVigente.dims,
+      pagina,
+      rotulo,
+      modo,
+    });
+    if (!r) {
+      toast({
+        title: 'No se pudo declarar el dato',
+        description: 'Las palabras marcadas no pertenecen a la capa OCR vigente. Vuelve a marcarlas.',
+        variant: 'destructive',
+      });
       return;
     }
-    if (!r.data.resultados) {
-      setResumenError('La corrida guardada no tiene resultados: re-ejecútala con «Probar Plantilla».');
-      return;
-    }
-    setResumenCargado({
-      moldeId,
-      pruebaId: ultimaPrueba.id,
-      actualizado: versionCorrida,
-      archivo: r.data.archivo || ultimaPrueba.archivo,
-      fecha: r.data.updated_at || r.data.createdAt || ultimaPrueba.createdAt,
-      data: resumenDeCorrida(r.data.resultados as ResultadoUniversal),
+    const meta = { ...(molde.meta ?? {}) };
+    meta.resumen = agregarDeclaracion(meta.resumen, r.campo.id, r.rotulo);
+    setMoldeActual({ ...molde, campos: [...molde.campos, r.campo], meta });
+    setCampoSeleccionado(r.campo.id);
+    setPestanaDerecha('propiedades');
+    setDialogoDeclarar(false);
+    toast({
+      title: `Dato declarado: ${r.rotulo}`,
+      description: 'Aparecerá en el resumen del Editor y de Verificación. Pulsa «Leer documento» para verlo.',
     });
   }
-  const campoSelOtraPagina = Boolean(campoSel && campoSel.pagina !== pagina);
-  // Una corrida es una INSTANTÁNEA del molde: si después se movieron zonas
-  // (sucio) o se guardó una versión nueva (updatedAt del registro > updatedAt
-  // de la corrida), los recortes del resumen son de la versión anterior. La
-  // re-ejecución actualiza la MISMA fila de prueba, así que hay que avisarlo
-  // y ofrecer el re-run — no basta con recargar el detalle.
-  const versionCorridaActual = ultimaPrueba ? ultimaPrueba.updatedAt ?? ultimaPrueba.createdAt : null;
-  const resumenDesactualizado = Boolean(
-    sucio ||
-      (moldeDB &&
-        versionCorridaActual &&
-        new Date(versionCorridaActual).getTime() < new Date(moldeDB.updatedAt).getTime()),
-  );
 
   // "Probar Plantilla": si hay cambios sin guardar los guarda AHORA y dispara
   // una re-ejecución en Verificación contra esta versión del molde — sin pedir
@@ -1009,12 +1029,12 @@ export default function EditorTab() {
           <Button
             type="button"
             onClick={alternarResumen}
-            disabled={!ultimaPrueba}
+            disabled={!imagenRef}
             aria-expanded={resumenAbierto}
             title={
-              ultimaPrueba
-                ? 'Resumen de la última corrida: tipo de documento, importe, fechas, partes, DNI y firmas del documento'
-                : 'Ejecuta «Probar Plantilla» al menos una vez para poder resumir una corrida'
+              imagenRef
+                ? 'Resumen armado con la imagen de referencia del editor y las anclas del molde'
+                : 'Sube el escaneo de referencia de esta página para poder leer el documento'
             }
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium shadow-2xs ${
               resumenAbierto
@@ -1028,7 +1048,7 @@ export default function EditorTab() {
           </Button>
           <Button
             type="button"
-            disabled={probando}
+            disabled={probando || resumenLeyendo}
             onClick={() => {
               void probarPlantilla();
             }}
@@ -1056,20 +1076,47 @@ export default function EditorTab() {
 
       {resumenAbierto && (
         <ResumenCorridaPanel
-          cargando={resumenCargando}
+          modo="editor"
+          cargando={resumenLeyendo}
+          estado={resumenEstado}
           error={resumenError}
-          resumen={resumenCargado?.moldeId === moldeId ? resumenCargado.data : null}
-          archivo={
-            (resumenCargado?.moldeId === moldeId ? resumenCargado.archivo : null) ??
-            ultimaPrueba?.archivo ??
-            null
+          leyendo={resumenLeyendo}
+          onLeer={() => {
+            void leerResumen();
+          }}
+          resumen={
+            resumenEditor?.moldeId === moldeId && resumenEditor.imagen === imagenRef
+              ? resumenEditor.data
+              : null
           }
-          fecha={resumenCargado?.moldeId === moldeId ? resumenCargado.fecha : null}
+          archivo={null}
+          fecha={resumenEditor?.moldeId === moldeId ? resumenEditor.fecha : null}
           desactualizado={resumenDesactualizado}
           onReejecutar={() => {
-            void probarPlantilla();
+            void leerResumen();
           }}
           onCerrar={() => setResumenAbiertoPara(null)}
+          config={molde?.meta?.resumen ?? null}
+          onGuardarConfig={(c) => {
+            if (!molde) return;
+            const meta = { ...(molde.meta ?? {}) };
+            if (c.etiquetas || c.ocultos || c.campos !== undefined) meta.resumen = c;
+            else delete meta.resumen;
+            setMoldeActual({ ...molde, meta });
+            toast({
+              title: 'Resumen actualizado',
+              description: 'Se guardará con «Guardar Plantilla». Los valores siguen saliendo del OCR.',
+            });
+          }}
+        />
+      )}
+
+      {dialogoDeclarar && (
+        <DeclararDatoResumen
+          abierto
+          textoAncla={textoAnclaDeclaracion}
+          onCerrar={() => setDialogoDeclarar(false)}
+          onConfirmar={declararDatoDelResumen}
         />
       )}
 
@@ -1929,6 +1976,14 @@ export default function EditorTab() {
                     className="inline-flex items-center gap-1 text-slate-400 transition hover:text-rose-300"
                   >
                     <Trash2 className="h-3 w-3" aria-hidden /> Limpiar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDialogoDeclarar(true)}
+                    title="Declarar estas palabras como dato del resumen (marca el rótulo, no el valor)"
+                    className="inline-flex items-center gap-1 rounded border border-indigo-500/50 bg-indigo-500/10 px-2 py-0.5 font-bold uppercase tracking-wide text-indigo-200 transition hover:bg-indigo-500/20"
+                  >
+                    <ListPlus className="h-3 w-3" aria-hidden /> Declarar dato del resumen
                   </button>
                 </>
               ) : (

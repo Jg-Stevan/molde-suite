@@ -55,6 +55,36 @@ tabla `Archivo { id, mime, bytes }` en SQLite/Postgres y servir
 `route.ts`. Migración: guardar también los archivos existentes de `uploads/`
 al crear la tabla.
 
+## OCR persistido por documento
+
+El OCR de la capa del editor (palabras + bboxes + confianza, en el canvas del
+motor) se guarda como **sidecar** junto a la imagen, para no volver a pagar el
+reconocimiento al reabrir el mismo escaneo y para que quien autora el molde
+lea el OCR real sin adivinar.
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/api/ocr/<uuid>` | Devuelve el sidecar `uploads/<uuid>.ocr.json` (`Cache-Control: private, no-store`). 404 si no existe. |
+| PUT | `/api/ocr` | Body JSON `{ imagen, motor, idioma, conf, dims:{w,h}, lineas[] }`. `imagen` debe ser `/api/upload/<uuid>.<ext>` **existente**; el servidor hashea la imagen (sha256) y sobrescribe el sidecar de forma atómica. Devuelve `{ url: "/api/ocr/<uuid>", imagenHash }` (200). Errores: 400 body/forma inválida, 404 imagen inexistente, 413 > 4 MB. |
+
+El molde solo lleva el puntero: `paginasRef[].ocrRef = "/api/ocr/<uuid>"` y
+`paginasRef[].imagenHash`. El texto del OCR nunca se commitea (vive en
+`uploads/`, gitignored). El editor reutiliza el sidecar si `imagen` coincide
+(las URLs de upload son UUID inmutables) y, si no, reconoce y lo sobrescribe.
+
+**Formato de `bbox`**: cada `bbox` (de línea y de palabra) son **esquinas**
+`[x1, y1, x2, y2]` en píxeles del espacio `dims` del propio sidecar — no
+`[x, y, w, h]`. Para normalizar a 0-1: `x = x1/dims.w`, `w = (x2-x1)/dims.w`.
+
+**Anotaciones del mapeo.** El sidecar guarda también lo que el operador marcó
+sobre la capa OCR: `señaladas` (array de `{ id: "<línea>:<palabra>", texto }`) y
+`excluidas` (índices de línea quitados por ruido). Un PUT **sin `lineas`** se
+fusiona sobre el sidecar previo —conserva OCR, `dims` y `creado`, y refresca
+`actualizado`—, así marcar palabras no reenvía el OCR; si el documento todavía
+no tiene OCR, `lineas` es obligatorio (400). El editor restaura
+señaladas/excluidas al reabrir la página y descarta las que ya no apuntan a la
+misma palabra, si el OCR cambió.
+
 ## Hardening (Fase 6.2 del plan)
 
 El CRUD está abierto por diseño mientras el deploy público sea Pages (sin
@@ -63,10 +93,26 @@ API). Para un despliegue público del modo servidor, definir `X_API_TOKEN` en
 exigen el header `X-API-Token` con el mismo valor, y hay rate-limit por IP
 (ver `src/lib/api-guard.ts`).
 
-## Air-gap OCR (opcional)
+## Motores OCR y air-gap
 
-Por defecto Tesseract.js descarga `spa.traineddata` desde su CDN y pdf.js su
-worker desde jsdelivr. Para un despliegue sin red: colocar `spa.traineddata`
-en `public/models/`, definir `NEXT_PUBLIC_OCR_OFFLINE=1` y self-hostear
-`pdf.worker.min.mjs` en `public/` (ver `src/lib/ocr/ocr-client.ts` y
-`src/lib/ocr/pdf-client.ts`).
+Hay DOS motores, por diseño:
+
+- **Corrida del verificador** — Tesseract.js 7 con el modelo `4.0.0_fast`
+  (el mismo del pipeline de campo de Tamiz), PSM 3 sobre el lado mayor 1600,
+  con warp (detector OpenCV → Sobel → identidad) + deskew + filtro B/W. El
+  OCR y el motor leen SIEMPRE el original warpeado; el B/W es solo visor.
+  Assets 100 % same-origin, materializados por `bun scripts/preparar-ocr.mjs`
+  (`predev`/`prebuild`): `public/tesseract/{worker.min.js, tesseract-core-*-lstm.wasm.js, lang-data/spa.traineddata.gz}`,
+  `public/scanner/detection-worker.js` y `public/vendor/{opencv-4.5.5.js, opencv-4.12.0-core.js}`.
+  Worker, núcleos y modelo salen de `node_modules` o de descargas fijadas por
+  SHA-256 en `scripts/assets-ocr.lock.json` (el build PARA si el origen
+  cambia). Sin CDN en runtime.
+- **Capa OCR del editor (sidecar)** — LiteRT.js PP-OCRv6-Small. Sus pesos
+  (~34 MB) se descargan la primera vez (CDN/HuggingFace, cacheados por
+  sha256); para un equipo sin red en el primer uso hay que precargarlos con
+  red una vez. El sidecar no cambia con el motor de la corrida.
+
+Pendiente conocido: pdf.js sigue cargando su worker desde jsdelivr
+(`src/lib/ocr/pdf-client.ts`); un PDF en un equipo sin red fallará hasta
+self-hostear `pdf.worker.min.mjs`. Las imágenes (PNG/JPEG/WebP) no dependen
+de red.

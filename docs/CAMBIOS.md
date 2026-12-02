@@ -7,6 +7,20 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 | # | Entrega | Fecha |
 |---|---|---|
+| 35 | Umbral de firma calibrado con los datos de la campaña (0.311/0.274 → 0.02) y las 3 fotos re-ejecutadas: 03 `9/9`, 02 `8/9`, 01 destapó inestabilidad del quad | 2026-12-02 |
+| 34 | Medición INFORMATIVA de la caja completa de la firma (`ratio_rect` + `negro_rect`, veredicto intacto) + la tarjeta roja enseña su recorte B/W con ambas cifras + `bun run medir:tintas` | 2026-12-02 |
+| 33 | El recorte de las firmas sigue al ENCUADRE real de la hoja: factor `k` medido (mediana de rótulos o el afín del arnés), `rect_muestra` solo visual + chip que lo explica | 2026-11-30 |
+| 32 | Auto-orientación de 4 vientos, señal de recorte no silenciosa y rúbrica por tinta (detector de componentes conectados) + «DOCUMENTO NO IDENTIFICADO» y firma sin trazo en rojo | 2026-11-30 |
+| 31 | OCR hasta el pie (binarizado + margen + DPI) y firma triangulada con el texto MEDIDO de la hoja de referencia: votos ponderados, soporte local y caja que desaparece sin evidencia | 2026-11-30 |
+| 30 | Firma: rótulo detectado o proyección desde referencias reales, con revisión cuando falta cobertura | 2026-11-30 |
+| 29 | Firmas ancladas al rótulo «Firma»: el recuadro lo contiene y se localiza por OCR en cada imagen (`ancla_relativa`), medición de tinta sin la franja del rótulo + rescate por arnés | 2026-11-30 |
+| 28 | Firmas verificadas por forma/geometría: cajas sin el rótulo impreso, firmas obligatorias, arnés robusto (inliers, sin votos de línea completa) + rescate por patrón + proyección de tinta `zona_fija` y diagnóstico persistido | 2026-11-30 |
+| 27 | Listas bajo «Métricas» en tabla compacta con los datos clave del resumen (no la línea OCR completa) + anclas x·y·w·h | 2026-11-30 |
+| 26 | Resumen con datos clave: el panel muestra nombre/fecha/importe/medio de pago limpios, no la línea OCR completa | 2026-11-30 |
+| 25 | Declarar los datos del resumen marcando palabras: lista explícita `meta.resumen.campos` + diálogo en el Editor + «Quitar del resumen» | 2026-11-30 |
+| 24 | Resumen del Editor con la imagen de referencia: «Leer documento» (OCR del editor + anclas, sin Tesseract) | 2026-11-30 |
+| 23 | Recorte de firmas y manuscritos sobre el B/W: opt `canvasesBw` en el motor + toggle `tinta bw` en el verificador | 2026-11-30 |
+| 22 | Verificador con el pipeline de Tamiz: warp OpenCV + filtro + Tesseract fast PSM 3 | 2026-11-30 |
 | 21 | Fase 7 en `VerificacionTab` y barrido de ramas viejas: la purga V6 **no se puede cerrar desde git** | 2026-11-30 |
 | 20 | Handoff: `main` forzado a la historia saneada, CI en verde y **la purga V6 incompleta en GitHub** | 2026-11-30 |
 | 19 | Reducción fase 6: la capa `e14` de Tamiz pasa a `documento` (93 archivos movidos, 0 líneas ganadas) | 2026-11-30 |
@@ -31,6 +45,470 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 Para el material analítico cerrado de esas mismas fechas:
 [`docs/historial/`](historial/README.md).
+
+---
+
+# Cambios — El pie se lee y la firma se triangula con el texto de la referencia (2026-11-30)
+
+Petición del dueño en tres partes: «¿por qué se corta el OCR antes de llegar al pie
+de página? arréglalo», «conecta el arnés con bastantes palabras, como si triangularas
+con varios puntos de referencia — el fallback usa la posición *de referencia* de la
+hoja en vez de proyectar con las palabras reales», y «si el OCR no encuentra «Firma»,
+las cajas NO deben irse a la zona fija: prefiero que desaparezcan o salgan en Revisión
+antes que una caja fija tapando datos erróneos».
+
+## 1. Por qué el pie nunca tuvo evidencia (medido en navegador, `prueba.jpg`)
+
+- OCR crudo del canvas del motor: **52 palabras y nada bajo y ≈ 0,88**. Con el
+  binarizado de Tamiz (`aplicarFiltroBw`: unsharp + sombras + Bradley-Roth +
+  despeckle) + **margen blanco** + **`user_defined_dpi: '300'`**: **98–104 palabras
+  y «Firma» en y = 0,977**. Los tres controles hacen falta en la foto real.
+- Causas: el quad cierra **dentro** del papel (0,9475–0,965 frente a papel hasta
+  0,995), así que la última línea toca el borde y Tesseract la descarta; y la DPI
+  estimada por la lib (235–284) hace lo mismo con la franja inferior sombreada.
+- `apps/molde-studio/src/lib/ocr/ocr-geometria.ts` (**nuevo, puro y sin DOM**):
+  `MARGEN_FRAC` (0,03 del lado mayor = 48 px a 1600), `DPI_PAGINA`, `margenPagina()`
+  y `reescalar()`. Se extrajo del proveedor precisamente para poder testear el
+  remapeo sin navegador. `ocrLinesTesseract` binariza, monta el marco, escala a 1600
+  y **devuelve las bboxes en las dims del canvas recibido** (el margen se RESTA antes
+  de escalar, no se aplica dos veces) — el motor recorta tinta sobre su propio canvas
+  y las coordenadas tienen que coincidir.
+- Los pases de **recorte** (`ocrTextoUnicoTesseract`, `ocrLinesPsmTesseract`) NO
+  cambian: el recorte ya viene ampliado y es tinta local.
+- Doctrina actualizada en `src/lib/molde/normalizar.ts`: al proveedor sigue llegando
+  el `original` (no el `bw` del normalizador); lo que hace el pase de página dentro
+  es preprocesado, no cambiar la imagen del OCR.
+
+## 2. Votos geométricos desde la hoja de referencia, ponderados
+
+- El molde YA guardaba el OCR de la referencia (`paginasRef[].ocrRef` → sidecar
+  `/api/ocr/<uuid>`: 16 líneas / **103 palabras**, **43 señaladas**, dims 1236×1600;
+  los dos «Firma» medidos en x 0,314 y 0,690). Studio lo carga con un GET local en
+  `src/lib/molde/votos-referencia.ts` (`votosDeReferencia`) y lo pasa como
+  `opts.refPaginas` a `evaluarDocumentoUniversal` en los tres lanzamientos de
+  `VerificacionTab`. **Aditivo y opcional**: sin `refPaginas` el arnés se comporta
+  EXACTAMENTE como antes (Tamiz no lo produce) — hay un test que lo fija.
+- `votosDesdeOcrRef` (exportado) da centros normalizados; `proyectarPorArnes`
+  empareja las palabras de la FOTO con las de la referencia con el `normTxt` del motor
+  y descarta lo que no puede votar: `<3` caracteres, numéricos puros, líneas
+  `excluidas` del sidecar y **cualquier texto que no sea único en alguno de los dos
+  lados**. Firmas y anclas ambiguas no votan (regla de la ronda anterior).
+- **Peso** (`ARNES_PESO_FUERTE` 2 / `ARNES_PESO_DEBIL` 1): ancla declarada del molde y
+  palabra `señalada` en el Editor valen 2; el resto del texto impreso vale 1 — la
+  elección del dueño fue «ambas, señaladas con peso». El consenso se puntúa por **peso
+  de inliers** (`ARNES_VOTO_TOL` 0,02 intacto) y `confProyeccion = Σpeso(inliers) /
+  Σpeso(votos)`. `ajustarAfin` acepta `pesos?` (ecuaciones normales ponderadas, `n → Σw`).
+- Semilleros: con ≤ `ARNES_TRIO_TOPE` (14) votos se enumeran todos los tríos; con ~100
+  se muestrean los pesos fuertes y repartidos (C(100,3) ≈ 160k ajustes no es aceptable)
+  y el refino por recorte, 2 pasadas, recupera el resto de inliers.
+- **Dos guardas de plausibilidad, separadas y medidas**:
+  - `afinDecente` (escala 0,5–1,5 y determinante > 0): un modelo así **no candidatea**.
+    Casi todas las anclas del recibo caen en la misma columna x, y un trío casi colineal
+    con un voto que miente se ajusta EXACTO dando un afín degenerado (d = −6) que ganaba
+    el consenso por peso y proyectaba la firma fuera del mapa.
+  - `afinAplicable` (escala 0,7–1,3, |cizallamiento| ≤ 0,2): por encima **no se reubica
+    tinta** y se señala `arnes_geometria_insuficiente`. El rechazo no se calla
+    convirtiendo el modelo en traslación: es información para el humano.
+- **Soporte local** (`ARNES_BANDA_Y` 0,25 / `ARNES_EXTRAP_MAX` 0,08): una firma huérfana
+  solo se reubica si su centro proyectado cae dentro del rango x de los votos detectados
+  en **su propia banda de y**, con ≥ 2 votos y sin sobresalir más de 0,08 de ancho. La
+  lista larga de votos NO legitima una extrapolación. Calibrado con los casos que deben
+  pasar (0,05 en la traslación pura; 0,057 en el encuadre afín) y los que no (0,18 con
+  dos anclas vecinas fuera de la columna; 0,55 con todos los soportes a la izquierda).
+- El diagnóstico del arnés ahora expone `votosRef`, `pesoTot`, `pesoIn` y `residuo` (rms
+  del modelo final sobre sus inliers) y `VerificacionTab` los imprime en la línea del
+  arnés: si la proyección es geometría o fe se ve sin abrir el motor.
+
+## 3. Sin evidencia no se pinta la caja
+
+- `ubicacionVerificada(c)` (`src/components/studio/verificacion-veredictos.ts`):
+  `ancla` / `respaldo` / `fija` → sí; `arnes` solo con `zona_proyectada` o
+  `rotulo_hermanado`; **`referencia` (posición de plantilla) → nunca**.
+- `OverlayCampos` deja de dibujar el rect de la tinta cuando la ubicación no está
+  verificada (los de tipo `texto` se dibujan siempre: leen su propio bbox) y `recortes`
+  aplica la misma condición → **la tarjeta del recorte desaparece** en vez de enseñar un
+  crop cuyo origen es la plantilla. El campo sigue en la lista con su estado **Revisión**
+  y su motivo (`ancla_no_encontrada` / `arnes_geometria_insuficiente` /
+  `fallback_no_verificado`).
+- Decisión documentada que **se desvía literalmente del plan**: `'fija'` cuenta como
+  ubicación verificada. La zona fija es un rect que el dueño dibujó a propósito en el
+  molde, no una posición inventada por el motor; lo prohibido es la posición de
+  PLANTILLA de un campo cuyo ancla no apareció. El arnés sigue reubicando y proyectando
+  las zonas fijas desplazadas (`zona_proyectada`).
+
+## Pruebas y limpieza
+
+- **scanner-core: 172 tests** (antes 163). Nuevos en `molde/arnes-geometrico.test.ts`:
+  la referencia da soporte a la firma derecha y la reubica (con `votosRef`, pesos,
+  `confProyeccion` y `residuo` afirmados); sin votos en su banda la caja NO se pinta
+  sobre la plantilla aunque la geometría global sea impecable; cortas/numéricas/repetidas
+  no votan; una palabra señalada que miente pesa el doble y tumba el modelo; sin `ref` el
+  comportamiento es idéntico al anterior; unidad de `votosDesdeOcrRef`; y
+  `describe('ajustarAfin — pesos del arnés')` (pesos todos a 1 = sin pesos, peso 0 saca el
+  voto, sin peso positivo → `null` y no NaN).
+- **Studio: 66 tests** (antes 52): `tests/ocr-geometria.test.ts` (margen, DPI y el remapeo
+  ida-y-vuelta, sin doble descuento, palabra dentro del marco → fuera del canvas,
+  palabras/confianza transformadas igual) y `tests/ubicacion-verificada.test.ts` (la regla
+  de no pintar sin evidencia + `veredictoDe`/`corridaDesactualizada`).
+- `tsc --noEmit` limpio en Studio. `eslint .` limpio tras añadir **`public/vendor/**`** a
+  los ignores de `eslint.config.mjs`: los 9 errores eran del `opencv-4.12.0-core.js`
+  minificado auto-hospedado (archivo vendorizado y ya gitignored), no del código.
+- Borrados los scratch de las mediciones: `public/tesseract/_scratch-esm.min.js`,
+  `_scratch-exp.js`, `_scratch-fixture.jpg` (los tres sin trackear).
+- `public/tesseract/{worker.min.js,tesseract-core-simd-lstm.wasm.js,lang-data/spa.traineddata.gz}`
+  reaparecen como modificados y `tesseract-core-relaxedsimd-lstm.wasm.js` como nuevo porque
+  `scripts/preparar-ocr.mjs` (predev) re-descarga los cores: **no se commitean**.
+
+## Pendiente de esta entrega
+
+Re-ejecución visual del dueño sobre `:3200` con `prueba.jpg`, `…-03.jpg` y `…-01.jpg`
+(leyendo `Prueba.resultados`): palabras > 90 y con palabras bajo y = 0,9; votos/peso/
+residuo del arnés y soporte de ambas firmas; las dos cajas sobre el rótulo impreso sin
+pisar «Forma de pago / Fecha de pago»; y en `…-01.jpg` (sin firma) caja ausente con el
+campo en Revisión — que es el resultado deseable, no un fallo.
+
+---
+
+# Cambios — Proyección de firma con referencias reales (2026-11-30)
+
+- La caja sigue al rótulo detectado; si falta, el arnés compara las posiciones
+  de anclas configuradas en el molde con sus posiciones OCR reales. Las firmas,
+  anclas duplicadas y anclas ambiguas no votan; un valor en revisión no impide
+  usar un rótulo identificado. No se incorporan palabras ajenas al molde.
+- Una firma proyectada exige consenso y cobertura próxima: dos referencias dentro
+  de una distancia máxima igual al ancho de la caja (mínimo 0,2 de página), con
+  al menos una dentro de su extensión horizontal. La caja y el rótulo se
+  transforman con el mismo modelo; escalas o inclinaciones inseguras se rechazan.
+- **El par «Firma» se hereda (bandera `rotulo_hermanado`)**: «Firma» izquierda y
+  derecha están impresas a un reparto constante declarado en el molde. Cuando el
+  rótulo de una columna no se leyó pero el de la otra sí, la caja se coloca desde
+  ESE rótulo real trasladando el reparto de plantilla por la parte lineal del
+  modelo del arnés —no desde la posición de referencia—, de modo que un encuadre
+  estirado (quad ceñido) no deje la caja a mitad de la firma. Requiere hermano
+  hallado por OCR, sin colisión ni ambigüedad, reparto horizontal entre 0,02 y
+  0,6, misma fila (|dy| ≤ 0,05) y rótulo proyectado dentro de la página. El
+  `ancla_rect` proyectado alimenta `rectTintaEfectivo`, así que la franja excluida
+  sigue cayendo sobre la palabra impresa: la banda se descuenta a lo ancho de la
+  caja, por lo que un error residual en X no devuelve la palabra a la medición.
+- Sin geometría suficiente ni hermano fiable la firma queda en revisión, sin valor
+  ni medición obtenidos de la posición fija. El recuadro conserva el rótulo; si la
+  franja del rótulo no puede excluirse con seguridad, tampoco se da un veredicto
+  de firma.
+- **El recorte forense es el recuadro del Editor**: `crop` y `crop_dims` se
+  capturan desde el rect completo —con la palabra «Firma» dentro, como lo dibujó
+  el dueño—, mientras `medirTinta` sigue usando `rectTintaEfectivo`. Esto corrige
+  lo documentado en #29, donde el preview salía de la franja medida y se veía más
+  bajo que la caja del Editor. El chip de la tarjeta informa los píxeles reales
+  del recorte, tomados del canvas normalizado a 1000 px de ancho; en pantalla la
+  tarjeta (`h-24`, `object-contain`) lo reduce para que quepa.
+- **Visor con la hoja completa** (`VerificacionTab`): el viewport forense topa la
+  página a 460 px, y a ese tamaño la fila de «Firma» del pie (≈9 px) no se puede
+  juzgar. El botón «Ver completa» abre un diálogo con la hoja ENTERA y **sin
+  scroll**: el área del diálogo es `overflow-hidden` y **la `<img>` es lo que lleva
+  el tope en `vh`/`vw`** (`TOPE_HOJA_AMPLIADA` = `calc(92vh - 96px)` /
+  `calc(min(1200px, 94vw) - 40px)`), dentro de un wrapper `relative inline-block`
+  que abraza lo dibujado. Así el navegador respeta el ratio intrínseco de la foto y
+  el overlay porcentual cae sobre su texto.
+  *(Corregido 2026-11-30: esta fila decía que la caja llevaba el `aspect-ratio`
+  real más el tope. Es al revés y está medido: con `width` + `aspect-ratio` +
+  `max-height` solo se topa el alto, `object-contain` deja bandas vacías y el
+  overlay se desalinea — 900×1098 → 732×502, ratio 1,46 ≠ 0,82 —. Topando la imagen
+  en unidades de viewport, no en `%` (el alto del diálogo es un `max-height` sobre
+  el que un porcentaje no siempre resuelve), la misma 900×1098 sale 402×490.)*
+  El overlay pasa a un
+  componente `OverlayCampos` compartido por los dos
+  visores, y la huella de normalización (`forenseVisto`) se resuelve una vez, con
+  la sesión actual o con la que viaja dentro del reporte de una corrida guardada.
+  Es solo visual: no re-evalúa ni toca la medición.
+- El molde local autorizado conserva sus dos anclas «Firma», con borde superior
+  de referencia `y=0.816` y etiquetas «Firma izquierda» y «Firma derecha».
+  Una copia del estado anterior se guardó fuera del repositorio.
+- La última corrida guardada de la foto 01 detectó «Forma de pago» y «Fecha de
+  pago» abajo, ambas a la izquierda. La firma derecha puede quedar en revisión
+  sin una referencia cercana; la validación visual con las fotos está pendiente.
+- Comprobado sobre las corridas guardadas: en la foto 02, donde SÍ se leyeron los
+  dos rótulos, reproducir el reparto desde el izquierdo falla 0,005 en X con el
+  modelo del arné frente a 0,011 con el traslado puro de plantilla. En `prueba.jpg`
+  el encuadre estira la hoja (escala X ≈ 1,24 sobre 7 anclas): el traslado puro
+  dejaría el rótulo en 0,650 y el modelo en 0,741, cerca del ≈ 0,71 visible. La
+  validación visual con las fotos sigue pendiente.
+- Tests: 163 del motor y 52 de Studio, sin fallos; typechecks limpios. El lint
+  general de Studio reporta errores en el archivo vendorizado de OpenCV; el lint
+  de `src`, `tests`, `scripts` y los archivos modificados del motor pasa sin
+  modificar ese archivo.
+
+# Cambios — Firmas ancladas al rótulo «Firma» con medición efectiva (2026-11-30)
+
+El dueño dejó la palabra «Firma» DENTRO del recuadro y observó que los recortes
+de firma estaban fijos: en una foto desplazada la caja caía donde no estaba la
+firma. Decisión confirmada: **el recuadro conserva el rótulo dentro** y se
+localiza por OCR de «Firma» en cada imagen; el motor mide la tinta del recuadro
+**menos la franja del rótulo impreso**.
+
+- **Motor** (`universal-engine.ts`, aditivo): nueva `rectTintaEfectivo(rect,
+  ancla)` que, si el ancla se solapa con el recuadro, descarta la banda del
+  rótulo (`TINTA_ANCLA_MARGEN = 0.003` a cada lado) y se queda con la parte
+  mayor por encima o por debajo. Sin solape (rótulo al lado), sin ancla o si lo
+  restante es menos que `max(0.01, 25 % del alto)` devuelve el rect intacto.
+  Solo se aplica a `tipo:'firma'` + `estrategia:'ancla_relativa'`: el recorte,
+  `medirTinta` y el preview usan la franja medida, mientras `base.rect` conserva
+  el recuadro completo (overlay con la palabra dentro) y `base.ancla_rect` se
+  sigue reportando.
+- **Arnés**: las firmas `ancla_relativa` huérfanas (`fuente==='referencia'`,
+  `ancla_no_encontrada`) se proyectan igual que las `zona_fija`; el `ancla.rect`
+  de referencia se proyecta con el mismo modelo y la tinta se mide con
+  `rectTintaEfectivo(rectProyectado, anclaProyectada)`, así que sin el rótulo
+  proyectado no se puede crear un falso `ok`. Guardas vigentes (conf ≥ 0.8,
+  desplazamiento ≥ 0.02) y bandera `zona_proyectada`. `endurecerFallback` no
+  degrada una firma anclada con `ancla_rect` resuelto.
+- **Molde** (base local `cmx3dc9f30000wab0spqkr60c`, previa autorización; sin
+  API porque el dev server estaba caído): `campo_y3yywh` y `campo_31dwbk` pasan
+  a `ancla_relativa` con `ancla:{texto:'Firma', rect: <bbox del OCR de
+  referencia>}` y offsets `zona` negativos. Recuadros resultantes (contienen el
+  rótulo): izq `{x:0.1205, y:0.8038, w:0.3807, h:0.0957}`, der `{x:0.4991,
+  y:0.8025, w:0.3807, h:0.0982}`. Se mantienen `umbral:0.03` y
+  `obligatorio:true`; `esMoldeUniversal`/`erroresMolde` en verde. Las dos
+  «Firma» se desambiguan por columna (`ANCLA_COLUMNA_DX_MAX = 0.1`).
+- **Tests**: unitarios de `rectTintaEfectivo` (banda por arriba/abajo, ancla
+  fuera del rect, rótulo que cubre casi todo, sin ancla) + integración con
+  canvas: rótulo dibujado como letras (sobrevive al filtro de líneas) dentro de
+  la caja, hoja vacía → `firma_pendiente` con ratio 0 y recorte de franja,
+  firmada → `ok` con trazos, OCR sin «Firma» → `referencia`/`ancla_no_encontrada`
+  con `fallback_no_verificado`. Suite del núcleo 149 en verde; typecheck y
+  ESLint de Studio limpios. Sin dependencias nuevas ni cambios en `apps/tamiz`.
+
+# Cambios — Firmas verificadas por forma/geometría y campos reubicados por coordenadas (2026-11-30)
+
+Revisión de la última verificación (`prueba.jpg`, 77.8 · requiere revisión): las
+dos firmas salían `ok` en una hoja SIN firmar porque sus cajas incluían el rótulo
+impreso «Firma» (y 0.871–0.887 dentro de cajas y 0.804–0.900); `numero_recibo`
+caía a referencia sin que el arnés lo reubicara (y su diagnóstico no se guardaba);
+`fecha_pago` fallaba el patrón por el prefijo `_` del OCR (`_05/02/2026`).
+
+- **Molde** (`PUT /api/moldes/cmx3dc9f30000wab0spqkr60c`): cajas de firma
+  recortadas por encima del rótulo (h 0.096/0.098 → 0.065) y `obligatorio:true`;
+  `fecha_pago.limpiar_valor = "(\d{1,2}/\d{1,2}/\d{4})"`; faro de
+  `numero_recibo.y` 0.10 → 0.09. `min_trazos` se descartó: declararlo convertía
+  la hoja en blanco en «revisar» en vez de «falta firma».
+- **Arnés geométrico** (`universal-engine.ts`): la confianza de proyección pasa
+  de LOO a **consenso de inliers** (traslación-mediana + afín por cada trío con
+  ≥4 votos; un voto errático ya no arrastra el modelo). Con texto huérfano se
+  busca la línea que cumple el patrón en el rect proyectado ampliado ±0.02
+  (bandera `lectura_inferida_patron`). Las zonas FIJAS de tinta se proyectan si
+  el desplazamiento supera 0.02 (bandera `zona_proyectada`), re-midiendo tinta y
+  trazos con la misma banda; en blanco, una firma obligatoria queda
+  `firma_pendiente`.
+- **Diagnóstico persistido**: `ResultadoPaginaUniversal.arnes = {anclas,
+  confProyeccion, rescatados}`; Verificación pinta «Arnés pág. N: X anclas ·
+  conf 0.xx · M reubicados» bajo «Anclas OCR» y un chip «inferido» en las filas
+  `ancla_inferida` / `lectura_inferida_patron` / `zona_proyectada`.
+- **Votos del arnés**: los campos `ancla_relacional` con `relacion.que='linea'`
+  NO votan. Su rect es una línea OCR completa y su centro depende del ancho del
+  texto, no del papel: en la corrida real de `prueba.jpg` un solo voto de línea
+  bajó la confianza 0.833 → 0.714 y bloqueó un rescate correcto. Votan solo
+  posiciones geométricas (`zona`/`caja`/`ancla_relativa`). Test de regresión:
+  3 anclas coherentes + 1 voto de línea → `anclas=3`, conf 1.0, rescate.
+- Tests: 6 nuevos en `arnes-geometrico.test.ts` (outlier entre 5 votos, rescate
+  por patrón, firma proyectada en blanco/firmada, no-op con desplazamiento <0.02,
+  exclusión de votos de línea) con arnés de canvas mínimo; suite del núcleo 139
+  en verde; typecheck y ESLint de Studio limpios. Sin dependencias nuevas ni
+  cambios en `apps/tamiz`.
+
+---
+
+# Cambios — Las listas bajo «Métricas» pasan a tabla compacta (2026-11-30)
+
+Pedido del dueño: «me refiero a lo que está debajo “Métricas de Medición y Precisión
+General”» — las listas «Datos variables» y «Anclas OCR» de Verificación debían
+tener la misma estructura que el resumen. Propuesta aceptada («tu propuesta»):
+tabla de dos columnas con filas cebra. Aclaración siguiente: los datos deben
+salir **clave** («Lucía Torres Medina», «05/02/2026», «1.250,00 €»…), no la línea
+OCR completa («D. Lucía Torres Medina, con DNI 48.221.907, en calidad de …»).
+
+- Componente `TablaLista` + tipo `FilaLista` en `VerificacionTab.tsx`: rótulo a la
+  izquierda (46 %), valor a la derecha en mono, filas cebra, `break-words` para
+  líneas largas y chip de estado (sin lectura / revisar / falta firma).
+- «Datos variables»: `filasDatosVariables` sale del MISMO pipeline que el resumen
+  (`resumenDeCorrida` + `aplicarConfigResumen` con `meta.resumen`): solo lo
+  declarado en el molde, en su orden, con los limpiadores de nombre/fecha/importe/
+  medio de pago/n.º de recibo. Las firmas declaradas se muestran como «recorte de
+  firma»; lo no declarado queda colapsado en «Otros campos del molde (N)».
+- «Anclas OCR»: `filasAnclas` con `ancla → x · y · w · h` (dos decimales).
+- Se mantiene la rejilla de dos columnas cuando ambas listas se muestran y los
+  estados vacíos con su texto («Sin lecturas de texto en esta corrida.», «Sin
+  anclas resueltas — alinea el molde en el Editor.»).
+
+Typecheck y ESLint limpios; sin dependencias nuevas ni cambios en `apps/tamiz`.
+
+---
+
+# Cambios — El resumen muestra datos clave, no la línea OCR completa (2026-11-30)
+
+Pedido del dueño: «en Verificación aparece todo el texto que se lee; en el resumen
+muestre los datos claves». La corrida guardada del recibo traía valores crudos
+(«D. Lucía Torres Medina, con DNI 48.221.907, en calidad de Administrad»,
+«_—Tramsferencia bancaria — cuenta ES91 … o _», «_05/02/2026 > =— -»). El arreglo
+es **solo de presentación** en `resumen-corrida.ts`: los valores del motor y de la
+corrida siguen intactos (la tarjeta «Datos variables» conserva el texto crudo).
+
+- `nombreDe` corta también `, DNI/CIF`, `, con DNI/CIF` y `, en calidad de …`;
+  «Emisor» = nombre, «DNI emisor» = 8 cifras normalizadas.
+- `valorFecha`: primera fecha numérica del texto (`_05/02/2026 > =—` → `05/02/2026`);
+  si es textual, «02 de febrero de 2026» con `fechaLegible`.
+- `valorImporte`: la cifra con € opcional, sin el importe en letras entre paréntesis.
+- `valorFormaPago`: el medio antes de «— cuenta …»/IBAN, sin ruido de borde.
+- `valorNumero`: el identificador `XX-AAAA-NNN` si aparece; si no, texto limpio.
+- `limpiarRuido` quita trazos/guiones de los bordes sin tocar el interior.
+
+Pruebas nuevas en `tests/resumen-corrida.test.ts` con esos valores crudos reales
+(nombres + DNI, fecha con ruido, importe con letras, forma de pago con IBAN,
+n.º de recibo con prefijo OCR y campo sin lectura → «—»). 25 pruebas en verde en
+los dos ficheros; typecheck y ESLint limpios.
+
+Estructura (pedido siguiente del dueño, «más estructurado»): el panel pasa a una
+**tabla compacta de dos columnas** (rótulo → valor) con filas cebra, en Editor y
+Verificación; «Otros campos» usa la misma tabla y la edición conserva rótulo, ojo
+y papelera en filas de la misma densidad.
+
+---
+
+# Cambios — Declarar los datos del resumen marcando palabras (2026-11-30)
+
+Pedido del dueño: «necesito declarar los campos de OCR que se van a extraer en el
+resumen»; se declaran **marcando el rótulo impreso** en la capa OCR del Editor, se
+crean los campos de texto ahora y **lo no declarado no aparece** en el resumen.
+Autorización explícita para modificar el molde `cmx3dc9f30000wab0spqkr60c`
+(«Recibo de pago (REC A · impreso, firmas vacías)»).
+
+## Modelo y filtrado
+
+- `ConfigResumen.campos?: string[]` (scanner-core, tipo puro que el motor ignora):
+  presente ⇒ el resumen muestra **solo** esos campos y en ese orden; ausente ⇒
+  heurística histórica. `etiquetas`/`ocultos` siguen aplicándose después.
+- `aplicarConfigResumen` (resumen-corrida.ts): índice por **id base** sobre
+  `filas` + `otros` (la fila de una parte y su `id:dni` salen juntas), salida en el
+  orden de `campos`, ids inexistentes ignorados, declarados que la heurística mandó
+  a «Otros» se **promueven**, `otros: []`.
+
+## UX de declaración
+
+- Nuevo `lib/molde/declaracion-resumen.ts` (puro): `campoDeclaradoDesdePalabras`
+  une las bboxes de las palabras marcadas (rect normalizado), usa su texto como
+  ancla y genera un campo `texto`/`ancla_relacional` con faro ampliado según el
+  modo — mismo renglón (`resto_linea` + derecha/zona), renglón de abajo
+  (abajo/línea) o de arriba (arriba/línea); `agregarDeclaracion`/`quitarDeclaracion`
+  mantienen la lista explícita y sus rótulos.
+- Botón **«Declarar dato del resumen»** en la barra del modo señalar (≥1 palabra
+  marcada) → diálogo `DeclararDatoResumen` con rótulo (sugerencias Emisor,
+  Receptor, Importe, fechas, forma de pago, n.º de recibo), los 3 modos de lectura
+  y la vista del ancla. Al confirmar: campo nuevo + append en `meta.resumen.campos`
+  + rótulo; el recálculo NO es automático (sigue haciendo falta «Leer documento»).
+- `ResumenCorridaPanel` en edición muestra las filas declaradas y añade
+  **«Quitar del resumen»** (saca el id de `campos` y su rótulo; NO borra el campo);
+  estado vacío nuevo: «El resumen no declara datos todavía…».
+
+## Sembrado del molde del dueño
+
+Por la ruta oficial `PUT /api/moldes/:id` (valida `esMoldeUniversal`): se añadieron
+los 7 datos ya medidos para la MISMA imagen de `scripts/resultados/moldes/recibo-pago.molde.json`
+(`fecha_emision`, `numero_recibo`, `datos_receptor`, `datos_pagador`, `importe`,
+`forma_pago`, `fecha_pago`) más `herencia` (`texto`/`firma` umbral 0.03, exigida
+porque los datos no declaran umbral propio). Las 2 firmas del dueño quedaron
+intactas (2→9 campos). `meta.resumen.campos = [datos_receptor, datos_pagador,
+fecha_emision, fecha_pago, importe, forma_pago, numero_recibo]` (orden de lectura).
+El primer PUT respondió 400 por la `herencia` ausente; el reintento con
+`herencia` devolvió 200. Hay que **recargar la pestaña antes de editar** (el store
+del navegador tenía el molde viejo).
+
+## Pruebas
+
+`tests/declaracion-resumen.test.ts` (nuevo, 8 casos: rect unión, 3 modos, faros,
+lista explícita) y `tests/resumen-corrida.test.ts` ampliado (whitelist: solo
+declarados, orden, DNI junto a su parte, promoción desde `otros`, lista vacía,
+ids inexistentes). 29 pruebas en verde; typecheck y ESLint limpios.
+
+---
+
+# Cambios — Resumen del Editor con la imagen de referencia: «Leer documento» (2026-11-30)
+
+Pedido del dueño: «el resumen del editor se haga con la imagen del editor; con las
+palabras señaladas se arme el resumen (emisor, receptor, fecha de pago, fecha de
+emisión…)». Filas = campos del molde, rótulos por defecto **Emisor / Receptor**, y
+recálculo **solo con botón** («Leer documento»), nunca automático al mover anclas.
+
+## Cómo se arma
+
+- Nuevo `apps/molde-studio/src/lib/molde/resumen-editor.ts` — `resumirImagenEditor(molde, imagenRef, {onEstado})`:
+  1. OCR del documento: sidecar `/api/ocr` si existe; si no, `canvasMotorDe` + `ocrLines`
+     (LiteRT, el motor de la capa del editor) y guardado best-effort del sidecar.
+  2. Canvas escalado a las dims **exactas** del OCR persistido (las bboxes viven ahí;
+     las anclas son relativas 0-1, así que la escala no las altera).
+  3. `evaluarDocumentoUniversal([canvas], molde, …, {lineas, ocrConf, previews:false,
+     segundoPaseBanda:false, rescatePresupuesto:0})` → `resumenDeCorrida(res)`.
+- **Sin rescates**: con `rescatePresupuesto: 0` el mapa anti-tachón (2.ª pasada OCR de
+  página completa) seguiría siendo perezosamente posible vía el proveedor del módulo
+  (Tesseract en el Studio). Durante la lectura se registra un proveedor que rechaza
+  (`PROVEEDOR_BLOQUEADO`) y se restaura el anterior en `finally` — el motor ya captura
+  esos rechazos (`mapaOcrRescate().catch(() => [])`, try/catch del rescate local), así
+  que el preview es extracción pura de las líneas ya reconocidas. No se toca
+  `packages/scanner-core` (comportamiento de Tamiz intacto).
+- Rótulos por defecto en `resumen-corrida.ts`: `datos_receptor → «Emisor»` (quien
+  emite y cobra) y `datos_pagador → «Receptor»` (quien paga), con `DNI emisor` /
+  `DNI receptor`. Siguen editables por molde (`meta.resumen`).
+- `ResumenCorridaPanel` gana `modo: 'corrida' | 'editor'`, `onLeer`, `leyendo` y
+  `estado`: cabecera «Imagen de referencia del editor · leído …», botón «Leer
+  documento» con spinner, CTA en el estado vacío, aviso «Volver a leer» cuando el
+  molde o la imagen cambiaron y nota «la corrida de Verificación es la autoritativa».
+- `EditorTab`: el panel deja de cargar la última corrida (`repo.obtenerPrueba`) y pasa
+  a estado local (`resumenEditor` con huella `JSON.stringify(molde.campos)` + imagen +
+  fecha). El botón «Resumen del documento» se habilita con la imagen de referencia (ya
+  no exige una corrida previa); «Probar Plantilla» y «Leer documento» se bloquean
+  mutuamente para no compartir el proveedor OCR global a mitad de lectura.
+
+## Límites documentados
+
+- `opts.lineas` aplica a la **página 1** del canvas pasado: el preview evalúa la imagen
+  de referencia actual; campos de otras páginas quedan `pagina_faltante` (los muestra
+  el panel con su chip). La corrida real cubre el documento completo.
+- Preview ≠ corrida si la corrida necesita rescates: el OCR del editor es LiteRT del
+  sidecar; la corrida es Tesseract sobre el warp. Aviso en el panel.
+- Sin rescates no hay recortes de firma (`previews: false`) → las filas de firma dicen
+  «sin recorte» (las firmas siguen pendientes por decisión del dueño).
+
+## Pruebas
+
+- Nuevo `apps/molde-studio/tests/resumen-corrida.test.ts` (6 tests): Emisor/Receptor +
+  DNI, orden de fechas, importe/forma/n.º, firma sin recorte, «—» con `no_encontrado`,
+  y `aplicarConfigResumen` (renombrar / ocultar por id — el DNI cae con su parte).
+- `bun run typecheck` limpio y `bunx eslint` exit 0 en los tocados; `bun test
+  tests/resumen-corrida.test.ts` **6 pass / 0 fail**. Sin dependencias nuevas, sin
+  cambios en scanner-core ni en `apps/tamiz`.
+
+---
+
+# Cambios — Verificador con el pipeline de Tamiz: warp OpenCV + filtro + Tesseract fast PSM 3 (2026-11-30)
+
+- Fecha: 2026-11-30 · Orden del dueño: «necesitamos agregar el warp de tamiz y el
+  filto en el verificador y cambiar el motor del verificador por el de tamiz
+  (tesseract fast psm3)». Decisiones: solo la corrida del verificador; detector
+  OpenCV completo; el OCR lee el original warpeado y el B/W es solo visor.
+- Motor de la corrida: nuevo `src/lib/ocr/ocr-tesseract.ts` — worker único de
+  tesseract.js 7 (`spa`, `4.0.0_fast`), PSM 3, cola de reconocimientos, params de
+  recorte restaurados a página, recuperación terminar+recrear+1 reintento.
+  Registrado solo en `src/lib/molde/universal-engine.ts`; la capa OCR del editor
+  y su sidecar `/api/ocr` siguen en LiteRT.
+- Normalización: `src/lib/molde/normalizar.ts` compone detector de quad (port de
+  Tamiz: worker OpenCV → Sobel → identidad con guardia «ya es la página») +
+  `processImageDual` (warp + deskew + bw en una pasada); el motor/OCR leen el
+  original, el bw sale como preview. `VerificacionTab`: chip de quad, toggle
+  B/W del visor y liberación del WASM al desmontar.
+- Assets: `scripts/preparar-ocr.mjs` (+ `assets-ocr.lock.json`, `predev`/
+  `prebuild`) materializa worker/núcleos desde `node_modules`, copia
+  `detection-worker.js` (md5 del paquete) y el stub de OpenCV, y descarga
+  `opencv-4.12.0-core.js` + `spa.traineddata.gz` del `4.0.0_fast` fijados por
+  SHA-256. El modelo anterior del Studio NO era el 4.0.0_fast de Tamiz.
+- Sin dependencias npm nuevas. `apps/molde-studio/public/{scanner,vendor}` queda
+  gitignored (se genera); `public/tesseract/` sigue versionado y se refrescó.
 
 ---
 
@@ -1420,3 +1898,496 @@ Informe completo: `VERIFICACION-HALLAZGOS-CORRECCIONES.md` (entregado junto al p
   umbrales de molde no calibrados al papel impreso (comprobante 0.0035,
   e26 0.012) — hallazgo accionable de una línea por molde.
 - GT autogenerado pendiente de la luz verde del usuario (plan §1).
+
+---
+
+# Cambios — Recorte de firmas y manuscritos sobre el B/W (2026-11-30)
+
+- Fecha: 2026-11-30 · Orden del dueño: «el recorte de firmas o manuscritos que se
+  hagan con el filtro bw». Fronteira dejada claro antes de tocar: el texto IMPRESO
+  sigue leyendo el `original`; lo que cambia es de dónde se RECORTA la tinta.
+
+## `packages/scanner-core/molde/universal-engine.ts` (compartido con Tamiz)
+
+- Op nueva `canvasesBw?: (HTMLCanvasElement | null | undefined)[]` en
+  `evaluarDocumentoUniversal`: índice = índice de página, con huecos `null`. En el
+  bucle de página nace `pageTinta` y se volta con `voltear180` en el mismo branch
+  del volteo, para que la tinta y el original siempre sean de la misma orientación.
+- `canvasTinta` como último parámetro opcional de `evaluarCampo` y como
+  `opts.canvasTinta` de `proyectarPorArnes`. Dos funciones nuevas:
+  `campoEsDeTinta(campo)` (firma · presencia · checkbox · `htr === true`, exportada
+  para poder testearla) y `fuenteParaTinta(canvas, canvasTinta, campo)`, la guarda:
+  **si las dims no son idénticas, el B/W se IGNORA** y se mide sobre el original
+  (degradación honesta, sin Veredicto falso).
+- Se usa el B/W solo en el `recortar` de la rama de tinta, en el `cropDataUrl` de
+  esa rama y en el de la rama de texto cuando `campo.htr` (lo que se ve = lo que se
+  midió), más la remedición y el recorte del arnés. NO entran por el bocado:
+  `resolverRectCampo`, los anclajes, el mapa OCR de texto impreso, `ocrLines`, el
+  `rescateMapa` ni ningún umbral. Sin `canvasesBw` el flujo es el mismo código de
+  antes, mismo orden.
+
+## Studio
+
+- `src/lib/molde/normalizar.ts`: `canvasBw: HTMLCanvasElement | null` en
+  `PaginaNormalizada`, escalado con el MISMO `escalarCanvas(…, 1000)` que el
+  original (por eso la guarda de dims casi nunca dispara); `bwPreview` sigue siendo
+  solo visor.
+- `src/components/studio/VerificacionTab.tsx`: toggle `tinta bw ON|OFF` en la barra
+  de chips (encendido si hay B/W, apagado si `normalizarActivo` está OFF), las TRES
+  llamadas a `evaluarDocumentoUniversal` reciben `opts.canvasesBw`, y el quad
+  forense persiste `tintaFuente: 'bw' | 'original' | null` — el acta dice ahora
+  sobre qué imagen se midieron las firmas. Tooltip del chip y del visor B/W
+  actualizados.
+
+## Pruebas y verificación
+
+- Nuevo `packages/scanner-core/molde/recorte-tinta-bw.test.ts` (5 tests): primer
+  harness de canvas en memoria del paquete (sin DOM en Bun), con `toDataURL`
+  sensible al contenido para poder afirmar «este preview salió de OTRA imagen».
+  Fixture de 520×720 px a propósito: `binarizeNoLines` es JS puro y a 1000 px el
+  test pasaba de los 5 s por corrida. Cubre (a) idéntico SIN `canvasesBw`, (b)
+  firma que pasa de `firma_pendiente` a `ok` con el B/W y su recorte cambia,
+  (c) manuscrito `htr`, (d) B/W con dims distintas ignorado.
+- Retrocompatibilidad probada DOS vías: el test (a) y un barrido aparte contra el
+  engine de `HEAD` (4 variantes de tinta × 4 formas de `opts`, JSON profundo menos
+  `tiempos`) → **0 desviaciones**.
+- Hallazgo no obvio: medir sobre una imagen YA umbralizada puede dar ratio MENOR, no
+  mayor — la ventana adaptativa de 31 px pierde el interior de las manchas negras
+  gordas. El valor del cambio no es «más tinta», es que el número y la imagen que
+  mira el humano sean el mismo píxel.
+
+Comandos: `bun test` en `packages/scanner-core` **133 pass / 0 fail** (antes 128) ·
+`bun run typecheck` limpio en scanner-core y en `apps/molde-studio` · `bunx eslint`
+exit 0 en los 4 archivos tocados. `apps/tamiz` no se tocó; sin dependencias nuevas.
+
+---
+
+# Cambios — Auto-orientación, señal de recorte y rúbrica por tinta (2026-11-30)
+
+- Fecha: 2026-11-30 · Orden del dueño: «si dejo la aplicación debe saber que quiero
+  hacer ese recorte porque ahí hay una firma; debe hacer todo lo posible para que,
+  **sin importar si la imagen está recortada**, detecte automáticamente el campo de
+  la firma».
+- Causa REAL del score 0 que él midió (no era el recorte): la foto era una hoja
+  **tumbada sobre la mesa**. `normalizar.ts` llamaba `processImageDual(foto, quad, 0, …)`
+  con rotación fija 0 y el único sondeo que existía era el flip 180° ad-hoc, además
+  solo en páginas ≥ 2 (`p >= 1`). Hoja de lado ⇒ Tesseract no lee anclas ⇒ 0 votos ⇒
+  arnés vacío ⇒ los 9 campos en plantilla y un score mudo.
+
+## 1 · Auto-orientación de 4 vientos (`packages/scanner-core/molde/universal-engine.ts`)
+
+- `rotarCanvas(canvas, grados)` generaliza `voltear180`: mapeo píxel a píxel (no
+  `ctx.rotate`, que no sirve sobre `CanvasFalso`), 90/270 intercambian dims.
+- Sondeo **condicionado**: solo si la pasada normal no leyó NINGÚN rótulo. Orden
+  0 → 90 → 180 → 270, **empate a favor de 0** (no girar si no hace falta) y se corta
+  en cuanto `hits >= objetivo`. Disparador ampliado: si el molde no declara anclas
+  (`zona_fija` pura) se usa el **vocabulario de rótulos** que el dueño escribió en el
+  editor (`vocabDeRotulos`: anclas, desambiguadores, `ancla_respaldo`, `etiqueta`,
+  `identificacion.anclas` + variantes, descartando los de < 3 caracteres).
+- La página se evalúa **en el canvas girado**, así que `preview`, los crops por campo
+  y las coords normalizadas ya son coherentes con lo que pinta el overlay de Studio.
+  El B/W de tinta viaja con la página (`pageTinta = rotarCanvas(tintaBase, g)`).
+- Persiste `rotacion` en `ResultadoPaginaUniversal` (aditivo), bandera
+  `rotacion_${grados}_corregida` en cada campo, `rotaciones` en el resultado y
+  `tiempos.sondeo_ms` (coste visible). Corregido el `else if (p >= 1)` silencioso:
+  **la página 1 también se sondea**.
+- Medido en las 3 corridas del dueño (documentos derechos): `tiempos.sondeo_ms = 0`
+  ⇒ cero OCR extra cuando no hace falta, que era el riesgo principal.
+
+## 2 · El recorte deja de ser silencioso (Studio + arnés)
+
+- `normalizarPagina` pasa el `quad` a `esquinasDeActa()` de scanner-core y suma el
+  detector de papel al filo → `PaginaNormalizada.recorte: {recortada, lados}`. Lados
+  posibles: `cuadro-superior|inferior|izquierdo|derecho` (papel hasta el filo) y
+  `sup-izq|sup-der|inf-izq|inf-der` (tinta tocando la esquina).
+- Viaja hasta el motor por `opts.recortes`, se persiste en
+  `ResultadoPaginaUniversal.recorte` y en la huella forense (`ForenseQuad`), y se
+  lee en Verificación: «Recorte medido — esquina inferior izquierda · esquina
+  inferior derecha fuera de encuadre» (`rotuloRecorte`).
+- El arnés **relaja solo la banda de escala Y** cuando la página llega marcada:
+  `ARNES_ESCALA_RECORTE = 1.8` / `ARNES_ESCALA_RECORTE_MIN = 0.5` en
+  `afinAplicable`, y deja `arnes_escala_por_recorte` en el campo. `afinDecente`
+  (0,5–1,5) y la cizalla (≤ 0,2) **intactos**: sigue poniendo el techo real. Sin la
+  señal, los topes históricos (0,7–1,3) no se mueven — fijado por test en ambas
+  direcciones con una escala de 1,4.
+
+## 3 · Detector de rúbrica por componentes conectados (`molde/rubrica.ts`, nuevo)
+
+- `buscarRubrica(canvas, banda, opts)` = `adaptiveThresholdInv` **directo** (sin
+  `binarizeNoLines`: su apertura de 20+ px se come los trazos largos de un recorte)
+  + `connectedComponents` + criterios geométricos: alto ≥ 18, ancho ≥ 24,
+  `fill ≤ 0,35`, no línea impresa (`w ≥ 0,5·ventana` y `area ≤ 6w`), grosor relativo
+  ≤ 0,12, densidad del clúster ≥ 0,02 y alto ≥ 1,3× el renglón impreso
+  (`altoRenglonPx`, canal estructural de `molde/perfil.ts`, sin OCR).
+- Agrupación unión-búsqueda con hueco ≤ 1,5× mediana de alto; puntaje
+  `trazos × extensión × aislamiento` (blanco en un halo de 10 px); `min_trazos`
+  (default del motor 2: «una rúbrica no es un palo»).
+- Escalón nuevo en la escalera ancla → arnés → **tinta** (`aplicarEscalonTinta`),
+  solo sobre lo que sigue en `referencia`/`arnes_geometria_insuficiente`. La banda es
+  `zona_busqueda` del campo (que por fin amplía la búsqueda: antes era inerte para
+  `ancla_relativa`/`zona_fija`), si no la proyección del arnés, si no la franja de la
+  plantilla. Dentro de banda y cumple → `fuente: 'tinta'` (nuevo valor), `OK`,
+  `firma: {trazos, densidad, extension}` medidos y `rubrica_detectada`. Fuera →
+  candidato publicado + `rubrica_fuera_de_banda` + `requiere_revision`, **nunca OK**.
+- `marcarAproximadoTinta`: la tinta que quedó con rect de PLANTILLA se etiqueta
+  `aproximada` (insignia «UBICACIÓN APROXIMADA») y se le topa `conf ≤ 0,6`. La caja
+  **no se pinta**: `ubicacionVerificada` sigue rechazando `referencia`; sí acepta
+  `fuente:'tinta'` («UBICACIÓN: RÚBRICA MEDIDA»).
+- ONNX de manuscrito (`packages/dla-onnx/src/manuscrito.ts`) quedó fuera: pediría
+  materializar un `.onnx` nuevo (regla «sin dependencias nuevas»).
+
+## 4 · «DOCUMENTO NO IDENTIFICADO» y dos reglas corregidas con sus corridas
+
+- Si tras el sondeo no apareció NI UN rótulo de los buscados, la página se marca
+  `documento_no_identificado` y el total lleva `motivo` (páginas, rótulos buscados,
+  orientaciones probadas, anclas leídas/declaradas). El score se conserva para no
+  romper el historial de `Prueba`. En Verificación, una línea roja grande sustituye
+  al «score 0 · 9 campos sin lectura» (`rotuloDocumentoNoIdentificado`).
+- **Corrección medida en su corrida (`recibo-a-…-01.jpg`, score 11.1):** el criterio
+  de identificación contaba campos con `fuente:'ancla'` (0) y no rótulos leídos (el
+  arnés reportaba 39 anclas y 7 campos rescatados). Eso marcaba «documento ajeno»
+  una hoja perfectamente leída y, como castillo de cartas, `sinAnclas` bloqueaba el
+  escalón de tinta. Ahora es `anclasEnPagina = máx(anclasLeidas, hitsPagina)`
+  (`universal-engine.ts:4037-4048`), y también lo consume `posible_pagina_equivocada`
+  y el conteo `motivo.anclas_lectoras`.
+- **Regla nueva del dueño (2026-11-30, respondida en la misma sesión):** «si un campo
+  de firma no tiene trazo se marca en rojo (indicando que falta la firma)».
+  `firma_pendiente` no tenía rama en la presentación y caía en la verde de
+  `tipo:'firma'` → la tarjeta decía **«TRAZO VÁLIDO» sobre papel en blanco**. Ahora
+  `veredictoDe` lo devuelve `ausente` (caja roja en el overlay) y la tarjeta dice
+  **FALTA FIRMA** / «Obligatorio · Sin trazo de firma»; el chip del resumen pasa de
+  ámbar a rojo (`ChipEstado` con `CLASE_ESTADO` por estado). `firma_dudosa`
+  (hay tinta pero la forma no cierra) sigue ámbar: eso sí es para confirmar.
+
+## Pruebas y verificación
+
+- `packages/scanner-core/molde/canvas-falso.ts` (nuevo): el harness de canvas se
+  extrae de `recorte-tinta-bw.test.ts` y se comparte. Arreglado `trazo()`: pintaba
+  saltos de 2 px sin puente vertical y un garabato se volvía 47 componentes de 4×4.
+- `molde/rubrica.test.ts` (9 tests, fixtures **medidas** no adivinadas: dos trazos de
+  130×60 con hueco de 30 px = 2 componentes conexos dentro de un clúster de
+  `gapMax` 96 px): rúbrica sintética con bbox en su sitio, renglón impreso no dispara,
+  papel en blanco no dispara, gana el clúster aislado (aislamiento 1,000 vs 0,925
+  pegada a una regla), un solo palo se publica pero no cumple `min_trazos`, encima del
+  rótulo «Firma» no es rúbrica, y el escalón en sus tres salidas.
+- `molde/orientacion.test.ts` (3 tests): el proveedor falso distingue la orientación
+  por las **dims** del canvas (520×720 vs 720×520). Hoja tumbada ⇒ `rotacion: 90` +
+  `rotacion_90_corregida` + anclas leídas; documento sano ⇒ **1 sola** llamada de OCR
+  y `sondeo_ms = 0`; página 1 se sondea y si nada lee sale `documento_no_identificado`
+  con `rotaciones_probadas [0,90,180,270]` y `buscadas`.
+- `arnes-geometrico.test.ts` +2 (escala Y 1,4 con/sin señal de recorte) y
+  `apps/molde-studio/tests/ubicacion-verificada.test.ts` +6 (`fuente:'tinta'`,
+  insignias, línea de recorte, documento no identificado y las dos de firma en rojo).
+  Regresiones intocables vivas: `recorte-tinta-bw.test.ts:564` y
+  `arnes-geometrico.test.ts:965`.
+- Suites: scanner-core **186 pass / 0 fail** (baseline 172 + 14 nuevos) · Studio
+  **72 pass / 0 fail** (baseline 66 + 6) · `tsc --noEmit` y `eslint .` limpios en
+  Studio. `apps/tamiz` intacto, sin dependencias nuevas, nada de imágenes de documento
+  ni datos reales en fixtures.
+- End-to-end con sus 4 fotos (plan §7) lo ejecuta él en :3200. Medido en 3 corridas:
+  recorte presente en las tres (`sup-der`, `inf-izq`, `inf-der`), arnés leyendo
+  39/46/48 anclas, `sondeo_ms = 0` en las tres (hojas derechas) y «documento no
+  identificado» desaparecido tras la corrección. Las firmas de estas fotos están
+  **en blanco de verdad** (el molde se llama «firmas vacías»): `ratio` 0,0004 → rojo
+  «FALTA FIRMA», que es el comportamiento pedido. Falta la prueba con una foto girada
+  y con una firma trazada.
+
+---
+
+# Cambios — El recorte de firma sigue al encuadre de la hoja (2026-11-30)
+
+- Fecha: 2026-11-30 · Petición del dueño: «que las zonas de los recortes de las firmas
+  se adapte según el tamaño de la imagen… puede recortar más pequeño (si la imagen es
+  grande) o viceversa». Aclaración suya, que es la que fija el diseño: **«lo que cambia
+  es cuánto ocupa la hoja en el encuadre»** y **«solo lo visual»**.
+- Causa MEDIDA, no suposición: la resolución de la foto no pinta nada aquí — toda
+  página se normaliza a 1000 px de ancho (`apps/molde-studio/src/lib/molde/normalizar.ts:138`,
+  y `escalarCanvas` escala también hacia arriba). Lo que sí cambia es el **quad**: con
+  hoja chica dentro del marco (foto abierta, o `origenQuad:'identidad'` sin warp) el
+  papel ocupa otra fracción del encuadre normalizado. Y el motor no adaptaba nada:
+  `recibo-a-impreso-firmas-vacias-02.jpg` → `rect {x:0.1286, y:0.8065}` y
+  `prueba 2.png` → `rect {x:0.0816, y:0.8719}` — la POSICIÓN seguía al ancla leído, el
+  TAMAÑO no: `crop_dims` salió **388×122 px en las dos**, idéntico. La franja declarada
+  está calibrada en otra hoja, así que cortaba el trazo o sobraba papel.
+- Verificado en la BD del Studio antes de escribir una línea de motor: el molde
+  autorizado (`cmx3dc9f30000wab0spqkr60c`) declara **`ancla.rect` en los 9 campos**, y en
+  la corrida persistida de `prueba 2.png` los 9 salieron con `ancla_rect` leido ⇒ la
+  señal es calculable en sus fotos reales. Medido sobre ese registro (cocientes
+  rótulo-medido / rótulo-declarado, mediana): **`ex = 1,171`, `ey = 1,028`** con
+  anclas = 9 — la hoja de esa foto ocupa un 17 % más de ancho que la de referencia, y
+  los dos rectángulos de firma de 388/389×122 px eran ciegos a eso. Los cocientes
+  individuales por eje Y van de 0,505 (`importe`) a 1,033: la **mediana** es lo que
+  salva la señal (un promedio con esos outlier habría dicho 0,87).
+
+## 1 · La señal: factor de encuadre `k`, medido de los propios rótulos (`molde/universal-engine.ts`)
+
+- `escalaDeEncuadre(defs, resultados, arnes?)` → `{ex, ey, anclas, origen} | null`.
+  El cociente `ancla_rect` MEDIDO / `ancla.rect` DECLARADO es literalmente cuánto ocupa
+  la hoja el marco. **Mediana**, no promedio: el outlier típico es un rótulo pegado a
+  otro (bbox inflado) y no debe arrastrar la escala de la página entera.
+- Guardias: exige **≥ 3 anclas** leídas con referencia declarada (con dos no se inventa
+  escala) y recorta a la banda **[0,5, 1,8]** — las MISMAS franjas que ya rigen el afín
+  por recorte (`ARNES_ESCALA_RECORTE_MIN`/`ARNES_ESCALA_RECORTE`). Fuera de esa banda la
+  señal ya no es encuadre: `null` y comportamiento de siempre.
+- **El afín del arnés manda cuando existe**: sus diagonales (`Math.hypot(a[0],a[3])`,
+  `Math.hypot(a[1],a[4])`) son la escala, obtenida por regresión robusta por inliers en
+  vez de 3 cocientes. Se expone aditivamente en `DiagnosticoArnes.escala` y
+  `origen: 'afin' | 'ratios'` queda escrito en la página para poder auditar cuál se usó.
+  `afinDecente` (0,5–1,5) y los topes de `afinAplicable` **no se movieron un ápice**.
+- Persiste `paginas[].encuadre` (clave aditiva) SIEMPRE que sea medible — incluida
+  `k ≈ 1`, que es la evidencia de «la hoja va entera» — y la bandera de campo
+  `encuadre_ajustado` solo cuando `encuadreDifiere(k)` (|k−1| > 0,08).
+
+## 2 · El rect visual: `rect_muestra`, y la medición intacta
+
+- `rectMuestraTinta(rect, ancla, k)`: el ancla medida es el **punto fijo** (es evidencia
+  de esta imagen, no coordenadas de memoria); lo que se reescala es la distancia a ella y
+  el tamaño de la franja. Pasa por `clampRect`, `null` si sale degenerado.
+- Se usa **solo** para la captura que se enseña: `cropDataUrl(fuenteParaTinta(...), muestra)`
+  reemplaza `crop`/`crop_dims` del campo. `rect`, `rectMedicion`, `rectTintaEfectivo`,
+  `medirTinta`, `umbral`, `min_trazos`, `ratio`, `estado` y el score siguen exactamente
+  igual — es la decisión del dueño, y está fijada por test.
+- Se salta a propósito `fuente:'arnes'` y `rotulo_hermanado` (su rect ya salió del afín,
+  que INCLUDE la escala; escalarlo otra vez sería doble) y los campos sin `ancla_rect`
+  (zona fija, plantilla): sin punto fijo medido no hay a qué anclar nada.
+- `fuente:'tinta'` es el caso aparte: su `rect` es el clúster de trazo MEDIDO, deformarlo
+  sería medir dos veces. Ahí `rect_muestra` es la **unión** de la zona escalada con el
+  clúster, para que una firma grande no salga cortada por el recorte.
+- Kill-switch `opts.encuadre` (default ON, como `arnes`/`rubrica`): con `false` no hay
+  señal ni `rect_muestra` y la salida es idéntica a la ronda #32. Es el control que usa
+  la regresión de invariancia.
+
+## 3 · UI: que se vea por qué el recorte cambió de tamaño
+
+- `VerificacionTarjetas.tsx`: chip `×0.86 · la hoja ocupa 86 % del encuadre` (icono de
+  recorte) debajo del crop, y `crop_dims` pasa a ser el del recorte real. Sale solo si el
+  CAMPO tiene `rect_muestra`; si los ejes difieren entre sí más de 8 % (afín
+  anisotrópico) se dicen los dos — un número único mentiría. Sin señal, ningún chip.
+- Overlay (`VerificacionTab.tsx`) con la regla pura nueva `cajaPintada(c)`: la caja SÓLIDA
+  es `rect_muestra` y se añade `rect` PUNTEADA para que la diferencia entre «lo que se
+  midió» y «lo que se recorta» no sea un misterio. `ubicacionVerificada` no cambió de
+  criterio: un campo `referencia` con `rect_muestra` sigue sin pintarse (regla #31 viva,
+  fijada por test), y el rojo «FALTA FIRMA» tampoco se tocó.
+
+## Pruebas y verificación
+
+- `packages/scanner-core/molde/encuadre.test.ts` (nuevo, **14 tests**): cociente al 70 %,
+  outlier inflado a 2,0 que la mediana ignora, < 3 anclas ⇒ `null`, bandas
+  `[0,5, 1,8]` por arriba y por abajo, filtro de fuentes (`referencia` no aporta),
+  preferencia del afín y su caída a `ratios` fuera de banda; `rectMuestraTinta` a
+  escala 0,5 / k=1 sin deriva / `clampRect` / degenerados ⇒ `null`.
+- Corrida completa con hoja sintética al **65 %**: `encuadre.ex ≈ 0,65`,
+  `encuadre_ajustado`, el centro del recorte anclado al rótulo medido y `crop_dims`
+  coherente con el rect escalado (±60 px). Con `k = 1` se mide ≈1 pero no se señala ni se
+  mueve el recorte.
+- **Regresión «solo lo visual»**: la MISMA imagen con `opts.encuadre` apagado y prendido —
+  `score`, `estado`, `valor`, `fuente`, `ratio` y `rect` byte a byte idénticos, y lo único
+  que cambia es `crop_dims` (más chico con la hoja más chica). Dos imágenes distintas no
+  probarían nada: cambia hasta el OCR.
+- `arnes-geometrico.test.ts` +1: con y′ = 1,4·y − 0,2 el afín publica
+  `escala {ex:1, ey:1,4}` y `escalaDeEncuadre` la prefiere (`origen:'afin'`).
+- `apps/molde-studio/tests/ubicacion-verificada.test.ts` +2: texto del chip (con
+  `null` en hoja entera, ruido de ±5 % y corrida vieja) y `cajaPintada`
+  (`rect_muestra` manda, `referencia`/`arnes` sin soporte jamás).
+- `molde/orientacion.test.ts` +2 aserciones: su molde de fixture NO declara `ancla.rect`
+  ⇒ `encuadre` ausente y ningún `rect_muestra`. Es la ruta de degradación del riesgo
+  «molde sin `ancla.rect`»: sin cociente el recorte es el de siempre, no uno inventado.
+- Suites: scanner-core **201 pass / 0 fail** (baseline 186 + 14 de `encuadre.test.ts`
+  + 1 del afín) · Studio **74 pass / 0 fail** (72 + 2) · Tamiz **238 pass / 0 fail**
+  sin tocarlo · `tsc --noEmit` limpio en scanner-core y Studio · `eslint .` exit 0 en
+  Studio (scanner-core no tiene config de eslint en el repo). Sin dependencias nuevas.
+- End-to-end en :3200 (foto cerrada vs abierta, `ratio`/`estado`/`score` idénticos y
+  `crop_dims` escalado) lo ejecuta el dueño; el dev de esta máquina cayó a las 2 h de
+  la tarea de fondo y hay que relanzarlo (`bun run studio:dev`).
+
+
+
+---
+
+# Cambios — Medir la caja COMPLETA de la firma y enseñar el recorte en rojo (2026-12-02)
+
+Petición del dueño: «quiero que se mida el recorte solo con el filtro blanco y negro
+`bw`, sin recorte interno (para recortar la palabra firma), y medir qué cambia cuando
+está «sin firma» y muestra la palabra «firma» y cuando tiene diferentes firmas… cuál es
+en promedio la constante de cuánto mide el sistema solo con la palabra firma, y cuánto
+cambia cuando de verdad hay una firma». Más lo primero: «dejemos que se muestre en rojo
+cuando no se identifica una firma pero que muestre el recorte con el filtro para validar
+y ver que no hay firma donde está recortando».
+
+Tres decisiones tomadas antes de tocar nada: la medición es **informativa, el veredicto
+intacto**; la campaña se hace **solo con sus fotos reales** (nada de fixtures sintéticos);
+la tarjeta roja muestra **el recorte B/W completo con ambas cifras**. La ronda #33
+(`encuadre`, `rect_muestra`, `cajaPintada`, `chipEncuadre`) quedó **declarada intocable**
+por el dueño: «la detección del recorte está funcionando correctamente, eso no lo toques».
+
+## 1 · Motor: `ratio_rect` y `negro_rect`, señal que no decide
+
+- `fraccionNegro(gray, piso = 128)` en `molde/imageproc.ts`, al lado de `inkRatio`:
+  fracción de píxeles por debajo de un corte ABSOLUTO, sin umbral adaptativo ni filtro de
+  líneas. Es el «cuánto negro hay aquí» crudo, y por lo mismo el que se infla con una
+  foto oscura — está escrito en su JSDoc para que nadie lo lea como veredicto.
+- `medirRectCompleto(crop, ratioDelRect?)` en `universal-engine.ts`, junto a `medirTinta`
+  (que **no se tocó**): la MISMA cadena de filtros (`canvasGrayscale` →
+  `binarizeNoLines(0,083)` → `inkRatio({fraccion_ancho:0.5, grosor_max:6})`) aplicada al
+  recuadro completo, sin descontar la franja del rótulo. Cuando la zona medida ya es el
+  rect completo se reutiliza el `ratio` recién calculado y solo se añade el negro crudo.
+- Se emiten en los **tres** sitios donde una firma queda con posición: la pasada normal
+  (`evaluarCampo`), la tinta proyectada del arnés (`proyectarPorArnes`) y el cierre por
+  trazo (`aplicarEscalonTinta`, que MOVIÓ el rect — ahí las cifras se recalculan sobre el
+  trazo medido para que describan siempre el `rect` vigente).
+- Kill-switch `opts.medicionBruta` (default ON, como `arnes`/`rubrica`/`encuadre`):
+  apagado, las claves quedan **ausentes**, no `null`.
+- **El veredicto no las mira**: `diligenciado = ratio >= umbralEfectivo` es la misma línea
+  de siempre, y `encuadre`/`rect_muestra`/`cajaPintada`/`ubicacionVerificada` intactos.
+
+## 2 · Studio: rojo con prueba
+
+- `recorteVisible(c)` (pura, en `verificacion-veredictos.ts`): una firma cuyo veredicto es
+  `ausente` (`firma_pendiente` / `no_encontrado`) **también muestra su recorte B/W**. El
+  color es el veredicto y la imagen es la prueba; sin `crop` no se inventa nada y un campo
+  de texto ausente no estrena ventana (su evidencia sigue siendo el par Clave : Valor).
+- `filasMedicionBruta(c)` + `pct(v)`: las dos filas del bloque «Caja completa
+  (diagnóstico)», con el delta contra la cifra que sí manda (`ratio`) y `—` ante null/NaN
+  (G-3/N-9). Corrida anterior a la ronda ⇒ `[]` ⇒ la tarjeta calla, no muestra un 0.
+- `VerificacionTarjetas.tsx`: el bloque aparece bajo las métricas solo en firmas
+  rojo/ámbar; la esquina del recorte gana un sello rojo «Sin trazo aquí» cuando se enseña
+  el crop estando en ausente. El sub de FALTA FIRMA lleva la cifra del fondo impresa:
+  «Obligatorio · Sin trazo de firma · caja 8.1% · negro 4.3%».
+- El filtro de tarjetas de `VerificacionTab` **no se tocó**: la tarjeta sigue exigiendo
+  `ubicacionVerificada`, así que una posición de plantilla (`fuente:'referencia'`) sigue
+  sin recorte ni caja. La regla de la ronda #31 vive.
+
+## 3 · Campaña de constantes
+
+`scripts/medir-tinta-firmas.ts` + `bun run medir:tintas` (raíz): abre la BD del Studio en
+`bun:sqlite` readonly (`PRAGMA busy_timeout`), hace `Prueba JOIN Molde`, recorre los
+campos `tipo:'firma'` de cada `resultados` persistido y saca tabla por campo y archivo,
+media/σ/p50/p95 por grupo, el delta con-firma menos sin-firma y **dos** cortes sugeridos
+uno al lado del otro — `min(p95, media+3σ)` del grupo «sin firma» y
+`sugerirUmbralClustering` del motor — además del umbral vigente. JSON a
+`scripts/resultados/medicion-tinta-firmas/resumen.json` (directorio ya gitignoreado).
+
+Grupos: `--sin=<patrón>` / `--con=<patrón>` por nombre de archivo. Sin patrón mandan los
+estados del motor y el script lo avisa en la salida — es **circular** (el umbral decide el
+grupo y el grupo sugiere el umbral), así que la medición en limpio exige que el dueño
+nombre sus fotos. Corridas anteriores a la ronda no tienen las claves: el script cuenta
+cuántas faltan y hay que re-ejecutarlas en Verificación.
+
+Con la BD de esta máquina (3 corridas, 6 campos de firma) el script corre de punta a punta
+y reporta `sin ratio_rect = 6` — exactamente el estado del set antes de re-correr.
+
+## Pruebas y verificación
+
+- `packages/scanner-core/molde/medicion-rect.test.ts` (nuevo, **11 tests**): `fraccionNegro`
+  (blanco 0, negro 1, fracción, vacío, y que `piso` es un corte absoluto); corrida completa
+  con el rótulo DENTRO de la caja pintado como glifos de 16 px ⇒ `ratio_rect > ratio` en el
+  papel sin firmar (esa diferencia ES la constante de fondo); caja sin franja que descontar
+  ⇒ `ratio_rect === ratio` byte a byte; la misma hoja con trazo y sin él sube `ratio_rect` y
+  sube `negro_rect`; un campo de texto no emite las claves; `aplicarEscalonTinta` recalcula
+  sobre el trazo medido y respeta su kill-switch; y la **regresión de invariancia**: la
+  MISMA imagen con `medicionBruta` apagado y prendido, idénticos `estado`/`valor`/`fuente`/
+  `ratio`/`rect`/`banderas`/`conf`/`crop`/`crop_dims` y `score`, con las claves ausentes del
+  lado apagado.
+- Hallazgo del propio fixture, documentado en el test y en la guía: una palabra impresa
+  dibujada como **barra sólida desaparece de `ratio`** — las aperturas H/V de
+  `binarizeNoLines` (kernel `max(20, 0,083·ancho)`) borran las corridas más largas que el
+  kernel. Lo que mide la campaña es imprenta con forma de glifo, que es lo que hay en sus
+  fotos. Y como `ratio` es una DENSIDAD, no una suma, el `ratio_rect` del rect completo no
+  es siempre mayor: con la caja ya muy trazada puede quedar por debajo. La aserción se hace
+  sobre el caso sin firmar, que es el que sale siempre.
+- `apps/molde-studio/tests/medicion-rect-tarjeta.test.ts` (nuevo, **12 tests**):
+  `recorteVisible` (firma pendiente/no encontrada con crop SÍ, sin crop NO, texto ausente
+  NO, ok/tenue como antes), `filasMedicionBruta` (orden, delta, corrida vieja ⇒ `[]`,
+  solo firmas), `pct` (`—` ante null/NaN) y el sub de FALTA FIRMA con y sin cifras.
+- Suites: scanner-core **212 pass / 0 fail** (baseline 201 + 11) · Studio **86 pass / 0
+  fail** (74 + 12) · Tamiz **238 pass / 0 fail** sin tocarlo · `tsc --noEmit` limpio en
+  scanner-core y Studio · `eslint .` exit 0 en Studio · `bun run agent:map` regenera
+  `AGENTS.md` con el script nuevo. Sin dependencias nuevas.
+- Lo que queda para el dueño: re-correr sus fotos en :3200 para que las corridas nuevas
+  traigan las claves y correr `bun run medir:tintas --sin=<patrón> --con=<patrón>`.
+- Diferido a propósito (otra ronda): filtrar la tinta IMPRESA (`esLineaImpresa`) dentro de
+  la medición de firma, que es lo que hoy deja en ámbar en vez de rojo los casos `-02`/`-03`.
+
+### Datos medidos en campo (campaña de la ronda #34, 2026-12-02)
+
+El dueño re-corrió sus 3 fotos reales (`01-RECIBO-DE-PAGO/real/recibo-a-impreso-firmas-vacias-0{1,2,3}.jpg`)
+y `bun run medir:tintas` ya encontró las claves. Los 6 recortes se miraron uno por uno, así que el
+cuadro tiene etiqueta de verdad (no la que dicta el motor):
+
+| caja | qué hay en el recorte | `ratio` | `ratio_rect` | `negro_rect` |
+|---|---|---|---|---|
+| 01 izq | vacía (solo «Firma» + líneas) | 0.000 | 0.0069 | 0.0407 |
+| 01 der | vacía | 0.000 | 0.0068 | 0.0386 |
+| 02 der | vacía | 0.0004 | 0.0063 | 0.0443 |
+| 02 izq | **rúbrica trazada** | 0.0779 | 0.0590 | 0.0907 |
+| 03 izq | **rúbrica trazada** | 0.0811 | 0.0603 | 0.0842 |
+| 03 der | **rúbrica que cruza la línea impresa** | 0.0596 | 0.0448 | 0.0975 |
+
+- **La constante que buscaba el dueño**: caja SIN firma ⇒ `ratio_rect ≈ 0.7%`, `negro_rect ≈ 4.1%`
+  y `ratio ≈ 0` (el rótulo descontado deja papel limpio). Caja CON firma ⇒ `ratio 0.060–0.081`,
+  `negro_rect 0.084–0.098`. Separación en `ratio` ≈ 140×: cualquier corte entre 0.001 y 0.059
+  clasifica los 6 casos; el default 0.02 deja ~40× de margen.
+- **Hallazgo serio**: el molde `cmx3dc9f30000wab0spqkr60c` declara `umbral: 0.311` (izq) y `0.274`
+  (der) para las firmas — 4–5× por encima de lo que mide una firma real. Con ese umbral **ninguna
+  firma puede dar `ok`**, que es exactamente el falso rechazo que prohíbe el criterio de la raíz.
+  No se cambió: mover un umbral mueve veredictos y la decisión de esta ronda fue «veredicto
+  intacto». Queda como entrada de la siguiente.
+- **Se rompe el diferido que estaba anotado**: `-02`/`-03` NO están en ámbar por tinta impresa.
+  Los recortes muestran rúbricas de verdad. El ámbar es correcto en el fondo; lo que falla es el
+  umbral. Y `03 der`, con firma clara que cruza la línea, sale ROJA con «Sin trazo de firma»
+  porque el escalón de rúbrica exige aislamiento (`RUBRICA_AISLAMIENTO_MIN = 0.55`) y al tocar la
+  línea impresa la firma deja de estar aislada.
+- **Bug corregido el mismo día**: la nota del diagnóstico pintaba `delta 0.0%` porque hacía
+  `Math.max(0, ratio_rect − ratio)`. Como `inkRatio` es densidad, con firma real el delta es
+  NEGATIVO (−2.1 pts en 03 izq) y ese signo era la única señal visible de que ahí hay tinta; en
+  caja vacía es positivo (+0.7%). Ahora `deltaMedicion()` lo emite con signo (`apps/molde-studio/
+  src/components/studio/verificacion-veredictos.ts`), verificado en :3200 en los dos casos.
+- El script ahora lee el umbral declarado de `Molde.json` (antes salía `vigente = —` porque la
+  corrida persistida no lo guarda) y avisa cuando el patrón de nombre deja todas las cajas en el
+  mismo grupo — que pasó aquí, porque las 6 cajas viven en 3 archivos llamados «firmas-vacias» y
+  3 de las 6 sí están firmadas. El nombre de archivo no puede clasificar por CAJA.
+- Ojo con `trazos`: una caja vacía reporta 4 componentes (el marco impreso + la palabra), así que
+  no es señal de presencia. Suites tras el arreglo: Studio **87 pass / 0 fail**, `tsc --noEmit` y
+  `eslint .` limpios.
+
+## Ronda #35 — el umbral de firma calibrado con los datos, y la foto 01 destapó una inestabilidad
+
+Dueño, 2026-12-02: «tienes mi ok, puedes seguir». Único cambio de producto: `umbral` de las dos
+firmas del molde `cmx3dc9f30000wab0spqkr60c` pasa de **0.311 / 0.274** a **0.02**, por `PUT
+/api/moldes/:id` (no a mano en la BD). El valor viejo era 4–5× lo que mide una rúbrica real, así
+que NINGUNA firma podía dar `ok` — falso rechazo prohibido por el criterio de la raíz.
+
+Re-ejecutadas las 3 fotos del dueño contra el molde calibrado:
+
+| foto | antes | ahora | qué pasó |
+|---|---|---|---|
+| `-03` | 77.8% (2 firmas ámbar/rojas) | **100% · 9/9 Aprobado** | ambas firmas `ok` por tinta (0.081 y 0.060 ≥ 0.02) |
+| `-02` | 77.8% | **88.9% · 8/9** | izquierda `ok` (0.078); derecha `firma_pendiente` con el recorte y «SIN TRAZO AQUÍ» — caja realmente vacía |
+| `-01` | 66.7% | **11.1% · 1/9** | ver abajo: no es del umbral |
+
+- **La calibración quedó donde decían los datos**: corte entre el máximo sin firma (0.0004) y el
+  mínimo con firma (0.0596). 0.02 deja ~40× de margen por arriba del ruido de la imprenta y ~3×
+  por debajo de la firma más tenue. Con esto ya NO hace falta tocar `RUBRICA_AISLAMIENTO_MIN`: la
+  firma de `-03 der`, que cruza la línea impresa y por eso no pasaba el escalón de rúbrica, ahora
+  se reconoce directo por tinta. Se cierra la parte de aislamiento de la tarea #57 sin cambiar el
+  detector.
+- **Hallazgo nuevo, y es el importante**: `-01` cayó de 66.7% a 11.1% al re-ejecutar. El quad salió
+  **apaisado** (`dims 1173×946`, `deskew −2.5°`) contra los `934×1210` verticales de `-02`/`-03`;
+  las 7 anclas quedaron `INFERIDO` en posiciones sin sentido, el OCR leyó «Mancana bancaria» y las
+  firmas perdieron `ubicacionVerificada`, así que ni siquiera aparecen en Recortes. La misma foto,
+  con el mismo código, había salido bien a las 16:39 y el dueño la vio verde en su propio intento:
+  el resultado **no es reproducible**, o sea que el sondeo de orientación / detector de quad es
+  inestable para esa imagen. No se tocó nada del preprocesado en esta ronda — queda como bug
+  propio, con la evidencia en `docs/CAMBIOS.md` y en la BD.
+- Lo que el sistema hizo BIEN en ese caso: no fingió. Marcó las anclas como `INFERIDO`, el cierre
+  como «No evaluable: fecha ilegible» y la tarjeta como revisión manual obligatoria. Es el
+  comportamiento que pide el criterio de la raíz cuando la geometría no cuadra.
+- Arreglo menor del camino de diagnóstico: el delta de la tarjeta se emitía con
+  `Math.max(0, ratio_rect − ratio)`, así que un papel limpio y una firma real daban el mismo
+  `delta 0.0%`. Ahora `deltaMedicion()` lo manda con signo (caja vacía `+0.7%`, firma real
+  `−2.1%`) y hay un test con las cifras medidas. `scripts/medir-tinta-firmas.ts` además lee ahora
+  el umbral declarado de `Molde.json` (antes imprimía `vigente = —`) y avisa cuando el patrón de
+  nombre deja todas las cajas en el mismo grupo.
+- Gates: scanner-core **212 pass / 0 fail** · Studio **87 pass / 0 fail** · Tamiz **238 pass / 0
+  fail** sin tocarlo · `tsc --noEmit` y `eslint .` limpios en Studio · privacidad 0 infracciones.
+  Sin dependencias nuevas.

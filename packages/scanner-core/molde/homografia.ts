@@ -287,27 +287,35 @@ export type Afin6 = [number, number, number, number, number, number];
 
 /** x' = a·x + b·y + c ; y' = d·x + e·y + f. Resuelve dos regresiones
  *  lineales 3-param (ecuaciones normales) sobre los pares. null si <3 pares
- *  o la matriz es singular (puntos colineales). */
+ *  o la matriz es singular (puntos colineales).
+ *  `pesos` (opcional, misma longitud): mínimos cuadrados ponderados — cada
+ *  acumulación se multiplica por w_i y el «n» de la diagonal es Σw. Sin pesos
+ *  (o todos 1) el resultado es IDÉNTICO al anterior. */
 export function ajustarAfin(
   src: { x: number; y: number }[],
   dst: { x: number; y: number }[],
+  pesos?: number[],
 ): Afin6 | null {
   const n = Math.min(src.length, dst.length);
   if (n < 3) return null;
   // Ecuaciones normales de [x y 1]·[a b c]ᵀ = x' (y simétrica para y').
-  let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0;
+  let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0, sw = 0;
   let sxxd = 0, syxd = 0, sxd = 0, sxyd = 0, sydd = 0, syd = 0;
   for (let i = 0; i < n; i++) {
+    const w = pesos?.[i] ?? 1;
+    if (!(w > 0)) continue;
     const { x, y } = src[i];
     const { x: X, y: Y } = dst[i];
-    sxx += x * x; sxy += x * y; syy += y * y; sx += x; sy += y;
-    sxxd += x * X; syxd += y * X; sxd += X;
-    sxyd += x * Y; sydd += y * Y; syd += Y;
+    sw += w;
+    sxx += w * x * x; sxy += w * x * y; syy += w * y * y; sx += w * x; sy += w * y;
+    sxxd += w * x * X; syxd += w * y * X; sxd += w * X;
+    sxyd += w * x * Y; sydd += w * y * Y; syd += w * Y;
   }
+  if (!(sw > 0)) return null;
   const A3: number[][] = [
     [sxx, sxy, sx],
     [sxy, syy, sy],
-    [sx, sy, n],
+    [sx, sy, sw],
   ];
   const abc = gauss3(A3, [sxxd, syxd, sxd]);
   const def = gauss3(A3, [sxyd, sydd, syd]);

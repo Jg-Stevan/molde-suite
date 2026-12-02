@@ -4,18 +4,22 @@
 // tinta y barra de presencia con el umbral marcado. Extraida de
 // VerificacionTab.tsx; la decision de veredicto sigue en verificacion-veredictos.
 import { type ReactNode } from 'react';
-import { PenOff } from 'lucide-react';
-import type { ResultadoCampoUniversal } from '@/lib/molde/universal-types';
-import { veredictoDe } from './verificacion-veredictos';
+import { Crop, PenOff } from 'lucide-react';
+import type { EncuadrePagina, ResultadoCampoUniversal } from '@/lib/molde/universal-types';
+import { chipEncuadre, filasMedicionBruta, recorteVisible, veredictoDe } from './verificacion-veredictos';
 
 export function TarjetaRecorte({
   campo,
   umbral,
+  encuadre,
   chipVeredicto,
 }: {
   campo: ResultadoCampoUniversal;
   /** N-11: null = definición del campo no disponible en esta corrida (molde cambió). */
   umbral: number | null;
+  /** CUÁNTO ocupa la hoja el encuadre (medida por el motor en ESTA página). `undefined`
+   *  = corrida vieja sin señal, o hoja que llena el marco ⇒ ningún chip. */
+  encuadre?: EncuadrePagina;
   chipVeredicto: ReactNode;
 }) {
   const v = veredictoDe(campo);
@@ -30,6 +34,15 @@ export function TarjetaRecorte({
   // G-6: dimensiones REALES del crop de la corrida (antes 2480×3508 @300DPI
   // hardcodeado, falso para fotos de 785×2526 px).
   const dimsTxt = campo.crop_dims ? `${campo.crop_dims[0]}×${campo.crop_dims[1]}px` : '—';
+  // ENCUADRE (ronda #33): si el motor reencuadró ESTE recorte porque la hoja ocupa otra
+  // fracción del marco, la tarjeta lo dice — si no, `crop_dims` cambia sin explicación y
+  // se lee como un error. Se exige `rect_muestra`, no solo la señal de página: las cajas
+  // que el motor no movió (arnés, rótulo hermano) no tienen nada que justificar.
+  const encuadreTxt = campo.rect_muestra ? chipEncuadre(encuadre) : null;
+  // Ronda #34: las firmas en ROJO también se enseñan. El color es el veredicto, la imagen
+  // es la prueba — el dueño quiere ver qué hay dentro del recorte cuando dice «no hay firma».
+  const muestraRecorte = recorteVisible(campo);
+  const bruto = v !== 'ok' ? filasMedicionBruta(campo) : [];
   const trazo =
     esTexto && typeof campo.valor === 'string'
       ? `${campo.valor.length} Caracteres`
@@ -82,7 +95,13 @@ export function TarjetaRecorte({
               : 'border-outline-variant bg-surface-lowest dark:bg-slate-900'
         }`}
       >
-        {ausente ? (
+        {muestraRecorte ? (
+          <img
+            src={campo.crop ?? ''}
+            alt={`Recorte forense de ${campo.etiqueta}`}
+            className="max-h-full max-w-full object-contain"
+          />
+        ) : (
           <div className="flex h-full w-full flex-col items-center justify-center rounded bg-canvas-slate/80 px-2 text-center dark:bg-slate-800/60">
             <PenOff className="mb-0.5 h-6 w-6 shrink-0 text-danger" aria-hidden />
             <span className="font-mono text-[11px] font-semibold italic text-danger-text">
@@ -90,17 +109,27 @@ export function TarjetaRecorte({
             </span>
             <span className="font-mono text-[9px] font-bold text-danger-text/80">Sin presión ni pigmento detectado</span>
           </div>
-        ) : (
-          <img
-            src={campo.crop ?? ''}
-            alt={`Recorte forense de ${campo.etiqueta}`}
-            className="max-h-full max-w-full object-contain"
-          />
         )}
+        {muestraRecorte && ausente ? (
+          <span className="absolute bottom-1 left-1.5 inline-flex items-center gap-1 rounded bg-danger/90 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-white">
+            <PenOff className="h-3 w-3 shrink-0" aria-hidden />
+            Sin trazo aquí
+          </span>
+        ) : null}
         <span className="absolute bottom-1 right-1.5 rounded bg-slate-900/85 px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-200">
           {dimsTxt} · {esTexto ? 'Recorte OCR' : 'Crop Forense'}
         </span>
       </div>
+
+      {encuadreTxt ? (
+        <p
+          className="-mt-1 flex items-center gap-1 font-mono text-[9px] font-bold uppercase tracking-wide text-indigo-600 dark:text-indigo-300"
+          title="La franja declarada tiene el tamaño calibrado en la hoja de referencia; con la hoja más chica (o más grande) dentro del encuadre el recorte se reescala alrededor del rótulo leído. La MEDICIÓN no cambia."
+        >
+          <Crop className="h-3 w-3 shrink-0" aria-hidden />
+          {encuadreTxt}
+        </p>
+      ) : null}
 
       {/* Métricas de tinta */}
       <div
@@ -130,6 +159,30 @@ export function TarjetaRecorte({
           </strong>
         </div>
       </div>
+
+      {/* Ronda #34 — MEDICIÓN INFORMATIVA del recuadro completo. No es veredicto: el
+          número de arriba (`Densidad Tinta`) sigue siendo el que decide. Estas dos filas
+          existen para poder leer CUÁNTO aporta la imprenta de la caja (la palabra
+          «Firma» y sus líneas) cuánto negro hay realmente ahí dentro. */}
+      {bruto.length ? (
+        <div
+          className={`-mt-1 flex flex-col gap-0.5 rounded-lg border px-2 py-1.5 font-mono text-[10px] ${
+            ausente
+              ? 'border-danger/20 bg-danger/5 text-on-surface-variant'
+              : 'border-surface-container bg-surface-container-low text-on-surface-variant'
+          }`}
+        >
+          <span className="font-bold uppercase tracking-wide text-outline-dim">
+            Caja completa (diagnóstico)
+          </span>
+          {bruto.map((f) => (
+            <span key={f.etiqueta} title={f.nota}>
+              {f.etiqueta}: <strong className="text-on-surface">{f.valor}</strong>{' '}
+              <span className="text-outline-dim">· {f.nota}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
 
       {/* Lectura + barra de presencia con umbral */}
       <div className="flex flex-col gap-1">

@@ -17,6 +17,12 @@ import { useToast } from '@/hooks/use-toast';
 import { canvasMotorDe } from '@/lib/molde/canvas-url';
 import type { LineaOcr } from '@/lib/molde/types';
 import { ocrLines, setOcrProgress } from '@/lib/ocr/ocr-client';
+import { cargarOcr, guardarAnotaciones, guardarOcr, ocrRefDe, uuidDeImagen } from '@/lib/ocr/ocr-persistencia';
+import { useStudio } from '@/lib/studio-store';
+
+/** Identidad del motor en el sidecar OCR (mismo que ejecuta la capa). */
+const MOTOR_OCR = 'litert-ppocrv6-small@1600';
+const IDIOMA_OCR = 'es';
 
 /** Set compartido «sin cajas eliminadas»: identidad estable para memo/deps. */
 const SIN_ELIMINADAS: ReadonlySet<number> = new Set();
@@ -56,6 +62,26 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
 
   const ocrCapaKey = imagenRef ? `${imagenRef}@p${pagina}` : null;
 
+  /** Anota el puntero del OCR en `molde.paginasRef` (best-effort). Lee el molde
+      del store en el momento (el OCR tarda; el closure puede estar viejo) y
+      solo toca la entrada de ESTA imagen — si el usuario cambió el escaneo de
+      la página mientras corría el OCR, el puntero viejo no se escribe. */
+  const anotarOcrEnMolde = useCallback(
+    (url: string, imagenHash: string) => {
+      const actual = useStudio.getState().molde;
+      const idx = actual?.paginasRef?.findIndex((p) => p.pagina === pagina && p.imagen === imagenRef) ?? -1;
+      if (!actual || !actual.paginasRef || idx < 0) return;
+      const entrada = actual.paginasRef[idx];
+      const paginasRef = actual.paginasRef.map((p, i) =>
+        i === idx ? { ...p, ocrRef: url, imagenHash } : p,
+      );
+      // Sin cambios reales no se escribe (evita rerenders/estado sucio inútil).
+      if (entrada.ocrRef === url && entrada.imagenHash === imagenHash) return;
+      useStudio.getState().setMoldeActual({ ...actual, paginasRef });
+    },
+    [imagenRef, pagina],
+  );
+
   const ejecutarOcrCapa = useCallback(async () => {
     if (!imagenRef || !moldeId) return;
     setOcrEstado('cargando');
@@ -66,6 +92,48 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
     });
     const t0 = performance.now();
     try {
+      // Reuso primero: si el documento ya tiene OCR guardado (sidecar servido
+      // por /api/ocr y ligado a ESTA imagen), se usa sin re-ejecutar el motor.
+      const guardado = await cargarOcr(imagenRef);
+      if (guardado) {
+        const clave = `${imagenRef}@p${pagina}`;
+        setOcrCapa({
+          key: clave,
+          lines: guardado.lineas,
+          dims: guardado.dims,
+          conf: guardado.conf,
+          ms: Math.round(performance.now() - t0),
+        });
+        // Anotaciones del mapeo: solo se recuperan las que siguen apuntando a la
+        // MISMA palabra (si el OCR cambió, los índices ya no significan lo mismo).
+        const ids = (guardado.señaladas ?? [])
+          .filter((s) => {
+            const [i, j] = s.id.split(':').map(Number);
+            return guardado.lineas[i]?.palabras[j]?.texto === s.texto;
+          })
+          .map((s) => s.id);
+        const excluidas = (guardado.excluidas ?? []).filter(
+          (n) => Number.isInteger(n) && n >= 0 && n < guardado.lineas.length,
+        );
+        setPalabrasMarcadas(ids.length ? { key: clave, set: new Set(ids) } : null);
+        setOcrExcluidas(excluidas.length ? { key: clave, set: new Set(excluidas) } : null);
+        setOcrEstado('listo');
+        setOcrProgreso(100);
+        // El molde puede no conocer el sidecar (OCR guardado antes de anotar el
+        // puntero, o molde restaurado sin él): se escribe ahora.
+        const ref = ocrRefDe(imagenRef);
+        if (ref) anotarOcrEnMolde(ref, guardado.imagenHash);
+        const extras =
+          (ids.length ? `${ids.length} palabra${ids.length === 1 ? '' : 's'} señalada${ids.length === 1 ? '' : 's'}` : '') +
+          (excluidas.length ? `${ids.length ? ' y ' : ''}${excluidas.length} línea${excluidas.length === 1 ? '' : 's'} excluida${excluidas.length === 1 ? '' : 's'}` : '');
+        toast({
+          title: `Capa OCR recuperada: ${guardado.lineas.length} línea${guardado.lineas.length === 1 ? '' : 's'} del documento`,
+          description:
+            `Guardada con el escaneo (${guardado.motor}) — sin re-ejecutar OCR.` +
+            (extras ? ` Restauradas ${extras}.` : ''),
+        });
+        return;
+      }
       // Motor único: LiteRT PP-OCRv6-Small (el más preciso del scorecard:
       // 10/10 etiquetas, 9/9 campos) sobre el ORIGINAL escalado a lado mayor
       // EXACTAMENTE 1600 (no sobre el render de 1000 px del editor, que sigue
@@ -85,6 +153,27 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
       setPalabrasMarcadas(null);
       setOcrEstado('listo');
       setOcrProgreso(100);
+      // Persistencia por documento (recomendación 1): sidecar + puntero ocrRef.
+      // No se espera para no retrasar el feedback; los errores se avisan.
+      void (async () => {
+        if (!uuidDeImagen(imagenRef)) return; // modo estático: no hay sidecar
+        const res = await guardarOcr(imagenRef, {
+          motor: MOTOR_OCR,
+          idioma: IDIOMA_OCR,
+          conf,
+          dims: { w: canvas.width, h: canvas.height },
+          lineas: lines,
+        });
+        if (!res) {
+          toast({
+            title: 'No se pudo guardar el OCR con el documento',
+            description: 'La capa funciona igual; se volverá a reconocer la próxima vez.',
+            variant: 'destructive',
+          });
+          return;
+        }
+        anotarOcrEnMolde(res.url, res.imagenHash);
+      })();
       const lado = Math.max(canvas.width, canvas.height);
       toast({
         title: `Capa OCR: ${lines.length} línea${lines.length === 1 ? '' : 's'} reconocidas`,
@@ -104,7 +193,7 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
     } finally {
       setOcrProgress(null);
     }
-  }, [imagenRef, pagina, moldeId, toast]);
+  }, [imagenRef, pagina, moldeId, toast, anotarOcrEnMolde]);
 
   // Guarda de re-ejecución vía ref: solo corre el OCR cuando la clave
   // imagen@página NO tiene resultado cacheado (activar toggle, cambiar de
@@ -167,6 +256,37 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
   const confMarcadas = palabrasMarcadasLista.length
     ? palabrasMarcadasLista.reduce((acc, p) => acc + (p.conf >= 0 ? p.conf : 0), 0) / palabrasMarcadasLista.length
     : null;
+
+  // ---- Persistencia de las ANOTACIONES del mapeo (señaladas / excluidas) ----
+  // Van al mismo sidecar del documento (fuera del repo): así lo que el operador
+  // marcó sobrevive a recargar, y el texto del documento no entra al .molde.json.
+  // Se agrupa con debounce: cada clic no dispara un PUT.
+  const ultimasAnotaciones = useRef<string | null>(null);
+  useEffect(() => {
+    if (!imagenRef || !ocrCapaVigente) return;
+    // Nada tocado todavía: no se escribe (no sea que se borren las guardadas).
+    if (!palabrasMarcadas && !ocrExcluidas) return;
+    if (uuidDeImagen(imagenRef) === null) return; // modo estático: no hay sidecar
+    const ids = [...palabrasMarcadasVigentes].sort().map((id) => {
+      const [i, j] = id.split(':').map(Number);
+      return { id, texto: ocrCapaVigente.lines[i]?.palabras[j]?.texto ?? '' };
+    });
+    const idx = [...ocrExcluidasVigentes].sort((a, b) => a - b);
+    const firma = JSON.stringify([ids, idx]);
+    if (firma === ultimasAnotaciones.current) return;
+    const t = setTimeout(() => {
+      ultimasAnotaciones.current = firma;
+      void guardarAnotaciones(imagenRef, { señaladas: ids, excluidas: idx });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [
+    imagenRef,
+    ocrCapaVigente,
+    palabrasMarcadas,
+    ocrExcluidas,
+    palabrasMarcadasVigentes,
+    ocrExcluidasVigentes,
+  ]);
 
   /** Texto señalado en orden de lectura (una línea por renglón del OCR). */
   function textoMarcado(): string {

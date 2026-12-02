@@ -272,6 +272,21 @@ export function inkRatio(
   return ink / crop.length;
 }
 
+/**
+ * Fracción de píxeles oscuros de una escala de grises, SIN filtros ni umbral
+ * adaptativo: el contraste local de `inkRatio` se cancela sobre imprenta grande
+ * y sobre papel mal iluminado; esto es el «cuánto negro hay aquí» crudo.
+ *
+ * Ojo con `piso`: es un corte ABSOLUTO, así que una foto oscura lo infla todo.
+ * Es señal diagnóstica, nunca veredicto.
+ */
+export function fraccionNegro(gray: Uint8Array, piso = 128): number {
+  if (!gray.length) return 0;
+  let oscuros = 0;
+  for (let i = 0; i < gray.length; i++) if (gray[i] < piso) oscuros++;
+  return oscuros / gray.length;
+}
+
 export interface MedidaComponentesCfg {
   area_min: number;
   min_comps: number;

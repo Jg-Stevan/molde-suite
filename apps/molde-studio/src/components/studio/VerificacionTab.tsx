@@ -8,32 +8,226 @@
 // datos variables y anclas OCR, recortes forenses con chip de veredicto
 // global + modal de reporte JSON para el agente de código.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Braces, ChartColumn, CheckCircle2, ChevronLeft, ChevronRight, Circle, ClipboardCopy, Crosshair, FileJson, ListChecks, Loader2, Pencil, Plus, RefreshCw, ShieldAlert, Shuffle, Terminal, Upload, X, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { AlertTriangle, ArrowLeft, Braces, ChartColumn, CheckCircle2, ChevronLeft, ChevronRight, Circle, ClipboardCopy, Crosshair, Crop, FileJson, ListChecks, Loader2, Maximize2, Pencil, Plus, RefreshCw, ShieldAlert, Shuffle, Terminal, Upload, X, XCircle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { setOcrProgress } from '@/lib/ocr/ocr-client';
+import { terminarOcrTesseract } from '@/lib/ocr/ocr-tesseract';
 import { renderArchivos, renderDocumento } from '@/lib/ocr/pdf-client';
 import { evaluarDocumentoUniversal } from '@/lib/molde/universal-engine';
-// FASE 1 (plan v2 — reutilización pura): normalización de páginas compuesta
-// con las funciones EXISTENTES de scanner-core (processImage con deskew ON).
-import { normalizarPagina } from '@/lib/molde/normalizar';
-import { UMBRAL_APROBADO } from '@/lib/molde/universal-types';
+import type { OrigenQuad } from '@molde-suite/scanner-core/core/image-processor';
+import { canvasDesdeDataUrl, rotarCanvas90 } from '@molde-suite/scanner-core/core/canvas-imagen';
+// Normalización (plan warp+OCR 2026-11-30): detector OpenCV → warp + deskew +
+// filtro de Tamiz en UNA pasada; el motor/OCR leen el original warpeado.
+import { normalizarPagina, type SenalRecorte } from '@/lib/molde/normalizar';
+import { votosDeReferencia } from '@/lib/molde/votos-referencia';
+import { UMBRAL_APROBADO, type ResultadoCampoUniversal } from '@/lib/molde/universal-types';
 import { repo } from '@/lib/repo';
+import { aplicarConfigResumen, resumenDeCorrida, type FilaResumenCorrida } from '@/lib/molde/resumen-corrida';
+import ResumenCorridaPanel from '@/components/studio/ResumenCorridaPanel';
 import { TarjetaRecorte } from './VerificacionTarjetas';
 import {
   COLOR_VEREDICTO,
   corridaDesactualizada,
   detalleObligatorio,
+  insigniaUbicacion,
+  cajaPintada,
+  rotuloDocumentoNoIdentificado,
+  rotuloRecorte,
+  ubicacionVerificada,
   veredictoDe,
   type PruebaDetalle,
   type SeccionVista,
   type Veredicto,
 } from './verificacion-veredictos';
 import { useStudio, type PruebaDB } from '@/lib/studio-store';
+import type { Quad } from '@molde-suite/scanner-core/core/types';
 
+/** Huella de la normalización de UNA página, persistida dentro del reporte:
+ *  responde sin ambigüedad si hubo warp de perspectiva y de dónde salió el quad. */
+interface ForenseQuad {
+  origen: OrigenQuad | null;
+  warped: boolean;
+  deskew: number | null;
+  quad: [number, number][] | null;
+  dims: { w: number; h: number } | null;
+  /**
+   * Imagen con la que se MIDIERON las firmas/checks/manuscritos de esta página:
+   * 'bw' = recorte sobre el filtro de Tamiz (`opts.canvasesBw`), 'original' =
+   * recorte sobre el warpeado a escala de grises (comportamiento histórico),
+   * null = sin normalización (kill-switch apagado, no hay huella que reportar).
+   */
+  tintaFuente: 'bw' | 'original' | null;
+  /**
+   * Lados del encuadre por donde el papel SE SALE (2026-11-30): `inf-izq`,
+   * `inferior` (esquinas de `esquinasDeActa`) y `cuadro-<lado>` (anillo de
+   * `papelPorLado`). `null` = corrida sin huella de normalización; `[]` = la hoja
+   * entra entera. Es la señal que deja de ser silenciosa: sin ella el warp
+   * normaliza el quad a 0-1 y un pie cortado comprime todas las `y` sin rastro.
+   */
+  recorteLados: string[] | null;
+  /** Grados que el PERFIL DE PROYECCIÓN enderezó antes del warp (0 o 90). El
+   *  SENTIDO (180) lo sondea el motor: ver `pagina.rotacion` del resultado. */
+  ejesGrados: number | null;
+}
+
+const SIN_WARP: ForenseQuad = {
+  origen: null,
+  warped: false,
+  deskew: null,
+  quad: null,
+  dims: null,
+  tintaFuente: null,
+  recorteLados: null,
+  ejesGrados: null,
+};
+
+/** Tope de la hoja ampliada: va DIRECTO sobre la imagen, no sobre una caja con
+ *  `aspect-ratio`. Con `width` explícito + `aspect-ratio` + `max-height` solo el
+ *  alto se topa, `object-contain` deja bandas vacías y el overlay porcentual se
+ *  desalinea (medido: 900×1098 → 732×502, ratio 1,46 ≠ 0,82). Topando la imagen
+ *  en vh/vw el navegador respeta su ratio intrínseca (→ 402×490) y la caja
+ *  inline-block abraza lo dibujado: las marcas caen sobre su texto. Descuenta
+ *  cabecera (~52px) y padding del área (32px), con algo de margen. */
+const TOPE_HOJA_AMPLIADA: CSSProperties = {
+  maxHeight: 'calc(92vh - 96px)',
+  maxWidth: 'calc(min(1200px, 94vw) - 40px)',
+};
+
+/** Quad → 4 esquinas [x,y] en 0-1 (cuatro decimales bastan para auditar). */
+function serializarQuad(q: Quad): [number, number][] {
+  return q.map((p) => [Math.round(p.x * 1e4) / 1e4, Math.round(p.y * 1e4) / 1e4] as [number, number]);
+}
+
+interface FilaLista {
+  clave: string;
+  etiqueta: string;
+  valor: string;
+  destacado?: boolean;
+  /** Estado del campo cuando no es 'ok' (mismo chip que el resumen). */
+  estado?: FilaResumenCorrida['estado'];
+  /** Posición inferida por el arnés geométrico (no leída del ancla). */
+  inferido?: boolean;
+}
+
+const ESTADO_LISTA: Record<NonNullable<FilaResumenCorrida['estado']>, string> = {
+  no_encontrado: 'sin lectura',
+  requiere_revision: 'revisar',
+  firma_pendiente: 'falta firma',
+};
+
+/** Cajas de los campos sobre la hoja ya normalizada (porcentajes del `rect`).
+ *  Se usa en el visor forense y en la hoja ampliada, con las mismas cajas: allí
+ *  es donde se ve si una fila —p. ej. la de «Firma» pegada al borde inferior del
+ *  quad— está dentro de la página o amputada por el warp.
+ *
+ *  La tinta (firmas, checks, presencia, manuscritos) SOLO se dibuja donde hay
+ *  evidencia de su posición (`ubicacionVerificada`): una caja de plantilla sobre
+ *  un campo cuyo ancla no se leyó tapa datos y miente. El texto conserva su caja
+ *  aunque caiga en fallback — es la fila que hay que ir a mirar.
+ *
+ *  ENCUADRE (ronda #33, decisión del dueño: «solo lo visual»): cuando el motor
+ *  reencuadró el recorte porque la hoja ocupa otra fracción del marco, la caja
+ *  SÓLIDA es `rect_muestra` (lo que se recorta y se ve en la tarjeta) y la
+ *  PUNTEADA es `rect` (lo que se midió). `rect_muestra` solo existe si la
+ *  diferencia pasa del 8 %, así que el doble rectángulo nunca es ruido. */
+function OverlayCampos({ campos }: { campos: ResultadoCampoUniversal[] }) {
+  return (
+    <>
+      {campos.map((c) => {
+        const pinta = cajaPintada(c);
+        if (!pinta) return null;
+        const color = COLOR_VEREDICTO[veredictoDe(c)];
+        const muestra = c.rect_muestra ?? null;
+        return (
+          <div key={c.id}>
+            {muestra ? (
+              <div
+                className="absolute"
+                style={{
+                  left: `${c.rect!.x * 100}%`,
+                  top: `${c.rect!.y * 100}%`,
+                  width: `${c.rect!.w * 100}%`,
+                  height: `${c.rect!.h * 100}%`,
+                  border: `1.2px dashed ${color}`,
+                  borderRadius: 2,
+                }}
+                title={`Zona MEDIDA (${c.rect!.w.toFixed(3)}×${c.rect!.h.toFixed(3)}): la caja sólida es el recorte, ajustado al encuadre de la hoja`}
+              />
+            ) : null}
+            <div
+              className="absolute"
+              style={{
+                left: `${pinta.x * 100}%`,
+                top: `${pinta.y * 100}%`,
+                width: `${pinta.w * 100}%`,
+                height: `${pinta.h * 100}%`,
+                border: '1.6px solid ' + color,
+                backgroundColor: color + '24',
+                borderRadius: 2,
+              }}
+            >
+              <span
+                className="absolute -top-4 left-0 max-w-full truncate rounded-sm px-1 font-mono text-[8px] font-bold text-white"
+                style={{ backgroundColor: color }}
+              >
+                {c.etiqueta}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** Listas de diagnóstico («Datos Variables» / «Anclas OCR») con la MISMA
+ *  estructura que el resumen: tabla compacta de dos columnas con filas cebra
+ *  (pedido del dueño 2026-11-30). Datos variables usa los valores clave del
+ *  resumen (nombre, fecha, importe…), no la línea OCR completa. */
+function TablaLista({ filas, vacio }: { filas: FilaLista[]; vacio: string }) {
+  if (filas.length === 0) {
+    return <p className="px-2 py-6 text-center text-xs text-on-surface-variant">{vacio}</p>;
+  }
+  return (
+    <div className="overflow-hidden rounded-lg border border-surface-container dark:border-slate-800">
+      <table className="w-full table-fixed border-collapse">
+        <tbody>
+          {filas.map((f, i) => (
+            <tr key={f.clave} className={i % 2 ? 'bg-surface-container-low/60 dark:bg-slate-800/40' : ''}>
+              <th
+                scope="row"
+                className="w-[46%] border-b border-surface-container px-2.5 py-1.5 text-left align-top text-xs font-medium text-on-surface-variant dark:border-slate-800"
+              >
+                {f.etiqueta}
+              </th>
+              <td
+                className={`border-b border-surface-container px-2.5 py-1.5 text-right align-top font-mono text-xs font-bold dark:border-slate-800 ${
+                  f.destacado ? 'text-brand dark:text-indigo-300' : 'text-on-surface'
+                }`}
+              >
+                <span className="break-words">{f.valor}</span>
+                {f.estado ? (
+                  <span className="ml-2 inline-block rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 align-middle font-mono text-[9px] font-bold uppercase tracking-wide text-warning-text">
+                    {ESTADO_LISTA[f.estado]}
+                  </span>
+                ) : null}
+                {f.inferido ? (
+                  <span className="ml-2 inline-block rounded border border-indigo-400/40 bg-indigo-400/10 px-1.5 py-0.5 align-middle font-mono text-[9px] font-bold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">
+                    inferido
+                  </span>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 export default function VerificacionTab() {
   const {
@@ -66,6 +260,8 @@ export default function VerificacionTab() {
   );
   const [vista, setVista] = useState<SeccionVista>('todos');
   const [modalReporte, setModalReporte] = useState(false);
+  /** Resumen del documento («Lo importante») visible sobre la corrida. */
+  const [verResumen, setVerResumen] = useState(true);
   const [procesando, setProcesando] = useState(false);
   const [progresoMsg, setProgresoMsg] = useState<string | null>(null);
   const [guardandoBanner, setGuardandoBanner] = useState(false);
@@ -74,39 +270,153 @@ export default function VerificacionTab() {
   /** Corrida en re-ejecución (guarda anti doble-disparo entre efectos/handlers). */
   const reejecutandoRef = useRef<string | null>(null);
 
-  // ---- FASE 1 (plan v2 — deskew por reutilización) ----
-  // Normalizar imágenes antes de evaluar: el Studio calibra y prueba sobre la
-  // MISMA condición que Tamiz verá en campo (warp + deskew residuales de
-  // scanner-core). Kill-switch A/B (toggle, ON por defecto — §2.3 del plan).
+  // ---- Normalización warp + filtro (plan 2026-11-30) ----
+  // La corrida normaliza cada página como Tamiz en campo: detector de quad
+  // (OpenCV → Sobel → identidad), warp + deskew y filtro B/W en una pasada.
+  // El OCR y el motor leen SIEMPRE el original warpeado; el B/W es solo visor.
+  // Kill-switch A/B (toggle, ON por defecto): apagarlo desactiva detector,
+  // warp, deskew y filtro para comparar contra la corrida cruda.
   const [normalizarActivo, setNormalizarActivo] = useState(true);
   /** Ángulo deskew por página de la ÚLTIMA corrida ejecutada en esta sesión
    *  (métrica informativa del chip forense — §2.1.4 del plan). */
   const [deskewPorPagina, setDeskewPorPagina] = useState<(number | null)[] | null>(null);
+  /** Huella de normalización por página ('detector' = OpenCV, 'sobel',
+   *  'identidad'), con las esquinas del quad y las dims de salida. */
+  const [forensePorPagina, setForensePorPagina] = useState<ForenseQuad[] | null>(null);
+  /** Preview B/W por página (filtro de Tamiz) — NUNCA se evalúa, solo se ve. */
+  const [bwPorPagina, setBwPorPagina] = useState<(string | null)[] | null>(null);
+  const [verBw, setVerBw] = useState(false);
+  /** Hoja completa en diálogo (petición del dueño 2026-11-30): el visor forense
+   *  topa a 460 px, y a ese tamaño la fila de «Firma» del pie queda ilegible. */
+  const [hojaAmpliada, setHojaAmpliada] = useState(false);
+  /** Métrica de normalización de la última corrida (se persiste con el
+   *  reporte: sin ella una corrida guardada no dice si hubo warp real). */
+  const forenseRef = useRef<ForenseQuad[] | null>(null);
+  /**
+   * Toggle del RECORTE DE TINTA en B/W (petición del dueño): ON = las firmas,
+   * checks, presencia y manuscritos se recortan y miden sobre el canvas B/W del
+   * filtro de Tamiz (`opts.canvasesBw` del motor). El OCR del texto IMPRESO y
+   * las anclas siguen leyendo el original. ON por defecto; sin B/W producido
+   * (normalización apagada o fallback) no hay nada que pasar y se mide el
+   * original, como siempre.
+   */
+  const [tintaBw, setTintaBw] = useState(true);
+  /** ¿La última normalización produjo B/W en alguna página? (UI del toggle). */
+  const [hayBwPorPagina, setHayBwPorPagina] = useState(false);
 
   /** FASE 1: normaliza cada página con el facade de reutilización. Con el
    *  toggle apagado devuelve las páginas tal cual (A/B honesto, sin ocultar
    *  que no se aplicó). */
   const normalizarCanvases = useCallback(
-    async (canvases: HTMLCanvasElement[]): Promise<{ canvases: HTMLCanvasElement[]; deskew: (number | null)[] }> => {
-      if (!normalizarActivo) return { canvases, deskew: canvases.map(() => null) };
+    async (
+      canvases: HTMLCanvasElement[],
+    ): Promise<{
+      canvases: HTMLCanvasElement[];
+      canvasesBw: (HTMLCanvasElement | null)[];
+      recortes: (SenalRecorte | null)[];
+      deskew: (number | null)[];
+      origenQuad: (OrigenQuad | null)[];
+      bw: (string | null)[];
+      forense: ForenseQuad[];
+    }> => {
+      if (!normalizarActivo)
+        return {
+          canvases,
+          canvasesBw: canvases.map(() => null),
+          recortes: canvases.map(() => null),
+          deskew: canvases.map(() => null),
+          origenQuad: canvases.map(() => null),
+          bw: canvases.map(() => null),
+          forense: canvases.map(() => ({ ...SIN_WARP })),
+        };
       const salida: HTMLCanvasElement[] = [];
+      const salidaTinta: (HTMLCanvasElement | null)[] = [];
+      const recortes: (SenalRecorte | null)[] = [];
       const deskew: (number | null)[] = [];
+      const origenQuad: (OrigenQuad | null)[] = [];
+      const bw: (string | null)[] = [];
+      const forense: ForenseQuad[] = [];
       for (let i = 0; i < canvases.length; i++) {
-        setProgresoMsg(`Normalizando página ${i + 1}/${canvases.length} (deskew)...`);
+        setProgresoMsg(`Normalizando página ${i + 1}/${canvases.length} (warp + deskew)...`);
         try {
           const n = await normalizarPagina(canvases[i]);
           salida.push(n.canvas);
+          recortes.push(n.recorte);
           deskew.push(n.deskewGrados);
+          origenQuad.push(n.origenQuad);
+          bw.push(n.bwPreview);
+          // El B/W viaja al motor SOLO si el toggle está ON y la página lo
+          // produjo; la fuente realmente usada queda persistida en la huella.
+          const tinta = tintaBw ? n.canvasBw : null;
+          salidaTinta.push(tinta);
+          forense.push({
+            origen: n.origenQuad,
+            warped: n.warped,
+            deskew: n.deskewGrados,
+            quad: serializarQuad(n.quad),
+            dims: n.dimsWarp,
+            tintaFuente: tinta ? 'bw' : 'original',
+            recorteLados: n.recorte.lados,
+            ejesGrados: n.ejesGrados,
+          });
         } catch {
           // Degradación honesta: la página sin normalizar sigue a evaluación.
           salida.push(canvases[i]);
+          recortes.push(null);
           deskew.push(null);
+          origenQuad.push(null);
+          bw.push(null);
+          salidaTinta.push(null);
+          forense.push({ ...SIN_WARP, tintaFuente: 'original' });
         }
       }
-      return { canvases: salida, deskew };
+      return {
+        canvases: salida,
+        canvasesBw: salidaTinta,
+        recortes,
+        deskew,
+        origenQuad,
+        bw,
+        forense,
+      };
     },
-    [normalizarActivo],
+    [normalizarActivo, tintaBw],
   );
+
+  /** Re-ejecuta la normalización y publica las métricas del chip forense.
+   *  Devuelve TAMBIÉN los canvas B/W para `opts.canvasesBw` del motor. */
+  const normalizarCorrida = useCallback(
+    async (
+      canvases: HTMLCanvasElement[],
+    ): Promise<{
+      canvases: HTMLCanvasElement[];
+      canvasesBw: (HTMLCanvasElement | null)[];
+      recortes: (SenalRecorte | null)[];
+    }> => {
+      const norm = await normalizarCanvases(canvases);
+      setDeskewPorPagina(norm.deskew);
+      setForensePorPagina(norm.forense);
+      setBwPorPagina(norm.bw);
+      setHayBwPorPagina(norm.canvasesBw.some((c) => c !== null));
+      forenseRef.current = norm.forense;
+      return { canvases: norm.canvases, canvasesBw: norm.canvasesBw, recortes: norm.recortes };
+    },
+    [normalizarCanvases],
+  );
+
+  /** Deja la métrica de normalización dentro del reporte que se persiste: sin
+   *  esto, una corrida guardada no dice si hubo warp de perspectiva real ni con
+   *  qué imagen se midieron las firmas (`tintaFuente`). `normalizacion` es
+   *  METADATO del Studio, no del contrato del motor (`ResultadoPaginaUniversal`
+   *  no lo declara), por eso viaja como propiedad añadida y no como campo del
+   *  tipo compartido con Tamiz. */
+  const anotarNormalizacion = <T extends { paginas?: unknown[] }>(res: T): T => {
+    const f = forenseRef.current;
+    (res.paginas as Record<string, unknown>[] | undefined)?.forEach((p, i) => {
+      p.normalizacion = f?.[i] ?? null;
+    });
+    return res;
+  };
 
   // ---- Corridas desactualizadas vs versión guardada del molde ----
   // Cada corrida guardada es una INSTANTÁNEA: se evaluó con la versión del
@@ -157,6 +467,10 @@ export default function VerificacionTab() {
     if (pruebaIdEfectiva) void Promise.resolve().then(() => cargar(pruebaIdEfectiva));
   }, [pruebaIdEfectiva, cargar]);
 
+  // Libera el WASM de Tesseract al salir de Verificación: la capa OCR del
+  // editor (LiteRT) sigue viva y dos runtimes calientes solo consumen memoria.
+  useEffect(() => () => void terminarOcrTesseract(), []);
+
   // Cierra el modal de reporte con Escape
   useEffect(() => {
     if (!modalReporte) return;
@@ -172,20 +486,50 @@ export default function VerificacionTab() {
     () => (res ? res.paginas.filter((p) => p.pagina > 0 && p.preview) : []),
     [res],
   );
+  /** Página vista (el índice se recalcula igual en el banner y en el efecto del B/W:
+   *  `pagina` se declara más abajo, después del retorno por `!moldeId`, y un hook no
+   *  puede vivir ahí). */
+  const idxVisto = Math.min(paginaIdx, Math.max(0, paginasVisibles.length - 1));
+  const rotVista = paginasVisibles[idxVisto]?.rotacion ?? 0;
+  const bwCruda = bwPorPagina?.[idxVisto] ?? null;
+  /** Preview B/W del visor COHERENTE con la orientación que eligió el motor (§1 del
+   *  plan). `bwPorPagina` se produce ANTES de la corrida, así que si el sondeo de 4
+   *  vientos giró la hoja, el toggle «tinta bw» mostraría el papel de lado mientras
+   *  el overlay cae derecho. Sin `rotacion` declarada es la imagen de siempre. */
+  const [bwGirada, setBwGirada] = useState<{ clave: string; url: string | null } | null>(null);
+  const claveBw = `${idxVisto}|${rotVista}`;
+  useEffect(() => {
+    if (!bwCruda || !rotVista) return;
+    let vivo = true;
+    void (async () => {
+      try {
+        let c = await canvasDesdeDataUrl(bwCruda);
+        for (let i = (rotVista % 360) / 90; i > 0; i--) c = rotarCanvas90(c);
+        if (vivo) setBwGirada({ clave: claveBw, url: c.toDataURL('image/jpeg', 0.72) });
+      } catch {
+        // Sin decode posible NO se pinta la cruda: una tinta de lado con el overlay
+        // derecho es la verificación falsa que el plan quiere evitar — el visor
+        // vuelve al preview normal y el toggle queda vacío.
+        if (vivo) setBwGirada({ clave: claveBw, url: null });
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [bwCruda, rotVista, claveBw]);
+  const bwVista = rotVista ? (bwGirada?.clave === claveBw ? bwGirada.url : null) : bwCruda;
 
   const campos = useMemo(() => (res ? res.paginas.flatMap((p) => p.campos) : []), [res]);
+  /** Resumen del documento: proyecta SOLO lo declarado en el molde (anclas +
+   *  reglas) sobre los valores ya leídos del OCR de esta corrida. No recorta
+   *  ni inventa nada; los estados salen del motor. */
+  const resumen = useMemo(() => (res ? resumenDeCorrida(res) : null), [res]);
   // G-5: mismos criterios que el motor — GT OK = estado 'ok' (= ok_count).
   const okCount = campos.filter((c) => c.estado === 'ok').length;
   const tenueCount = campos.filter((c) => c.estado === 'requiere_revision' || (c.estado === 'ok' && (c.banderas.includes('umbral_al_borde') || c.banderas.includes('zona_vacia')))).length;
   const ausenteCount = campos.filter((c) => c.estado === 'no_encontrado').length;
-  const datosVariables = campos.filter((c) => c.tipo === 'texto' && typeof c.valor === 'string' && c.valor.trim());
   const anclas = campos.filter((c) => c.rect && c.fuente);
 
-  // ---- FASE 4 (v3.2.0 — interfaz táctica): Datos Variables AGRUPADOS por
-  // `grupo` del molde y ordenados por `orden` (Encabezado → Identificación →
-  // Cuerpo económico → Cierre/firmas). Cero lógica de negocio: SOLO
-  // presentación. Retrocompatible: moldes sin `grupo` → lista plana de
-  // siempre (null = sin agrupar).
   const defsPorId = useMemo(
     () => new Map((molde?.campos ?? []).map((c) => [c.id, c])),
     [molde],
@@ -194,27 +538,23 @@ export default function VerificacionTab() {
   // Evidencia visual SOLO para marcas físicas no impresas: firmas, casillas y
   // marcas de presencia, y texto manuscrito (HTR). El recorte de texto impreso
   // es ruido: su verificación es el par Clave : Valor del panel de datos.
+  // Y sin posición verificada no hay tarjeta: un recorte de la zona de plantilla
+  // (ancla no encontrada, proyección sin soporte) muestra papel que no es el del
+  // campo. El campo sigue listado, con su estado y su motivo.
   const recortes = campos.filter(
-    (c) => c.crop && (c.tipo !== 'texto' || defsPorId.get(c.id)?.htr === true),
+    (c) =>
+      c.crop &&
+      (c.tipo !== 'texto' || defsPorId.get(c.id)?.htr === true) &&
+      ubicacionVerificada(c),
   );
-  const datosVariablesAgrupados = useMemo(() => {
-    if (!datosVariables.some((c) => (defsPorId.get(c.id)?.grupo ?? '').trim() !== '')) return null;
-    const grupos = new Map<string, typeof datosVariables>();
-    for (const c of datosVariables) {
-      const g = (defsPorId.get(c.id)?.grupo ?? '').trim() || 'General';
-      if (!grupos.has(g)) grupos.set(g, []);
-      grupos.get(g)!.push(c);
-    }
-    return [...grupos.entries()].map(([grupo, items]) => ({
-      grupo,
-      items: [...items].sort((a, b) => {
-        const oa = defsPorId.get(a.id)?.orden ?? Number.MAX_SAFE_INTEGER;
-        const ob = defsPorId.get(b.id)?.orden ?? Number.MAX_SAFE_INTEGER;
-        if (oa !== ob) return oa - ob;
-        return a.etiqueta.localeCompare(b.etiqueta);
-      }),
-    }));
-  }, [datosVariables, defsPorId]);
+
+  // ENCUADRE por página (ronda #33): cuánto ocupa la hoja el marco, medido por el motor.
+  // Lo consume la tarjeta para explicar por qué el recorte cambió de tamaño; si la página
+  // no dio señal (menos de 3 anclas, o escala fuera de banda) no hay chip.
+  const encuadres = useMemo(
+    () => new Map((res?.paginas ?? []).map((p) => [p.pagina, p.encuadre])),
+    [res],
+  );
 
   // Umbrales por campo (definidos en el molde) para las tarjetas forenses.
   // N-11: si la definición del campo no está disponible (molde cambió, corrida
@@ -238,6 +578,71 @@ export default function VerificacionTab() {
     });
     return set;
   }, [molde]);
+
+  // Campos cuya posición salió del arnés geométrico (no del ancla impresa):
+  // se marcan «inferido» en las listas para que el operador lo vea.
+  const inferidos = useMemo(() => {
+    const set = new Set<string>();
+    campos.forEach((c) => {
+      if (
+        c.banderas.some(
+          (b) =>
+            b === 'ancla_inferida' ||
+            b === 'lectura_inferida_patron' ||
+            b === 'zona_proyectada',
+        )
+      ) {
+        set.add(c.id);
+      }
+    });
+    return set;
+  }, [campos]);
+
+  // Listas debajo de «Métricas» en formato compacto dato→valor, con la MISMA
+  // estructura y los MISMOS valores clave que el resumen (pedido del dueño
+  // 2026-11-30: nada de «D. Lucía Torres Medina, con DNI …, en calidad de …»).
+  // Pasa por el pipeline del resumen: solo lo declarado en el molde, con sus
+  // estados; lo demás queda colapsado en «Otros campos del molde».
+  const resumenDeclarado = useMemo(
+    () => (resumen ? aplicarConfigResumen(resumen, molde?.meta?.resumen ?? null) : null),
+    [resumen, molde],
+  );
+  const aFilaLista = (f: FilaResumenCorrida): FilaLista => ({
+    clave: f.clave,
+    etiqueta: f.etiqueta,
+    valor: f.imagen ? 'recorte de firma' : f.valor,
+    destacado: destacados.has(f.clave.split(':')[0]),
+    estado: f.estado ?? undefined,
+    inferido: inferidos.has(f.clave.split(':')[0]),
+  });
+  const filasDatosVariables: FilaLista[] = (resumenDeclarado?.filas ?? []).map(aFilaLista);
+  const filasOtrosDatos: FilaLista[] = (resumenDeclarado?.otros ?? []).map(aFilaLista);
+
+  const filasAnclas: FilaLista[] = anclas.map((c) => ({
+    clave: `${c.pagina}-${c.id}`,
+    etiqueta: c.etiqueta,
+    valor: `x ${(c.rect?.x ?? 0).toFixed(2)} · y ${(c.rect?.y ?? 0).toFixed(2)} · w ${(
+      c.rect?.w ?? 0
+    ).toFixed(2)} · h ${(c.rect?.h ?? 0).toFixed(2)}`,
+    inferido: inferidos.has(c.id),
+  }));
+
+  // Diagnóstico del arnés por página (ausente en corridas anteriores). Con los
+  // votos de la referencia el número que manda es el PESO: `conf` es
+  // peso(inliers)/peso(votos) y `residuo` la desviación rms de ese consenso —
+  // geometría medida, no fe.
+  const lineasArnes = (res?.paginas ?? []).flatMap((p) =>
+    p.arnes
+      ? [
+          `Arnés pág. ${p.pagina}: ${p.arnes.anclas} votos` +
+            (p.arnes.votosRef ? ` (${p.arnes.votosRef} de la referencia)` : '') +
+            ` · peso ${p.arnes.pesoIn?.toFixed(0) ?? '—'}/${p.arnes.pesoTot?.toFixed(0) ?? '—'}` +
+            ` · conf ${p.arnes.confProyeccion.toFixed(2)}` +
+            (p.arnes.residuo !== undefined ? ` · residuo ${p.arnes.residuo.toFixed(4)}` : '') +
+            ` · ${p.arnes.rescatados} reubicados`,
+        ]
+      : [],
+  );
 
   // Campos obligatorios del molde + su resultado en esta corrida
   const mapaResultados = useMemo(() => new Map(campos.map((c) => [c.id, c])), [campos]);
@@ -361,17 +766,21 @@ export default function VerificacionTab() {
         setProgresoMsg(`Renderizando ${ordenados.length} páginas (${ordenados.map((f) => f.name).join(' → ')})...`);
         try {
           const doc = await renderArchivos(ordenados);
-          // FASE 1: normalizar (deskew) antes de evaluar — misma condición que Tamiz.
-          const norm = await normalizarCanvases(doc.canvases);
-          setDeskewPorPagina(norm.deskew);
+          // Normalizar (warp + deskew + filtro) antes de evaluar — misma
+          // condición que Tamiz en campo. El B/W se pasa al motor para el
+          // recorte de firmas/manuscritos (toggle `tinta bw`).
+          const norm = await normalizarCorrida(doc.canvases);
+          const canvasesNorm = norm.canvases;
+          const refPaginas = await votosDeReferencia(molde.paginasRef, canvasesNorm.length);
           const nombreCorrida = `${ordenados[0].name} (+${ordenados.length - 1})`;
           const res = await evaluarDocumentoUniversal(
-            norm.canvases,
+            canvasesNorm,
             molde,
             nombreCorrida,
             (msg) => setProgresoMsg(msg),
             // F3: telemetría honesta — el render medido llega al reporte.
             doc.renderMsPorPagina.reduce((a, b) => a + b, 0),
+            { canvasesBw: norm.canvasesBw, refPaginas, recortes: norm.recortes },
           );
           // D1 (informe de verificación §6.2, P0): subir TODAS las páginas del
           // documento fuente, no solo la primera. Antes `subirFuente(ordenados[0])`
@@ -395,7 +804,7 @@ export default function VerificacionTab() {
             // fuente_urls lleva el set completo para la re-ejecución.
             fuenteUrl: fuentesCompletas ? fuentesCompletas[0] : null,
             fuenteUrls: fuentesCompletas,
-            resultados: res,
+            resultados: anotarNormalizacion(res),
             score: res.score,
             requiereRevision: res.requiere_revision,
           });
@@ -426,16 +835,20 @@ export default function VerificacionTab() {
           setProgresoMsg(`Renderizando ${f.name}...`);
           try {
             const doc = await renderDocumento(f);
-            // FASE 1: normalizar (deskew) antes de evaluar — misma condición que Tamiz.
-            const norm = await normalizarCanvases(doc.canvases);
-            setDeskewPorPagina(norm.deskew);
+            // Normalizar (warp + deskew + filtro) antes de evaluar — misma
+            // condición que Tamiz en campo. El B/W alimenta el recorte de
+            // firmas/manuscritos del motor (toggle `tinta bw`).
+            const norm = await normalizarCorrida(doc.canvases);
+            const canvasesNorm = norm.canvases;
+            const refPaginas = await votosDeReferencia(molde.paginasRef, canvasesNorm.length);
             const res = await evaluarDocumentoUniversal(
-              norm.canvases,
+              canvasesNorm,
               molde,
               f.name,
               (msg) => setProgresoMsg(msg),
               // F3: telemetría honesta — el render medido llega al reporte.
               doc.renderMsPorPagina.reduce((a, b) => a + b, 0),
+              { canvasesBw: norm.canvasesBw, refPaginas, recortes: norm.recortes },
             );
             // Persiste el documento fuente en el servidor para que esta corrida
             // sea re-ejecutable desde "Probar Plantilla" sin volver a subirlo.
@@ -444,7 +857,7 @@ export default function VerificacionTab() {
               moldeId,
               archivo: f.name,
               fuenteUrl,
-              resultados: res,
+              resultados: anotarNormalizacion(res),
               score: res.score,
               requiereRevision: res.requiere_revision,
             });
@@ -464,6 +877,7 @@ export default function VerificacionTab() {
       setOcrProgress(null);
       setProcesando(false);
       setProgresoMsg(null);
+      setVerResumen(true);
       await cargarPruebas(moldeId);
       if (ultimoId) setPruebaId(ultimoId);
     }
@@ -590,21 +1004,25 @@ export default function VerificacionTab() {
         // F3 (telemetría): el render YA se medía en renderMsPorPagina pero se
         // descartaba — ahora llega a tiempos.render_ms del reporte.
         const renderMsTotal = doc.renderMsPorPagina.reduce((a, b) => a + b, 0);
-        // FASE 1: normalizar (deskew) antes de evaluar — misma condición que Tamiz.
-        const norm = await normalizarCanvases(doc.canvases);
-        setDeskewPorPagina(norm.deskew);
+        // Normalizar (warp + deskew + filtro) antes de evaluar — misma
+        // condición que Tamiz en campo. El B/W alimenta el recorte de
+        // firmas/manuscritos (toggle `tinta bw`), igual que en la corrida nueva.
+        const norm = await normalizarCorrida(doc.canvases);
+        const canvasesNorm = norm.canvases;
+        const refPaginas = await votosDeReferencia(molde.paginasRef, canvasesNorm.length);
         const res = await evaluarDocumentoUniversal(
-          norm.canvases,
+          canvasesNorm,
           molde,
           corrida.archivo,
           (msg) => setProgresoMsg(msg),
           renderMsTotal,
+          { canvasesBw: norm.canvasesBw, refPaginas, recortes: norm.recortes },
         );
 
         // Actualiza la corrida EN SITIO; si ya no existe (p. ej. eliminada en
         // otra pestaña), la vuelve a crear para no perder el resultado.
         const actualizar = await repo.actualizarPrueba(corrida.id, {
-          resultados: res,
+          resultados: anotarNormalizacion(res),
           score: res.score,
           requiereRevision: res.requiere_revision,
         });
@@ -615,7 +1033,7 @@ export default function VerificacionTab() {
             archivo: corrida.archivo,
             fuenteUrl: corrida.fuente_url ?? null,
             fuenteUrls: urlsPaginas,
-            resultados: res,
+            resultados: anotarNormalizacion(res),
             score: res.score,
             requiereRevision: res.requiere_revision,
           });
@@ -642,7 +1060,7 @@ export default function VerificacionTab() {
         setProgresoMsg(null);
       }
     },
-    [molde, moldeId, procesando, toast, cargarPruebas, setPruebaId, cargar, normalizarCanvases],
+    [molde, moldeId, procesando, toast, cargarPruebas, setPruebaId, cargar, normalizarCorrida],
   );
 
   // "Probar Plantilla" (Editor) pidió re-ejecución automática: cuando la
@@ -737,7 +1155,24 @@ export default function VerificacionTab() {
     );
   }
 
-  const pagina = paginasVisibles[Math.min(paginaIdx, Math.max(0, paginasVisibles.length - 1))];
+  const pagina = paginasVisibles[idxVisto];
+  // Huella de normalización de la página vista: la de la sesión actual, o la que
+  // viaja dentro del reporte cuando se mira una corrida guardada.
+  const forenseVisto: ForenseQuad | null =
+    forensePorPagina?.[idxVisto] ??
+    ((paginasVisibles[idxVisto] as unknown as Record<string, unknown> | undefined)
+      ?.normalizacion as ForenseQuad | undefined) ??
+    null;
+  /** Aviso §4: «score 0 · N campos sin lectura» mudo → la frase con QUÉ rótulos
+   *  buscaba el molde y en QUÉ orientaciones. Sale de `res.motivo`, que el motor solo
+   *  publica cuando una página se quedó con CERO anclas reconocidas. */
+  const noIdentificado = res ? rotuloDocumentoNoIdentificado(res) : null;
+  /** Señal §2: el lado por donde el papel se sale del encuadre. La publica el motor en
+   *  la página (`recorte`); para una corrida anterior a ese metadato cae la huella de
+   *  la sesión (`forenseVisto.recorteLados`), que es lo que midió `normalizarPagina`. */
+  const recorteTxt = rotuloRecorte(
+    pagina?.recorte?.lados?.length ? pagina.recorte.lados : forenseVisto?.recorteLados,
+  );
   const nombreVista = (molde?.nombre ?? 'Molde').split('(')[0].trim() || 'Molde';
   const mostrarVariables = vista === 'todos' || vista === 'variables';
   const mostrarAnclas = vista === 'todos' || vista === 'anclas';
@@ -767,6 +1202,34 @@ export default function VerificacionTab() {
             <span className="font-mono text-[11px] text-indigo-300/80">Varias a la vez: cada archivo genera su corrida</span>
           </div>
         </div>
+      )}
+      {/* Resumen del documento: quién recibe, quién paga, importe, fechas…
+          Leído del OCR de ESTA corrida; cada fila con su estado honesto. */}
+      {res && resumen && (
+        verResumen ? (
+          <ResumenCorridaPanel
+            cargando={cargando}
+            error={null}
+            resumen={resumen}
+            archivo={detalle?.archivo ?? null}
+            fecha={detalle?.createdAt ?? null}
+            desactualizado={corridaActualDesactualizada}
+            onReejecutar={detalle ? () => void reejecutarCorrida(detalle) : undefined}
+            onCerrar={() => setVerResumen(false)}
+            config={molde?.meta?.resumen ?? null}
+          />
+        ) : (
+          <div className="mb-3 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setVerResumen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-600/50 bg-indigo-950/40 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wide text-indigo-300 transition hover:bg-indigo-900/50"
+            >
+              <ListChecks className="h-3.5 w-3.5" aria-hidden />
+              Ver resumen del documento
+            </button>
+          </div>
+        )
       )}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         {/* ================= Inspección forense (izquierda) ================= */}
@@ -804,13 +1267,13 @@ export default function VerificacionTab() {
                 Comparar Molde
               </span>
               <div className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-surface-lowest p-0.5 dark:bg-slate-900">
-                {/* FASE 1 (plan v2): kill-switch A/B de la normalización — ON por defecto.
-                    Apagar = correr SIN deskew para comparar el efecto en el score. */}
+                {/* Plan warp+OCR 2026-11-30: kill-switch A/B de la normalización — ON por defecto.
+                    Apagar = correr SIN detector de quad, warp, deskew ni filtro. */}
                 <button
                   type="button"
                   role="switch"
                   aria-checked={normalizarActivo}
-                  title="FASE 1 — normalizar imágenes antes de evaluar (deskew por REUTILIZACIÓN de scanner-core: processImage + anguloDeskew/corregirDeskew). Apágalo para comparar A/B sin corrección."
+                  title="Normalización de Tamiz — detector de quad (OpenCV → Sobel → identidad) + warp + deskew + filtro B/W en una pasada. El OCR lee el original warpeado; el B/W es solo visor. Apágalo para comparar A/B sin corrección."
                   disabled={procesando}
                   onClick={() => setNormalizarActivo((v) => !v)}
                   className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2 font-mono text-[10px] font-bold transition-all disabled:opacity-50 ${
@@ -823,7 +1286,39 @@ export default function VerificacionTab() {
                     className={`h-1.5 w-1.5 rounded-full ${normalizarActivo ? 'bg-teal-400' : 'bg-outline-variant'}`}
                     aria-hidden
                   />
-                  deskew {normalizarActivo ? 'ON' : 'OFF'}
+                  warp {normalizarActivo ? 'ON' : 'OFF'}
+                </button>
+                {/* Recorte de tinta en B/W (petición del dueño): las firmas,
+                    checks, presencia y manuscritos se miden sobre el filtro de
+                    Tamiz. Apagado = miden sobre el original (comportamiento
+                    histórico). Sin normalización no hay B/W que pasar. */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={tintaBw && normalizarActivo}
+                  title={
+                    normalizarActivo
+                      ? 'Recorte de TINTA en B/W — firmas, checks, presencia y manuscritos se recortan y miden sobre el filtro de Tamiz (unsharp + sombras + Bradley-Roth + despeckle) en vez del original. El OCR del texto IMPRESO y las anclas siguen leyendo el original. Apágalo para comparar A/B con la tinta medida sobre el warpeado.' +
+                        (hayBwPorPagina
+                          ? ''
+                          : ' (la última corrida no produjo B/W: el toggle actúa en la siguiente)')
+                      : 'Necesita la normalización ON: sin warp no hay canvas B/W que pasarle al motor.'
+                  }
+                  disabled={procesando || !normalizarActivo}
+                  onClick={() => setTintaBw((v) => !v)}
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2 font-mono text-[10px] font-bold transition-all disabled:opacity-50 ${
+                    tintaBw && normalizarActivo
+                      ? 'border-teal-600/60 bg-teal-950/40 text-teal-300'
+                      : 'border-outline-variant bg-transparent text-on-surface-variant'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      tintaBw && normalizarActivo ? 'bg-teal-400' : 'bg-outline-variant'
+                    }`}
+                    aria-hidden
+                  />
+                  tinta bw {tintaBw && normalizarActivo ? 'ON' : 'OFF'}
                 </button>
                 <button
                   type="button"
@@ -897,19 +1392,71 @@ export default function VerificacionTab() {
                 <span className="px-1 font-mono text-[11px] font-bold text-on-surface">
                   Pág. {paginaIdx + 1} de {paginasVisibles.length}
                 </span>
-                {/* FASE 1 (plan v2 §2.1.4): chip informativo del ángulo aplicado por la
-                    normalización de esta página (métrica honesta — null = no se aplicó). */}
+                {/* Plan warp+OCR: chip informativo de la normalización de esta
+                    página — ángulo, origen del quad, fuente de la tinta y visor
+                    B/W. */}
                 {(() => {
                   const d = deskewPorPagina?.[paginaIdx] ?? null;
-                  if (d === null || d === undefined) return null;
+                  const f: ForenseQuad | null = forenseVisto;
+                  const oq = f?.origen ?? null;
+                  const fuenteTinta = f?.tintaFuente ?? null;
+                  const tieneBw = Boolean(bwPorPagina?.[idxVisto]);
+                  if (d === null && !f && !tieneBw) return null;
+                  const esquinas = f?.quad
+                    ? f.quad.map(([x, y]) => `${x},${y}`).join(' · ')
+                    : 'sin quad';
                   return (
-                    <span
-                      className="ml-1 rounded bg-teal-950/70 px-1.5 py-0.5 font-mono text-[10px] font-bold text-teal-300 ring-1 ring-teal-600/50"
-                      title="Ángulo corregido por la normalización FASE 1 (anguloDeskew + corregirDeskew de scanner-core reutilizados — cero matemática nueva)"
-                    >
-                      deskew {d > 0 ? '+' : ''}
-                      {d.toFixed(1)}°
-                    </span>
+                    <>
+                      {d !== null ? (
+                        <span
+                          className="ml-1 rounded bg-teal-950/70 px-1.5 py-0.5 font-mono text-[10px] font-bold text-teal-300 ring-1 ring-teal-600/50"
+                          title="Ángulo corregido por el deskew de la normalización (anguloDeskew + corregirDeskew de scanner-core)"
+                        >
+                          deskew {d > 0 ? '+' : ''}
+                          {d.toFixed(1)}°
+                        </span>
+                      ) : null}
+                      {oq ? (
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ring-1 ${
+                            f?.warped
+                              ? 'bg-violet-950/70 text-violet-300 ring-violet-600/50'
+                              : 'bg-surface-high text-amber-300 ring-amber-600/50'
+                          }`}
+                          title={`Warp de perspectiva ${f?.warped ? 'APLICADO' : 'NO aplicado (identidad — la foto ya era la página o el quad quedó fuera de área)'}.\nOrigen del quad: ${oq === 'detector' ? 'worker OpenCV de Tamiz' : oq}\nEsquinas 0-1: ${esquinas}\nDims de salida del warp: ${f?.dims ? `${f.dims.w}×${f.dims.h}` : 'n/d'}\nEl OCR del texto impreso y las anclas leen esta imagen warpeada.\nFirmas, checks, presencia y manuscritos medidos sobre: ${fuenteTinta === 'bw' ? 'el B/W del filtro de Tamiz (canvasesBw)' : fuenteTinta === 'original' ? 'el original warpeado (toggle tinta bw OFF o sin B/W)' : 'n/d — corrida sin huella de normalización'}.`}
+                        >
+                          warp {f?.warped ? 'sí' : 'no'} · {oq === 'detector' ? 'opencv' : oq}
+                        </span>
+                      ) : null}
+                      {fuenteTinta ? (
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ring-1 ${
+                            fuenteTinta === 'bw'
+                              ? 'bg-teal-950/70 text-teal-300 ring-teal-600/50'
+                              : 'bg-surface-high text-on-surface-variant ring-outline-variant'
+                          }`}
+                          title={`Imagen con la que se RECORTARON Y MIDIERON las firmas, checks, presencia y manuscritos de esta página: ${fuenteTinta === 'bw' ? 'B/W del filtro de Tamiz (unsharp + sombras + Bradley-Roth + despeckle), mismo ancho de análisis 1000 px que el original.' : 'original warpeado (comportamiento histórico: el toggle tinta bw estaba apagado o esta página no produjo B/W).'}` +
+                            '\nEl texto impreso siempre se lee del original.'}
+                        >
+                          tinta {fuenteTinta === 'bw' ? 'bw' : 'orig'}
+                        </span>
+                      ) : null}
+                      {tieneBw ? (
+                        <button
+                          type="button"
+                          aria-pressed={verBw}
+                          onClick={() => setVerBw((v) => !v)}
+                          title={`Vista B/W (filtro de Tamiz) — el OCR del texto impreso leyó el original warpeado; ${fuenteTinta === 'bw' ? 'las firmas y manuscritos de esta corrida SÍ se midieron y recortaron sobre este B/W.' : 'en esta corrida las firmas y manuscritos se midieron sobre el original (toggle tinta bw OFF).'}`}
+                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ring-1 transition ${
+                            verBw
+                              ? 'bg-slate-200 text-slate-900 ring-slate-400'
+                              : 'bg-surface-lowest text-on-surface-variant ring-outline-variant hover:text-on-surface'
+                          }`}
+                        >
+                          B/W
+                        </button>
+                      ) : null}
+                    </>
                   );
                 })()}
                 <button
@@ -996,31 +1543,20 @@ export default function VerificacionTab() {
               </div>
             ) : (
               <div className="relative w-full max-w-[460px] overflow-hidden rounded-lg bg-canvas-paper shadow-md dark:bg-[#1a1712]">
-                <img src={pagina.preview} alt={`Página ${pagina.pagina} procesada`} className="block w-full" />
-                {pagina.campos.map((c) =>
-                  c.rect ? (
-                    <div
-                      key={c.id}
-                      className="absolute"
-                      style={{
-                        left: `${c.rect.x * 100}%`,
-                        top: `${c.rect.y * 100}%`,
-                        width: `${c.rect.w * 100}%`,
-                        height: `${c.rect.h * 100}%`,
-                        border: '1.6px solid ' + COLOR_VEREDICTO[veredictoDe(c)],
-                        backgroundColor: COLOR_VEREDICTO[veredictoDe(c)] + '24',
-                        borderRadius: 2,
-                      }}
-                    >
-                      <span
-                        className="absolute -top-4 left-0 max-w-full truncate rounded-sm px-1 font-mono text-[8px] font-bold text-white"
-                        style={{ backgroundColor: COLOR_VEREDICTO[veredictoDe(c)] }}
-                      >
-                        {c.etiqueta}
-                      </span>
-                    </div>
-                  ) : null,
-                )}
+                <img
+                  src={verBw ? (bwVista ?? pagina.preview) : pagina.preview}
+                  alt={`Página ${pagina.pagina} procesada${verBw ? ' (B/W solo visor)' : ''}`}
+                  className="block w-full"
+                />
+                <OverlayCampos campos={pagina.campos} />
+                <button
+                  type="button"
+                  onClick={() => setHojaAmpliada(true)}
+                  title="Abrir la hoja completa, ajustada a la pantalla"
+                  className="absolute right-1.5 top-1.5 z-10 inline-flex h-6 items-center gap-1 rounded-md border border-slate-200 bg-surface-lowest/90 px-1.5 font-mono text-[10px] font-bold text-on-surface shadow-2xs backdrop-blur-sm transition-all hover:border-brand hover:text-brand dark:border-slate-700 dark:bg-slate-900/90"
+                >
+                  <Maximize2 className="h-3 w-3" aria-hidden /> Ver completa
+                </button>
                 {/* Leyenda forense (overlay inferior del viewport) */}
                 <div className="absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-surface-lowest/90 px-2 py-1.5 font-mono text-[10px] font-semibold text-on-surface shadow-2xs backdrop-blur-sm dark:bg-slate-900/90">
                   <span className="inline-flex items-center gap-1.5">
@@ -1032,10 +1568,43 @@ export default function VerificacionTab() {
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-[2px] bg-danger" aria-hidden /> Campo Ausente
                   </span>
+                  <span
+                    className="inline-flex items-center gap-1.5 text-on-surface-variant"
+                    title="Motor OCR de la corrida: el mismo de Tamiz — Tesseract modelo 4.0.0_fast, PSM 3, lado mayor 1600. La capa OCR del editor sigue en LiteRT."
+                  >
+                    <span className="h-2.5 w-2.5 rounded-[2px] bg-teal-500" aria-hidden /> OCR tesseract fast · psm3
+                  </span>
                 </div>
               </div>
             )}
           </div>
+
+          {/* Diagnóstico de la página: «documento no identificado» (§4) y señal de
+              recorte (§2). Van pegadas al visor porque explican lo que el overlay
+              muestra — o que no pueda mostrar nada. */}
+          {noIdentificado || recorteTxt ? (
+            <div className="flex flex-col gap-1.5 border-b border-surface-container px-4 py-2 dark:border-slate-800">
+              {noIdentificado ? (
+                <p
+                  role="alert"
+                  title="Ninguna ancla del molde apareció, ni en la orientación de la foto ni girada. El verificador no puede afirmar que esta hoja sea el documento del molde: el score se conserva, pero las cajas de plantilla no se pintan."
+                  className="flex items-start gap-2 text-[13px] font-bold leading-snug text-danger-text"
+                >
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden />
+                  <span className="min-w-0">{noIdentificado}</span>
+                </p>
+              ) : null}
+              {recorteTxt ? (
+                <p
+                  title="Papel hasta el filo del encuadre: hay tinta fuera de la foto. El arnés relaja entonces la banda de escala (bandera arnes_escala_por_recorte) y la búsqueda de rúbrica se topa en el borde visible."
+                  className="flex items-start gap-2 font-mono text-[10px] font-semibold leading-snug text-warning-text"
+                >
+                  <Crop className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
+                  <span className="min-w-0">Recorte medido — {recorteTxt}</span>
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           {/* Franja inferior (aviso de revisión obligatoria) */}
           <div className="flex min-h-[34px] items-center justify-center bg-surface-container px-4 py-2 text-center dark:bg-slate-800/40">
@@ -1122,6 +1691,11 @@ export default function VerificacionTab() {
                     {obligatorios.map((o) => {
                       const d = detalleObligatorio(o);
                       const v: Veredicto = o.res ? veredictoDe(o.res) : 'ausente';
+                      // Chip de UBICACIÓN (tabla 2026-11-30): «APROXIMADA» = el rect es
+                      // plantilla con confianza topada; «RÚBRICA MEDIDA» = el bbox viene
+                      // del trazo. Van SEPARADOS del veredicto de LECTURA a propósito:
+                      // dónde está el campo y qué se leyó ahí son dos preguntas distintas.
+                      const ubi = o.res ? insigniaUbicacion(o.res) : null;
                       const { Icono } = d;
                       return (
                         <div
@@ -1142,6 +1716,14 @@ export default function VerificacionTab() {
                           <span className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold ${d.badgeCls}`}>
                             {d.badge}
                           </span>
+                          {ubi && (
+                            <span
+                              className="shrink-0 rounded border border-surface-variant px-1.5 py-0.5 font-mono text-[9px] font-bold text-on-surface-variant"
+                              title="De dónde salió la caja de este campo"
+                            >
+                              {ubi}
+                            </span>
+                          )}
                         </div>
                       );
                     })}
@@ -1251,11 +1833,19 @@ export default function VerificacionTab() {
                     </p>
                   </div>
                 ) : null}
-                {campos.some((c) => c.banderas.includes('rotacion_180_corregida')) ? (
+                {/* Sondeo de 4 vientos (§1): el motor giró la hoja porque en su
+                    orientación original no leía nada. Se dice con los GRADOS que
+                    salió de `pagina.rotacion`, no con un rótulo fijo de 180°. */}
+                {paginasVisibles.some((p) => p.rotacion) ? (
                   <div className="flex items-center gap-2 rounded-lg border border-brand/40 bg-brand-surface/60 px-3 py-2 dark:border-brand/40 dark:bg-slate-800/60">
                     <RefreshCw className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden />
                     <p className="text-xs text-on-surface">
-                      Una página venía <span className="font-semibold">rotada 180°</span> y se evaluó volteada automáticamente.
+                      {paginasVisibles
+                        .filter((p) => p.rotacion)
+                        .map((p) => `pág. ${p.pagina}: ${p.rotacion}°`)
+                        .join(' · ')}{' — '}
+                      — la hoja venía <span className="font-semibold">girada</span> y se evaluó enderezada
+                      (sondeo 0/90/180/270).
                     </p>
                   </div>
                 ) : null}
@@ -1295,90 +1885,35 @@ export default function VerificacionTab() {
                   {mostrarVariables ? (
                     <div className="flex flex-col" aria-label="Datos variables extraídos">
                       <h3 className="sr-only">Datos Variables Extraídos</h3>
-                      <div className="divide-y divide-surface-container dark:divide-slate-800">
-                        {datosVariables.length === 0 ? (
-                          <p className="px-2 py-6 text-center text-xs text-on-surface-variant">
-                            Sin lecturas de texto en esta corrida.
-                          </p>
-                        ) : datosVariablesAgrupados ? (
-                          // FASE 4 (v3.2.0): presentación táctica por GRUPO y
-                          // ORDEN del documento (derivados del import Chandra).
-                          datosVariablesAgrupados.map((g) => (
-                            <div key={g.grupo} className="py-1">
-                              <p className="px-2 pb-1 pt-2 font-mono text-[9px] font-bold uppercase tracking-widest text-on-surface-variant">
-                                {g.grupo}
-                              </p>
-                              {g.items.map((c) => {
-                                // G-7: el resaltado lo decide el molde (campo
-                                // `destacado`), no una heurística de facturas.
-                                const destacado = destacados.has(c.id);
-                                return (
-                                  <div
-                                    key={`${c.pagina}-${c.id}`}
-                                    className="flex items-center justify-between gap-2 rounded px-2 py-1.5 transition-colors hover:bg-surface-container-low dark:hover:bg-slate-800/60"
-                                  >
-                                    <span className="text-xs font-medium text-on-surface-variant">{c.etiqueta}:</span>
-                                    <span
-                                      className={`truncate text-right font-mono text-xs font-bold ${
-                                        destacado ? 'text-brand dark:text-indigo-300' : 'text-on-surface'
-                                      }`}
-                                    >
-                                      {c.valor}
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          ))
-                        ) : (
-                          datosVariables.map((c) => {
-                            // G-7: el resaltado lo decide el molde (campo
-                            // `destacado`), no una heurística de facturas.
-                            const destacado = destacados.has(c.id);
-                            return (
-                              <div
-                                key={`${c.pagina}-${c.id}`}
-                                className="flex items-center justify-between gap-2 rounded px-2 py-1.5 transition-colors hover:bg-surface-container-low dark:hover:bg-slate-800/60"
-                              >
-                                <span className="text-xs font-medium text-on-surface-variant">{c.etiqueta}:</span>
-                                <span
-                                  className={`truncate text-right font-mono text-xs font-bold ${
-                                    destacado ? 'text-brand dark:text-indigo-300' : 'text-on-surface'
-                                  }`}
-                                >
-                                  {c.valor}
-                                </span>
-                              </div>
-                            );
-                          })
-                        )}
-                      </div>
+                      <TablaLista
+                        filas={filasDatosVariables}
+                        vacio="Sin lecturas de texto en esta corrida."
+                      />
+                      {filasOtrosDatos.length > 0 && (
+                        <details className="mt-2 rounded-lg border border-surface-container bg-surface-container-low/40 px-2 py-2 dark:border-slate-800 dark:bg-slate-800/30">
+                          <summary className="cursor-pointer select-none px-1 font-mono text-[11px] font-semibold text-on-surface-variant">
+                            Otros campos del molde ({filasOtrosDatos.length})
+                          </summary>
+                          <div className="mt-1.5">
+                            <TablaLista filas={filasOtrosDatos} vacio="" />
+                          </div>
+                        </details>
+                      )}
                     </div>
                   ) : null}
 
                   {mostrarAnclas ? (
                     <div className="flex flex-col" aria-label="Anclas OCR y posicionadores">
                       <h3 className="sr-only">Anclas OCR &amp; Posicionadores</h3>
-                      <div className="divide-y divide-surface-container dark:divide-slate-800">
-                        {anclas.length === 0 ? (
-                          <p className="px-2 py-6 text-center text-xs text-on-surface-variant">
-                            Sin anclas resueltas — alinea el molde en el Editor.
-                          </p>
-                        ) : (
-                          anclas.map((c) => (
-                            <div
-                              key={`${c.pagina}-${c.id}`}
-                              className="flex items-center justify-between gap-2 rounded px-2 py-1.5 transition-colors hover:bg-surface-container-low dark:hover:bg-slate-800/60"
-                            >
-                              <span className="truncate text-xs font-medium text-on-surface-variant">{c.etiqueta}</span>
-                              <span className="shrink-0 font-mono text-[11px] text-brand dark:text-indigo-300">
-                                [x: {(c.rect?.x ?? 0).toFixed(2)}, y: {(c.rect?.y ?? 0).toFixed(2)}, w:{' '}
-                                {(c.rect?.w ?? 0).toFixed(2)}, h: {(c.rect?.h ?? 0).toFixed(2)}]
-                              </span>
-                            </div>
-                          ))
-                        )}
-                      </div>
+                      {lineasArnes.length > 0 && (
+                        <p className="mb-1.5 px-1 font-mono text-[10px] leading-relaxed text-on-surface-variant">
+                          {lineasArnes.join(' · ')}
+                        </p>
+                      )}
+                      <TablaLista
+                        filas={filasAnclas}
+                        vacio="Sin anclas resueltas — alinea el molde en el Editor."
+                      />
                     </div>
                   ) : null}
                 </div>
@@ -1414,6 +1949,7 @@ export default function VerificacionTab() {
                           key={`${c.pagina}-${c.id}`}
                           campo={c}
                           umbral={umbrales.get(c.id) ?? null}
+                          encuadre={encuadres.get(c.pagina)}
                           chipVeredicto={chipVeredicto(true)}
                         />
                       ))}
@@ -1425,6 +1961,63 @@ export default function VerificacionTab() {
           )}
         </section>
       </div>
+
+      {/* ============ Modal: hoja completa a píxel real ============ */}
+      {hojaAmpliada && pagina ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm"
+          onClick={() => setHojaAmpliada(false)}
+          role="presentation"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Página ${pagina.pagina} completa`}
+            className="flex max-h-[92vh] w-fit max-w-[min(1200px,94vw)] flex-col overflow-hidden rounded-2xl bg-surface-lowest shadow-2xl dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 bg-surface-low px-4 py-2.5 dark:bg-slate-800">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-white shadow-2xs">
+                  <Maximize2 className="h-4 w-4" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-semibold text-on-surface">
+                    Hoja {pagina.pagina} completa ({verBw ? 'B/W del filtro' : 'normalizada'})
+                  </h3>
+                  <p className="truncate font-mono text-[9px] font-bold text-on-surface-variant">
+                    {forenseVisto?.dims
+                      ? `${forenseVisto.dims.w}×${forenseVisto.dims.h}px`
+                      : 'dims sin registrar'}{' '}
+                    · ajustada a la pantalla · las cajas al 100% de su posición
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Cerrar hoja completa"
+                onClick={() => setHojaAmpliada(false)}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-container text-on-surface transition hover:bg-surface-high dark:bg-slate-700"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-surface-highest/60 p-4 dark:bg-slate-950">
+              {/* inline-block abraza lo que mide la imagen topada en vh/vw, así que
+                  el overlay porcentual se apoya en el tamaño REAL de la hoja. */}
+              <div className="relative inline-block bg-canvas-paper shadow-md dark:bg-[#1a1712]">
+                <img
+                  src={verBw ? (bwVista ?? pagina.preview) : pagina.preview}
+                  alt={`Página ${pagina.pagina} procesada completa${verBw ? ' (B/W solo visor)' : ''}`}
+                  className="block"
+                  style={TOPE_HOJA_AMPLIADA}
+                />
+                <OverlayCampos campos={pagina.campos} />
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* ============ Modal: reporte forense para agente de código ============ */}
       {modalReporte ? (

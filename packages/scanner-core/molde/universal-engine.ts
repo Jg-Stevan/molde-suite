@@ -27,6 +27,7 @@ import {
   canvasGrayscale,
   canvasOtsu,
   canvasRealce,
+  fraccionNegro,
   inkRatio,
   type BinImage,
 } from './imageproc';
@@ -37,6 +38,8 @@ import { esFragmentoDeRotulo, lineaDelAncla, valorRelacionalDe } from './valor-r
 import { aplicarRespaldos } from './respaldos';
 import { bboxDeBanda, decidirBandaFina, fusionarLineas, planDeBanda } from './banda-fina';
 import { ajustarAfin, aplicarAfin, type Afin6 } from './homografia';
+import { RUBRICA_FIRMA_MIN_TRAZOS, buscarRubrica } from './rubrica';
+import { bandasDeTinta } from './perfil';
 import { letrasANumero, repararNumeroAmbiguo } from './letras-numero';
 import { parsearNumeroEs } from './numero';
 import { normalizarSimbolo, plegarDiacriticos } from './texto';
@@ -45,17 +48,21 @@ import {
   VOTO_CONSENSO_DIST,
   TOLERANCIA_GRUPO_DEFAULT,
   type CampoUniversal,
+  type DiagnosticoArnes,
+  type EncuadrePagina,
   type FixtureMolde,
   type GrupoMolde,
   type HerenciaMolde,
   type HuellaMolde,
   type MoldeUniversal,
+  type MotivoDocumento,
   type RectNorm,
   type RelacionAncla,
   type ResultadoCampoUniversal,
   type ResultadoPaginaUniversal,
   type ResultadoUniversal,
   type ResultadoValidacion,
+  type SenalRecortePagina,
   type ValidacionMolde,
 } from './universal-types';
 
@@ -1095,6 +1102,273 @@ function medirTinta(crop: HTMLCanvasElement): number {
   return inkRatio(bin, [0, 0, gray.width, gray.height], { fraccion_ancho: 0.5, grosor_max: 6 });
 }
 
+/** Escala de grises plana de un canvas con sus dims (null si es degenerado). */
+function grisesDe(src: HTMLCanvasElement): { g: Uint8Array; w: number; h: number } | null {
+  if (src.width < 4 || src.height < 4) return null;
+  const gray = canvasGrayscale(src);
+  const ctx = gray.getContext('2d', { willReadFrequently: true })!;
+  const img = ctx.getImageData(0, 0, gray.width, gray.height);
+  const g = new Uint8Array(gray.width * gray.height);
+  for (let i = 0, p = 0; i < g.length; i++, p += 4) g[i] = img.data[p];
+  return { g, w: gray.width, h: gray.height };
+}
+
+/**
+ * Ronda #34 — MEDICIÓN INFORMATIVA del recuadro COMPLETO de una firma (la caja
+ * tal como la dibujó el dueño, con la palabra «Firma» y sus líneas dentro): la
+ * misma cadena de filtros que `medirTinta`, pero sin descontar la franja del
+ * rótulo, más la fracción de negro crudo.
+ *
+ * Sirve para separar la constante de fondo (solo imprenta) del salto que
+ * produce una rúbrica real. NO interviene en el veredicto: `ratio` sigue mandando.
+ * `ratioDelRect` lo reutiliza cuando la zona medida ya es el rect completo.
+ */
+function medirRectCompleto(
+  crop: HTMLCanvasElement,
+  ratioDelRect?: number,
+): { ratio_rect: number; negro_rect: number } | null {
+  const gr = grisesDe(crop);
+  if (!gr) return null;
+  let ratio = ratioDelRect;
+  if (ratio === undefined) {
+    const bin = binarizeNoLines(gr.g, gr.w, gr.h, 0.083);
+    ratio = inkRatio(bin, [0, 0, gr.w, gr.h], { fraccion_ancho: 0.5, grosor_max: 6 });
+  }
+  return { ratio_rect: ratio, negro_rect: fraccionNegro(gr.g) };
+}
+
+/** Margen (normalizado) a cada lado del bbox del ancla al descontar su franja. */
+const TINTA_ANCLA_MARGEN = 0.003;
+
+/**
+ * Rect efectivo para MEDIR tinta cuando el recuadro de una firma contiene su
+ * propio rótulo impreso («Firma»): el recuadro se conserva como lo dibujó el
+ * dueño (overlay y recorte forense con la palabra dentro), pero la medición
+ * descarta la franja horizontal del rótulo para no contar la impresión como
+ * rúbrica. `ancla` es el bbox del texto hallado por OCR, así que la franja sigue
+ * a la palabra en cada imagen.
+ *
+ * Sin solape devuelve el rect intacto; si la franja restante es demasiado
+ * pequeña devuelve null para no confundir el rótulo con una firma.
+ */
+export function rectTintaEfectivo(rect: RectNorm, ancla?: RectNorm | null): RectNorm | null {
+  if (!ancla) return rect;
+  const solapeX = Math.min(rect.x + rect.w, ancla.x + ancla.w) - Math.max(rect.x, ancla.x);
+  if (solapeX <= 0) return rect;
+  const b0 = ancla.y - TINTA_ANCLA_MARGEN;
+  const b1 = ancla.y + ancla.h + TINTA_ANCLA_MARGEN;
+  const solapeY = Math.min(rect.y + rect.h, b1) - Math.max(rect.y, b0);
+  if (solapeY <= 0) return rect;
+  const arriba = { ...rect, h: Math.max(0, Math.min(rect.y + rect.h, b0) - rect.y) };
+  const abajo = {
+    ...rect,
+    y: Math.max(rect.y, b1),
+    h: Math.max(0, rect.y + rect.h - Math.max(rect.y, b1)),
+  };
+  const mejor = arriba.h >= abajo.h ? arriba : abajo;
+  return mejor.h >= Math.min(0.01, rect.h * 0.25) ? mejor : null;
+}
+
+/**
+ * Banda de escala de encuadre admitida: son las MISMAS franjas que ya rigen el afín
+ * cuando la página viene recortada (`ARNES_ESCALA_RECORTE_MIN`/`ARNES_ESCALA_RECORTE`).
+ * Fuera de ellas la señal ya no es «la hoja ocupa menos/más del encuadre» — es otro
+ * papel o un OCR fallando — y el recorte no se mueve.
+ */
+const ENCUADRE_MIN = 0.5;
+const ENCUADRE_MAX = 1.8;
+/** Con menos de TRES anclas no hay mediana defendible: con dos, un rótulo pegado a otro
+ *  (bbox inflado) arrastra la escala de toda la página. */
+const ENCUADRE_ANCLAS_MIN = 3;
+/** Desviación a partir de la cual el cambio de tamaño se señala (por debajo, el
+ *  recorte se queda EXACTAMENTE como estaba: ruido de bbox no es encuadre). */
+const ENCUADRE_INSIGNIA_MIN = 0.08;
+
+const medianaDe = (v: number[]): number => {
+  const s = [...v].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+const encuadreEnBanda = (k: { ex: number; ey: number }): boolean =>
+  Number.isFinite(k.ex) &&
+  Number.isFinite(k.ey) &&
+  k.ex >= ENCUADRE_MIN &&
+  k.ex <= ENCUADRE_MAX &&
+  k.ey >= ENCUADRE_MIN &&
+  k.ey <= ENCUADRE_MAX;
+
+/** ¿La señal de encuadre justifica mover el recorte? (mismo tope que la insignia). */
+export function encuadreDifiere(k: { ex: number; ey: number }): boolean {
+  return (
+    Math.abs(k.ex - 1) > ENCUADRE_INSIGNIA_MIN || Math.abs(k.ey - 1) > ENCUADRE_INSIGNIA_MIN
+  );
+}
+
+/**
+ * CUÁNTO ocupa la hoja el encuadre de ESTA imagen frente a la hoja de referencia donde
+ * se calibró el molde. Medido, no supuesto: el OCR devuelve el bbox del rótulo en esta
+ * foto (`r.ancla_rect`) y el molde declara el suyo (`ancla.rect`); el cociente ES la
+ * escala de la hoja dentro del marco. Cuando el arnés ya ajustó un afín
+ * referencia→imagen se usan SUS diagonales (regresión robusta por inliers, `origen:
+ * 'afin'`); si no, la mediana de cocientes por ancla (`'ratios'`).
+ * `null` = menos de 3 muestras, o escala fuera de banda ⇒ comportamiento idéntico a hoy.
+ */
+export function escalaDeEncuadre(
+  defs: readonly CampoUniversal[],
+  resultados: readonly ResultadoCampoUniversal[],
+  arnes?: DiagnosticoArnes | null,
+): EncuadrePagina | null {
+  if (arnes?.escala && encuadreEnBanda(arnes.escala)) {
+    return { ex: arnes.escala.ex, ey: arnes.escala.ey, anclas: arnes.anclas, origen: 'afin' };
+  }
+  const porId = new Map(defs.map((d) => [d.id, d]));
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const r of resultados) {
+    if (r.fuente !== 'ancla' && r.fuente !== 'respaldo') continue;
+    const med = r.ancla_rect;
+    const ref = porId.get(r.id)?.ancla?.rect;
+    if (!med || !ref || med.w <= 0 || med.h <= 0 || ref.w <= 0 || ref.h <= 0) continue;
+    const rx = med.w / ref.w;
+    const ry = med.h / ref.h;
+    if (!Number.isFinite(rx) || !Number.isFinite(ry)) continue;
+    xs.push(rx);
+    ys.push(ry);
+  }
+  if (xs.length < ENCUADRE_ANCLAS_MIN) return null;
+  const k = { ex: medianaDe(xs), ey: medianaDe(ys) };
+  if (!encuadreEnBanda(k)) return null;
+  return { ...k, anclas: xs.length, origen: 'ratios' };
+}
+
+/**
+ * Rect del RECORTE: la zona de plantilla MAPEADA ALREDEDOR del ancla medida y escalada
+ * por `k`. El ancla es el punto fijo —es evidencia de esta imagen, no coordenadas de
+ * memoria—; lo que se reescala es la distancia a ella y el tamaño de la franja, que es
+ * justo lo que deja de corresponder cuando la hoja ocupa otra fracción del encuadre.
+ */
+export function rectMuestraTinta(
+  rect: RectNorm,
+  ancla: RectNorm,
+  k: { ex: number; ey: number },
+): RectNorm | null {
+  if (
+    !Number.isFinite(rect.x) || !Number.isFinite(rect.y) ||
+    rect.w <= 0 || rect.h <= 0 ||
+    !Number.isFinite(ancla.x) || !Number.isFinite(ancla.y) ||
+    ancla.w <= 0 || ancla.h <= 0
+  ) {
+    return null;
+  }
+  const cx = ancla.x + ancla.w / 2;
+  const cy = ancla.y + ancla.h / 2;
+  const w = rect.w * k.ex;
+  const h = rect.h * k.ey;
+  if (w <= 0 || h <= 0) return null;
+  return clampRect({
+    x: cx + (rect.x + rect.w / 2 - cx) * k.ex - w / 2,
+    y: cy + (rect.y + rect.h / 2 - cy) * k.ey - h / 2,
+    w,
+    h,
+  });
+}
+
+/**
+ * PASO VISUAL (plan 2026-11-30): NO cambia una medición. Corre DESPUÉS del ancla, del
+ * arnés y del escalón de tinta —cuando `rect` ya es definitivo— y reencuadra solo el
+ * recorte que se muestra (`crop`/`crop_dims`), que es lo que el dueño inspecciona en la
+ * tarjeta. Se salta a propósito:
+ *  * `fuente:'arnes'` o `rotulo_hermanado`: su rect ya salió del afín, que INCLUDE la
+ *    escala; escalarlo otra vez sería doble.
+ *  * campos sin `ancla_rect` (zona_fija, plantilla): sin punto fijo medido no hay a qué
+ *    anclar la escala ⇒ mismo recorte de siempre.
+ *  * texto impreso: su evidencia es el par Clave : Valor, no el recorte.
+ * `fuente:'tinta'` es el caso aparte: su `rect` es el clúster MEDIDO en esta foto, así
+ *  que escalarlo sería deformar una medición. Ahí el recorte es la UNIÓN del clúster con
+ *  la zona escalada — la firma entera dentro, aunque el trazo pase de largo.
+ */
+function aplicarEncuadreVisual(
+  campos: readonly CampoUniversal[],
+  resultados: ResultadoCampoUniversal[],
+  canvas: HTMLCanvasElement,
+  canvasTinta: HTMLCanvasElement | null | undefined,
+  previews: boolean,
+  k: EncuadrePagina | null,
+): void {
+  if (!k || !encuadreDifiere(k)) return;
+  const porId = new Map(campos.map((c) => [c.id, c]));
+  for (const r of resultados) {
+    const def = porId.get(r.id);
+    if (!def || !r.rect || !r.ancla_rect || !campoEsDeTinta(def)) continue;
+    if (r.fuente === 'arnes' || r.banderas.includes('rotulo_hermanado')) continue;
+    const plantilla = def.ancla?.rect && def.zona
+      ? { x: def.ancla.rect.x + def.zona.x, y: def.ancla.rect.y + def.zona.y, w: def.zona.w, h: def.zona.h }
+      : null;
+    // `tinta`: se escala la ZONA DECLARADA y se une al clúster medido (el clúster es
+    // evidencia de esta foto, deformarlo sería medir dos veces). Los demás: el rect que ya
+    // sigue al ancla, que lo único heredado de la plantilla es el TAMAÑO.
+    const escalado = rectMuestraTinta(r.fuente === 'tinta' ? plantilla ?? r.rect : r.rect, r.ancla_rect, k);
+    if (!escalado) continue;
+    const muestra = r.fuente === 'tinta'
+      ? clampRect({
+          x: Math.min(escalado.x, r.rect.x),
+          y: Math.min(escalado.y, r.rect.y),
+          w: Math.max(escalado.x + escalado.w, r.rect.x + r.rect.w) - Math.min(escalado.x, r.rect.x),
+          h: Math.max(escalado.y + escalado.h, r.rect.y + r.rect.h) - Math.min(escalado.y, r.rect.y),
+        })
+      : escalado;
+    if (muestra.w <= 0.005 || muestra.h <= 0.005) continue;
+    r.rect_muestra = muestra;
+    if (!r.banderas.includes('encuadre_ajustado')) r.banderas.push('encuadre_ajustado');
+    if (!previews) continue;
+    const cap = cropDataUrl(fuenteParaTinta(canvas, canvasTinta, def), muestra);
+    if (cap) {
+      r.crop = cap.crop;
+      r.crop_dims = cap.dims;
+    }
+  }
+}
+
+/**
+ * ¿El campo se mide sobre TINTA? Los tres tipos cuya señal ES la marca del
+ * papel (rúbrica, check, «diligenciado») más todo manuscrito (`htr`), cuyo
+ * recorte se ve —y se midió— con la misma condición de imagen. El texto
+ * IMPRESO queda fuera: su lectura viene del mapa OCR del `original` y su
+ * preview debe ser lo que el OCR miró.
+ */
+export function campoEsDeTinta(campo: CampoUniversal): boolean {
+  return (
+    campo.tipo === 'firma' ||
+    campo.tipo === 'presencia' ||
+    campo.tipo === 'checkbox' ||
+    campo.htr === true
+  );
+}
+
+/**
+ * Canvas del que se recorta un campo de tinta/manuscrito: el B/W del filtro de
+ * Tamiz si la app lo pasó, si no el canvas de siempre (comportamiento
+ * histórico idéntico).
+ *
+ * DOCTRINA DE MEDICIÓN (no es un adorno): `medirTinta` umbraliza con umbral
+ * ADAPTATIVO de ventana 31 px sobre lo que recorte. El B/W de página ya viene
+ * de un Bradley-Roth de ventana grande: pasarlo es umbralizar sobre lo ya
+ * umbralizado, así que SOLO es válido si las dos imágenes están a las MISMAS
+ * dims de análisis (la ventana de 31 px tiene que significar los mismos
+ * milímetros de papel).Dims distintas ⇒ se IGNORA el B/W y se mide el
+ * original — degradación honesta, no medición en una escala fantasma.
+ */
+function fuenteParaTinta(
+  canvas: HTMLCanvasElement,
+  canvasTinta: HTMLCanvasElement | null | undefined,
+  campo: CampoUniversal,
+): HTMLCanvasElement {
+  if (!canvasTinta || !campoEsDeTinta(campo)) return canvas;
+  if (canvasTinta.width !== canvas.width || canvasTinta.height !== canvas.height) return canvas;
+  return canvasTinta;
+}
+
 function confPresencia(ratio: number, umbral: number): number {
   const margen = Math.abs(ratio - umbral) / Math.max(umbral, 0.02);
   return Math.min(0.97, 0.55 + 0.42 * Math.min(1, margen));
@@ -1387,6 +1661,20 @@ async function evaluarCampo(
    * revisión). `relacion_ambigua` sigue forzando revisión.
    */
   htrConfDictamen?: number | null,
+  /**
+   * RECORTE DE TINTA (petición del dueño, 2026-11-30): canvas B/W del filtro de
+   * Tamiz de la MISMA página, a las MISMAS dims de análisis que `canvas`. Solo
+   * se usa para los campos de tinta/manuscrito (`campoEsDeTinta`) y SOLO para
+   * recortar/medir/pintar el preview: la resolución del rect, el mapa OCR y el
+   * deskew siguen mirando el `original` (las coordenadas de las anclas son del
+   * original). Ausente o con dims distintas = comportamiento histórico.
+   */
+  canvasTinta?: HTMLCanvasElement | null,
+  /** Ronda #34: `false` apaga la medición informativa del rect completo
+   *  (`ratio_rect` / `negro_rect`). Ausente o `true` = se emiten. Nunca afecta
+   *  al veredicto: `rectMedicion`, `ratio`, `estado`, `valor` y `score` son los
+   *  mismos con el paso encendido que con él apagado. */
+  medicionBruta?: boolean,
 ): Promise<ResultadoCampoUniversal> {
   const base: ResultadoCampoUniversal = {
     id: campo.id,
@@ -1426,6 +1714,10 @@ async function evaluarCampo(
     if (campo.estrategia === 'ancla_relativa' || campo.estrategia === 'ancla_relacional') {
       base.banderas.push('ancla_no_encontrada');
     }
+    if (campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa') {
+      base.estado = 'requiere_revision';
+      base.banderas.push('fallback_no_verificado');
+    }
     return base;
   }
   base.rect = resuelto.rect;
@@ -1445,7 +1737,29 @@ async function evaluarCampo(
   if (resuelto.banderasRelacionales?.length) base.banderas.push(...resuelto.banderasRelacionales);
   if (resuelto.ambiguo) base.banderas.push('relacion_ambigua');
 
-  const rec = recortar(canvas, resuelto.rect);
+  if (campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa' && !resuelto.ancla_encontrada) {
+    base.estado = 'requiere_revision';
+    base.banderas.push('fallback_no_verificado');
+    return base;
+  }
+
+  // El recorte de tinta/manuscrito sale del B/W cuando la app lo pasó (y trae
+  // las mismas dims); para el texto impreso `tintaFuente` ES `canvas`.
+  const tintaFuente = fuenteParaTinta(canvas, canvasTinta, campo);
+  // Firma anclada a su rótulo: el recuadro —overlay y recorte forense— conserva
+  // la palabra «Firma» dentro, como lo dibujó el dueño; solo la MEDICIÓN
+  // descarta su franja para no contar la impresión como rúbrica. La franja
+  // sigue al ancla hallada en ESTA imagen.
+  const rectMedicion =
+    campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa'
+      ? rectTintaEfectivo(resuelto.rect, resuelto.ancla_rect)
+      : resuelto.rect;
+  if (!rectMedicion) {
+    base.estado = 'requiere_revision';
+    base.banderas.push('franja_rotulo_invalida');
+    return base;
+  }
+  const rec = recortar(tintaFuente, rectMedicion);
   if (!rec) {
     // N-4: zona degenerada/NaN — la corrida sobrevive, el campo queda marcado.
     base.banderas.push('zona_invalida');
@@ -1454,6 +1768,20 @@ async function evaluarCampo(
 
   const ratio = medirTinta(rec.crop);
   base.ratio = ratio;
+  // Ronda #34 — constante de fondo de la caja: densidad del recuadro COMPLETO
+  // (rótulo dentro) y negro crudo. Solo `firma`, solo diagnóstico; el veredicto
+  // sigue siendo `ratio` contra `umbralEfectivo`.
+  if (medicionBruta !== false && campo.tipo === 'firma') {
+    const mismoRect = rectMedicion === resuelto.rect;
+    const rectFull = mismoRect ? rec : recortar(tintaFuente, resuelto.rect);
+    const bruto = rectFull
+      ? medirRectCompleto(rectFull.crop, mismoRect ? ratio : undefined)
+      : null;
+    if (bruto) {
+      base.ratio_rect = bruto.ratio_rect;
+      base.negro_rect = bruto.negro_rect;
+    }
+  }
 
   if (campo.tipo === 'presencia' || campo.tipo === 'firma' || campo.tipo === 'checkbox') {
     // Fase 2.1 — banda de indeterminación: un binario frío en el borde del
@@ -1494,7 +1822,7 @@ async function evaluarCampo(
     base.valor = diligenciado;
     base.origen = 'lectura';
     base.conf = confPresencia(ratio, umbralCampo);
-    const captura = previews ? cropDataUrl(canvas, resuelto.rect) : null;
+    const captura = previews ? cropDataUrl(tintaFuente, resuelto.rect) : null;
     base.crop = captura?.crop ?? null;
     base.crop_dims = captura?.dims ?? null;
     const enBandaAlta = diligenciado && ratio <= umbralCampo * 1.4;
@@ -1578,7 +1906,9 @@ async function evaluarCampo(
   // MAPA OCR GLOBAL de la página (una sola pasada de OCR por página, ya
   // pagada). El recorte dedicado queda como RESCATE puntual, no como camino
   // principal: OCRs por página 13+ → 1 (+ rescates).
-  const captura = previews ? cropDataUrl(canvas, resuelto.rect) : null;
+  // El preview usa `tintaFuente`: idéntico a `canvas` para texto IMPRESO; B/W
+  // cuando el campo es manuscrito (`htr`) — lo que se ve es lo que se midió.
+  const captura = previews ? cropDataUrl(tintaFuente, resuelto.rect) : null;
   base.crop = captura?.crop ?? null;
   base.crop_dims = captura?.dims ?? null;
   // FASE 9: patronRe ya compilado al inicio de evaluarCampo (con herencia).
@@ -2110,16 +2440,44 @@ function fechaLegible(t: number): string {
 
 // ---- evaluación de un documento completo ----
 
-/** Voltea un canvas 180° (detección de rotación barata, Fase 3.3). */
-function voltear180(canvas: HTMLCanvasElement): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = canvas.width;
-  c.height = canvas.height;
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.translate(canvas.width, canvas.height);
-  ctx.scale(-1, -1);
-  ctx.drawImage(canvas, 0, 0);
-  return c;
+/**
+ * Rota un canvas 90/180/270° en sentido HORARIO (sondeo de orientación,
+ * Fase 3.3 ampliada 2026-11-30). Mapeo de píxeles explícito, no `ctx.rotate`:
+ * el transform con ángulo no lo soporta el arnés sin DOM de los tests y el
+ * resultado debe ser determinista px a px. 90/270 intercambian dims — la salida
+ * está en el MARCO DEL DOCUMENTO, que es el marco en que el molde declaró sus
+ * rects, por eso la página se evalúa sobre el canvas rotado y no sobre el original.
+ */
+function rotarCanvas(canvas: HTMLCanvasElement, grados: number): HTMLCanvasElement {
+  const g = ((Math.round(grados / 90) * 90) % 360 + 360) % 360;
+  if (g === 0) return canvas;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return canvas;
+  const w = canvas.width;
+  const h = canvas.height;
+  const src = ctx.getImageData(0, 0, w, h);
+  const dw = g === 180 ? w : h;
+  const dh = g === 180 ? h : w;
+  const out = document.createElement('canvas');
+  out.width = dw;
+  out.height = dh;
+  const octx = out.getContext('2d', { willReadFrequently: true })!;
+  const dst = octx.createImageData(dw, dh);
+  for (let y = 0; y < dh; y++) {
+    for (let x = 0; x < dw; x++) {
+      // origen (sx, sy) según el ángulo, con el mismo muestreo vecino más cercano
+      const sx = g === 90 ? y : g === 270 ? w - 1 - y : w - 1 - x;
+      const sy = g === 90 ? h - 1 - x : g === 270 ? x : h - 1 - y;
+      const s = (sy * w + sx) * 4;
+      const d = (y * dw + x) * 4;
+      dst.data[d] = src.data[s];
+      dst.data[d + 1] = src.data[s + 1];
+      dst.data[d + 2] = src.data[s + 2];
+      dst.data[d + 3] = src.data[s + 3];
+    }
+  }
+  octx.putImageData(dst, 0, 0);
+  return out;
 }
 
 /** Intersección-sobre-unión de dos rects normalizados. */
@@ -2175,8 +2533,17 @@ export function endurecerFallbackNoVerificado(
   // prueba: es literalmente el falso positivo del diagnóstico (dos firmas 'ok'
   // conf 0.97 con `forma_sin_caja`, valor "true"), que volvería a entrar por
   // esta puerta al pasar `fuente` de 'referencia' a 'ancla'.
+  // EXCEPCIÓN (petición del dueño, 2026-11-30): una firma ANCLADA a su rótulo
+  // SÍ tiene geometría — el rect sale del bbox de la palabra encontrada (se
+  // reporta en `ancla_rect`) y la medición descuenta su franja; no es la banda
+  // de referencia sin verificar. Dos firmas que colapsen al mismo ancla ya las
+  // marca `ancla_colision`.
+  const firmaAnclada =
+    campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa' && Boolean(r.ancla_rect);
   const tintaSinGeometria =
-    campo.tipo !== 'texto' && r.banderas.includes('ancla_solo_textual');
+    campo.tipo !== 'texto' &&
+    r.banderas.includes('ancla_solo_textual') &&
+    !firmaAnclada;
   if (!sinAncla && !ruido && !tintaSinGeometria) return;
   r.banderas.push(
     sinAncla ? 'fallback_no_verificado' : tintaSinGeometria ? 'ancla_sin_geometria' : 'lectura_degenerada',
@@ -2227,16 +2594,208 @@ export const ARNES_VOTO_TOL = 0.02;
 export const ARNES_CONF_PROY_MIN = 0.8;
 /** Señal «patrón+confianza»: lectura que cumple el patrón con conf ≥ este piso. */
 export const ARNES_TEXTO_CONF_MIN = 0.7;
+/** Margen normalizado alrededor del rect proyectado donde se busca la línea
+ *  que cumple el patrón (la proyección puede caer a unos píxeles del bbox). */
+export const ARNES_RESCATE_MARGEN = 0.02;
+/** Desplazamiento mínimo (normalizado) para mover una zona_fija de tinta:
+ *  por debajo la posición estática ya es correcta (identidad → no se toca). */
+export const ARNES_DESPLAZAMIENTO_MIN = 0.02;
 
 /** Distancia normalizada (unidades de página) de un centro a otro. */
 function distCentros(a: RectNorm, b: RectNorm): number {
   return Math.hypot(a.x + a.w / 2 - (b.x + b.w / 2), a.y + a.h / 2 - (b.y + b.h / 2));
 }
 
-export interface ResultadoArn {
-  anclas: number;
-  confProyeccion: number;
-  rescatados: number;
+export type ResultadoArn = DiagnosticoArnes;
+
+/**
+ * Voto geométrico tomado del TEXTO DE LA HOJA DE REFERENCIA: una palabra del
+ * sidecar `paginasRef[].ocrRef` con su centro normalizado (0-1) medido sobre el
+ * OCR de la propia referencia. Lo construye el host (Studio); Tamiz no lo
+ * produce y el arnés vota entonces solo con las anclas declaradas —
+ * comportamiento histórico, idéntico.
+ *
+ * Para qué: las anclas del molde son rects DIBUJADOS A MANO y, en el recibo
+ * medido, los únicos rótulos del tercio inferior estaban en la columna
+ * izquierda (x ≈ 0,11–0,12). Proyectar la firma derecha era extrapolar. Con el
+ * texto impreso completo emparejado palabra↔palabra entran decenas de votos
+ * medidos en ambos lados y la proyección deja de ser extrapolación.
+ */
+export interface VotoReferencia {
+  texto: string;
+  x: number;
+  y: number;
+  /** true = palabra señalada en el Editor del molde (peso doble). */
+  senalada?: boolean;
+}
+
+/** Peso de los votos: el rótulo declarado y la palabra señalada valen el doble
+ *  que el resto del texto impreso (decisión del dueño, 2026-11-30). */
+const ARNES_PESO_FUERTE = 2;
+const ARNES_PESO_DEBIL = 1;
+/** «DE», «N», fichas sueltas… son ambiguas donde estén: no votan. */
+const ARNES_REF_LONG_MIN = 3;
+/** Hasta este nº de votos se enumeran TODOS los tríos como modelos candidatos
+ *  (régimen histórico de 3-7 anclas). Con el texto de la referencia son ~100 y
+ *  enumerar todos costaría C(100,3) ≈ 160k ajustes: se muestrea. */
+const ARNES_TRIO_TOPE = 14;
+/** Banda de y (fracción de página) en la que se buscan los votos que sostienen
+ *  una caja de firma: el pie no lo legitiman los rótulos de la cabecera. */
+const ARNES_BANDA_Y = 0.25;
+/** Cuánto puede sobresalir de los votos de su banda el CENTRO proyectado de una
+ *  firma huérfana (fracción de ancho de página). Medido sobre los casos que
+ *  deben pasar (0,05 la traslación pura, 0,057 el encuadre afín) y los que no
+ *  (0,18 con dos anclas vecinas fuera de la columna; 0,55 con todos los soportes
+ *  de la izquierda): por encima de 0,08 la geometría no sabe nada de esa zona. */
+const ARNES_EXTRAP_MAX = 0.08;
+/** Techo de escala Y que el arnés admite para REUBICAR cuando la página llega
+ *  RECORTADA (§2 de la ronda 2026-11-30). El recorte no es un papel torcido: el
+ *  warp normaliza siempre el quad a 0-1, así que un pie fuera de encuadre
+ *  comprime todas las `y` y el afín mide escala ≠ 1 legítima. Medido en las fotos
+ *  del dueño: aspecto 0,996 contra plantilla 1,33 ⇒ ey ≈ 1,33, que la banda
+ *  histórica (0,7-1,3) rechazaba con `arnes_geometria_insuficiente`.
+ *  SOLO para `afinAplicable`; la admisión de modelos (`afinDecente`) sigue en
+ *  0,5-1,5 porque el dueño quiere dureza, no permisividad. */
+const ARNES_ESCALA_RECORTE = 1.8;
+/** Piso simétrico relajado con recorte declarado. */
+const ARNES_ESCALA_RECORTE_MIN = 0.5;
+
+/** OCR de la hoja de referencia (sidecar `paginasRef[].ocrRef`) → votos. El host
+ *  solo tiene que pasar `lineas`, `dims` y las anotaciones del editor:
+ *  `señaladas` (id `línea:palabra`) sube el peso y `excluidas` (índices de línea
+ *  potados al mapear) saca la línea entera del conjunto. */
+export function votosDesdeOcrRef(ref: {
+  lineas: LineaOcr[];
+  dims: { w: number; h: number };
+  señaladas?: { id: string; texto: string }[];
+  excluidas?: number[];
+}): VotoReferencia[] {
+  const { w, h } = ref.dims;
+  if (!(w > 0) || !(h > 0)) return [];
+  const sen = new Set(
+    (ref.señaladas ?? [])
+      .filter((s) => {
+        const [i, j] = s.id.split(':').map(Number);
+        return ref.lineas[i]?.palabras[j]?.texto === s.texto;
+      })
+      .map((s) => s.id),
+  );
+  const fuera = new Set(ref.excluidas ?? []);
+  const votos: VotoReferencia[] = [];
+  ref.lineas.forEach((l, i) => {
+    if (fuera.has(i)) return;
+    l.palabras.forEach((p, j) => {
+      const x = (p.bbox[0] + p.bbox[2]) / 2 / w;
+      const y = (p.bbox[1] + p.bbox[3]) / 2 / h;
+      if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return;
+      votos.push({ texto: p.texto, x, y, senalada: sen.has(`${i}:${j}`) });
+    });
+  });
+  return votos;
+}
+
+/** Palabras de la referencia emparejadas con las de la foto (texto normalizado
+ *  idéntico y ÚNICO en ambos lados). Numéricos fuera: un «2026» escrito a mano
+ *  en otro sitio sería un voto falso. Devuelve pares ya en fracciones 0-1. */
+function votosDesdeReferencia(
+  ref: VotoReferencia[],
+  lineas: LineaOcr[],
+  canvasW: number,
+  canvasH: number,
+): { origen: { x: number; y: number }; encontrado: { x: number; y: number }; peso: number }[] {
+  if (!ref.length || !(canvasW > 0) || !(canvasH > 0)) return [];
+  // Lado foto: centro por palabra + nº de apariciones (repetida ⇒ no vota).
+  const fotos = new Map<string, { x: number; y: number; n: number }>();
+  for (const l of lineas) {
+    for (const w of l.palabras ?? []) {
+      const t = normTxt(w.texto);
+      if (t.length < ARNES_REF_LONG_MIN || /^\d+([.,]\d+)?$/.test(t)) continue;
+      const previa = fotos.get(t);
+      if (previa) {
+        previa.n++;
+        continue;
+      }
+      fotos.set(t, {
+        x: (w.bbox[0] + w.bbox[2]) / 2 / canvasW,
+        y: (w.bbox[1] + w.bbox[3]) / 2 / canvasH,
+        n: 1,
+      });
+    }
+  }
+  // Lado referencia: misma regla de unicidad sobre el texto normalizado.
+  const cuentas = new Map<string, number>();
+  for (const p of ref) {
+    const t = normTxt(p.texto);
+    cuentas.set(t, (cuentas.get(t) ?? 0) + 1);
+  }
+  const pares: { origen: { x: number; y: number }; encontrado: { x: number; y: number }; peso: number }[] = [];
+  for (const p of ref) {
+    const t = normTxt(p.texto);
+    if (t.length < ARNES_REF_LONG_MIN || /^\d+([.,]\d+)?$/.test(t)) continue;
+    if ((cuentas.get(t) ?? 0) !== 1) continue;
+    const f = fotos.get(t);
+    if (!f || f.n !== 1) continue;
+    if (!(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)) continue;
+    pares.push({
+      origen: { x: p.x, y: p.y },
+      encontrado: { x: f.x, y: f.y },
+      peso: p.senalada ? ARNES_PESO_FUERTE : ARNES_PESO_DEBIL,
+    });
+  }
+  return pares;
+}
+
+/**
+ * Rótulo hermano de una firma huérfana. Las etiquetas de un mismo par de
+ * firmas («Firma» izquierda y «Firma» derecha) van impresas a un reparto
+ * constante, declarado en el molde por sus `ancla.rect`. Si en ESTA imagen se
+ * leyó la del otro lado y la de aquí no, la caja se coloca trasladando el
+ * rótulo encontrado por esa distancia de plantilla: la evidencia es una palabra
+ * REAL de la foto, no la posición de referencia de la hoja.
+ *
+ * El traslado pasa por la PARTE LINEAL del modelo del arnés, así una hoja con
+ * el encuadre estirado (quad ceñido, perspectiva) no desplaza la caja a la
+ * mitad de la firma. Exige hermano fiable (hallado por OCR, sin colisión ni
+ * ambigüedad), reparto horizontal de par (0,02–0,6) y misma fila (|dy| ≤ 0,05).
+ * El rótulo proyectado debe caer dentro de la página; la caja puede rebasar el
+ * borde (el recorte ya se ajusta al lienzo), igual que cuando el rótulo sí se
+ * lee.
+ */
+function rotuloHermano(
+  campo: CampoUniversal,
+  resultados: ResultadoCampoUniversal[],
+  porId: Map<string, CampoUniversal>,
+  modelo: { afin: Afin6 | null },
+): { rotulo: RectNorm; caja: RectNorm } | null {
+  if (campo.tipo !== 'firma' || campo.estrategia !== 'ancla_relativa') return null;
+  const ar = campo.ancla?.rect;
+  if (!ar || !campo.zona) return null;
+  const objetivo = campo.ancla!.texto.trim().toLowerCase();
+  if (!objetivo) return null;
+  for (const r of resultados) {
+    if (r.id === campo.id || r.fuente !== 'ancla' || !r.ancla_rect) continue;
+    if (r.banderas.some((b) => ['ancla_colision', 'desambiguacion_fallida', 'anclas_discrepantes'].includes(b))) continue;
+    const hermano = porId.get(r.id);
+    if (!hermano || hermano.tipo !== 'firma' || hermano.estrategia !== 'ancla_relativa') continue;
+    const hr = hermano.ancla?.rect;
+    if (!hr || hermano.ancla!.texto.trim().toLowerCase() !== objetivo) continue;
+    // Reparto de plantilla entre los centros de ambos rótulos.
+    const vx = ar.x + ar.w / 2 - (hr.x + hr.w / 2);
+    const vy = ar.y + ar.h / 2 - (hr.y + hr.h / 2);
+    const t = modelo.afin
+      ? { x: modelo.afin[0] * vx + modelo.afin[1] * vy, y: modelo.afin[3] * vx + modelo.afin[4] * vy }
+      : { x: vx, y: vy };
+    if (Math.abs(t.x) < 0.02 || Math.abs(t.x) > 0.6 || Math.abs(t.y) > 0.05) return null;
+    const cx = r.ancla_rect.x + r.ancla_rect.w / 2 + t.x;
+    const cy = r.ancla_rect.y + r.ancla_rect.h / 2 + t.y;
+    const rotulo: RectNorm = { x: cx - ar.w / 2, y: cy - ar.h / 2, w: ar.w, h: ar.h };
+    if (rotulo.x < 0 || rotulo.y < 0 || rotulo.x + rotulo.w > 1 || rotulo.y + rotulo.h > 1) return null;
+    return {
+      rotulo,
+      caja: { x: rotulo.x + campo.zona.x, y: rotulo.y + campo.zona.y, w: campo.zona.w, h: campo.zona.h },
+    };
+  }
+  return null;
 }
 
 /**
@@ -2253,110 +2812,406 @@ export function proyectarPorArnes(
   canvasH: number,
   opts?: {
     canvas?: HTMLCanvasElement;
+    /** Recorte de TINTA (B/W del filtro de Tamiz) de la misma página y las
+     *  mismas dims que `canvas`: los campos de firma/presencia/checkbox y los
+     *  manuscritos se re-miden aquí, igual que en la pasada normal
+     *  (`evaluarCampo`). Sin él, o con dims distintas, se mide `canvas`. */
+    canvasTinta?: HTMLCanvasElement | null;
     cajasLayout?: CajaLayout[];
     herencia?: HerenciaMolde;
     previews?: boolean;
+    /** Votos del texto de la hoja de referencia (`paginasRef[].ocrRef`): el
+     *  host los construye con `VotoReferencia`. Ausente ⇒ solo votan las anclas
+     *  declaradas, como hasta ahora. Ver el tipo. */
+    ref?: VotoReferencia[];
+    /** SEÑAL DE RECORTE de ESTA página (ver `evaluarDocumentoUniversal.opts.recortes`):
+     *  relaja solo la guarda de REUBICACIÓN del eje Y, nunca la de admisión. */
+    recorte?: boolean;
+    /** Ronda #34: `false` apaga `ratio_rect` / `negro_rect` en la tinta proyectada
+     *  (ver `evaluarDocumentoUniversal.opts.medicionBruta`). */
+    medicionBruta?: boolean;
   },
 ): ResultadoArn | null {
+  const recorte = opts?.recorte === true;
   const porId = new Map(campos.map((c) => [c.id, c]));
-  // 1. Votos: campos anclados textualmente Y en estado 'ok' (el consenso ya
-  //    filtró discrepancias; un 'requiere_revision' no es evidencia de
-  //    posición). Par referencia → encontrado sobre los CENTROS del rect del
-  //    valor (el offset ancla→valor es el mismo en ambos lados).
+  // La geometría del rótulo es independiente de la calidad del valor leído.
   const src: { x: number; y: number }[] = [];
   const dst: { x: number; y: number }[] = [];
+  const pesos: number[] = [];
+  const yaVotado = (origen: { x: number; y: number }, encontrado: { x: number; y: number }) =>
+    src.some((p, i) =>
+      Math.hypot(p.x - origen.x, p.y - origen.y) < 0.005 ||
+      Math.hypot(dst[i].x - encontrado.x, dst[i].y - encontrado.y) < 0.005,
+    );
   for (const r of resultados) {
     if (r.fuente !== 'ancla' && r.fuente !== 'respaldo') continue;
-    if (r.estado !== 'ok' || !r.rect) continue;
     const campo = porId.get(r.id);
-    if (!campo) continue;
-    const ref = rectEditor(campo);
-    if (!ref) continue;
-    src.push({ x: ref.x + ref.w / 2, y: ref.y + ref.h / 2 });
-    dst.push({ x: r.rect.x + r.rect.w / 2, y: r.rect.y + r.rect.h / 2 });
+    if (!campo || campo.tipo === 'firma' || !campo.ancla?.rect || !r.ancla_rect) continue;
+    if (campo.anclas?.length || (campo.estrategia === 'ancla_relacional' && campo.relacion?.que === 'linea')) continue;
+    if (r.banderas.some((b) => ['anclas_discrepantes', 'desambiguacion_fallida', 'ancla_colision'].includes(b))) continue;
+    const ref = campo.ancla.rect;
+    const real = r.ancla_rect;
+    const origen = { x: ref.x + ref.w / 2, y: ref.y + ref.h / 2 };
+    const encontrado = { x: real.x + real.w / 2, y: real.y + real.h / 2 };
+    if (yaVotado(origen, encontrado)) continue;
+    src.push(origen);
+    dst.push(encontrado);
+    pesos.push(ARNES_PESO_FUERTE);
+  }
+  // Votos del texto completo de la referencia (ronda 2026-11-30): palabras
+  // medidas en ambos lados, repartidas por todo el ancho. Sin `opts.ref` esta
+  // pasada no existe y el arnés se comporta EXACTAMENTE como antes.
+  const refPares = opts?.ref?.length
+    ? votosDesdeReferencia(opts.ref, lineas, canvasW, canvasH)
+    : [];
+  let votosRef = 0;
+  for (const par of refPares) {
+    if (yaVotado(par.origen, par.encontrado)) continue;
+    src.push(par.origen);
+    dst.push(par.encontrado);
+    pesos.push(par.peso);
+    votosRef++;
   }
   if (src.length < ARNES_ANCLAS_MIN) return null;
-  // Confianza de la geometría por CONSENSO LOO (leave-one-out): cada voto se
-  // predice con un modelo ajustado SIN él y cuenta como soportado si el
-  // residual es ≤ ARNES_VOTO_TOL. Con 3 votos solo hay 2 puntos para ajustar
-  // (la mediana de las traslaciones) — suficiente para detectar el voto
-  // errático; con ≥4 el ajuste completo ya es sobre-determinado. La mediana
-  // de desplazamientos sobre el conjunto completo NO sirve: un recorte con
-  // escala (dy creciendo con y, medido: 0.02→0.22) es un modelo afín
-  // perfectamente coherente que la mediana reportaría como incoherencia.
+  // Confianza por CONSENSO DE INLIERS: se prueban modelos candidatos
+  // (traslación por mediana y, con ≥4 votos, un afín ajustado sobre cada trío)
+  // y se cuenta cuántos votos predice cada uno con residuo ≤ ARNES_VOTO_TOL.
+  // Gana el modelo con más inliers: un voto errático ya no arrastra la
+  // proyección de los huérfanos (el LOO anterior lo penalizaba dos veces).
+  // Con 3 votos el afín sobre el trío ajusta exacto SIEMPRE (subdeterminado):
+  // solo se usa la traslación por mediana, el mismo criterio del LOO histórico.
   const mediana = (v: number[]): number => {
     const a = [...v].sort((x, y) => x - y);
     const m = Math.floor(a.length / 2);
     return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
   };
-  const predecirSin = (i: number): { x: number; y: number } => {
-    const s2 = src.filter((_, j) => j !== i);
-    const d2 = dst.filter((_, j) => j !== i);
-    if (s2.length >= 3) {
-      const A2 = ajustarAfin(s2, d2);
-      if (A2) return aplicarAfin(A2, src[i].x, src[i].y);
-    }
-    const mdx = mediana(s2.map((s, j) => d2[j].x - s.x));
-    const mdy = mediana(s2.map((s, j) => d2[j].y - s.y));
-    return { x: src[i].x + mdx, y: src[i].y + mdy };
-  };
-  const soportado: boolean[] = [];
-  let nSoporte = 0;
-  for (let i = 0; i < src.length; i++) {
-    const p = predecirSin(i);
-    const ok = Math.hypot(p.x - dst[i].x, p.y - dst[i].y) <= ARNES_VOTO_TOL;
-    soportado.push(ok);
-    if (ok) nSoporte++;
+  interface ModeloProy {
+    afin: Afin6 | null;
+    mdx: number;
+    mdy: number;
   }
-  const confProy = nSoporte / src.length;
-  const geometriaSolida = confProy >= ARNES_CONF_PROY_MIN;
-  // Modelo de proyección: se re-ajusta SOLO con los votos soportados (un
-  // voto errático no puede deformar la proyección de los huérfanos).
-  const sOk = src.filter((_, i) => soportado[i]);
-  const dOk = dst.filter((_, i) => soportado[i]);
-  const afin: Afin6 | null = sOk.length >= 3 ? ajustarAfin(sOk, dOk) : null;
-  const mdx = mediana(sOk.map((s, i) => dOk[i].x - s.x));
-  const mdy = mediana(sOk.map((s, i) => dOk[i].y - s.y));
+  const proyectar = (m: ModeloProy, x: number, y: number): { x: number; y: number } =>
+    m.afin ? aplicarAfin(m.afin, x, y) : { x: x + m.mdx, y: y + m.mdy };
+  /** Guardas de geometría de papel, en dos niveles MEDIDOS (2026-11-30):
+   *  - `afinDecente`: puede CANDIDATEAR. Orientation conservada y escala razonable.
+   *    Sin esto, un trío de anclas casi colineales (en el recibo real casi todos los
+   *    anclas caen en la misma columna x) más un voto que miente se ajusta EXACTO
+   *    dando un afín degenerado (d = −6) que gana el consenso por peso y proyecta la
+   *    firma fuera del mapa: un modelo absurdo no puede ser el ganador, prediga lo
+   *    que prediga.
+   *  - `afinAplicable`: puede REUBICAR tinta. Más estrecho: un encogimiento o
+   *    cizallamiento fuera de estas bandas no es un papel fotografiado, y proyectar
+   *    una caja de firma con ese modelo taparía datos. Aquí NO se calla el
+   *    rechazo: se señala con `arnes_geometria_insuficiente`. */
+  const afinDecente = (a: Afin6): boolean => {
+    const ex = Math.hypot(a[0], a[3]);
+    const ey = Math.hypot(a[1], a[4]);
+    return a[0] * a[4] - a[1] * a[3] > 0 && ex >= 0.5 && ex <= 1.5 && ey >= 0.5 && ey <= 1.5;
+  };
+  const afinAplicable = (a: Afin6): boolean => {
+    const ex = Math.hypot(a[0], a[3]);
+    const ey = Math.hypot(a[1], a[4]);
+    // Con recorte declarado la banda de Y es la relajada (§2): el achatamiento es
+    // geometría legítima del encuadre, no un papel torcido. La cizalla y X no se
+    // mueven, y `afinDecente` (arriba, intacto) sigue poniendo el techo real.
+    const eyMin = recorte ? ARNES_ESCALA_RECORTE_MIN : 0.7;
+    const eyMax = recorte ? ARNES_ESCALA_RECORTE : 1.3;
+    return (
+      afinDecente(a) &&
+      ex >= 0.7 && ex <= 1.3 && ey >= eyMin && ey <= eyMax &&
+      Math.abs(a[1]) <= 0.2 && Math.abs(a[3]) <= 0.2
+    );
+  };
+  /** Cuándo la relajación por recorte es la que DECIDIÓ: si la escala Y cae fuera
+   *  de la banda histórica, la proyección no habría existido sin la señal. */
+  const escalaPorRecorte = (a: Afin6 | null): boolean => {
+    if (!recorte || !a) return false;
+    const ey = Math.hypot(a[1], a[4]);
+    return ey < 0.7 || ey > 1.3;
+  };
+  const afinViable = (indices: number[]): Afin6 | null => {
+    const a = ajustarAfin(indices.map((i) => src[i]), indices.map((i) => dst[i]), indices.map((i) => pesos[i]));
+    return a && afinDecente(a) ? a : null;
+  };
+  const modeloTraslacion = (indices: number[], permitirAfin: boolean): ModeloProy => ({
+    // Con 3 votos el afín ajusta exacto SIEMPRE (subdeterminado): solo traslación.
+    afin: permitirAfin && indices.length >= 4 ? afinViable(indices) : null,
+    mdx: mediana(indices.map((i) => dst[i].x - src[i].x)),
+    mdy: mediana(indices.map((i) => dst[i].y - src[i].y)),
+  });
+  const todos = src.map((_, i) => i);
+  const candidatos: ModeloProy[] = [modeloTraslacion(todos, true)];
+  // Semilleros de trío: con pocos votos se prueban TODOS (régimen histórico de
+  // 3-7 anclas). Con la lista de referencia son ~100: enumerar todos costaría
+  // C(100,3) ≈ 160k ajustes, así que se muestrean los pesos fuertes y, si hacen
+  // falta, votos repartidos por el índice — el refino por recorte de abajo
+  // recupera el resto de inliers.
+  const semilleros =
+    src.length <= ARNES_TRIO_TOPE
+      ? todos
+      : (() => {
+        const fuertes = todos.filter((i) => pesos[i] >= ARNES_PESO_FUERTE).slice(0, 8);
+        const resto = todos.filter((i) => !fuertes.includes(i));
+        const paso = Math.max(1, Math.ceil(resto.length / Math.max(1, ARNES_TRIO_TOPE - fuertes.length)));
+        const debiles = resto.filter((_, k) => k % paso === 0).slice(0, ARNES_TRIO_TOPE - fuertes.length);
+        return [...fuertes, ...debiles];
+      })();
+  if (semilleros.length >= 4) {
+    for (let a = 0; a < semilleros.length - 2; a++) {
+      for (let b = a + 1; b < semilleros.length - 1; b++) {
+        for (let c = b + 1; c < semilleros.length; c++) {
+          const idx = [semilleros[a], semilleros[b], semilleros[c]];
+          const afinTrio = afinViable(idx);
+          if (afinTrio) candidatos.push({ afin: afinTrio, mdx: 0, mdy: 0 });
+        }
+      }
+    }
+  }
+  const inliersDe = (m: ModeloProy): number[] => {
+    const dentro: number[] = [];
+    for (let i = 0; i < src.length; i++) {
+      const p = proyectar(m, src[i].x, src[i].y);
+      if (Math.hypot(p.x - dst[i].x, p.y - dst[i].y) <= ARNES_VOTO_TOL) dentro.push(i);
+    }
+    return dentro;
+  };
+  const pesoDe = (idx: number[]): number => idx.reduce((s, i) => s + pesos[i], 0);
+  let mejor: ModeloProy = candidatos[0];
+  let inliers = inliersDe(candidatos[0]);
+  let pesoIn = pesoDe(inliers);
+  for (const m of candidatos.slice(1)) {
+    const dentro = inliersDe(m);
+    const pw = pesoDe(dentro);
+    // Gana por PESO soportado; empate de peso → más votos (criterio histórico).
+    if (pw > pesoIn || (pw === pesoIn && dentro.length > inliers.length)) {
+      mejor = m;
+      inliers = dentro;
+      pesoIn = pw;
+    }
+  }
+  // Refino por recorte: el modelo ganador pudo ajustarse sobre votos que un
+  // outlier arrastró. Re-ajustar solo con inliers y re-contar, hasta 2 pasadas.
+  for (let it = 0; it < 2; it++) {
+    if (inliers.length < 4) break;
+    const afinIn = afinViable(inliers);
+    if (!afinIn) break;
+    const cand: ModeloProy = { afin: afinIn, mdx: 0, mdy: 0 };
+    const dentro = inliersDe(cand);
+    const pw = pesoDe(dentro);
+    if (pw <= pesoIn) break;
+    mejor = cand;
+    inliers = dentro;
+    pesoIn = pw;
+  }
+  const pesoTot = pesoDe(todos);
+  const confProy = pesoTot ? pesoIn / pesoTot : 0;
+  const geometriaSolida =
+    inliers.length >= ARNES_ANCLAS_MIN && confProy >= ARNES_CONF_PROY_MIN;
+  // Modelo final: se re-ajusta SOLO con los inliers (el ganador pudo ajustarse
+  // sobre un trío que incluía un voto no soportado).
+  const sOk = inliers.map((i) => src[i]);
+  const dOk = inliers.map((i) => dst[i]);
+  const afin: Afin6 | null = sOk.length >= 4 ? (afinViable(inliers) ?? mejor.afin) : mejor.afin;
+  const mdx = sOk.length ? mediana(sOk.map((s, i) => dOk[i].x - s.x)) : mejor.mdx;
+  const mdy = sOk.length ? mediana(sOk.map((s, i) => dOk[i].y - s.y)) : mejor.mdy;
+  // Residuo rms del modelo final sobre sus inliers (fracciones de la página):
+  // es el número que dice si la proyección de la firma es geometría o fe.
+  let sumaSq = 0;
+  for (let k = 0; k < sOk.length; k++) {
+    const q = proyectar({ afin, mdx, mdy }, sOk[k].x, sOk[k].y);
+    const dx = q.x - dOk[k].x;
+    const dy = q.y - dOk[k].y;
+    sumaSq += dx * dx + dy * dy;
+  }
+  const residuo = sOk.length ? Math.sqrt(sumaSq / sOk.length) : 0;
 
-  // 2. Huérfanos: cayeron a referencia PORQUE el ancla no apareció.
+  // 2. Huérfanos (texto caído a referencia porque el ancla no apareció) y
+  //    zonas FIJAS de tinta cuando la página está desplazada (identidad → la
+  //    posición estática ya es correcta y no se toca nada).
   let rescatados = 0;
   const previews = opts?.previews ?? false;
   const usedSeal = new Set<CajaLayout>();
   for (const r of resultados) {
-    if (r.fuente !== 'referencia') continue;
-    if (!r.banderas.includes('ancla_no_encontrada')) continue;
     const campo = porId.get(r.id);
-    if (!campo || !geometriaSolida) continue;
+    if (!campo) continue;
+    const huerfanoTexto =
+      campo.tipo === 'texto' &&
+      r.fuente === 'referencia' &&
+      r.banderas.includes('ancla_no_encontrada');
+    // Tinta proyectable: zona fija (siempre estática) o una firma anclada a su
+    // rótulo cuyo ancla no apareció (fuente referencia) — el arnés puede
+    // reubicarla y re-medirla sin el rótulo proyectado.
+    const tintaProyectable =
+      campo.tipo !== 'texto' &&
+      ((campo.estrategia === 'zona_fija' && r.fuente === 'fija') ||
+        (campo.estrategia === 'ancla_relativa' &&
+          r.fuente === 'referencia' &&
+          r.banderas.includes('ancla_no_encontrada')));
+    if (!huerfanoTexto && !tintaProyectable) continue;
+    if (!geometriaSolida) continue;
     const ref = rectEditor(campo);
     if (!ref) continue;
     const centroRef = { x: ref.x + ref.w / 2, y: ref.y + ref.h / 2 };
+    const firmaHuerfana = campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa';
+    const afinSeguro = !afin || afinAplicable(afin);
+    // «Firma» es un par impreso a reparto conocido: si el rótulo de ESTA
+    // columna no se leyó pero el de la otra sí, la caja se coloca desde esa
+    // palabra REAL trasladando el reparto del molde CON el modelo geométrico
+    // (escala e inclinación incluidas), nunca desde la posición fija.
+    const hermana =
+      firmaHuerfana && afinSeguro
+        ? rotuloHermano(campo, resultados, porId, { afin })
+        : null;
     const p = afin
       ? aplicarAfin(afin, centroRef.x, centroRef.y)
       : { x: centroRef.x + mdx, y: centroRef.y + mdy };
-    let proyectado = clampRect({ x: p.x - ref.w / 2, y: p.y - ref.h / 2, w: ref.w, h: ref.h });
+    const proyectarRect = (rect: RectNorm): RectNorm | null => {
+      const puntos = [
+        proyectar({ afin, mdx, mdy }, rect.x, rect.y),
+        proyectar({ afin, mdx, mdy }, rect.x + rect.w, rect.y),
+        proyectar({ afin, mdx, mdy }, rect.x, rect.y + rect.h),
+        proyectar({ afin, mdx, mdy }, rect.x + rect.w, rect.y + rect.h),
+      ];
+      if (puntos.some((punto) => punto.x < 0 || punto.x > 1 || punto.y < 0 || punto.y > 1)) return null;
+      const xs = puntos.map((punto) => punto.x);
+      const ys = puntos.map((punto) => punto.y);
+      const x = Math.min(...xs);
+      const y = Math.min(...ys);
+      return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+    };
+    const rectFirma = firmaHuerfana ? proyectarRect(ref) : null;
+    if (firmaHuerfana && !hermana) {
+      // Soporte LOCAL (medido 2026-11-30): una lista larga de votos no legitima
+      // una extrapolación. En el recibo probado los rótulos de la franja inferior
+      // estaban TODOS en la columna izquierda (x ≈ 0,11–0,12) y la firma derecha
+      // (x ≈ 0,69) salía con ~50 px de error: el modelo global era bueno y el
+      // soporte en su banda, nulo. El centro proyectado tiene que caer dentro del
+      // rango x de los votos detectados en SU propia banda de y.
+      if (!rectFirma || !afinSeguro) {
+        if (!r.banderas.includes('arnes_geometria_insuficiente')) r.banderas.push('arnes_geometria_insuficiente');
+        continue;
+      }
+      const banda = dOk.filter((v) => Math.abs(v.y - p.y) <= ARNES_BANDA_Y);
+      const xsV = banda.map((v) => v.x);
+      const fuera = xsV.length
+        ? Math.max(Math.min(...xsV) - p.x, p.x - Math.max(...xsV), 0)
+        : 1;
+      if (banda.length < 2 || fuera > ARNES_EXTRAP_MAX) {
+        if (!r.banderas.includes('arnes_geometria_insuficiente')) r.banderas.push('arnes_geometria_insuficiente');
+        continue;
+      }
+    }
+    if (
+      tintaProyectable && !firmaHuerfana &&
+      Math.hypot(p.x - centroRef.x, p.y - centroRef.y) < ARNES_DESPLAZAMIENTO_MIN
+    ) {
+      continue;
+    }
+    let proyectado: RectNorm;
+    let anclaProyectada: RectNorm | null = null;
+    if (hermana) {
+      proyectado = hermana.caja;
+      anclaProyectada = hermana.rotulo;
+      if (!r.banderas.includes('rotulo_hermanado')) r.banderas.push('rotulo_hermanado');
+    } else {
+      proyectado = rectFirma ?? clampRect({ x: p.x - ref.w / 2, y: p.y - ref.h / 2, w: ref.w, h: ref.h });
+      // Firma anclada: el rótulo de referencia se proyecta con el MISMO modelo
+      // para poder descontar su franja al medir (nunca se inventa la palabra).
+      if (campo.estrategia === 'ancla_relativa' && campo.ancla?.rect) {
+        const ar = campo.ancla.rect;
+        if (firmaHuerfana) {
+          anclaProyectada = proyectarRect(ar);
+          if (!anclaProyectada) {
+            if (!r.banderas.includes('arnes_geometria_insuficiente')) r.banderas.push('arnes_geometria_insuficiente');
+            continue;
+          }
+        } else {
+          const ca = { x: ar.x + ar.w / 2, y: ar.y + ar.h / 2 };
+          const pa = afin ? aplicarAfin(afin, ca.x, ca.y) : { x: ca.x + mdx, y: ca.y + mdy };
+          anclaProyectada = clampRect({ x: pa.x - ar.w / 2, y: pa.y - ar.h / 2, w: ar.w, h: ar.h });
+        }
+      }
+    }
+    if (anclaProyectada) r.ancla_rect = anclaProyectada;
     r.rect = proyectado;
     r.fuente = 'arnes';
     // La posición ya no es la banda estática: el flag de fallback sin
-    // verificar deja de aplicar (la geometría la sustituyó). Se conserva
-    // `ancla_no_encontrada` (honesto: el texto del ancla nunca apareció) y
-    // se añade la señal de inferencia.
-    const i = r.banderas.indexOf('fallback_no_verificado');
-    if (i >= 0) r.banderas.splice(i, 1);
-    r.banderas.push('ancla_inferida');
+    // verificar deja de aplicar (la geometría la sustituyó). En texto se
+    // conserva `ancla_no_encontrada` y se añade `ancla_inferida`.
+    const iFb = r.banderas.indexOf('fallback_no_verificado');
+    if (iFb >= 0) r.banderas.splice(iFb, 1);
+    if (huerfanoTexto) {
+      r.banderas.push('ancla_inferida');
+    } else {
+      r.banderas.push('zona_proyectada');
+    }
+    if (escalaPorRecorte(afin) && !r.banderas.includes('arnes_escala_por_recorte')) {
+      r.banderas.push('arnes_escala_por_recorte');
+    }
     rescatados++;
 
     if (campo.tipo === 'texto') {
-      const t = textoEnRect(lineas, proyectado, canvasW, canvasH);
-      if (!t.texto || t.conf === null || !ocrTextIsValid(t.texto)) continue; // sin lectura: revisión honesta
-      const limpio = limpiarValor(t.texto, campo, r.banderas);
-      r.valor = limpio;
-      r.conf = t.conf;
       const patronRe = compilarPatron(patronEfectivo(campo, opts?.herencia), r.banderas);
+      // Rescate guiado por patrón: la proyección puede caer unos píxeles fuera
+      // del bbox de la línea. Dentro del rect ampliado se busca la línea cuyo
+      // texto (tras limpiar_valor) cumple el patrón: primero confianza alta,
+      // luego cercanía al centro proyectado.
+      let texto = '';
+      let conf: number | null = null;
+      let viaPatron = false;
+      if (patronRe) {
+        const ex0 = (proyectado.x - ARNES_RESCATE_MARGEN) * canvasW;
+        const ey0 = (proyectado.y - ARNES_RESCATE_MARGEN) * canvasH;
+        const ex1 = (proyectado.x + proyectado.w + ARNES_RESCATE_MARGEN) * canvasW;
+        const ey1 = (proyectado.y + proyectado.h + ARNES_RESCATE_MARGEN) * canvasH;
+        const cxp = (ex0 + ex1) / 2;
+        const cyp = (ey0 + ey1) / 2;
+        let mejorLinea: { texto: string; conf: number | null; dist: number; alta: boolean } | null =
+          null;
+        for (const l of lineas) {
+          const lcx = (l.bbox[0] + l.bbox[2]) / 2;
+          const lcy = (l.bbox[1] + l.bbox[3]) / 2;
+          if (lcx < ex0 || lcx > ex1 || lcy < ey0 || lcy > ey1) continue;
+          if (!patronRe.test(limpiarValor(l.texto, campo, []))) continue;
+          const conConf = l.palabras.filter((w) => Number.isFinite(w.conf));
+          const lconf = conConf.length
+            ? conConf.reduce((s, w) => s + w.conf, 0) / conConf.length
+            : null;
+          const cand = {
+            texto: l.texto,
+            conf: lconf,
+            dist: Math.hypot(lcx - cxp, lcy - cyp),
+            alta: lconf !== null && lconf >= ARNES_TEXTO_CONF_MIN,
+          };
+          if (
+            !mejorLinea ||
+            (cand.alta && !mejorLinea.alta) ||
+            (cand.alta === mejorLinea.alta && cand.dist < mejorLinea.dist)
+          ) {
+            mejorLinea = cand;
+          }
+        }
+        if (mejorLinea) {
+          texto = mejorLinea.texto;
+          conf = mejorLinea.conf;
+          viaPatron = true;
+        }
+      }
+      if (!viaPatron) {
+        const t = textoEnRect(lineas, proyectado, canvasW, canvasH);
+        texto = t.texto;
+        conf = t.conf;
+      }
+      if (!texto || conf === null || !ocrTextIsValid(texto)) continue; // sin lectura: revisión honesta
+      const limpio = limpiarValor(texto, campo, r.banderas);
+      r.valor = limpio;
+      r.conf = conf;
       const cumple = !patronRe || patronRe.test(limpio);
-      const senalPatron = cumple && t.conf >= ARNES_TEXTO_CONF_MIN;
+      const senalPatron = cumple && conf >= ARNES_TEXTO_CONF_MIN;
       // Votación 2/3 de FASE 6a sobre un campo inferido: geometría (siempre
       // true aquí — se exige arriba) + patrón/confianza. Con una sola señal
       // jamás 'ok'.
+      if (viaPatron) r.banderas.push('lectura_inferida_patron');
       if (!cumple) {
         r.banderas.push('patron_no_cumple');
         r.estado = 'requiere_revision';
@@ -2375,9 +3230,8 @@ export function proyectarPorArnes(
     }
 
     // Tinta (firma/presencia/checkbox): re-medir sobre la zona proyectada.
-    // Cajas `seal` del layout (si la app las pasó) dan a cada firma su rect
-    // propio — fin del «dos firmas, mismo rect».
-    if (campo.tipo === 'firma' && opts?.cajasLayout?.length) {
+    // Una caja sellada no sustituye la zona anclada ni su rótulo proyectado.
+    if (campo.tipo === 'firma' && !firmaHuerfana && opts?.cajasLayout?.length) {
       const sellos = opts.cajasLayout
         .filter((c) => c.clase === 'seal' && !usedSeal.has(c))
         .filter((c) => distCentros(c.rect, proyectado) <= 0.35)
@@ -2386,34 +3240,302 @@ export function proyectarPorArnes(
         proyectado = clampRect(sellos[0].rect);
         usedSeal.add(sellos[0]);
         r.rect = proyectado;
+        anclaProyectada = null;
+        r.ancla_rect = null;
       }
     }
-    if (!opts?.canvas) continue;
-    const rec = recortar(opts.canvas, proyectado);
+    if (!opts?.canvas) {
+      // Sin bitmap no hay re-medición posible: la zona no queda verificada.
+      if (tintaProyectable) r.estado = 'requiere_revision';
+      continue;
+    }
+    // Tinta proyectada: misma regla que la pasada normal — el recorte sale del
+    // B/W cuando existe y coincide de dims; la geometría (el `proyectado`) se
+    // resolvió con las anclas del original y NO cambia aquí. Una firma anclada
+    // mide sin la franja de su rótulo (proyectado con el mismo modelo).
+    const tintaFuente = fuenteParaTinta(opts.canvas, opts.canvasTinta, campo);
+    const rectMedicion =
+      campo.tipo === 'firma'
+        ? rectTintaEfectivo(proyectado, anclaProyectada)
+        : proyectado;
+    if (!rectMedicion) {
+      r.estado = 'requiere_revision';
+      r.valor = null;
+      r.conf = null;
+      r.ratio = null;
+      r.firma = null;
+      if (!r.banderas.includes('franja_rotulo_invalida')) r.banderas.push('franja_rotulo_invalida');
+      continue;
+    }
+    const rec = recortar(tintaFuente, rectMedicion);
     if (!rec) {
       r.banderas.push('zona_invalida');
       continue;
     }
     const ratio = medirTinta(rec.crop);
     r.ratio = ratio;
+    // Ronda #34 — misma medición informativa del recuadro completo que en la
+    // pasada normal (`evaluarCampo`): señal, no veredicto.
+    if (opts?.medicionBruta !== false && campo.tipo === 'firma') {
+      const mismoRect = rectMedicion === proyectado;
+      const rectFull = mismoRect ? rec : recortar(tintaFuente, proyectado);
+      const bruto = rectFull
+        ? medirRectCompleto(rectFull.crop, mismoRect ? ratio : undefined)
+        : null;
+      if (bruto) {
+        r.ratio_rect = bruto.ratio_rect;
+        r.negro_rect = bruto.negro_rect;
+      }
+    }
     const umbral = umbralEfectivo(campo, opts?.herencia);
     const diligenciado = ratio >= umbral;
     r.valor = diligenciado;
     r.conf = confPresencia(ratio, umbral);
     if (previews) {
-      const cap = cropDataUrl(opts.canvas, proyectado);
+      const cap = cropDataUrl(tintaFuente, proyectado);
       r.crop = cap?.crop ?? null;
       r.crop_dims = cap?.dims ?? null;
     }
-    const enBanda = (diligenciado && ratio <= umbral * 1.4) || (!diligenciado && ratio >= umbral * 0.6);
+    const enBanda =
+      (diligenciado && ratio <= umbral * 1.4) || (!diligenciado && ratio >= umbral * 0.6);
     if (enBanda) {
-      r.banderas.push('umbral_al_borde');
+      if (!r.banderas.includes('umbral_al_borde')) r.banderas.push('umbral_al_borde');
       r.estado = 'requiere_revision';
     } else {
       r.estado = diligenciado ? 'ok' : 'no_encontrado';
     }
+    // Misma doctrina que la pasada normal para firmas: métricas de trazo y la
+    // exigencia `min_trazos` del molde. Una firma obligatoria sin trazos es
+    // «falta firma» (advertencia archivable), no un ok silencioso.
+    if (campo.tipo === 'firma' || campo.firma_esperada === true) {
+      const mf = metricasFirma(rec.crop);
+      r.firma = { trazos: mf.trazos, densidad: mf.densidad, extension: mf.extension };
+      if (mf.trazos === 0 && !r.banderas.includes('firma_ausente')) {
+        r.banderas.push('firma_ausente');
+      }
+      if (campo.min_trazos !== undefined && mf.trazos < campo.min_trazos) {
+        if (!r.banderas.includes('trazos_insuficientes')) r.banderas.push('trazos_insuficientes');
+        r.estado = 'requiere_revision';
+      }
+      if (r.estado === 'no_encontrado' && campo.obligatorio === true) {
+        r.estado = 'firma_pendiente';
+      }
+    }
   }
-  return { anclas: src.length, confProyeccion: confProy, rescatados };
+  return {
+    anclas: src.length,
+    confProyeccion: confProy,
+    rescatados,
+    votosRef,
+    pesoTot,
+    pesoIn,
+    residuo,
+    // Escala del modelo final (diagonales del afín). Con modelo de traslación pura
+    // no hay escala que reportar: `encuadre` cae a los cocientes por ancla.
+    escala:
+      afin && afinDecente(afin)
+        ? { ex: Math.hypot(afin[0], afin[3]), ey: Math.hypot(afin[1], afin[4]) }
+        : undefined,
+  };
+}
+
+/**
+ * ESCALÓN DE TINTA en la escalera de firma (2026-11-30, petición del dueño: «la
+ * aplicación debe saber que ahí hay una firma aunque la foto venga recortada,
+ * girada o sin el rótulo leído»). Corre DESPUÉS del arnés y solo para los campos
+ * de firma cuya posición sigue siendo PLANTILLA (`fuente:'referencia'`) porque el
+ * ancla no apareció o el arnés rechazó la geometría (`arnes_geometria_insuficiente`):
+ * es exactamente el hueco que `endurecerFallbackNoVerificado` deja en revisión sin
+ * decir DÓNDE está la tinta.
+ *
+ * Reglas del dueño, cableadas tal cual:
+ *  * **Dentro de la banda** declarada + `min_trazos` del molde + tinta sobre el
+ *    umbral ⇒ `rect` del clúster, `fuente:'tinta'`, `rubrica_detectada` y **OK**.
+ *    La caja pintada es evidencia medida sobre el trazo, no coordenadas de plantilla.
+ *  * **Fuera de la banda** (o banda no derivable) ⇒ se publica el candidato con su
+ *    posición y `rubrica_fuera_de_banda`, estado `requiere_revision`. **Nunca OK.**
+ *    `rect` NO se toca: la caja del campo sigue sin pintarse (regla #31 intacta).
+ *  * Página **sin ninguna ancla** (`documento_no_identificado`) ⇒ no hay banda
+ *    fiable: `rubrica_sin_anclas` y a revisión, jamás OK.
+ *
+ * Devuelve nº de campos tocados (0 = la corrida es idéntica a la ronda #31).
+ */
+export function aplicarEscalonTinta(
+  campos: CampoUniversal[],
+  resultados: ResultadoCampoUniversal[],
+  canvas: HTMLCanvasElement,
+  canvasTinta?: HTMLCanvasElement | null,
+  opts?: {
+    herencia?: HerenciaMolde;
+    previews?: boolean;
+    /** Página sin ninguna ancla reconocida: el escalón publica, nunca cierra OK. */
+    sinAnclas?: boolean;
+    /** Ronda #34: `false` apaga `ratio_rect` / `negro_rect` en la posición medida
+     *  por trazo (ver `evaluarDocumentoUniversal.opts.medicionBruta`). */
+    medicionBruta?: boolean;
+  },
+): number {
+  const porId = new Map(campos.map((c) => [c.id, c]));
+  const previews = opts?.previews ?? false;
+  // PERFIL DE RENGLONES por canvas (canal estructural): `bandasDeTinta` cuesta un
+  // `getImageData` de página completa, así que se mide UNA vez por fuente de tinta y
+  // se reutiliza para todos los campos. `undefined` = señal insuficiente (papel casi
+  // en blanco o canvas sin píxeles) ⇒ el criterio de altura queda apagado.
+  let perfilCache: { clave: HTMLCanvasElement; alto?: number } | null = null;
+  const altoRenglonDe = (fuente: HTMLCanvasElement): number | undefined => {
+    if (perfilCache?.clave !== fuente) {
+      const p = bandasDeTinta(fuente);
+      perfilCache = {
+        clave: fuente,
+        alto: p.altoMedio && p.altoMedio > 0 ? p.altoMedio * fuente.height : undefined,
+      };
+    }
+    return perfilCache.alto;
+  };
+  let tocados = 0;
+  for (const r of resultados) {
+    const campo = porId.get(r.id);
+    if (!campo || campo.tipo !== 'firma') continue;
+    const huerfana =
+      r.fuente === 'referencia' &&
+      (r.banderas.includes('ancla_no_encontrada') ||
+        r.banderas.includes('arnes_geometria_insuficiente'));
+    if (!huerfana) continue;
+    // BANDA: la que el dueño declaró como zona de búsqueda; si no, la plantilla
+    // (ancla + offset). `zona_busqueda` era inerte para `ancla_relativa` — aquí se
+    // le da el uso que su nombre promete: BÚSQUEDA AMPLIADA de trazo.
+    const banda = campo.zona_busqueda ? clampRect(campo.zona_busqueda) : r.rect;
+    if (!banda || banda.w <= 0 || banda.h <= 0) continue;
+    const fuente = fuenteParaTinta(canvas, canvasTinta, campo);
+    // Criterio estructural (canal 1): el alto de un RENGLÓN IMPRESO de esta página.
+    // Sin leer una palabra, un trazo que no supere 1,3× ese alto es texto, no rúbrica.
+    // `altoRenglonDe` lo mide UNA vez por canvas (cuesta un getImageData de página, no
+    // OCR); `undefined` apaga el criterio y el detector sigue con sus pisos absolutos.
+    const altoRenglonPx = altoRenglonDe(fuente);
+    // Rótulo IMPRESO conocido (criterio 4): un clúster pegado encima es la imprenta
+    // misma. Se usa el rect REAL donde el OCR vio el ancla y, si no hubo lectura, el
+    // rect de plantilla del ancla. NUNCA la caja del propio campo: ahí es donde va el
+    // trazo, y excluirlo mataría el escalón.
+    const rotulo = r.ancla_rect ?? campo.ancla?.rect;
+    const res = buscarRubrica(fuente, banda, {
+      cfg: { minTrazos: 1 },
+      altoRenglonPx,
+      rotulo: rotulo && rotulo.w > 0 && rotulo.h > 0 ? rotulo : undefined,
+    });
+    if (!res.candidatos.length) continue;
+    tocados++;
+    r.candidatos = res.candidatos.slice(0, 3);
+    const elegido = res.mejorEnBanda;
+    if (!elegido) {
+      // Hay tinta manuscrita en la página, pero no donde el molde dice que va la
+      // firma: se muestra, no se afirma.
+      if (!r.banderas.includes('rubrica_fuera_de_banda')) r.banderas.push('rubrica_fuera_de_banda');
+      r.estado = 'requiere_revision';
+      continue;
+    }
+    const rec = recortar(fuente, elegido.rect);
+    if (!rec) {
+      if (!r.banderas.includes('zona_invalida')) r.banderas.push('zona_invalida');
+      continue;
+    }
+    const ratio = medirTinta(rec.crop);
+    const mf = metricasFirma(rec.crop);
+    const umbral = umbralEfectivo(campo, opts?.herencia);
+    // `min_trazos` del molde manda; si no lo declaró, el piso de la casa es DOS
+    // (una rúbrica no es un palo: decisión del dueño 2026-11-30). El detector publica
+    // candidatos con 1 trazo para que se VEAN, pero no los llama firma.
+    const trazosMin = campo.min_trazos ?? RUBRICA_FIRMA_MIN_TRAZOS;
+    // Cierre = banda + trazos del molde + tinta sobre el umbral + mínima geometría
+    // de rúbrica (denso > 0 y aislamiento alto: una mancha pegada a texto no cierra).
+    const bloqueado =
+      opts?.sinAnclas === true ||
+      elegido.trazos < trazosMin ||
+      mf.trazos < trazosMin ||
+      ratio < umbral ||
+      ratio <= umbral * 1.4 ||
+      elegido.aislamiento < RUBRICA_AISLAMIENTO_MIN;
+    if (bloqueado) {
+      if (opts?.sinAnclas) r.banderas.push('rubrica_sin_anclas');
+      if (elegido.trazos < trazosMin || mf.trazos < trazosMin) {
+        if (!r.banderas.includes('trazos_insuficientes')) r.banderas.push('trazos_insuficientes');
+      }
+      if (ratio < umbral * 1.4) {
+        if (!r.banderas.includes('umbral_al_borde')) r.banderas.push('umbral_al_borde');
+      }
+      if (elegido.aislamiento < RUBRICA_AISLAMIENTO_MIN) {
+        if (!r.banderas.includes('rubrica_poco_aislada')) r.banderas.push('rubrica_poco_aislada');
+      }
+      r.ratio = ratio;
+      r.estado = 'requiere_revision';
+      continue;
+    }
+    // OK por tinta: posición MEDIDA sobre el trazo.
+    r.rect = elegido.rect;
+    r.fuente = 'tinta';
+    r.valor = true;
+    r.origen = 'lectura';
+    r.ratio = ratio;
+    // Ronda #34 — el escalón MOVIÓ la caja al trazo: las cifras informativas
+    // describen siempre el `rect` vigente, así que se recalculan sobre él (sin
+    // descuento de rótulo: `elegido.rect` ya es la zona del trazo).
+    if (opts?.medicionBruta !== false) {
+      const bruto = medirRectCompleto(rec.crop, ratio);
+      if (bruto) {
+        r.ratio_rect = bruto.ratio_rect;
+        r.negro_rect = bruto.negro_rect;
+      }
+    }
+    r.conf = confPresencia(ratio, umbral);
+    r.firma = { trazos: mf.trazos, densidad: mf.densidad, extension: mf.extension };
+    if (previews) {
+      const cap = cropDataUrl(fuente, elegido.rect);
+      r.crop = cap?.crop ?? null;
+      r.crop_dims = cap?.dims ?? null;
+    }
+    const iFb = r.banderas.indexOf('fallback_no_verificado');
+    if (iFb >= 0) r.banderas.splice(iFb, 1);
+    if (!r.banderas.includes('rubrica_detectada')) r.banderas.push('rubrica_detectada');
+    r.estado = 'ok';
+  }
+  return tocados;
+}
+
+/** Fracción de blanco exigida en el halo del clúster para que un OK por tinta se
+ *  cierre: una rúbrica va sola; una mancha o un garabato pegado a un párrafo no.
+ *  Medido sobre los falsos positivos del set (pliegues y texto apretado). */
+const RUBRICA_AISLAMIENTO_MIN = 0.55;
+
+/** Techo de confianza de un campo de TINTA cuya posición es PLANTILLA (no hubo
+ *  ancla localizada ni trazo medido): 0,6 = «aproximado». Medido y acordado con el
+ *  dueño el 2026-11-30 («la confianza que le des ha de ser acorde»). */
+const CONF_APROXIMADA_MAX = 0.6;
+
+/**
+ * UBICACIÓN APROXIMADA (§4 de la ronda 2026-11-30). El hueco para la rúbrica de una
+ * firma existe porque el dueño lo dibujó sobre ESTA referencia: pintarlo es legítimo
+ * MIENTRAS se diga que es aproximado. Aquí se marca el campo (`aproximada:true`) y se
+ * topa su confianza a `CONF_APROXIMADA_MAX` para que jamás pueda presentarse como
+ * posición verificada.
+ *
+ * NO toca el texto IMPRESO: su regla («sin ancla localizada no hay caja») sigue
+ * exactamente igual que en la ronda #31.
+ */
+export function marcarAproximadoTinta(
+  campos: CampoUniversal[],
+  resultados: ResultadoCampoUniversal[],
+): number {
+  const porId = new Map(campos.map((c) => [c.id, c]));
+  let marcados = 0;
+  for (const r of resultados) {
+    const campo = porId.get(r.id);
+    if (!campo || campo.tipo === 'texto') continue;
+    if (r.fuente !== 'referencia' || !r.rect) continue;
+    r.aproximada = true;
+    r.conf = Math.min(r.conf ?? CONF_APROXIMADA_MAX, CONF_APROXIMADA_MAX);
+    if (!r.banderas.includes('ubicacion_aproximada')) r.banderas.push('ubicacion_aproximada');
+    marcados++;
+  }
+  return marcados;
 }
 
 /**
@@ -2430,10 +3552,26 @@ function marcarColisiones(resultados: ResultadoCampoUniversal[]): void {
   const conRect = resultados.filter((r) => r.rect);
   for (let i = 0; i < conRect.length; i++) {
     for (let j = i + 1; j < conRect.length; j++) {
-      if (iou(conRect[i].rect!, conRect[j].rect!) <= IOU_COLISION) continue;
-      for (const r of [conRect[i], conRect[j]]) {
+      const a = conRect[i];
+      const b = conRect[j];
+      const mismaFirma = a.tipo === 'firma' && b.tipo === 'firma' && a.ancla_rect && b.ancla_rect &&
+        iou(a.ancla_rect, b.ancla_rect) > IOU_COLISION;
+      if (!mismaFirma && iou(a.rect!, b.rect!) <= IOU_COLISION) continue;
+      for (const r of [a, b]) {
         if (!r.banderas.includes('ancla_colision')) r.banderas.push('ancla_colision');
-        if (r.estado === 'ok') r.estado = 'requiere_revision';
+        if (mismaFirma) {
+          r.estado = 'requiere_revision';
+          r.valor = null;
+          r.conf = null;
+          r.ratio = null;
+          r.firma = null;
+          r.marca = null;
+          r.crop = null;
+          r.crop_dims = null;
+          r.banderas = r.banderas.filter((flag) => !['firma_ausente', 'firma_dudosa', 'trazos_insuficientes'].includes(flag));
+        } else if (r.estado === 'ok') {
+          r.estado = 'requiere_revision';
+        }
       }
     }
   }
@@ -2894,20 +4032,88 @@ export async function evaluarDocumentoUniversal(
      *  recorta esa banda, se relée con PSM 6 (×3) y se fusionan las líneas
      *  (IoU > 0.6). Requiere `ocrLinesPsm` en el proveedor. Default ON. */
     segundoPaseBanda?: boolean;
+    /**
+     * RECORTE DE TINTA EN B/W (petición del dueño, 2026-11-30): canvas del
+     * filtro de Tamiz (unsharp + sombras + Bradley-Roth + despeckle) por
+     * página, en el MISMO orden y con las MISMAS dims de análisis que
+     * `canvases`. Los campos de TINTA (firma / presencia / checkbox) y los
+     * MANUSCRITOS (`campo.htr`) se recortan y miden SOBRE ÉL; el texto impreso,
+     * las anclas y el OCR siguen leyendo `canvases[p]` (el original).
+     *
+     * OPCIONAL: sin esta clave (o con una página ausente, o con dims
+     * distintas) el resultado es IDÉNTICO al actual — `packages/scanner-core`
+     * se comparte con Tamiz, que no produce B/W. Se admiten huecos por página
+     * (`null`) para no desalinear el índice con `canvases`. Ver `fuenteParaTinta`.
+     */
+    canvasesBw?: (HTMLCanvasElement | null | undefined)[];
+    /** VOTOS DE REFERENCIA del arnés geométrico, POR PÁGINA (mismo orden e
+     *  índice que `canvases`): palabras del OCR de la hoja de referencia
+     *  (`paginasRef[].ocrRef`) con su centro normalizado. Se construyen con
+     *  `votosDesdeOcrRef`. SE OMITEN en Tamiz (no produce sidecar de
+     *  referencia) ⇒ el arnés vota solo con las anclas declaradas, igual que
+     *  hoy. Con ref, la proyección de los huérfanos deja de extrapolar: decenas
+     *  de votos MEDIDOS repartidos por toda la hoja. */
+    refPaginas?: (VotoReferencia[] | null | undefined)[];
+    /**
+     * SEÑAL DE RECORTE por página (mismo orden e índice que `canvases`): lo que
+     * el host mide con `esquinasDeActa` sobre SU imagen. Con `recortada` el tope
+     * de escala del arnés sube a `ARNES_ESCALA_RECORTE` y la proyección queda
+     * marcada `arnes_escala_por_recorte`; el recorte es una escala legítima (>1)
+     * y sin esta señal era INVISIBLE (el warp normaliza el quad a 0-1). Ausente
+     * ⇒ topes históricos idénticos.
+     */
+    recortes?: (SenalRecortePagina | null | undefined)[];
+    /** Apaga el sondeo de orientación de 4 vientos (default ON). Con `false` el
+     *  motor se comporta exactamente como antes de 2026-11-30 (solo flip 180 en
+     *  páginas ≥ 2), útil para medir el coste del sondeo. */
+    sondeoOrientacion?: boolean;
+    /** Apaga el escalón de RÚBRICA por tinta (default ON). `false` ⇒ ninguna
+     *  firma se reubica por trazo: comportamiento idéntico al de la ronda #31. */
+    rubrica?: boolean;
+    /** Apaga el AJUSTE VISUAL DE ENCUADRE (default ON). `false` ⇒ no se calcula `k`,
+     *  no se persiste `paginas[].encuadre` y ningún recorte de tinta recibe
+     *  `rect_muestra`: la salida es idéntica a la de la ronda #32. Es el control de la
+     *  regresión «solo lo visual» — la MISMA imagen con el paso apagado y encendido no
+     *  puede mover `rect`, `ratio`, `estado` ni `score`. */
+    encuadre?: boolean;
+    /** Apaga la MEDICIÓN INFORMATIVA del recuadro completo de las firmas (default ON).
+     *  `false` ⇒ no se emiten `ratio_rect` ni `negro_rect` y las claves quedan AUSENTES
+     *  en la salida. Es puramente diagnóstica: con el paso encendido o apagado `rect`,
+     *  `ratio`, `estado`, `valor`, `banderas`, `crop` y `score` son idénticos — el
+     *  veredicto no la mira. */
+    medicionBruta?: boolean;
   },
 ): Promise<ResultadoUniversal> {
   const previews = opts?.previews ?? true;
+  const medicionBruta = opts?.medicionBruta !== false;
   const t0 = performance.now();
   const paginas: ResultadoPaginaUniversal[] = [];
   let ocrMs = 0;
+  /** ms de OCR GASTADOS EN EL SONDEO de orientación (sub-métrica de `ocr_ms`:
+   *  documento sano ⇒ 0, y así se puede auditar el coste del sondeo). */
+  let sondeoMs = 0;
   const motorT0 = performance.now();
-  const rotaciones: number[] = [];
+  const rotaciones: { pagina: number; grados: number }[] = [];
   const paginasEquivocadas: number[] = [];
+  // MÉTRICA DE DIAGNÓSTICO (petición del dueño 2026-11-30): cuántas anclas
+  // podían leerse y cuántas se leyeron de verdad. Sin este número el «documento no
+  // identificado» y el «el OCR no pasó del título» son el mismo síntoma en el
+  // historial. `noIdentificados` guarda los rótulos buscados y las orientaciones
+  // probadas: es lo que hay que ver para distinguir «no es este documento» de
+  // «no se lee».
+  const noIdentificados: { pagina: number; buscadas: string[]; rotaciones: number[] }[] = [];
+  const anclasLectoras = { declaradas: 0, encontradas: 0 };
+  const objetivosPorPagina: boolean[] = [];
+  const vocabPagina: string[][] = [];
+  const gradosSondeados: number[][] = [];
 
   // Primera pasada por página: OCR + campos.
   const anclasPorPagina: boolean[] = [];
   for (let p = 0; p < canvases.length; p++) {
     const canvas = canvases[p];
+    // Recorte de tinta: el B/W de ESTA página si la app lo pasó (las dims
+    // iguales las exige `fuenteParaTinta`); null = comportamiento histórico.
+    let pageTinta: HTMLCanvasElement | null = opts?.canvasesBw?.[p] ?? null;
     onProgreso?.(`OCR página ${p + 1}/${canvases.length}...`);
     // Fase 4 (plan primera ola): la página 1 reutiliza las líneas del router
     // (misma imagen, mismo PSM de página completa) — un solo OCR de página.
@@ -2923,29 +4129,69 @@ export async function evaluarDocumentoUniversal(
     const camposPagina = molde.campos.filter((c) => c.pagina === p + 1);
     let pageCanvas = canvas;
 
-    // Fase 3.3 (versión pragmática): si NINGUNA ancla de una página N>1
-    // matchea pero el molde sí define anclas para ella, probamos flip 180°
-    // (barato: una sola pasada extra de OCR). Si con el flip las anclas
-    // aparecen, se evalúa la página volteada y se marca
-    // `rotacion_180_corregida`; si no, queda candidata a
-    // `posible_pagina_equivocada` (se confirma si otra página sí ancló).
     const conAnclas = camposPagina.filter(
       (c) =>
         (c.estrategia === 'ancla_relativa' || c.estrategia === 'ancla_relacional') &&
         c.ancla?.texto,
     );
-    if (conAnclas.length > 0 && p >= 1 && !probarLineas(ocr.lines, conAnclas, canvas)) {
-      const flipCanvas = voltear180(canvas);
-      const tFlip = performance.now();
-      const flipOcr = await proveedorOcr().ocrLines(flipCanvas);
-      ocrMs += performance.now() - tFlip;
-      if (probarLineas(flipOcr.lines, conAnclas, canvas)) {
-        pageCanvas = flipCanvas;
-        ocr = flipOcr;
-        rotaciones.push(p + 1);
-      } else {
-        paginasEquivocadas.push(p + 1);
+    // Fase 3.3 ampliada (2026-11-30): SONDEO DE ORIENTACIÓN DE 4 VIENTOS. Si el
+    // vocabulario de anclas del molde no aparece en la orientación recibida se
+    // prueban 90/180/270 —una pasada de OCR extra cada una, SOLO en este caso— y
+    // se evalúa la que más anclas lee. Corre también en la página 1: la foto que
+    // dio score 0 era una hoja tumbada sobre la mesa y el motor no tenía ningún
+    // canal para enderezarla (`normalizar.ts` pasa rotación fija 0).
+    //   * Documento sano: coste 0 de OCR extra, igual que antes.
+    //   * Empate o ninguno: se queda 0° (no rotar si no hace falta) y la página
+    //     sigue su camino a `posible_pagina_equivocada` / `documento_no_identificado`.
+    //   * Molde SIN anclas declaradas (zona_fija pura): el disparador pasa a ser el
+    //     VOCABULARIO de rótulos que el dueño escribió en el editor. Sin esto el
+    //     bucle no entraba nunca y una hoja tumbada volvía a dar score 0.
+    const vocab = conAnclas.length ? [] : vocabDeRotulos(molde, p + 1);
+    // Rótulos que se buscaron (para el `motivo` de «documento no identificado»:
+    // hay que poder decir QUÉ se buscaba, no solo «0 anclas»).
+    const buscados = conAnclas.length
+      ? [...new Set(conAnclas.map((c) => c.ancla!.texto))]
+      : vocab;
+    const medir = (lines: LineaOcr[], w: number, h: number): number =>
+      conAnclas.length
+        ? contarAnclas(lines, conAnclas, w, h, false)
+        : contarRotulos(vocab, lines, w, h);
+    const objetivo = conAnclas.length || vocab.length;
+    const recortePagina: SenalRecortePagina | null = opts?.recortes?.[p] ?? null;
+    const probados: number[] = [];
+    objetivosPorPagina.push(objetivo > 0);
+    vocabPagina.push(buscados);
+    gradosSondeados.push(probados);
+    anclasLectoras.declaradas += objetivo;
+    let gradosPagina = 0;
+    let hitsPagina = objetivo ? medir(ocr.lines, pageCanvas.width, pageCanvas.height) : 0;
+    if (objetivo > 0 && hitsPagina === 0 && opts?.sondeoOrientacion !== false) {
+      const prov = proveedorOcr();
+      // Referencia SIN rotar del B/W: cada candidato parte de ella (si no, una
+      // segunda aceptación acumularía rotaciones sobre la página ya girada).
+      const tintaBase = pageTinta;
+      for (const g of [90, 180, 270]) {
+        const rot = rotarCanvas(canvas, g);
+        const tRot = performance.now();
+        const ocrRot = await prov.ocrLines(rot);
+        const dt = performance.now() - tRot;
+        ocrMs += dt;
+        sondeoMs += dt;
+        probados.push(g);
+        const hits = medir(ocrRot.lines, rot.width, rot.height);
+        if (hits > hitsPagina) {
+          hitsPagina = hits;
+          gradosPagina = g;
+          pageCanvas = rot;
+          ocr = ocrRot;
+          // El recorte de tinta viaja CON la página (90/270 intercambian dims) o
+          // la medición de rúbrica y los recortes B/W caerían desalineados.
+          if (tintaBase) pageTinta = rotarCanvas(tintaBase, g);
+        }
+        if (hitsPagina >= objetivo) break; // ya lee todo lo que había que leer
       }
+      if (gradosPagina !== 0) rotaciones.push({ pagina: p + 1, grados: gradosPagina });
+      else if (p >= 1) paginasEquivocadas.push(p + 1);
     }
 
     const resultados: ResultadoCampoUniversal[] = [];
@@ -2966,7 +4212,8 @@ export async function evaluarDocumentoUniversal(
       onProgreso?.(`Página ${p + 1}: campo ${i + 1}/${camposPagina.length} — ${c.etiqueta}`);
       const r = await evaluarCampo(c, pageCanvas, ocr.lines, previews, {
         obtenerLineas: obtenerMapaRescate,
-      }, molde.herencia, opts?.rescatePresupuesto, opts?.htrConfDictamen ?? null);
+      }, molde.herencia, opts?.rescatePresupuesto, opts?.htrConfDictamen ?? null, pageTinta,
+        medicionBruta);
       // FASE 1b (plan extracción relacional): el fallback silencioso ya no
       // produce 'ok' en obligatorios (fin del falso positivo de firmas).
       endurecerFallbackNoVerificado(c, r);
@@ -3015,6 +4262,8 @@ export async function evaluarDocumentoUniversal(
                 molde.herencia,
                 opts?.rescatePresupuesto,
                 opts?.htrConfDictamen ?? null,
+                pageTinta,
+                medicionBruta,
               );
               endurecerFallbackNoVerificado(c, r);
               if (previos.get(c.id) !== 'ok' && r.estado === 'ok') r.banderas.push('segundo_pase_banda');
@@ -3034,14 +4283,71 @@ export async function evaluarDocumentoUniversal(
     // parcialmente FASE 1b: un campo 'ok' inferido por arnés ya tiene posición
     // verificada (por geometría, no coordenadas estáticas). Sin anclas
     // suficientes no toca nada (se mantiene el endurecido de 1b).
+    let arnesPagina: DiagnosticoArnes | undefined;
     if ((opts?.arnes ?? true) && camposPagina.length) {
-      proyectarPorArnes(camposPagina, resultados, ocr.lines, pageCanvas.width, pageCanvas.height, {
-        canvas: pageCanvas,
-        cajasLayout: opts?.cajasLayout,
+      arnesPagina =
+        proyectarPorArnes(camposPagina, resultados, ocr.lines, pageCanvas.width, pageCanvas.height, {
+          canvas: pageCanvas,
+          canvasTinta: pageTinta,
+          cajasLayout: opts?.cajasLayout,
+          herencia: molde.herencia,
+          previews,
+          ref: opts?.refPaginas?.[p] ?? undefined,
+          recorte: recortePagina?.recortada === true,
+          medicionBruta,
+        }) ?? undefined;
+    }
+    // ESCALÓN DE TINTA (§3 de la ronda 2026-11-30): corre DESPUÉS del ancla y del
+    // arnés y solo sobre las firmas cuya posición sigue siendo plantilla. La
+    // escalera aprobada es: ancla → arnés → tinta. Con `documento_no_identificado`
+    // (CERO anclas en la página, criterio literal del dueño) no hay banda fiable:
+    // el escalón publica candidatos y jamás cierra OK.
+    const anclasLeidas = resultados.filter(
+      (r) => r.fuente === 'ancla' || r.fuente === 'respaldo',
+    ).length;
+    // EVIDENCIA DE IDENTIFICACIÓN = rótulos LEÍDOS en la página, no campos que
+    // cerraron con `fuente:'ancla'`. `hitsPagina` cuenta el TEXTO del rótulo sin
+    // penalizar la posición de plantilla; un molde cuyas etiquetas se leen pero cuyo
+    // `rect` declarado no coincide (medición del dueño 2026-11-30, `recibo-a-…-01`:
+    // arnés con 39 anclas y `rescatados: 7`, pero CERO campos en `fuente:'ancla'`)
+    // NO es un documento ajeno. Usar `anclasLeidas` sola lo marcaba
+    // `documento_no_identificado`, bloqueaba el escalón de tinta (`sinAnclas`) y
+    // hundía el score a 11.
+    const anclasEnPagina = Math.max(anclasLeidas, hitsPagina);
+    // «DOCUMENTO NO IDENTIFICADO» (medición del dueño 2026-11-30): ni una sola
+    // ancla del molde apareció en la página, en NINGUNA orientación probada. NO
+    // cambia la geometría de las cajas (la regla «`fuente:'referencia'` no se
+    // pinta» sigue viva para el texto): es la SEÑAL que convierte un «score 0»
+    // mudo en un diagnóstico legible. Se mide aquí, tras el sondeo y el arnés,
+    // que es cuando el recuento de anclas es definitivo.
+    const noIdentificado = anclasEnPagina === 0 && objetivosPorPagina[p] === true;
+    if ((opts?.rubrica ?? true) && camposPagina.length) {
+      // Con arnés activo son su `zona_proyectada` / `rotulo_hermano` los que
+      // mandan: el escalón solo entra donde el arnés NO corrigió la posición
+      // (`arnes_geometria_insuficiente` o ni siquiera pudo correr por <3 anclas).
+      aplicarEscalonTinta(camposPagina, resultados, pageCanvas, pageTinta, {
         herencia: molde.herencia,
         previews,
+        sinAnclas: noIdentificado,
+        medicionBruta,
       });
+      // UBICACIÓN APROXIMADA: la firma que quedó con el rect de PLANTILLA (ni ancla
+      // localizada ni trazo medido) se MARCA y se le topa la confianza a 0,6 — el
+      // dueño quiere poder distinguir «posición aproximada» de «verificada» sin mirar
+      // el fuente. OJO: `fuente` sigue en 'referencia', así que `ubicacionVerificada`
+      // NO pinta su caja: la regla de la ronda #31 (la plantilla jamás se dibuja) no
+      // se toca, solo se etiqueta la tarjeta.
+      marcarAproximadoTinta(camposPagina, resultados);
     }
+    // ENCUADRE (plan 2026-11-30, decisión del dueño: «solo lo visual»): cuánto ocupa la
+    // hoja el encuadre respecto a la hoja de referencia. NO toca `rect`, ni `ratio`, ni
+    // el veredicto — reencuadra el RECORTE que se muestra, porque la franja declarada
+    // tiene el tamaño calibrado en OTRA foto y con la hoja más chica (o más grande) dentro
+    // del marco corta el trazo o sobra papel.
+    const encuadre = opts?.encuadre === false
+      ? null
+      : escalaDeEncuadre(camposPagina, resultados, arnesPagina);
+    aplicarEncuadreVisual(camposPagina, resultados, pageCanvas, pageTinta, previews, encuadre);
     // F1 (variante 1.1): detección de colisión de rects — DOS campos que miran
     // el mismo pedazo de papel es la firma del falso positivo de la auditoría.
     marcarColisiones(resultados);
@@ -3052,12 +4358,28 @@ export async function evaluarDocumentoUniversal(
     if (molde.grupos?.length) {
       evaluarGrupos(molde.grupos, molde.campos, resultados);
     }
-    anclasPorPagina.push(resultados.some((r) => r.fuente === 'ancla' || r.fuente === 'respaldo'));
+    anclasPorPagina.push(anclasEnPagina > 0);
+    if (noIdentificado) {
+      noIdentificados.push({
+        pagina: p + 1,
+        buscadas: vocabPagina[p] ?? [],
+        rotaciones: [0, ...(gradosSondeados[p] ?? [])],
+      });
+      for (const r of resultados) {
+        if (!r.banderas.includes('anclas_de_la_pagina_ausentes')) r.banderas.push('anclas_de_la_pagina_ausentes');
+      }
+    }
+    anclasLectoras.encontradas += anclasEnPagina;
     paginas.push({
       pagina: p + 1,
       ocr_conf: ocr.conf,
       preview: previews ? canvasJpeg(pageCanvas, 900, 0.7) : undefined,
       campos: resultados,
+      arnes: arnesPagina,
+      rotacion: gradosPagina || undefined,
+      documento_no_identificado: noIdentificado || undefined,
+      recorte: recortePagina ?? undefined,
+      encuadre: encuadre ?? undefined,
     });
   }
 
@@ -3072,9 +4394,12 @@ export async function evaluarDocumentoUniversal(
   } else {
     paginasEquivocadas.length = 0;
   }
-  for (const num of rotaciones) {
-    const pg = paginas.find((x) => x.pagina === num);
-    if (pg) for (const c of pg.campos) c.banderas.push('rotacion_180_corregida');
+  for (const { pagina, grados } of rotaciones) {
+    const pg = paginas.find((x) => x.pagina === pagina);
+    if (!pg) continue;
+    // El grado REAL, no un «180» fijo: el sondeo ahora prueba 90/180/270 y la UI
+    // necesita decir cuánto giró la página (bandera `rotacion_${grados}_corregida`).
+    for (const c of pg.campos) c.banderas.push(`rotacion_${grados}_corregida`);
   }
 
   // campos de páginas inexistentes
@@ -3159,6 +4484,22 @@ export async function evaluarDocumentoUniversal(
   // es el total del bucle MENOS el tiempo de OCR ya contado aparte.
   const motorMs = performance.now() - motorT0 - ocrMs;
 
+  // MOTIVO (plan §4): si alguna página no leyó ni una ancla, el resultado tiene que
+  // PODER DECIR por qué. Se agregan las páginas, la unión de los rótulos buscados y
+  // la orientación sondeada, más el recuento anclas declaradas/encontradas — el
+  // número que separa «esto no es el documento del molde» de «el OCR no pasó del
+  // título». Ausente cuando todo ancló: un resultado sano no gana claves.
+  const motivo: MotivoDocumento | undefined = noIdentificados.length
+    ? {
+        paginas: noIdentificados.map((n) => n.pagina),
+        buscadas: [...new Set(noIdentificados.flatMap((n) => n.buscadas))].slice(0, 40),
+        rotaciones_probadas: [...new Set(noIdentificados.flatMap((n) => n.rotaciones))].sort(
+          (a, b) => a - b,
+        ),
+        anclas_lectoras: { ...anclasLectoras },
+      }
+    : undefined;
+
   return {
     archivo: nombreArchivo,
     paginas,
@@ -3170,23 +4511,93 @@ export async function evaluarDocumentoUniversal(
     obligatorios_faltantes: obligatoriosFaltantes,
     validaciones,
     requiere_revision: requiereRevision,
+    motivo,
     tiempos: {
       // F3: el render lo mide el llamador (renderDocumento ya produce
       // renderMsPorPagina) — antes era un 0 fijo que sub-reportaba el costo real.
       render_ms: Math.round(renderMs ?? 0),
       ocr_ms: Math.round(ocrMs),
       motor_ms: Math.round(Math.max(0, motorMs)),
+      sondeo_ms: Math.round(sondeoMs),
     },
   };
 }
 
-function probarLineas(lines: LineaOcr[], campos: CampoUniversal[], canvas: HTMLCanvasElement): boolean {
+/** Recuento de anclas del molde que aparecen en un mapa OCR de página. Devuelve
+ * NÚMERO y no booleano porque el sondeo de orientación (Fase 3.3 ampliada) tiene
+ * que COMPARAR orientaciones, no solo saber si alguna apareció.
+ *
+ * `conRect=false` puntúa solo el TEXTO: con la página rotada el `rect` de
+ * plantilla sigue en el marco original y la penalización de posición
+ * (`1/(1+3d)`, Matiz 1 de Fase 2.6) hundiría un rótulo perfectamente leído. */
+function contarAnclas(
+  lines: LineaOcr[],
+  campos: CampoUniversal[],
+  canvasW: number,
+  canvasH: number,
+  conRect = true,
+): number {
   let hits = 0;
   for (const c of campos) {
-    const hit = buscarAncla(c.ancla!.texto, lines, canvas.width, canvas.height, c.ancla!.rect);
+    const hit = buscarAncla(
+      c.ancla!.texto,
+      lines,
+      canvasW,
+      canvasH,
+      conRect ? c.ancla!.rect : undefined,
+    );
     if (hit && hit.score >= ANCLA_SCORE_MIN) hits++;
   }
-  return hits > 0;
+  return hits;
+}
+
+/**
+ * VOCABULARIO DE RÓTULOS de una página: lo que el dueño ESCRIBIÓ en el editor al
+ * delimitar el campo. Un molde de `zona_fija` pura no declara NINGUNA ancla, y el
+ * sondeo de orientación necesita al menos una palabra que buscar — sin vocabulario
+ * una hoja tumbada vuelve a dar score 0 porque el motor nunca entra al bucle.
+ * Fuentes (todas declaradas por el humano, nunca inventadas):
+ *  * `campo.ancla.texto` (+ `desambiguadores`, `anclas[]`, `ancla_respaldo`),
+ *  * `campo.etiqueta` — casi siempre es el rótulo impreso del campo,
+ *  * `molde.identificacion.anclas` con sus `variantes` (grafías del mismo rótulo).
+ * Se descartan los de < 3 caracteres: «N.º» lo imprime cualquier papel y no informa.
+ */
+export function vocabDeRotulos(molde: MoldeUniversal, pagina: number): string[] {
+  const salida = new Set<string>();
+  const sube = (t?: string | null): void => {
+    const s = (t ?? '').trim();
+    if (normTxt(s).length >= 3) salida.add(s);
+  };
+  for (const c of molde.campos) {
+    if (c.pagina !== pagina) continue;
+    sube(c.ancla?.texto);
+    for (const d of c.ancla?.desambiguadores ?? []) sube(d);
+    for (const a of c.anclas ?? []) {
+      sube(a.texto);
+      for (const d of a.desambiguadores ?? []) sube(d);
+    }
+    sube(c.ancla_respaldo);
+    sube(c.etiqueta);
+  }
+  const id = molde.identificacion;
+  if (id?.anclas?.length && (id.pagina ?? 1) === pagina) {
+    for (const a of id.anclas) {
+      sube(a.texto);
+      for (const v of a.variantes ?? []) sube(v);
+    }
+  }
+  return [...salida];
+}
+
+/** Cuántos rótulos del vocabulario aparecen en el mapa OCR (solo texto, sin rect:
+ *  ver la nota de `conRect=false` en `contarAnclas`). */
+function contarRotulos(vocab: string[], lines: LineaOcr[], w: number, h: number): number {
+  let hits = 0;
+  for (const t of vocab) {
+    const hit = buscarAncla(t, lines, w, h);
+    if (hit && hit.score >= ANCLA_SCORE_MIN) hits++;
+  }
+  return hits;
 }
 
 /** Alinea las anclas de un molde con el OCR de la imagen de referencia de UNA página.

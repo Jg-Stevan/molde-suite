@@ -140,11 +140,12 @@ bun install                    # desde la raíz (workspaces Bun)
 bun run agent:map              # regenera .agent/repo-map.md (raíz)
 bun run studio:db              # SQLite de Studio (generate + db:push)
 bun run studio:dev             # Studio en http://localhost:3000
+bun run medir:tintas           # campaña de constantes de tinta en firmas (lee la BD, no ejecuta el motor)
 cd packages/scanner-core && bun test            # tests golden del contrato Y del motor
 cd packages/scanner-core && bun run typecheck   # el paquete entero, no solo src/
 cd packages/layout-core  && bun test            # tests del evaluador layout
 cd apps/tamiz      && bun run test && bun run typecheck && bun run lint
-cd apps/molde-studio && bun run typecheck && bun run lint
+cd apps/molde-studio && bun run typecheck && bun run lint && bun test
 # Los tres paquetes/apps de arriba son el gate de CI (.github/workflows/
 # quality.yml). Hasta 2026-11-29 CI NO corría `bun test`: se podía fundir un
 # veredicto del motor en verde. Si cambias el motor, los golden fixtures son la
