@@ -80,7 +80,7 @@ export interface ResumenMoldeActa {
   obligatoriosFaltantes: string[];
   /** Banderas agregadas del motor (sin duplicar): forma_discrepa, umbral_al_borde, … */
   banderas: string[];
-  tiempos: { render_ms: number; ocr_ms: number; motor_ms: number };
+  tiempos: { render_ms: number; ocr_ms: number; motor_ms: number; sondeo_ms?: number };
   /**
    * ETAPA B (enrutamiento universal): filas por campo para la VERIFICACIÓN
    * DOCUMENTAL — opcional y aditivo (hosts viejos no lo consumen).
@@ -115,6 +115,44 @@ export interface ResumenMoldeActa {
   } | null;
   /** Páginas que DECLARA el molde identificado (huella.paginas / máx campo.pagina). */
   paginasDelMolde?: number;
+  /**
+   * RONDA #37 (visibilidad): la GEOMETRÍA de la página evaluada, que el motor ya
+   * calculaba y el puente de Tamiz tiraba en `resumir`. Responde en pantalla, sin
+   * consola y sin CDP, las tres preguntas del informe de auditoría: ¿se corrigió
+   * la perspectiva? (`origenQuad`; `identidad` = NO se rectificó), ¿cuánto sostiene
+   * el arnés? (`arnes`) y ¿cuánto ocupa la hoja? (`encuadre`). Aditivo y opcional:
+   * Aditivo y opcional: hosts y fixtures anteriores a la ronda no lo leen.
+   */
+  geometria?: {
+    /** Página a la que corresponde (1-indexada; `undefined` = la evaluada). */
+    pagina?: number;
+    /** Mismos valores conocidos que `OrigenQuad` de `core/image-processor`, más
+     *  cualquier string que emita el bridge: `'identidad' | 'detector' | 'auto' | …`. */
+    origenQuad?: "identidad" | "detector" | "auto" | "manual" | (string & {});
+    /** Cuánto ocupa la hoja el encuadre respecto a la hoja de referencia. */
+    encuadre?: { ex: number; ey: number; anclas: number; origen: "afin" | "ratios" };
+    /** Diagnóstico del arnés geométrico de la página (ausente con < umbral de votos). */
+    arnes?: {
+      anclas: number;
+      confProyeccion: number;
+      rescatados: number;
+      /** Raíz del error medio del modelo sobre sus inliers (fracciones). */
+      residuo?: number;
+      /** Votos que aportó el texto de la hoja de referencia. */
+      votosRef?: number;
+    };
+    /** Recorte medido por el host sobre esta página (tinta tocando el filo). */
+    recorte?: { recortada: boolean; lados?: string[] };
+    /** Grados que hubo que ROTAR la página para leerla (sondeo de orientación). */
+    rotacion?: number;
+    /** Frase de «documento no identificado»: cuántas anclas se buscaron y cuántas se leyeron. */
+    motivo?: {
+      paginas: number[];
+      buscadas: string[];
+      rotaciones_probadas: number[];
+      anclas_lectoras: { declaradas: number; encontradas: number };
+    };
+  };
 }
 
 /** Fila de un campo del molde para el checklist universal (Etapa B). */
@@ -138,8 +176,12 @@ export interface ResumenMoldeCampo {
    * no hubo hit real (zona_fija / referencia / arnés). Aditivo.
    */
   ancla_rect?: { x: number; y: number; w: number; h: number } | null;
-  /** Procedencia del rect resuelto — el overlay la usa para el color del ancla. */
-  fuente?: "ancla" | "respaldo" | "referencia" | "fija" | "arnes" | null;
+  /** Procedencia del rect resuelto — el overlay la usa para el color del ancla.
+   *  `'tinta'` (2026-11-30): la posición la dio el DETECTOR DE RÚBRICA sobre el
+   *  B/W de esta foto, no el OCR del rótulo. Sin este valor en la unión, el
+   *  puente lo perdía en el cast y Tamiz no podía distinguir «medido» de
+   *  «plantilla» (ronda #37). */
+  fuente?: "ancla" | "respaldo" | "referencia" | "fija" | "arnes" | "tinta" | null;
   /**
    * El molde declara el campo como MANUSCRITO (`htr: true` en la definición).
    * Aditivo (v1.4.2): la UI lo necesita porque un manuscrito jamás puede
@@ -182,6 +224,25 @@ export interface ResumenMoldeCampo {
    */
   origen?: "lectura" | "respaldo" | "operador";
   respaldo_de?: string[];
+  /**
+   * RONDA #37 (visibilidad): la MEDICIÓN que hizo el motor, no su colapso
+   * booleano. `tinta` sigue siendo lo que pinta el overlay; `ratio` es lo que
+   * hay que leer para entender por qué un campo cayó de este lado del umbral.
+   * `null`/ausente = zona sin resolver (corrida vieja, o campo de texto).
+   */
+  ratio?: number | null;
+  /** Umbral contra el que se comparó `ratio` (declarado por el molde o heredado). */
+  umbral?: number | null;
+  /** Densidad del recuadro COMPLETO sin descontar la franja del rótulo (diagnóstico). */
+  ratio_rect?: number | null;
+  /** Fracción de píxeles <128 del recuadro completo, sin filtros (diagnóstico). */
+  negro_rect?: number | null;
+  /** Rect del recorte QUE SE MUESTRA (ajustado por el encuadre de la hoja). */
+  rect_muestra?: { x: number; y: number; w: number; h: number } | null;
+  /** CUÁNTOS clústeres de trazo encontró el detector y no pudo cerrar (no el array). */
+  candidatos?: number;
+  /** El rect es la PLANTILLA: ni ancla localizada ni trazo medido, con conf topada. */
+  aproximada?: boolean;
 }
 
 /**
