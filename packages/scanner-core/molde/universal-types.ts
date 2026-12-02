@@ -19,6 +19,8 @@
 //   (p. ej. la suma total == suma de componentes). Si una validación falla,
 //   los campos implicados quedan en `requiere_revision` (Fase 2.2 del plan).
 
+import type { CandidatoRubrica } from './rubrica';
+
 export interface RectNorm {
   x: number;
   y: number;
@@ -536,6 +538,22 @@ export interface LayoutMolde {
   firma?: { clases: ClaseLayout[]; minCoincidencias: number };
 }
 
+/**
+ * Configuración de PRESENTACIÓN del resumen «Lo importante» (Studio). Solo
+ * afecta a cómo se pinta el resumen de una corrida: no toca valores ni la
+ * evaluación. El motor y Tamiz la ignoran.
+ */
+export interface ConfigResumen {
+  /** Rótulo por CLAVE de fila del resumen (id del campo, o `id:dni`). */
+  etiquetas?: Record<string, string>;
+  /** Ids de campo cuyas filas NO se muestran en el resumen. */
+  ocultos?: string[];
+  /** Declaración EXPLÍCITA de las filas del resumen, en orden (ids de campo).
+   *  Presente ⇒ el resumen muestra SOLO estos campos (y solo en este orden);
+   *  ausente ⇒ heurística histórica («lo importante» + «Otros campos»). */
+  campos?: string[];
+}
+
 export interface MoldeUniversal {
   tipo: 'universal';
   version: string;
@@ -544,8 +562,11 @@ export interface MoldeUniversal {
   /** Tipo de documento libre (informativo): 'acta_e14', 'solicitud', 'contrato'... */
   documento?: string;
   idioma?: string;
-  /** Imagen de referencia por página (escaneo limpio sobre el que se dibuja el molde). */
-  paginasRef?: { pagina: number; imagen: string }[];
+  /** Imagen de referencia por página (escaneo limpio sobre el que se dibuja el molde).
+   *  `ocrRef` apunta al OCR YA calculado de esa imagen (sidecar fuera del repo:
+   *  `/api/ocr/<uuid>`), con `imagenHash` (sha256 de la imagen) como sello de
+   *  procedencia. Opcionales: sin `ocrRef` el host recalcula el OCR. */
+  paginasRef?: { pagina: number; imagen: string; imagenHash?: string; ocrRef?: string }[];
   campos: CampoUniversal[];
   /** Validaciones aritméticas de cierre entre campos (Fase 2.2). */
   validaciones?: ValidacionMolde[];
@@ -596,6 +617,9 @@ export interface MoldeUniversal {
      * se pisa). Ausente = fila heredada sin marca (se trata como catálogo).
      */
     origen?: 'catalogo' | 'operador';
+    /** Configuración del resumen «Lo importante» del Studio (rótulos de fila y
+     *  filas ocultas). Solo presentación; el motor la ignora. */
+    resumen?: ConfigResumen;
   };
 }
 
@@ -647,6 +671,16 @@ export interface ResultadoCampoUniversal {
   valor: string | boolean | null;
   /** Densidad de tinta medida en la zona. */
   ratio?: number | null;
+  /** Ronda #34 — señal INFORMATIVA, nunca veredicto. Densidad del recuadro COMPLETO
+   *  (`rect`, con el rótulo dentro): la misma cadena de filtros que `ratio` pero sin
+   *  descontar la franja del rótulo. Se emite solo en campos de firma y SOLO si hay
+   *  un rect medible; apagado con `opts.medicionBruta:false`. `rectTintaEfectivo` no
+   *  descuenta nada (sin ancla o sin solape) ⇒ `ratio_rect === ratio`. */
+  ratio_rect?: number | null;
+  /** Ronda #34 — fracción de píxeles oscuros (<128) del recuadro completo, SIN filtros
+   *  ni umbral adaptativo: el «cuánto negro hay aquí» crudo. Corte absoluto ⇒ una foto
+   *  oscura lo infla. Diagnóstico, nunca veredicto. */
+  negro_rect?: number | null;
   /** Confianza 0-1 (null = el OCR no reportó confianza: "sin confianza reportada"). */
   conf: number | null;
   /** Rectángulo resuelto final (normalizado) — para el overlay. */
@@ -660,7 +694,12 @@ export interface ResultadoCampoUniversal {
   crop?: string | null;
   /** Dimensiones reales en px del crop generado (G-6: nunca hardcodear DPI). */
   crop_dims?: [number, number] | null;
-  fuente?: 'ancla' | 'respaldo' | 'referencia' | 'fija' | 'arnes' | null;
+  /**
+   * De dónde salió el rect resuelto. `'tinta'` (2026-11-30): el rótulo nunca se
+   * leyó y la posición la dio el DETECTOR DE RÚBRICA (`molde/rubrica.ts`) —
+   * evidencia directa sobre el trazo, no coordenadas de plantilla. Ver `rect`.
+   */
+  fuente?: 'ancla' | 'respaldo' | 'referencia' | 'fija' | 'arnes' | 'tinta' | null;
   /** v3.4.0 (plan §O): procedencia del VALOR — 'lectura' (OCR del campo),
    *  'respaldo' (derivado de otro campo) u 'operador' (corrección humana). */
   origen?: 'lectura' | 'respaldo' | 'operador';
@@ -691,6 +730,88 @@ export interface ResultadoCampoUniversal {
     densidad: number;
     extension: number;
   } | null;
+  /**
+   * CANDIDATOS de rúbrica (detector de tinta, 2026-11-30): clústeres de trazo
+   * manuscrito que el motor ENCONTRÓ en la banda de búsqueda del campo pero NO
+   * pudo cerrar. Se publican con su posición real para que el operador vea DÓNDE
+   * hay tinta aunque el rótulo no apareciera:
+   *  * `fuente:'tinta'` + OK ⇒ `candidatos[0]` es el clúster elegido (dentro de banda).
+   *  * `rubrica_fuera_de_banda` ⇒ ninguno cae en la banda declarada: se muestra
+   *    en ámbar punteado y NUNCA es OK (decisión del dueño 2026-11-30).
+   * Ausente = no se buscó rúbrica (canal de anclas sano, o `rubrica:false`).
+   */
+  candidatos?: CandidatoRubrica[];
+  /**
+   * UBICACIÓN APROXIMADA (tabla aprobada 2026-11-30, cuarto estado): campo de TINTA
+   * cuyo `rect` es la PLANTILLA porque no hubo ancla localizada ni trazo medido. La
+   * caja puede pintarse —el hueco lo dibujó el dueño sobre esta referencia— pero
+   * punteada y con `conf ≤ 0,6` (techo `CONF_APROXIMADA_MAX` en el motor), nunca
+   * como posición verificada. El texto impreso NUNCA lleva este flag: su regla
+   * («sin ancla localizada no hay caja», ronda #31) sigue intacta.
+   */
+  aproximada?: boolean;
+  /**
+   * Rect del recorte QUE SE MUESTRA (plan 2026-11-30: «la zona del recorte sigue al
+   * encuadre de la hoja»). Es `rect` mapeado alrededor del ancla MEDIDA en esta imagen
+   * y escalado por `encuadre` — cuando la hoja ocupa menos (o más) del encuadre que la
+   * hoja de referencia, la franja declarada cubriría papel de sobra y partiría el
+   * trazo. **SOLO VISUAL**: `rect` sigue siendo lo que se midió (`medirTinta`,
+   * `umbral`, `min_trazos`, `estado` y el veredicto no lo leen), y ausencia = mismo
+   * recorte de siempre. `crop`/`crop_dims` salen de este rect.
+   */
+  rect_muestra?: RectNorm | null;
+}
+
+/**
+ * CUÁNTO ocupa la hoja el encuadre de ESTA imagen respecto a la hoja de referencia
+ * donde se calibró el molde (plan 2026-11-30). Se mide, no se supone: el OCR devuelve
+ * el bbox del rótulo en esta foto y el molde declara el suyo — el cociente es la
+ * escala. `origen:'afin'` = las diagonales del afín que ajustó el arnés (robusto por
+ * inliers); `'ratios'` = mediana de cocientes por ancla (≥ 3 muestras). `null` cuando
+ * hay menos de 3 anclas con referencia, o la escala cae fuera de [0,5, 1,8]: sin señal
+ * fiable el recorte se queda exactamente como estaba.
+ */
+export interface EncuadrePagina {
+  ex: number;
+  ey: number;
+  /** Muestras que la sostienen (anclas con `rect` declarado y medido). */
+  anclas: number;
+  origen: 'afin' | 'ratios';
+}
+
+/** Diagnóstico del arnés geométrico de la página (FASE 5): con cuántas anclas
+ *  se ajustó el modelo, qué fracción lo soportó (inliers) y cuántos campos
+ *  reubicó. Ausente en corridas anteriores al diagnóstico persistido y en
+ *  páginas con < ARNES_ANCLAS_MIN votos. */
+export interface DiagnosticoArnes {
+  anclas: number;
+  confProyeccion: number;
+  rescatados: number;
+  /** Votos que aportó el texto de la hoja de referencia (ronda 2026-11-30). */
+  votosRef?: number;
+  /** Σ peso de los votos y de los inliers: `confProyeccion` es pesoIn/pesoTot. */
+  pesoTot?: number;
+  pesoIn?: number;
+  /** Raíz del error medio del modelo final sobre sus inliers (fracciones). */
+  residuo?: number;
+  /** Diagonales del afín final = escala real de la hoja en el encuadre
+   *  (2026-11-30). Las consume `encuadre` de la página para el recorte visual. */
+  escala?: { ex: number; ey: number };
+}
+
+/**
+ * SEÑAL DE RECORTE que el host mide sobre su propia imagen (`esquinasDeActa` de
+ * `core/calidad.ts`): hay tinta cortada tocando el filo del encuadre. Llega al
+ * motor porque el recorte es GEOMETRÍA LEGÍTIMA y el arnés no puede saberlo por
+ * sí solo — el warp normaliza el bbox del quad a 0-1, así que una hoja cuyo pie
+ * se sale comprime todas las `y` sin dejar rastro. Con `recortada` el tope de
+ * escala del afín sube (`arnes_escala_por_recorte`); sin ella, los topes
+ * históricos no se mueven.
+ */
+export interface SenalRecortePagina {
+  recortada: boolean;
+  /** Esquinas/lados cortados (`inf-izq`, `inferior`, …) — informativo. */
+  lados?: string[];
 }
 
 export interface ResultadoPaginaUniversal {
@@ -699,7 +820,39 @@ export interface ResultadoPaginaUniversal {
   ocr_conf: number | null;
   /** Vista previa JPEG (dataURL) de la página para el overlay de verificación. */
   preview?: string;
+  /**
+   * Grados que hubo que ROTAR esta página para leerla (sondeo de orientación del
+   * motor, 2026-11-30). Ausente = 0. El overlay y el visor B/W de Studio se
+   * pintan sobre `preview`, que ya está en ese marco.
+   */
+  rotacion?: number;
+  /**
+   * Ninguna ancla del molde apareció en esta página ni en ninguna orientación
+   * probada ⇒ el papel NO es (o no se reconoce como) el documento del molde.
+   * Distingue «no es este documento» de «no se lee»: ver `motivo` del total.
+   */
+  documento_no_identificado?: boolean;
+  /** Recorte medido por el host sobre ESTA página (ver `SenalRecortePagina`). */
+  recorte?: SenalRecortePagina;
   campos: ResultadoCampoUniversal[];
+  /** Arnés geométrico de esta página (solo si hubo votos suficientes). */
+  arnes?: DiagnosticoArnes;
+  /** Cuánto ocupa la hoja el encuadre respecto a la referencia (ver `EncuadrePagina`).
+   *  Solo alimenta el recorte visual (`rect_muestra`); ausencia = sin señal fiable. */
+  encuadre?: EncuadrePagina;
+}
+
+/** Detalle del `motivo` de «documento no identificado» (ver `ResultadoUniversal`). */
+export interface MotivoDocumento {
+  /** Páginas (1-based) donde ni una ancla apareció. */
+  paginas: number[];
+  /** Rótulos que se buscaron: los que el dueño escribió en el editor. */
+  buscadas: string[];
+  /** Orientaciones probadas (0 = la recibida; 90/180/270 el sondeo). */
+  rotaciones_probadas: number[];
+  /** Anclas que el molde declara legibles vs las que se leyeron. Con
+   *  `encontradas: 0` y `declaradas > 0` el papel no es el documento del molde. */
+  anclas_lectoras: { declaradas: number; encontradas: number };
 }
 
 export interface ResultadoValidacion {
@@ -718,6 +871,15 @@ export interface ResultadoUniversal {
   total: number;
   ok_count: number;
   /**
+   * MOTIVO DE LA FALLA DE IDENTIFICACIÓN (2026-11-30): presente SOLO cuando alguna
+   * página no leyó NI UNA ancla del molde. Convierte un «score 0» mudo en algo
+   * legible y accionable: dice QUÉ rótulos se buscaban, en QUÉ orientaciones y
+   * cuántas anclas de las declaradas aparecieron. Con `declaradas > 0` y
+   * `encontradas = 0` el papel NO es (o no se reconoce como) el documento del molde;
+   * con `ocr_conf` alta y 0 líneas el problema es la foto.
+   */
+  motivo?: MotivoDocumento;
+  /**
    * Score global 0-100 = campos en estado 'ok' / total (G-2: 'requiere_revision'
    * NO cuenta como ok). Conceptos separados: `pct_diligenciado` (campos de
    * tinta con trazo / total de tinta) y `pct_lectura` (campos de texto con
@@ -729,7 +891,14 @@ export interface ResultadoUniversal {
   obligatorios_faltantes: string[];
   validaciones: ResultadoValidacion[];
   requiere_revision: boolean;
-  tiempos: { render_ms: number; ocr_ms: number; motor_ms: number };
+  tiempos: {
+    render_ms: number;
+    ocr_ms: number;
+    motor_ms: number;
+    /** ms de OCR GASTADOS EN EL SONDEO de orientación (sub-métrica de `ocr_ms`):
+     *  documento sano ⇒ 0, y así se puede auditar que el sondeo no dispara de más. */
+    sondeo_ms?: number;
+  };
 }
 
 // ---- Validación de estructura (N-4: endurecida) ----

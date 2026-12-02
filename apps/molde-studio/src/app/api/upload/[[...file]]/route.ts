@@ -125,7 +125,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ file: string[] }> }) {
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ file?: string[] }> }) {
   // El catch-all admite cualquier profundidad; aquí solo vive un segmento, así
   // que un resto de más cae en el 404 de la forma inválida.
   const segmentos = (await params).file;

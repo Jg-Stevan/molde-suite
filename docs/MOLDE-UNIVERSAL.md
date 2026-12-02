@@ -272,7 +272,7 @@ Snippets opcionales (van dentro del objeto raíz):
 | `obligatorio` | boolean | no (recomendado) | Un obligatorio ausente de verdad ⇒ `RECHAZADA`; incierto ⇒ revisión. |
 | `ancla` | `{texto, rect?, desambiguadores?}` | **sí** en estrategias con ancla | `texto` literal de la imagen, no vacío. `rect` es opcional (solo dibujo/fallback); sin él, si el ancla no aparece en el OCR el campo queda incierto. |
 | `ancla_respaldo` | string | no | Grafía alternativa del rótulo cuando la principal no aparece. |
-| `zona_busqueda` | `{x,y,w,h}` 0-1 | **sí** en `ancla_relacional` | EL FARO: zona aproximada donde vive el ancla. Debe estar dentro de la página (`x+w ≤ 1`, `y+h ≤ 1`, `w>0`, `h>0`). Fuera del faro no existe nada. |
+| `zona_busqueda` | `{x,y,w,h}` 0-1 | **sí** en `ancla_relacional` | EL FARO: zona aproximada donde vive el ancla. Debe estar dentro de la página (`x+w ≤ 1`, `y+h ≤ 1`, `w>0`, `h>0`). Fuera del faro no existe nada. **En campos de tinta (`firma`/`checkbox`) desde 2026-11-30 SÍ amplía la búsqueda**: es la banda donde el escalón de rúbrica (§3 de `docs/CAMBIOS.md` #32) puede cerrar OK; sin ella se usa la franja que declara la plantilla. |
 | `relacion` | `{direccion, que, orden, indice?}` | muy recomendada | `direccion` ∈ `arriba`/`abajo`/`izquierda`/`derecha`; `que` ∈ `zona` (banda adyacente, caso normal) / `linea` / `caja`; `orden` ∈ `mas_cercano` / `indice` (1-indexado). **Si la omites, el motor asume `arriba/zona/mas_cercano`** — para un valor a la derecha hay que declararlo. |
 | `extraccion` | `{modo, radio?}` | muy recomendada | `modo` ∈ `rect` (default), `linea_ancla` (valor antes o alrededor del rótulo), `resto_linea` (valor a la derecha en la misma línea), `siguiente_linea` (valor en la línea de abajo). `radio` ∈ (0, 0.5]. |
 | `patron` | regex string | no | Se evalúa **anclado** (`^(?:…)$`). Escapa las barras en JSON (`\\d`, `\\s`). |
@@ -280,8 +280,102 @@ Snippets opcionales (van dentro del objeto raíz):
 | `desambiguadores` | string[] | no | Textos que deben aparecer **cerca** del ancla para aceptar el hit (evita confundir «Fecha» de cabecera con «Fecha de pago» del pie). |
 | `htr` | boolean | no | Campo manuscrito: nunca se da por bueno automáticamente. |
 | `realce` | boolean | no | Reintento con realce si la primera lectura falla (fotos de baja calidad). |
-| `firma_esperada` / `min_trazos` | boolean / entero ≥ 1 | no | Endurecimiento de firmas: sin tinta suficiente ⇒ bandera, nunca `ok` silencioso. |
+| `firma_esperada` / `min_trazos` | boolean / entero ≥ 1 | no | Endurecimiento de firmas: sin tinta suficiente ⇒ bandera, nunca `ok` silencioso. En el escalón de rúbrica, si el molde no declaró `min_trazos` el piso de la casa es **2** (`universal-engine.ts:3205`); los candidatos que solo se *publican* sí admiten 1 trazo, para que el operador los vea. |
 | `destacado` | boolean | no | Resalta el valor en la lista de datos. |
+
+### Salida (`resultados` de una corrida)
+
+Lo que el motor devuelve por campo es **evidencia, no posición de plantilla**. La
+regla del dueño: la caja de plantilla (`fuente:'referencia'`) jamás se pinta en el
+visor, porque taparía datos erróneos.
+
+| `fuente` | Qué significa | ¿Se pinta la caja? |
+| --- | --- | --- |
+| `ancla` | El rótulo apareció en el OCR de ESTA imagen y el valor se leyó de ahí. | **sí** |
+| `respaldo` | Idem con `ancla_respaldo`. | **sí** |
+| `fija` | `zona_fija`: el dueño dibujó la caja a propósito. | **sí** |
+| `arnes` | Reubicada por proyección afín desde anclas hermanas. Requiere soporte ≥ 3/4 anclas; bandera `zona_proyectada` o `rotulo_hermanado`. | **sí** |
+| `tinta` | **Nuevo (2026-11-30).** Rect MEDIDO del clúster de trazo (`packages/scanner-core/molde/rubrica.ts`) sobre el B/W de ESTA página. Insignia «UBICACIÓN: RÚBRICA MEDIDA». | **sí** |
+| `referencia` / ausente | Posición de plantilla, sin evidencia de esta imagen. | **nunca** |
+
+Banderas de campo que pueden aparecer en `banderas[]`:
+
+| Bandera | Cuándo |
+| --- | --- |
+| `rubrica_detectada` | El clúster cayó **dentro** de la banda y cumple `min_trazos`/extensión/umbral ⇒ veredicto OK con `firma:{trazos,densidad,extension}` medidos. |
+| `rubrica_fuera_de_banda` | Hay rúbrica pero fuera de la banda declarada (o banda no derivable): se publica el candidato, estado `requiere_revision`. Nunca OK. |
+| `rubrica_sin_anclas` | La página salió `documento_no_identificado`: el escalón de tinta **no** puede cerrar OK (sin anclas no hay banda fiable). |
+| `trazos_insuficientes` | Clúster con menos trazos que `min_trazos`. |
+| `rubrica_poco_aislada` | Blanco insuficiente alrededor del clúster (`aislamiento < 0,55`): está pegado a texto o líneas impresas ⇒ no cierra OK. |
+| `umbral_al_borde` | Densidad de tinta al borde del `umbral` ⇒ ámbar «REVISAR». |
+| `rotacion_90_corregida` / `_180_` / `_270_` | La página se enderezó tras el sondeo (solo se dispara con **0 rótulos leídos**; el orden probado es 0→90→180→270 con empate a favor de 0). |
+| `arnes_escala_por_recorte` | El arnés relajó la banda de escala Y (0,5–1,8 en vez de 0,7–1,3) **porque la página venía marcada como recortada**. Sin señal de recorte los topes viejos siguen intactos. |
+| `ubicacion_aproximada` | Campo con `aproximada:true`: rect de plantilla **etiquetado**, no dibujado ⇒ insignia «UBICACIÓN APROXIMADA». |
+| `arnes_geometria_insuficiente` | El arnés no pudo reubicar (soporte o afín insuficientes): queda en plantilla, no se pinta. |
+| `encuadre_ajustado` | **Nuevo (ronda #33).** El RECORTE de este campo se reescaló porque la hoja ocupa otra fracción del encuadre (`|k−1| > 0,08`). Solo en campos de tinta con ancla medida; **visual**: no cambió `rect`, ni `ratio`, ni el veredicto. |
+
+Claves nuevas de `paginas[]` (aditivas):
+
+| Clave | Tipo | Notas |
+| --- | --- | --- |
+| `rotacion` | `0\|90\|180\|270` | Grados que el motor enderezó la página. El visor rota su B/W con este valor; persiste con la corrida. |
+| `recorte` | `{recortada, lados[]}` | Señal de `esquinasDeActa` (tinta en la esquina) + `papelPorLado` (papel hasta el filo). `lados` ∈ `cuadro-superior`/`cuadro-inferior`/`cuadro-izquierdo`/`cuadro-derecho`/`sup-izq`/`sup-der`/`inf-izq`/`inf-der`; el visor lo traduce («pie fuera de encuadre · esquina inferior derecha fuera de encuadre»). |
+| `documento_no_identificado` | boolean | **0 rótulos del molde leídos** en la página tras el sondeo de orientación. Sustituye el «score 0» mudo. |
+| `encuadre` | `{ex, ey, anclas, origen}` | **Nuevo (ronda #33).** CUÁNTO ocupa la hoja el encuadre respecto a la hoja donde se calibró el molde: mediana de `ancla_rect` medido / `ancla.rect` declarado (`origen:'ratios'`, exige ≥ 3 anclas y cae a `null` fuera de [0,5, 1,8]) o diagonales del afín del arnés cuando corrió (`origen:'afin'`). Se persiste también con `k ≈ 1` — es la evidencia de «hoja entera» — y **solo mueve el recorte que se enseña**: `umbral`, `ratio`, `estado` y score intactos. Requiere `ancla.rect` declarado en el molde; sin él no hay cociente y el comportamiento es idéntico al de #32. |
+
+En el campo, la compañera de `rect` es **`rect_muestra`** (ronda #33, aditiva): el rect del
+RECORTE que se muestra —`rect` reescalado por `encuadre` alrededor del ancla medida, o la
+unión de la zona escalada con el clúster cuando `fuente:'tinta'`. Existe solo en campos de
+tinta con ancla leída y `|k−1| > 0,08`; cuando existe, `crop`/`crop_dims` salen de ella y el
+campo lleva `encuadre_ajustado`. **No es la zona medida**: `rect` sigue mandando en
+`medirTinta`, en el `umbral` y en el veredicto.
+
+Las compañeras informativas de `ratio` son **`ratio_rect`** y **`negro_rect`** (ronda #34,
+aditivas, SOLO en campos `tipo:'firma'` con rect medible):
+
+| Clave | Qué mide | Para qué |
+| --- | --- | --- |
+| `ratio_rect` | La densidad del **recuadro completo** (`rect`, con la palabra «Firma» y sus líneas dentro) con la MISMA cadena de filtros que `ratio`: B/W de `processImageDual` → `canvasGrayscale` → `binarizeNoLines(0.083)` → `inkRatio({fraccion_ancho:0.5, grosor_max:6})`. | Separar cuánto aporta la imprenta de la caja. Donde `rectTintaEfectivo` no descuenta nada (sin ancla o sin solape) es **idéntico** a `ratio`; no es un número nuevo que contradiga al viejo. |
+| `negro_rect` | Fracción de píxeles con gris < 128 del recuadro completo, **sin** umbral adaptativo ni filtro de líneas (`fraccionNegro`). | El negro crudo. Es un corte ABSOLUTO: una foto oscura lo infla todo. |
+
+**Ninguna de las dos toca el veredicto** (decisión del dueño: «informativa, veredicto
+intacto»): `diligenciado` sigue siendo `ratio >= umbralEfectivo`. Se apagan con
+`opts.medicionBruta:false` y entonces las claves quedan **ausentes**, no `null`.
+En la tarjeta, el recorte B/W ahora se enseña también en rojo (`recorteVisible`) con ambas
+cifras, para poder validar que efectivamente no hay nada firmado donde el motor recorta.
+
+Aviso medido: `ratio` es una **densidad** (tinta / área), no una suma. Bajar la franja del
+rótulo sube la densidad si lo que quedaba estaba trazado, y la baja si lo que se añade es
+solo imprenta; con la caja ya muy trazada el rect completo puede quedar por debajo de `ratio`.
+Un rótulo dibujado como barra sólida desaparece de `ratio` entero: las aperturas H/V de
+`binarizeNoLines` (kernel `max(20, 0,083·ancho)`) borran las corridas más largas que el
+kernel — eso es exactamente lo que hace con las líneas del papel.
+
+Medido en fotos reales (2026-12-02, recibo REC A, 6 cajas de firma etiquadas a mano viendo el
+recorte): caja **vacía** ⇒ `ratio ≈ 0.000`, `ratio_rect ≈ 0.007`, `negro_rect ≈ 0.041`; caja
+**con rúbrica** ⇒ `ratio 0.060–0.081`, `ratio_rect 0.045–0.060`, `negro_rect 0.084–0.098`. O sea
+que el delta (`ratio_rect − ratio`, que la tarjeta pinta **con signo**) es positivo en papel limpio
+y NEGATIVO cuando hay trazo: la caja completa diluye la densidad. Ese signo es la lectura útil de
+la señal — sin él, una firma real y un papel en blanco daban el mismo `delta 0.0%`.
+
+Las constantes del set se agregan con `bun run medir:tintas` (`scripts/medir-tinta-firmas.ts`):
+lee la BD del Studio, tabla por campo y archivo, media/σ/p50/p95 por grupo, el delta
+con-firma menos sin-firma y dos cortes sugeridos (`min(p95, media+3σ)` y
+`sugerirUmbralClustering`). Grupo «sin firma» = `--sin=<patrón del archivo>`; sin patrón
+mandan los estados del motor, y eso es circular (el umbral decide el grupo y el grupo
+sugiere el umbral). Salida JSON: `scripts/resultados/medicion-tinta-firmas/resumen.json`.
+
+El detalle del «no identificado» vive en el total, no en la página: `res.motivo` =
+`{paginas, buscadas[], rotaciones_probadas[], anclas_lectoras:{declaradas,encontradas}}`
+— qué se buscaba, en qué orientación y cuántas anclas lectoras aparecieron, para
+distinguir «no es este documento» de «no se lee».
+
+Veredictos del visor (`apps/molde-studio/src/components/studio/verificacion-veredictos.ts`):
+`ok` verde, `tenue` ámbar (`requiere_revision`, `umbral_al_borde`, `zona_vacia`),
+`ausente` rojo (`no_encontrado`, `firma_pendiente`). Regla del dueño (2026-11-30):
+**una firma sin trazo se marca en ROJO** — `estado:'firma_pendiente'` ⇒ chip rojo,
+tarjeta «FALTA FIRMA», sublínea «Obligatorio · Sin trazo de firma». No es «para
+revisar» ni «TRAZO VÁLIDO».
 
 Para `ancla_relativa` (calibrada), `zona.{x,y}` es el **offset desde el ancla**;
 para `zona_fija`, `zona` es el rectángulo absoluto. Ambas requieren medir la

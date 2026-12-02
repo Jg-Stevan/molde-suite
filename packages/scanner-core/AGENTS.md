@@ -72,6 +72,18 @@ Tamiz (molde/importar) ──verificarSobreMolde──▶ esMoldeUniversal/error
    colapsa espacios y la otra no»; era falso — un fuzz de 200.000 cadenas dio
    0 divergencias (2026-11-30). Si alguien necesita **otra orden**, va a
    `./molde/texto` y se declara, no se copia en el llamador.
+6. **Cadena de tinta de una firma**: `fuenteParaTinta` (página B/W de la app, mismas
+   dims) → `rectTintaEfectivo` (descuenta la franja del rótulo SOLO para medir) →
+   `recortar` → `medirTinta` = `canvasGrayscale` + `binarizeNoLines(0,083)` +
+   `inkRatio({fraccion_ancho:0.5, grosor_max:6})`. `diligenciado` es `ratio >=
+   umbralEfectivo` y nada más. Las señales informativas de la ronda #34 (`ratio_rect` =
+   la caja completa con los MISMOS filtros, `negro_rect` = `fraccionNegro` crudo) se
+   emiten en los tres sitios donde la firma queda con posición — `evaluarCampo`,
+   `proyectarPorArnes` y `aplicarEscalonTinta` — y **jamás entran en el veredicto**: si
+   alguien las usa para decidir, se rompe la decisión del dueño de 2026-12-02. Ojo con
+   la física del filtro: `binarizeNoLines` abre con kernel `max(20, 0,083·ancho)` y XOR,
+   así que borra corridas largas (una barra impresa sólida desaparece de `ratio`), y
+   `inkRatio` es densidad, no suma.
 
 ## Verificación
 

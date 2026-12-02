@@ -3,6 +3,8 @@
   "version": "0.2.1",
   "private": true,
   "scripts": {
+    "predev": "bun scripts/preparar-ocr.mjs",
+    "prebuild": "bun scripts/preparar-ocr.mjs",
     "dev": "next dev -p 3000 2>&1 | tee dev.log",
     "build": "next build && mkdir -p .next/standalone/apps/molde-studio/.next && cp -R .next/static .next/standalone/apps/molde-studio/.next/ && cp -R public .next/standalone/apps/molde-studio/",
     "build:static": "next build",

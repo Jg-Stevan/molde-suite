@@ -36,6 +36,8 @@
     "./molde/banda-fina": "./molde/banda-fina.ts",
     "./molde/marca": "./molde/marca.ts",
     "./molde/homografia": "./molde/homografia.ts",
+    "./molde/perfil": "./molde/perfil.ts",
+    "./molde/rubrica": "./molde/rubrica.ts",
     "./molde/texto": "./molde/texto.ts",
     "./core/detector-client": "./core/detector-client.ts",
     "./dominio/entorno": "./dominio/entorno.ts",

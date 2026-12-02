@@ -32,8 +32,6 @@ import { canvasGrayscale, otsuThreshold } from '@/lib/molde/imageproc';
 import { lineasDesdeBlocksTesseract } from '@molde-suite/scanner-core/molde/ocr-mapeo';
 import type { LineaOcr, PalabraOcr } from '@/lib/molde/types';
 
-type ProgressCb = (info: { status: string; progress: number }) => void;
-
 // Estados del ciclo de vida de litert-ocr que la UI muestra con barra de
 // progreso. Cualquier otro mensaje ('notice', bytes de un archivo) es ruido.
 const ESTADOS_CICLO = new Set([
@@ -45,18 +43,19 @@ const ESTADOS_CICLO = new Set([
   'caching model',
 ]);
 
-let progressCb: ProgressCb | null = null;
 let workerPromise: Promise<OcrWorker> | null = null;
 
-export function setOcrProgress(cb: ProgressCb | null): void {
-  progressCb = cb;
-}
+// El registro del callback vive en `ocr-progreso.ts` (lo comparten LiteRT del
+// editor y Tesseract de la corrida del verificador). Se re-exporta para que
+// los imports existentes no cambien.
+export { setOcrProgress } from './ocr-progreso';
+import { emitirProgresoOcr } from './ocr-progreso';
 
 /** Logger propio: filtra el ruido del motor y alimenta la barra de progreso. */
 function loggerOcr(m: { status?: unknown; progress?: unknown }): void {
   if (typeof m.status !== 'string') return;
   if (ESTADOS_CICLO.has(m.status)) {
-    if (progressCb) progressCb({ status: m.status, progress: Number(m.progress) || 0 });
+    emitirProgresoOcr(m.status, Number(m.progress) || 0);
     return;
   }
   console.debug('[litert-ocr]', m.status);

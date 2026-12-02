@@ -77,6 +77,14 @@ apps/tamiz/public/scanner/fallback-canvas.worker.js
 apps/tamiz/public/scanner/heartbeat.worker.js
 apps/tamiz/public/scanner/detection-worker.js
 
+# Assets del OCR del verificador de Molde Studio, MATERIALIZADOS por
+# apps/molde-studio/scripts/preparar-ocr.mjs (worker del detector copiado del
+# paquete con md5 fijado, stub de OpenCV copiado de Tamiz, core 4.12 y modelo
+# Tesseract descargados con SHA-256 fijado). Igual que Tamiz: se generan, no
+# se versionan.
+apps/molde-studio/public/scanner/detection-worker.js
+apps/molde-studio/public/vendor/
+
 # Scratch local de verificación (volcados de BD, capturas)
 _verificacion/
 # Salidas de procesos lanzados en segundo plano durante la verificación
@@ -149,3 +157,6 @@ scripts/resultados/
 # Grafo generado por graphify (11 MB, incluye texto de los docs): artefacto
 # local, jamás al repo público. Anclado a la raíz (lección FIX F2).
 /graphify-out/
+
+# volcado temporal de la tabla Prueba usado por scripts de calibración
+apps/molde-studio/.pruebas-tmp.json

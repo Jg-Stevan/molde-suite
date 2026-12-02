@@ -85,11 +85,10 @@ export function estirarContrasteEnCanvas(c: HTMLCanvasElement): void {
   ctx.putImageData(data, 0, 0);
 }
 
-/** Rota un data URL 90° en sentido horario (espejo de rotateProcessedDataUrl
- *  del upstream — dominio/image-utils.ts:254). La rotación rápida del editor
- *  consume esto: un decode, un canvas y un re-encode JPEG 0.92. */
-export async function rotarDataUrl90(dataUrl: string): Promise<string> {
-  const c = await canvasDesdeDataUrl(dataUrl);
+/** Rota un canvas 90° en sentido horario (intercambia dims). La rotación rápida
+ *  del editor y el ENDEREZADO de página en `normalizar.ts` consumen esto: un
+ *  canvas de salida, sin re-encode (quien necesite dataURL lo hace después). */
+export function rotarCanvas90(c: HTMLCanvasElement): HTMLCanvasElement {
   const r = document.createElement('canvas');
   r.width = c.height;
   r.height = c.width;
@@ -97,5 +96,13 @@ export async function rotarDataUrl90(dataUrl: string): Promise<string> {
   rc.translate(r.width / 2, r.height / 2);
   rc.rotate(Math.PI / 2);
   rc.drawImage(c, -c.width / 2, -c.height / 2);
-  return r.toDataURL('image/jpeg', 0.92);
+  return r;
+}
+
+/** Rota un data URL 90° en sentido horario (espejo de rotateProcessedDataUrl
+ *  del upstream — dominio/image-utils.ts:254). La rotación rápida del editor
+ *  consume esto: un decode, un canvas y un re-encode JPEG 0.92. */
+export async function rotarDataUrl90(dataUrl: string): Promise<string> {
+  const c = await canvasDesdeDataUrl(dataUrl);
+  return rotarCanvas90(c).toDataURL('image/jpeg', 0.92);
 }

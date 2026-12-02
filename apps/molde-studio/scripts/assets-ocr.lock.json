@@ -1,0 +1,35 @@
+{
+  "_comentario": "Assets del OCR del verificador de Molde Studio: warp (OpenCV) + Tesseract fast PSM 3. Runtime 100% same-origin. Lo que ya viene en npm se copia del árbol instalado; lo que no (OpenCV core, traineddata) se descarga UNA vez fijado por SHA-256 — si el origen cambia, el script PARA. Mismos archivos probados que apps/tamiz (assets.lock.json), sin dependencias npm nuevas.",
+  "copias_npm": [
+    { "paquete": "tesseract.js", "origen": "dist/worker.min.js", "destino": "public/tesseract/worker.min.js" }
+  ],
+  "copias_npm_patron": [
+    { "paquete": "tesseract.js-core", "patron": "^tesseract-core-.*-lstm\\.wasm\\.js$", "destinoDir": "public/tesseract" }
+  ],
+  "copias_locales": [
+    {
+      "origen": "../../packages/scanner-core/assets/scanner/detection-worker.js",
+      "destino": "public/scanner/detection-worker.js",
+      "md5": "8afc886aad39ffaca4c814f273cea3c3",
+      "_nota": "worker OpenCV precompilado del paquete (md5 fijado en packages/scanner-core/assets.lock.json)"
+    },
+    {
+      "origen": "../tamiz/public/vendor/opencv-4.5.5.js",
+      "destino": "public/vendor/opencv-4.5.5.js",
+      "_nota": "stub versionado que el worker importa; carga el core 4.12 por URL relativa"
+    }
+  ],
+  "descargas": [
+    {
+      "destino": "public/vendor/opencv-4.12.0-core.js",
+      "url": "https://unpkg.com/@techstark/opencv-js@4.12.0-release.1/dist/opencv.js",
+      "sha256": "bd0c3e6448043de04f6a64a12cb7b759f78c3ab8f7c35c9f2e0f71c88bb17103"
+    },
+    {
+      "destino": "public/tesseract/lang-data/spa.traineddata.gz",
+      "url": "https://raw.githubusercontent.com/naptha/tessdata/806cd9adc8c6e8abc11c782db1818c990576bebc/4.0.0_fast/spa.traineddata.gz",
+      "sha256": "8db1167a8c9bb015ac8e97278384c3b07dfa9bc8271569beea071d9e296b4487",
+      "_nota": "4.0.0_fast — el mismo modelo del scorecard de Tamiz (el anterior del Studio no coincidía)"
+    }
+  ]
+}

@@ -63,10 +63,17 @@ export function scoreDeCalidad(q: PageQuality): number {
  * Esquinas del acta (sospecha de recorte): sin detección de perspectivas
  * completas, verifica tinta impresa tocando el filo del recorte (tabla §2:
  * la geometría sola NO condena — es SOSPECHA).
+ *
+ * `lados` (aditivo, 2026-11-30) enumera TODAS las esquinas cortadas, no solo la
+ * primera: el verificador de Molde Studio necesita decir «el PIE está fuera de
+ * encuadre» (abajo) en vez de «hay un corte» a secas, porque el pie cortado es
+ * exactamente lo que deja las firmas sin ancla. `ladoEsquina` sigue siendo el
+ * primero encontrado — semántica idéntica para Tamiz.
  */
 export async function esquinasDeActa(fotoProcesada: string): Promise<{
   completa: boolean;
   ladoEsquina: string | null;
+  lados: string[];
 }> {
   const { g, w, h } = await dataUrlAGris(fotoProcesada);
   const umbral = 110;
@@ -89,7 +96,6 @@ export async function esquinasDeActa(fotoProcesada: string): Promise<{
     lado('sup-der', Math.floor(w * 0.7), m, w - m, Math.floor(h * 0.06)),
     lado('inf-izq', m, Math.floor(h * 0.94), Math.floor(w * 0.3), h - m),
     lado('inf-der', Math.floor(w * 0.7), Math.floor(h * 0.94), w - m, h - m),
-  ];
-  const cortada = lados.find((l) => l !== null) ?? null;
-  return { completa: cortada === null, ladoEsquina: cortada };
+  ].filter((l): l is string => l !== null);
+  return { completa: lados.length === 0, ladoEsquina: lados[0] ?? null, lados };
 }
