@@ -342,6 +342,22 @@ export async function correrPipelineL2(
     });
     evaluacionMolde = null;
   }
+  // RONDA #37 (defecto 2 del informe de auditoría): el origen del quad deja de ser
+  // un dato que se calcula y se abandona con `void`. `identidad` quiere decir que
+  // NO hubo rectificado de perspectiva —la auto-captura ya recorta al papel, así
+  // que la rama de OpenCV es inalcanzable en el teléfono— y esa es justo la
+  // respuesta que había que medir por CDP. Viaja en el acta y se loguea: sin log,
+  // sin acta y sin UI la pregunta «¿se corrigió la perspectiva?» no era respondida
+  // por la aplicación. `null` = el detector lanzó y el quad quedó degradado.
+  if (evaluacionMolde) {
+    evaluacionMolde.geometria = { ...evaluacionMolde.geometria, origenQuad: origenDeteccion ?? undefined };
+    logger.info('[pipeline] encuadre', {
+      origenQuad: origenDeteccion ?? 'sin-dato',
+      pagina: evaluacionMolde.geometria?.pagina,
+      encuadre: evaluacionMolde.geometria?.encuadre,
+      arnes: evaluacionMolde.geometria?.arnes,
+    });
+  }
   // Acta ENRUTADA al molde: score/estado/rechazo derivan del RESULTADO DEL
   // MOLDE (semáforo universal con la misma escala del gate). La clasificación
   // E-14 queda null y el banner toma el nombre del documento en construirActa.
@@ -388,7 +404,6 @@ export async function correrPipelineL2(
     opciones.maxIntentos ?? 3,
   );
 
-  void origenDeteccion;
   return pasos.construirActa(opciones as OpcionesEscaneo, parcial, {
     ...campos,
     score: veredictoMolde?.score ?? score,

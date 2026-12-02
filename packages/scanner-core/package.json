@@ -26,6 +26,7 @@
     "./molde/ocr-tipos": "./molde/ocr-tipos.ts",
     "./molde/ocr-mapeo": "./molde/ocr-mapeo.ts",
     "./molde/universal-types": "./molde/universal-types.ts",
+    "./molde/presentacion": "./molde/presentacion.ts",
     "./molde/imageproc": "./molde/imageproc.ts",
     "./molde/tabla-detect": "./molde/tabla-detect.ts",
     "./molde/tabla-imagen": "./molde/tabla-imagen.ts",

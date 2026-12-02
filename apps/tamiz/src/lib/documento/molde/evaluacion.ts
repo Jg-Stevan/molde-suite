@@ -19,7 +19,7 @@
 // FASE B2/B4 del blueprint DLA intactas: segunda opinión ONNX para casillas
 // dudosas y bandera de presencia manuscrita (señales, nunca veredictos).
 
-import { evaluarDocumentoUniversal } from '@molde-suite/scanner-core/molde/universal-engine';
+import { evaluarDocumentoUniversal, umbralEfectivo } from '@molde-suite/scanner-core/molde/universal-engine';
 import type {
   ResultadoCampoUniversal,
   ResultadoUniversal,
@@ -96,6 +96,23 @@ function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): Re
       // 0.001 es el que el propio motor documenta como «tinta real» (≈20 px
       // en la canónica). Sin ratio (zona sin resolver) no se inventa.
       ...(typeof c.ratio === "number" ? { tinta: c.ratio >= 0.001 } : {}),
+      // RONDA #37 (visibilidad): el motor EMITÍA estas cifras y el puente las
+      // tiraba. Se copian crudas —la presentación decide qué se muestra— para
+      // que en el teléfono se pueda leer WHY cayó el campo, no solo que cayó.
+      // `tinta` se conserva: el overlay pinta por el booleano, el forense por el
+      // número. `umbral` es el EFECTIVO (campo → herencia → 0,02), el mismo que
+      // usó el motor, no el que escribió el dueño a mano.
+      ...(typeof c.ratio === "number"
+        ? {
+            ratio: c.ratio,
+            umbral: def ? umbralEfectivo(def, molde.herencia) : null,
+          }
+        : {}),
+      ...(typeof c.ratio_rect === "number" ? { ratio_rect: c.ratio_rect } : {}),
+      ...(typeof c.negro_rect === "number" ? { negro_rect: c.negro_rect } : {}),
+      ...(c.rect_muestra ? { rect_muestra: c.rect_muestra } : {}),
+      ...(c.candidatos && c.candidatos.length ? { candidatos: c.candidatos.length } : {}),
+      ...(c.aproximada ? { aproximada: true } : {}),
       // FASE 4 (v3.2.0 — interfaz táctica): grupo/orden para la presentación
       // agrupada del checklist (Encabezado → Identificación → Cuerpo → Cierre).
       ...(def?.grupo ? { grupo: def.grupo } : {}),
@@ -111,8 +128,46 @@ function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): Re
   });
 }
 
-/** Resumen LIGERO (sin crops/previews) para el Acta — ahora con filas. */
-function resumir(molde: MoldeUniversal, resultado: ResultadoUniversal): ResumenMoldeActa {
+/**
+ * GEOMETRÍA de la página evaluada (ronda #37). Es la respuesta a la pregunta que
+ * el informe de auditoría NO podía responder desde la app —«¿se está corrigiendo la
+ * perspectiva?»— y que hasta hoy había que medir por CDP: el motor calcula arnés,
+ * encuadre, rotación y recorte por página, y `resumir` los tiraba. Se copian SOLO
+ * las claves declaradas en el contrato: el acta se persiste, y filtrar aquí es lo
+ * que impide que un campo nuevo del motor se cuele en el almacén sin decidirlo.
+ */
+function geometriaDe(resultado: ResultadoUniversal): ResumenMoldeActa['geometria'] {
+  const p = resultado.paginas[0];
+  if (!p) return undefined;
+  return {
+    pagina: p.pagina,
+    ...(p.encuadre
+      ? { encuadre: { ex: p.encuadre.ex, ey: p.encuadre.ey, anclas: p.encuadre.anclas, origen: p.encuadre.origen } }
+      : {}),
+    ...(p.arnes
+      ? {
+          arnes: {
+            anclas: p.arnes.anclas,
+            confProyeccion: p.arnes.confProyeccion,
+            rescatados: p.arnes.rescatados,
+            ...(typeof p.arnes.residuo === 'number' ? { residuo: p.arnes.residuo } : {}),
+            ...(typeof p.arnes.votosRef === 'number' ? { votosRef: p.arnes.votosRef } : {}),
+          },
+        }
+      : {}),
+    ...(p.recorte
+      ? { recorte: { recortada: p.recorte.recortada, ...(p.recorte.lados ? { lados: [...p.recorte.lados] } : {}) } }
+      : {}),
+    ...(p.rotacion ? { rotacion: p.rotacion } : {}),
+    ...(resultado.motivo ? { motivo: resultado.motivo } : {}),
+  };
+}
+
+/** Resumen LIGERO (sin crops/previews) para el Acta — ahora con filas.
+ *  EXPORTADO solo para el test de proyección (`tests/proyeccion-forense.test.ts`):
+ *  este es el punto exacto donde el puente decidía qué datos del motor sobrevivían
+ *  hasta el acta, y donde la ronda #36 perdió el diagnóstico por tercera vez. */
+export function resumir(molde: MoldeUniversal, resultado: ResultadoUniversal): ResumenMoldeActa {
   const banderas = banderasAgregadas(resultado)
     .filter((b) => !b.startsWith('forma_fill_'));
   return {
@@ -125,6 +180,7 @@ function resumir(molde: MoldeUniversal, resultado: ResultadoUniversal): ResumenM
     banderas,
     tiempos: resultado.tiempos,
     campos: filasDeCampos(molde, resultado),
+    geometria: geometriaDe(resultado),
     enrutado: false,
   };
 }
