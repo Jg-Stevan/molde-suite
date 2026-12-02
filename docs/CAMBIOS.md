@@ -7,6 +7,7 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 | # | Entrega | Fecha |
 |---|---|---|
+| 36 | Molde RECIBO DE PAGO conectado a Tamiz end-to-end (sobre + checksum importado por la puerta de operador y las 3 fotos reales): las firmas discriminan igual que en Studio (03 `9/9 ÓPTIMA`, 02 `8/9 ADVERTENCIA`, 01 `6/9 REVISIÓN HUMANA`) + defectos del host de Tamiz reportados sin tocar | 2026-12-02 |
 | 35 | Umbral de firma calibrado con los datos de la campaña (0.311/0.274 → 0.02) y las 3 fotos re-ejecutadas: 03 `9/9`, 02 `8/9`, 01 destapó inestabilidad del quad | 2026-12-02 |
 | 34 | Medición INFORMATIVA de la caja completa de la firma (`ratio_rect` + `negro_rect`, veredicto intacto) + la tarjeta roja enseña su recorte B/W con ambas cifras + `bun run medir:tintas` | 2026-12-02 |
 | 33 | El recorte de las firmas sigue al ENCUADRE real de la hoja: factor `k` medido (mediana de rótulos o el afín del arnés), `rect_muestra` solo visual + chip que lo explica | 2026-11-30 |
@@ -2391,3 +2392,73 @@ Re-ejecutadas las 3 fotos del dueño contra el molde calibrado:
 - Gates: scanner-core **212 pass / 0 fail** · Studio **87 pass / 0 fail** · Tamiz **238 pass / 0
   fail** sin tocarlo · `tsc --noEmit` y `eslint .` limpios en Studio · privacidad 0 infracciones.
   Sin dependencias nuevas.
+
+## Ronda #36 — el molde del recibo, conectado a Tamiz y medido con las fotos reales
+
+Dueño, 2026-12-02: «subelo a main, vamos a conectar este molde a tamiz para verificar que funcione».
+Checkpoint `a93c678` empujado a `main` como fast-forward (`9cab790..a93c678`, sin force). Conducto
+verificado en la app de campo, no solo en el motor: **archivo → importación con checksum → molde
+activo → foto real → veredicto**.
+
+Preparación: el molde `cmx3dc9f30000wab0spqkr60c` se exportó desde la BD de Studio con
+`crearSobreMolde()` → `{tipo,version,nombre,checksum,molde}` de **11.1 KB** (teto de Tamiz: 2 MB);
+`verificarSobreMolde` del mismo archivo devuelve `{ok:true}` y el checksum recalculado coincide
+(`f170e960…3169f4`). Importado por la tarjeta «CARGAR MOLDE .JSON» de la vista PLANTILLAS
+(`ResumenView.tsx:304-398`), que es la puerta del operador: `importarMoldeDesdeTexto` validó el
+sobre con `crypto.subtle` (localhost es contexto seguro), activó y guardó en IndexedDB. Testigo:
+`MOLDE ACTIVO: Recibo de pago (REC A · impreso, firmas vacías) (11.1 KB)` y `9 OBLIGATORIOS`.
+
+Corrida Tamiz (`next dev -p 3100`, `evaluacionMolde:ON`, `dlaOnnx:OFF`) contra las 3 fotos del dueño.
+El router eligió nuestro molde en las tres: `ratioAnclas=1`, identificación **6/6 anclas** contra
+`minimo:2`. Los `ratio` son los del `[molde] resumen del motor universal`:
+
+| foto | Studio (umbral 0.02) | Tamiz | firma izq / der en Tamiz | desenlace |
+|---|---|---|---|---|
+| `-03` | 100 % · 9/9 | **10.0/10 ÓPTIMA** (bruto 8.4) · 9/9 | `ok` 0.069 · `ok` 0.058 | auto-guardado |
+| `-02` | 88.9 % · 8/9 | **8.9/10 ADVERTENCIA** · 8/9 | `ok` 0.068 · `firma_pendiente` **0.000** | archivable, no auto-envío |
+| `-01` | 11.1 % (inestable) | **6.7/10 EN_REVISION_HUMANA** · 6/9 | `firma_pendiente` 0.001 · `firma_pendiente` 0.001 | `[store] sin auto-guardado` |
+
+Lo importante no es que cuadren los scores, sino que **el umbral separa igual en las dos apps**: la
+caja con rúbrica mide 0.058-0.069 en Tamiz y 0.060-0.081 en Studio ( pipelines distintos: Tamiz hace
+warp de píxeles y reescala a `LADO_EVALUACION=1600`), y la caja vacía mide **0.000-0.001** en ambas.
+Con el umbral viejo (0.311/0.274) ninguna de las dos firmas habría pasado aquí tampoco. `-01` sigue
+siendo el caso del quad/orientación de la ronda #33, no de la tinta: el acta dice «SIN LECTURA O
+UBICACIÓN SEGURA · FECHA DE PAGO» (`conf 0.47`) y las dos firmas caen sin trazo.
+
+Defectos del **host de Tamiz** encontrados midiendo. Decisión del dueño de esta ronda: **solo
+reportar, no tocar `apps/tamiz`**.
+
+1. **La calibración no es auditable en pantalla.** `evaluacion.ts:74-111` (`filasDeCampos`) no copia
+   `ratio`, `umbral`, ni los nuevos `ratio_rect`/`negro_rect` al `ResumenMoldeCampo`, y
+   `VerificacionDocumental.tsx:100-101` solo pinta `conf`. Cero referencias a `ratio_rect` en toda la
+   app: las cifras de la ronda #34 llegan del motor y se tiran antes de la UI. Hoy la única forma de
+   verlas es la consola.
+2. **Semáforo distinto a Studio, por política.** `VerificacionDocumental.tsx:279-291` pinta
+   `firma_pendiente` en ámbar («PENDIENTE DE FIRMA», y el banner «FALTA Firma derecha»), mientras la
+   regla del dueño del 2026-11-30 lo quiere rojo en Studio. En Tamiz una firma obligatoria sin trazo
+   da ADVERTENCIA archivable, nunca RECHAZADA. Aceptado y documentado.
+3. **`paginasRef` viaja inservible.** El exporte de Studio deja
+   `imagen:"/api/upload/….png"` y `ocrRef:"/api/ocr/…"` — rutas relativas al servidor de Studio
+   (:3200). `importar.ts:37-50` solo rechaza `http(s)://` absolutas, así que el archivo entra sin
+   queja pero Tamiz no puede resolverlas ⇒ el arnés vota solo con las anclas declaradas, tal y como
+   admite el contrato (`universal-engine.ts:4049-4056`). No rompe nada; degrada la proyección de
+   campos huérfanos.
+4. **`scripts/validar-molde.ts` no entiende el sobre que anuncia.** Hace `esMoldeUniversal(topLevel)`
+   y `checksumDeMolde(topLevel)` del archivo entero, así que sobre un `.molde.json` válido con
+   checksum imprime `esMoldeUniversal: false` y un checksum que no es el del molde. Falta
+   desenvolver `molde` cuando `esSobreConMolde`.
+5. **`scripts/verificar-impresos.ts` no corre en esta máquina**: el arnés OCR pide `jpeg-js`, que no
+   está declarado en `scripts/entrega/bench-ocr/package.json`, y sus rutas de build apuntan a
+   `/home/z/molde-suite`. La línea base sin navegador de esta ronda quedó caída; no se instalaron
+   dependencias.
+6. **Borrar desde la tarjeta de Plantillas no limpia IndexedDB**: `ResumenView.eliminarMolde` llama
+   `desactivarMolde()` y quita `e14-molde-local`, pero deja la fila en `tamiz-moldes-v1`, que sigue
+   siendo candidata para el router. El borrado completo es desde `PanelMoldes` → BORRAR.
+7. **El móvil por Wi-Fi no puede con esto**: `http://192.168.x.x:3100` no es contexto seguro, así que
+   ni `getUserMedia` (cámara) ni `crypto.subtle` (checksum del sobre). La ruta del repo es USB +
+   `adb reverse tcp:3100 tcp:3100` y abrir `http://localhost:3100` en el teléfono.
+
+Privacidad: el OCR de estas fotos lee nombre y DNI del papel de muestra; ningún valor personal entra
+en este doc ni en fixtures, y las capturas de pantalla se quedaron en `%TEMP%`, fuera del repo.
+Gates: ninguno tocado — `apps/tamiz` sin cambios, `bun test` de Tamiz sigue en 238 pass. Sin
+dependencias nuevas.
