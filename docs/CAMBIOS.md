@@ -7,7 +7,7 @@ tres últimas, que se pegaron en el orden en que llegaron.
 
 | # | Entrega | Fecha |
 |---|---|---|
-| 36 | Molde RECIBO DE PAGO conectado a Tamiz end-to-end (sobre + checksum importado por la puerta de operador y las 3 fotos reales): las firmas discriminan igual que en Studio (03 `9/9 ÓPTIMA`, 02 `8/9 ADVERTENCIA`, 01 `6/9 REVISIÓN HUMANA`) + defectos del host de Tamiz reportados sin tocar | 2026-12-02 |
+| 36 | Molde RECIBO DE PAGO conectado a Tamiz end-to-end (sobre + checksum importado por la puerta de operador y las 3 fotos reales): las firmas discriminan igual que en Studio (03 `9/9 ÓPTIMA`, 02 `8/9 ADVERTENCIA`, 01 `6/9 REVISIÓN HUMANA`) + **captura en vivo con la cámara del A56** (ADB inalámbrico, `deskew` nivela a 0.0° pero el quad queda en identidad ⇒ sin homografía) + defectos del host de Tamiz reportados sin tocar | 2026-12-02 |
 | 35 | Umbral de firma calibrado con los datos de la campaña (0.311/0.274 → 0.02) y las 3 fotos re-ejecutadas: 03 `9/9`, 02 `8/9`, 01 destapó inestabilidad del quad | 2026-12-02 |
 | 34 | Medición INFORMATIVA de la caja completa de la firma (`ratio_rect` + `negro_rect`, veredicto intacto) + la tarjeta roja enseña su recorte B/W con ambas cifras + `bun run medir:tintas` | 2026-12-02 |
 | 33 | El recorte de las firmas sigue al ENCUADRE real de la hoja: factor `k` medido (mediana de rótulos o el afín del arnés), `rect_muestra` solo visual + chip que lo explica | 2026-11-30 |
@@ -2462,3 +2462,56 @@ Privacidad: el OCR de estas fotos lee nombre y DNI del papel de muestra; ningún
 en este doc ni en fixtures, y las capturas de pantalla se quedaron en `%TEMP%`, fuera del repo.
 Gates: ninguno tocado — `apps/tamiz` sin cambios, `bun test` de Tamiz sigue en 238 pass. Sin
 dependencias nuevas.
+
+### La misma verificación, con la cámara en vivo del A56 (2026-12-02)
+
+El tendido que funciona: `adb pair` por depuración inalámbrica + `adb reverse tcp:3100 tcp:3100` +
+abrir `http://localhost:3100` en el teléfono. Con eso el origen vuelve a ser seguro en el aparato y
+se ven, desde fuera por CDP (`adb forward tcp:9223 localabstract:chrome_devtools_remote`), tanto
+`isSecureContext:true` como `getUserMedia` (4 cámaras) y `crypto.subtle`. El sobre entró por la
+puerta real del dispositivo — PLANTILLAS → «Usar JSON pegado» — y el feedback fue
+«MOLDE ACTIVO: Recibo de pago (REC A · impreso, firmas vacías) (11.1 KB)», sin avisos: el checksum
+se validó en Android.
+
+Tres corridas vivas, leídas de la consola del teléfono:
+
+| corrida | quién disparó | score | firmas (umbral 0.020) | obligatorios perdidos |
+| --- | --- | --- | --- | --- |
+| A | clic del operador remoto | 77.8 · 7/9 | izq 0.063 · der 0.054 | N.º de recibo, Fecha de pago |
+| B | clic del operador remoto | 88.9 · 8/9 | izq 0.067 · der 0.049 | Quién recibe |
+| C | **automática del dueño, hoja inclinada** | 77.8 · 7/9 | izq 0.070 · der 0.053 | Quién recibe, Fecha de pago |
+
+La tinta sobrevive al encuadre torcido: en las tres las dos cajas trazadas quedan 2,5–3,5× por encima
+del umbral y en el rango de las fotos en disco (0.049–0.070). En C la firma derecha se la comió el
+propio ancla (`fuente=ancla`, no `arnes`) y siguió en 0.053. Lo que se pierde en vivo es OCR de
+manuscrito/fecha, no geometría.
+
+**La perspectiva: se nivela, no se rectifica.** Perfil de proyección con rotación real sobre la
+imagen procesada de C (lienzo 1331×1744): pico de varianza exactamente en **0.0°** (704), cayendo a
+561 en −1° y 430 en +1° — las líneas de texto salen horizontales aunque la foto cruda estuviera
+inclinada, o sea que el `deskew` de `processImage` actuó. Pero el recorte al contorno NO: la caja de
+papel ocupa 0→0.998 en X e Y (99.6 % del lienzo) y el anillo exterior es 98.6 % papel, por encima
+del 0.97 de `deteccion-quad.ts:29`, así que `deteccion-quad.ts:78` corta por la cordura «el perímetro
+ya es la página» y devuelve quad identidad. Señal visible de esa mezcla: el marco impreso conserva un
+trapecio de ~2° mientras el texto queda nivelado — rotación corregida, homografía de 4 esquinas
+pendiente.
+
+Defectos del host que añadió esta parte (misma decisión: reportar, no tocar):
+
+8. **Nada dice qué quad se usó.** `pipeline.ts:145` guarda `origenDeteccion`
+   (`identidad`/`detector`/sobel) y `pipeline.ts:391` lo descarta con `void origenDeteccion;`. Sin
+   eso en el acta ni en la consola, verificar la rectificación exige medir píxeles desde fuera, como
+   aquí.
+9. **Sin overlay de esquinas en la preview del A56**: la pantalla de escaneo no pinta ningún
+   `canvas`/`svg` visible, así que el operador no ve qué agarró el detector antes de disparar.
+10. **Cajas aplastadas contra el borde derecho**: `Quién recibe` salió en B con
+    `rect=0.894,0.207,0.002,0.008` (`conf 0.00`) y en C con `0.802,0.209,0.039,0.009` (valor
+    «istros»). Cuando la hoja no está centrada, la ancla relacional se colapsa a 2–40 px de ancho y
+    el obligatorio se pierde aunque el texto esté leído.
+11. **`DOM.setFileInputFiles` no sirve en Chrome Android**: con `/sdcard/Download/…` el input
+    termina con `files.length = 0` (el renderer no lee esa ruta). En el teléfono la puerta usable es
+    el pegado del JSON.
+
+Además, las tres corridas quedaron EN_REVISION_HUMANA ⇒ `[store] sin auto-guardado`, y los stores
+`acta` y `crudas` de `e14-jornada-v1` siguen con 0 filas: la foto cruda de una captura viva no queda
+en ningún sitio recuperable, así que la comparación crudo/procesado solo es posible en el momento.
