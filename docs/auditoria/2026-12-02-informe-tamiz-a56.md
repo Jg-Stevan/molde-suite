@@ -32,8 +32,10 @@ Cuatro corridas sobre la misma hoja impresa (recibo de pago, dos cajas de firma)
 | B | disparo manual, hoja recta | 88,9 | 8/9 | 0,067 | 0,049 |
 | C | **auto-captura**, hoja inclinada | 77,8 | 7/9 | 0,070 | 0,053 |
 | D | **auto-captura**, hoja con una firma puesta | 88,9 | 8/9 | 0,047 | — (vacía) |
+| E | **auto-captura**, hoja con las DOS firmas vacías | 66,7 | 6/9 | — (vacía) | — (vacía) |
 
-Todas quedaron en `EN_REVISION_HUMANA`.
+Las cuatro quedaron por debajo del umbral de auto-guardado: A, B, C y D en
+`EN_REVISION_HUMANA`; E también (`[store] sin auto-guardado`).
 
 ## Estado visual verificado (corrida D)
 
@@ -123,12 +125,23 @@ x ≈ 0,70, fuera del rango de sus propios votos. El soporte local es nulo y el 
 global no legitima una extrapolación de ese tamaño (es exactamente el soporte que se
 midió y se documentó el 2026-11-30). Resultado: `arnes_geometria_insuficiente` ×2.
 
-**Causa sin cerrar (hay que medirla).** Falta volcar las palabras del OCR del
-teléfono para distinguir entre: (a) «Firma» no salió del OCR en absoluto, o (b) salió
-y la tolerancia posicional la rechazó. Lo más probable es (b), por coherencia con el
-punto 1: el trapecio de ~2° desplaza la palabra respecto de la plantilla, y las
-etiquetas que sí acertaron están más cerca del centro de la hoja, donde el desplazado
-es menor. **No se afirma nada más hasta medir (a) o (b).**
+**Causa CERRADA el mismo día (medida con la corrida E y reproducida con la F).** La
+hipótesis geométrica era falsa. Al recortar sobre la imagen procesada el rect que el
+propio motor afirmó para `Firma derecha` (`0.499,0.816,0.381,0.086`), dentro aparece
+la palabra impresa **«Firma» nítida, horizontal y centrada** — sin trapecio ni
+deformación apreciables. Y la misma hoja, con las **dos** cajas vacías (corrida E),
+localizó las dos anclas y devolvió `PENDIENTE DE FIRMA` con `conf 95 %`. La misma
+foto de la corrida D, vuelta a pasar (corrida F), reprodujo el resultado de D **dígito
+a dígito** (mismo lienzo 2826×3627, `score 88,9`, mismos rects): el fallo es
+determinista.
+
+El único factor que cambia entre D/F y E es **la presencia de un trazo**. Con una
+rúbrica puesta se pierden las anclas de las DOS columnas. Mecanismo probable: el lazo
+manuscrito se funde con la palabra impresa en un solo componente, la segmentación de
+línea de Tesseract agrupa trazo + rótulo y en lugar de «Firma» emite basura (es la
+misma basura que aparece en el valor de `Forma de pago`). Queda un último grado por
+medir — volcar las palabras del OCR con su rect para ver en qué se convirtió «Firma» —
+pero la causa ya no es la geometría: **es la contaminación del rótulo por el trazo**.
 
 ### 5. La firma vacía no llega a «PENDIENTE DE FIRMA»: es la consecuencia del 4
 
@@ -146,10 +159,14 @@ el campo cae en `inciertos` y el veredicto se va a `requiere_revision` →
 `ubicacion_aproximada`, `conf 0,60`.
 
 **Diagnóstico: el diseño del veredicto está bien; lo que falla es el camino de acceso
-hasta él (la ancla).** Y esta es la diferencia de color con Studio sobre la misma
-hoja: Studio pinta ROJO «FALTA FIRMA» porque recibe un escaneo plano donde la ancla
-sí aparece. La divergencia no es de política de veredictos, es de geometría de
-entrada.
+hasta él (la ancla).** Queda demostrado por contraste en el mismo teléfono y la misma
+hoja: corrida E (dos cajas vacías) → las dos anclas aparecen y el estado es
+`PENDIENTE DE FIRMA` a `conf 95 %`, exactamente el diseño del dueño; corrida D/F (una
+caja con trazo) → se pierden las dos anclas y la caja vacía cae a `requiere_revision`.
+O sea, Tamiz **sí sabe** decir «pendiente de firma»; solo lo pierde cuando hay una
+rúbrica en la columna de al lado. La diferencia de color con Studio sobre la misma
+hoja no es de política de veredictos: es de entrada (escaneo plano sin trazo vs foto
+con trazo).
 
 ### 6. La caja de la firma izquierda mide una banda que engulle las dos cajas
 
@@ -158,20 +175,30 @@ caja impresa mide ~0,38. La caja cubre la columna izquierda y la derecha juntas.
 
 **Por qué.** `:3407` usa `banda = campo.zona_busqueda ?? r.rect` y, sin homografía
 (punto 1), la referencia proyectada se ensancha; el trazo elegido es real y correcto,
-pero la **zona afirmada** no. El riesgo no es esta corrida: es la siguiente. Con una
-caja de 0,800 de ancho, un trazo puesto en la caja derecha se atribuiría a la
-izquierda y el documento pasaría con una firma puesta y otra no.
+pero la **zona afirmada** no. **Comprobado visualmente**: al recortar la imagen
+procesada exactamente sobre ese rect afirmado (`0.095,0.751` de `0,800×0,138`) lo que
+sale es una franja que contiene **las dos cajas de firma completas** más las dos
+líneas de `Forma de pago` y `Fecha de pago` encima. El riesgo no es esta corrida: es
+la siguiente. Con una caja de 0,800 de ancho, un trazo puesto en la caja derecha se
+atribuiría a la izquierda y el documento pasaría con una firma puesta y otra no.
 
 ### 7. La rúbrica contamina el valor OCR de «Forma de pago»
 
-El valor devuelto por `Forma de pago` termina en una cola de letras sin sentido
-(«…AA KK KÁKáÁúÁÑÁ.»), `conf 0,72`. No es ruido aleatorio: **es la rúbrica de la
-firma izquierda**, leída por Tesseract como caracteres.
+El valor devuelto por `Forma de pago` termina en una cola de letras sin sentido,
+`conf 0,72` (en D/F: «…AA KK KÁKáÁúÁÑÁ.»; en E, con las dos cajas vacías:
+«…A ÓAZAZZ -_EZ__Ó <—RAKRKÁ»). **No es ruido aleatorio ni falta de nitidez.**
 
 **Por qué.** El rect del campo es `0.256,0.750,0.600,0.026` y la banda de la firma
-empieza en `y = 0.751`: son la misma franja de filas. La línea OCR entra entera en el
-valor y el trazado manuscrito se transcribe. Con la hoja rectificada de Studio las
-dos franjas no se solapan y el campo sale limpio.
+empieza en `y = 0.751`: son la misma franja de filas, y el renglón impreso sigue con
+su línea de relleno hasta el borde derecho. La cola basura sale **también con las dos
+firmas vacías** (corrida E), así que hay dos fuentes que se suman: la raya/punteado
+impresa que el OCR transcribe como letras, y los lazos de la rúbrica cuando los hay.
+Tesseract lo está avisando en la consola del teléfono y nadie lo recoge:
+`Error in boxClipToRectangle: box outside rectangle`,
+`pixScanForForeground: invalid box`, `Estimating resolution as 195/197`,
+`skipped 27 diacritics`, sobre un `ocr-pagina motor=tesseract psm=3 lado=1600
+lineas=13..36 conf=0.47..0.87`. Con la hoja rectificada de Studio las dos franjas no
+se solapan y el campo sale limpio.
 
 ### 8. Cajas aplastadas contra el borde derecho
 
@@ -226,12 +253,18 @@ remotamente.
 ## Lo que hace falta para cerrar el diagnóstico (sin tocar código todavía)
 
 1. **Volcar las palabras del OCR del teléfono** con su rect, en la franja
-   `y ∈ [0,75, 0,95]`, para decidir (a) o (b) del punto 4. Es el único punto que
-   separa un problema de OCR de un problema de geometría, y desbloquea el 5.
-2. **Medir el trapecio residual del marco impreso** sobre la imagen procesada con la
+   `y ∈ [0,75, 0,95]`, para ver **en qué se convirtió** la palabra «Firma» cuando hay
+   un trazo al lado. Ya está cerrado que la palabra entra en la imagen procesada nítida
+   y recta (recorte del punto 4) y que sin trazo el ancla aparece (corrida E): falta el
+   último grado, que es el texto exacto que devolvió Tesseract.
+2. **Repetir la foto con trazo (D/F) y sin él (E) sobre la misma hoja impresa**: la
+   duplicidad dígito a dígito de D y F confirma que el pipeline es determinista, así
+   que el contraste E↔D es una comparación limpia y no ruido de captura.
+3. **Medir el trapecio residual del marco impreso** sobre la imagen procesada con la
    hoja en dos posiciones conocidas (recta e inclinada) para cuantificar el error de
-   posición que el punto 1 inyecta en las esquinas.
-3. **Conectar `origenDeteccion` a algo visible** (consola o acta) para que la pregunta
+   posición que el punto 1 inyecta en las esquinas. Sigue abierto, pero **ya no
+   explica la pérdida de anclas**.
+4. **Conectar `origenDeteccion` a algo visible** (consola o acta) para que la pregunta
    del encuadre se pueda responder sin CDP.
 
 Ninguno de los tres requiere cambiar veredictos ni política de colores.
