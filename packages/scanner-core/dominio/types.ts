@@ -239,6 +239,17 @@ export interface ResumenMoldeCampo {
   negro_rect?: number | null;
   /** Rect del recorte QUE SE MUESTRA (ajustado por el encuadre de la hoja). */
   rect_muestra?: { x: number; y: number; w: number; h: number } | null;
+  /**
+   * RECORTE que el motor muestra (JPEG dataURL), el mismo de la tarjeta de
+   * Molde Studio (#74). RONDA #37: `resumir` lo tiraba y el acta jamás tuvo
+   * prueba visual — sin esto la pregunta «¿el recorte incluye la palabra
+   * «Firma»?» no la respondía la app, sino el motor por CDP. Viaja SOLO en los
+   * campos de TINTA (firma / presencia / checkbox): son la evidencia que se
+   * inspecciona, y el acta se persiste en el teléfono.
+   */
+  crop?: string | null;
+  /** Dimensiones reales en px del `crop` (nunca hardcodear DPI). */
+  crop_dims?: [number, number] | null;
   /** CUÁNTOS clústeres de trazo encontró el detector y no pudo cerrar (no el array). */
   candidatos?: number;
   /** El rect es la PLANTILLA: ni ancla localizada ni trazo medido, con conf topada. */

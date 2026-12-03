@@ -331,10 +331,12 @@ export async function correrPipelineL2(
     evaluacionMolde = await pasos.evaluarMolde(
       fotoProcesada,
       { esE14: (clasificacionBase?.tipo ?? null) !== null },
-      // Fase 4 (plan primera ola): la geometría SIN binarizar ya existe
-      // (`fotoOcr`, la que leyó el OCR) — el molde la usa como A/B cuando
-      // la imagen bw no produce ninguna lectura.
-      { fotoOriginal: fotoOcr },
+      // #70 (paridad Studio): la geometría SIN binarizar (`fotoOcr`) es la que el
+      // motor analiza — igual que en la verificación de Studio— y la binarizada
+      // alimenta los recortes de tinta. `recorte`: la señal que el gate ya midió
+      // con `esquinasDeActa` (el arnés no puede deducirla: el warp normaliza el
+      // quad a 0-1 y el pie cortado queda sin rastro).
+      { fotoOriginal: fotoOcr, recorte: { recortada: !esquinas.completa, lados: esquinas.lados } },
     );
   } catch (e) {
     logger.warn('[pipeline] paso de molde falló (el escaneo sigue sin él)', {

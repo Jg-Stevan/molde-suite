@@ -266,10 +266,14 @@ export type PasosMolde = {
   evaluarMolde: (
     fotoProcesada: string,
     contexto?: { esE14: boolean },
-    /** Plan primera ola (Fase 4): misma geometría sin binarizar (`fotoOcr`)
-     *  para el A/B medido cuando la binarizada no produce lecturas. */
+    /** #70 (paridad Studio): `fotoOriginal` = la misma geometría sin binarizar
+     *  (`fotoOcr`). Es el lienzo que el motor ANALIZA (igual que Studio) y la
+     *  binarizada pasa como fuente de tinta. `recorte` = la señal de
+     *  `esquinasDeActa` del pipeline, que el arnés necesita para saber que la
+     *  hoja está cortada (el warp borra el rastro). */
     opciones?: {
       fotoOriginal?: string;
+      recorte?: { recortada: boolean; lados?: string[] };
     },
   ) => Promise<import("@molde-suite/scanner-core/dominio/types").ResumenMoldeActa | null>;
 };
