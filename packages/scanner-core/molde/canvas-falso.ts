@@ -35,6 +35,7 @@ export class ImageDataFalso {
 export class ContextoFalso {
   imageSmoothingEnabled = true;
   imageSmoothingQuality: 'low' | 'medium' | 'high' = 'low';
+  fillStyle = '#000000';
   // Transform acumulado: SOLO lo que usa el motor (translate + scale).
   private tx = 0;
   private ty = 0;
@@ -42,6 +43,20 @@ export class ContextoFalso {
   private ky = 1;
 
   constructor(private readonly host: CanvasFalso) {}
+
+  /** Relleno sólido de un rect (grises hex, lo único que pinta el arnés). */
+  fillRect(x: number, y: number, w: number, h: number): void {
+    const v = this.fillStyle.startsWith('#') ? parseInt(this.fillStyle.slice(1, 3), 16) : 0;
+    for (let j = Math.max(0, y); j < Math.min(this.host.height, y + h); j++) {
+      for (let i = Math.max(0, x); i < Math.min(this.host.width, x + w); i++) {
+        const p = (j * this.host.width + i) * 4;
+        this.host.pix[p] = v;
+        this.host.pix[p + 1] = v;
+        this.host.pix[p + 2] = v;
+        this.host.pix[p + 3] = 255;
+      }
+    }
+  }
 
   translate(x: number, y: number): void {
     this.tx += x;

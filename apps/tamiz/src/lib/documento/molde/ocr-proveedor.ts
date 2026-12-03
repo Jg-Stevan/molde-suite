@@ -11,12 +11,20 @@
 
 import type { LineaOcr, ProveedorOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { lineasDesdeBlocksTesseract } from '@molde-suite/scanner-core/molde/ocr-mapeo';
+import { DPI_PAGINA, prepararPaginaOcr, reescalar } from '@molde-suite/scanner-core/molde/ocr-pagina';
 import { getWorker, marcarReconocimientoTesseract } from '../bridge/ocr-worker';
 
 /** OCR de página completa con líneas/palabras y bboxes (px del canvas).
  *  v3.4.0 (plan §O fase 5): `opts.psm` permite el PSM 6 del segundo pase de
  *  banda fina; el worker se restaura a PSM AUTO ('3') al terminar (mismo
- *  cierre que ocrTextoUnico para no envenenar la página siguiente). */
+ *  cierre que ocrTextoUnico para no envenenar la página siguiente).
+ *
+ *  Ronda #37 (#71): el pase de PÁGINA corre la cadena compartida de
+ *  `scanner-core/molde/ocr-pagina` — lado mayor exacto 1600, filtro B/W, marco
+ *  blanco de 3 % y DPI declarado 300 — que es lo que Molde Studio le entrega al
+ *  mismo Tesseract. Sin eso el motor recibe un canvas crudo y no localiza los
+ *  rótulos impresos: 46 anclas en Studio contra 6 aquí con el mismo molde. Los
+ *  `psm` de RECORTE van intactos (el recorte ya lo amplía el motor). */
 export async function ocrLines(
   canvas: HTMLCanvasElement,
   opts?: { psm?: '6' | '7' | '8' | '13' },
@@ -24,6 +32,8 @@ export async function ocrLines(
   lines: LineaOcr[];
   conf: number | null;
 }> {
+  const pagina = !opts?.psm;
+  const prep = pagina ? prepararPaginaOcr(canvas) : null;
   // Vuelo marcado ANTES de getWorker(): el reciclado F4 no puede ver 0 y
   // terminar el worker entre la obtención y el recognize (carrera cerrada).
   marcarReconocimientoTesseract(1);
@@ -33,11 +43,15 @@ export async function ocrLines(
     if (cambio) {
       await worker.setParameters({ tessedit_pageseg_mode: opts!.psm!, tessedit_char_whitelist: '' });
     }
+    if (pagina) await worker.setParameters({ user_defined_dpi: DPI_PAGINA });
     try {
-      const ret = await worker.recognize(canvas, {}, { text: true, blocks: true, hocr: false, tsv: false });
+      const ret = await worker.recognize(prep ? prep.canvas : canvas, {}, { text: true, blocks: true, hocr: false, tsv: false });
       const data = ret.data as unknown as Parameters<typeof lineasDesdeBlocksTesseract>[0];
-      return lineasDesdeBlocksTesseract(data);
+      const res = lineasDesdeBlocksTesseract(data);
+      if (!prep) return res;
+      return reescalar(res, prep.fx, prep.fy, prep.margen);
     } finally {
+      if (pagina) await worker.setParameters({ user_defined_dpi: '0' }).catch(() => undefined);
       if (cambio) {
         await worker.setParameters({ tessedit_pageseg_mode: '3', tessedit_char_whitelist: '' });
       }
