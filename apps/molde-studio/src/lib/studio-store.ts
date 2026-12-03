@@ -10,6 +10,7 @@ import {
   type MoldeUniversal,
 } from '@/lib/molde/universal-types';
 import { repo } from '@/lib/repo';
+import { empaquetarVotosRef } from '@/lib/molde/votos-referencia';
 import type { MoldeDB, PruebaDB } from '@/lib/repo-types';
 import { toast } from '@/hooks/use-toast';
 
@@ -134,7 +135,12 @@ export const useStudio = create<StudioState>((set, get) => ({
       });
       return false;
     }
-    const r = await repo.actualizarMolde(moldeId, { json: molde, nombre: molde.nombre });
+    // #75 (ronda #37): el JSON que se persiste LLEVA DENTRO los votos de su hoja
+    // de referencia. El puntero `ocrRef` es una ruta local de Studio y Tamiz no
+    // puede abrirla — su arnés votaba con 0 votos frente a los 46-48 de acá.
+    // Es dato DERIVADO: se recalcula en cada guardado, nunca se edita a mano.
+    const conVotos = await empaquetarVotosRef(molde);
+    const r = await repo.actualizarMolde(moldeId, { json: conVotos, nombre: molde.nombre });
     if (r.ok) {
       await get().cargarMoldes();
       toast({ title: 'Molde guardado', description: molde.nombre });
