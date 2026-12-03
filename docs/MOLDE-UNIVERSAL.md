@@ -263,7 +263,7 @@ Snippets opcionales (van dentro del objeto raíz):
 > imágenes locales, sidecars `/api/ocr/<uuid>` y texto leído— y violan la regla 6
 > del criterio (un molde distribuido no memoriza dato del documento). Vive en
 > `apps/molde-studio/src/lib/molde/autoría.ts` (`PaginaRef`, `MoldeDeAutoria`) y se
-> **sanea antes del checksum** al exportar. Tamiz la rechaza con error duró, sea la
+> **sanea antes del checksum** al exportar. Tamiz la rechaza con error duro, sea la
 > URL absoluta o relativa; `scripts/verificar-dato-personal.mjs` rompe el build si
 > un `.molde.json` del índice la trae. El canal legítimo para votar con el texto de
 > la hoja de referencia es `opts.refPaginas` del motor (inyectado por el host en
