@@ -73,6 +73,7 @@ import {
   nuevoIdCampo,
   type MoldeUniversal,
 } from '@/lib/molde/universal-types';
+import { sinAutoria, type MoldeDeAutoria } from '@/lib/molde/autoría';
 import { repo } from '@/lib/repo';
 import { useStudio, type MoldeDB } from '@/lib/studio-store';
 
@@ -194,7 +195,7 @@ export default function MoldesTab() {
   // opcional para prellenar campos desde el diálogo «Crear desde cero».
   const [refNuevo, setRefNuevo] = useState<{ paginas: { pagina: number; imagen: string }[]; nombre: string } | null>(null);
   const [procesandoRef, setProcesandoRef] = useState(false);
-  const [jsonMoldeNuevo, setJsonMoldeNuevo] = useState<{ molde: MoldeUniversal; nombre: string } | null>(null);
+  const [jsonMoldeNuevo, setJsonMoldeNuevo] = useState<{ molde: MoldeDeAutoria; nombre: string } | null>(null);
 
   const statsPorId = useMemo(() => {
     const map = new Map<string, StatsMolde>();
@@ -253,7 +254,7 @@ export default function MoldesTab() {
       // Base: molde .json cargado (conserva campos y metas; ids intactos, igual
       // que «Importar JSON») o molde universal vacío. Nombre/categoría del
       // formulario tienen precedencia sobre lo que traiga el JSON.
-      const base: MoldeUniversal = jsonMoldeNuevo
+      const base: MoldeDeAutoria = jsonMoldeNuevo
         ? { ...jsonMoldeNuevo.molde }
         : {
             tipo: 'universal',
@@ -263,13 +264,14 @@ export default function MoldesTab() {
             idioma: 'spa',
             campos: [],
           };
-      const molde: MoldeUniversal = {
+      const molde: MoldeDeAutoria = {
         ...base,
         nombre: nombreNuevo.trim(),
         documento: documentoNuevo.trim() || base.documento,
       };
       // Referencia multipágina: si el usuario subió un PDF/imagen, sus páginas
-      // rasterizadas viajan dentro del JSON (paginasRef), igual que el seed E-14.
+      // rasterizadas se guardan con el molde de autoría (paginasRef) — el exporte
+      // las deja fuera.
       if (refNuevo && refNuevo.paginas.length > 0) molde.paginasRef = refNuevo.paginas;
       const r = await repo.crearMolde({ json: molde });
       if (r.ok) {
@@ -546,7 +548,10 @@ export default function MoldesTab() {
 
   function descargarJson(m: MoldeDB) {
     try {
-      const blob = new Blob([JSON.stringify(JSON.parse(m.json), null, 2)], { type: 'application/json' });
+      // Se descarga el molde SANO: la referencia de autoría no viaja (Tamiz la
+      // rechaza al importar), así que el archivo es lo que el otro host ejecuta.
+      const exportable = sinAutoria(JSON.parse(m.json) as MoldeDeAutoria);
+      const blob = new Blob([JSON.stringify(exportable, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `${slugMolde(m.nombre)}.molde.json`;

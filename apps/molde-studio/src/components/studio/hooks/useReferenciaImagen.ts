@@ -13,12 +13,12 @@ import { useToast } from '@/hooks/use-toast';
 import { renderDocumento } from '@/lib/ocr/pdf-client';
 import { repo, useUrlResuelta } from '@/lib/repo';
 import { useStudio } from '@/lib/studio-store';
-import type { MoldeUniversal } from '@/lib/molde/universal-types';
+import type { MoldeDeAutoria } from '@/lib/molde/autoría';
 
 export function useReferenciaImagen(
-  molde: MoldeUniversal | null,
+  molde: MoldeDeAutoria | null,
   pagina: number,
-  setMoldeActual: (m: MoldeUniversal) => void,
+  setMoldeActual: (m: MoldeDeAutoria) => void,
 ) {
   const { toast } = useToast();
   const [subiendo, setSubiendo] = useState(false);

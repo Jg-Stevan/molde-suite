@@ -439,8 +439,8 @@ export const SCHEMA_VERSION_MOLDE = 1;
 /** Fase 9 (§7): fixture embebido de "verdad de terreno" para «Probar
  *  Plantilla»: el molde declara lo que DEBE salir de un caso de prueba
  *  conocido y el Studio lo confronta contra la última corrida real. La
- *  imagen es OPCIONAL y por URL/ruta relativa (NUNCA dataURL embebido: peso
- *  del .json — misma regla que `paginasRef`). */
+ *  imagen es OPCIONAL y por URL/ruta relativa (NUNCA dataURL embebido: un molde
+ *  distribuido no carga con el papel dentro). */
 export interface FixtureMolde {
   id: string;
   /** Nombre del caso (p. ej. 'limpia', 'sin-firmas', 'campos-faltantes'). */
@@ -562,24 +562,6 @@ export interface MoldeUniversal {
   /** Tipo de documento libre (informativo): 'acta_e14', 'solicitud', 'contrato'... */
   documento?: string;
   idioma?: string;
-  /** Imagen de referencia por página (escaneo limpio sobre el que se dibuja el molde).
-   *  `ocrRef` apunta al OCR YA calculado de esa imagen (sidecar fuera del repo:
-   *  `/api/ocr/<uuid>`), con `imagenHash` (sha256 de la imagen) como sello de
-   *  procedencia. Opcionales: sin `ocrRef` el host recalcula el OCR.
-   *
-   *  `votosRef` (ronda #37 #75) son las PALABRAS de esa hoja ya normalizadas
-   *  (centro 0-1), es decir el puntero local de Studio RESUELTO Y EMPAQUETADO.
-   *  Sin ellas el otro host —Tamiz, que no puede abrir `/api/ocr/…`— vota solo
-   *  con las anclas declaradas (5-6) y la proyección del arnés es extrapolación;
-   *  con ellas vota con el texto impreso completo (46-48 medidos). Studio las
-   *  escribe al GUARDAR el molde desde su sidecar; el JSON viaja al teléfono. */
-  paginasRef?: {
-    pagina: number;
-    imagen: string;
-    imagenHash?: string;
-    ocrRef?: string;
-    votosRef?: { texto: string; x: number; y: number; senalada?: boolean }[];
-  }[];
   campos: CampoUniversal[];
   /** Validaciones aritméticas de cierre entre campos (Fase 2.2). */
   validaciones?: ValidacionMolde[];

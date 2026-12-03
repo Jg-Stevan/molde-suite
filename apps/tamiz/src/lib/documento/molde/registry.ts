@@ -61,18 +61,30 @@ export function paginasEsperadas(): number {
   return paginasEsperadasDe(moldeActivo());
 }
 
+/** Defense-in-depth: `paginasRef` es autoría de Studio y nunca se persiste aquí.
+ *  El importador ya la rechaza; esto cubre las otras rutas (biblioteca vieja,
+ *  catálogo) para que el `localStorage` del dispositivo no pueda quedar con
+ *  punteros a imágenes ni palabras del papel dentro. */
+function sinAutoria(molde: MoldeUniversal): MoldeUniversal {
+  if (!('paginasRef' in molde)) return molde;
+  const copia = { ...molde } as MoldeUniversal & { paginasRef?: unknown };
+  delete copia.paginasRef;
+  return copia;
+}
+
 /** Activa un molde (valida estructura v3 — un molde malformado NO se activa). */
 export function activarMolde(json: unknown): { ok: boolean; errores: string[]; nombre?: string } {
   if (!esMoldeUniversal(json)) {
     return { ok: false, errores: erroresMolde(json) };
   }
-  cache = json;
+  const molde = sinAutoria(json);
+  cache = molde;
   try {
-    window.localStorage.setItem(CLAVE, JSON.stringify(json));
+    window.localStorage.setItem(CLAVE, JSON.stringify(molde));
   } catch {
     /* localStorage lleno/indisponible: el molde vive solo en memoria */
   }
-  return { ok: true, errores: [], nombre: json.nombre };
+  return { ok: true, errores: [], nombre: molde.nombre };
 }
 
 /** Desactiva el molde activo (el pipeline vuelve al comportamiento de siempre). */
