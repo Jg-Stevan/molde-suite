@@ -7,30 +7,41 @@
   --font-mono: var(--font-jbmono), ui-monospace, monospace;
 }
 
-:root {
-  --color-brand-green: #10b981;
-  --color-brand-border: rgba(255, 255, 255, 0.12);
-  --color-brand-black: #0a0c0f;
-  --color-brand-surface: #12161c;
-  --color-brand-surfacelight: #1a2028;
-  --color-brand-viewfinder: #05070a;
-  --color-brand-greendark: #059669;
-}
+/* Tokens de Tamiz. Tailwind 4 genera las utilidades desde acá: no hacen falta
+   clases manuales. Tinta: 4 pasos (antes 9 valores a 1-2 puntos entre sí). */
+@theme {
+  --color-ink-0: #05070a;
+  --color-ink-1: #0a0c0f;
+  --color-ink-2: #12161c;
+  --color-ink-3: #1a2028;
+  --color-linea: rgba(255, 255, 255, 0.12);
+  --color-linea-dim: rgba(255, 255, 255, 0.08);
 
-.bg-brand-black { background-color: var(--color-brand-black); }
-.bg-brand-surface { background-color: var(--color-brand-surface); }
-.bg-brand-surfacelight { background-color: var(--color-brand-surfacelight); }
-.bg-brand-viewfinder { background-color: var(--color-brand-viewfinder); }
-.bg-brand-green { background-color: var(--color-brand-green); }
-.bg-brand-greendark { background-color: var(--color-brand-greendark); }
-.text-brand-green { color: var(--color-brand-green); }
-.border-brand-border { border-color: var(--color-brand-border); }
-.border-brand-green { border-color: var(--color-brand-green); }
+  /* Jerarquía de texto sobre tinta oscura (antes slate-200/300/400/500 + gray-300/400). */
+  --color-tinta-1: #cbd5e1;
+  --color-tinta-2: #94a3b8;
+  --color-tinta-3: #64748b;
+
+  --color-marca: #10b981;
+  --color-marca-oscura: #059669;
+  --color-ok: #00e676;
+  --color-ok-tinta: #052012;
+  --color-alerta: #f59e0b;
+  --color-rechazo: #e52222;
+  --color-info: #007aff;
+
+  --text-s1: 9px;
+  --text-s2: 10px;
+  --text-s3: 11px;
+  --text-s4: 12px;
+  --text-s5: 15px;
+  --text-s6: 18px;
+}
 
 html,
 body {
   height: 100%;
-  background: var(--color-brand-black);
+  background: var(--color-ink-1);
   color: #fff;
   font-family: var(--font-inter), system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -76,7 +87,7 @@ body {
   position: absolute;
   width: 26px;
   height: 26px;
-  border-color: var(--color-brand-green);
+  border-color: var(--color-marca);
   border-style: solid;
   border-width: 0;
 }
@@ -102,6 +113,3 @@ body {
 }
 .animate-handle-pulse { animation: handle-pulse 1.6s ease-out infinite; }
 
-/* P4 — borde tenue del footer del editor (par del patrón Stitch del lab). */
-:root { --color-brand-borderdim: rgba(255, 255, 255, 0.08); }
-.border-brand-borderdim { border-color: var(--color-brand-borderdim); }

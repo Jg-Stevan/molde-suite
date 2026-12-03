@@ -49,12 +49,12 @@ export function PwaRegister() {
   }, []);
   if (!actualizacion) return null;
   return (
-    <div className="fixed bottom-4 left-4 z-50 rounded-xl border border-brand-border bg-brand-surface px-4 py-2.5 shadow-lg">
-      <p className="text-[11px] font-semibold text-white">Nueva versión disponible</p>
+    <div className="fixed bottom-4 left-4 z-50 rounded-xl border border-linea bg-ink-2 px-4 py-2.5 shadow-lg">
+      <p className="text-s3 font-semibold text-white">Nueva versión disponible</p>
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="mt-1 font-mono text-[10px] font-bold text-brand-green"
+        className="mt-1 text-s2 font-bold text-marca"
       >
         RECARGAR AHORA
       </button>

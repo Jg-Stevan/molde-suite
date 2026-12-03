@@ -3,7 +3,7 @@
 /**
  * BottomNav — REDISEÑO «nav inferior» (mock del mantenedor 2026-02,
  * «dejemos la parte de abajo como la imagen»): barra casi negra
- * `bg-[#050708]` con grid-cols-3 items-center y tres piezas:
+ * `bg-ink-0` con grid-cols-3 items-center y tres piezas:
  *  · Izquierda: HISTORIAL (reloj, trazo gris, etiqueta mono) → vista `actas`
  *    (el control de documentos ES el historial de lo escaneado).
  *  · Centro: círculo verde #00E676 (60px, doble glow) con glifo de
@@ -45,23 +45,23 @@ export function BottomNav({
         type="button"
         onClick={() => navegar(v)}
         aria-current={activo ? "page" : undefined}
-        className={`group flex min-h-[48px] flex-col items-center justify-center gap-4 rounded-2xl px-2 py-1.5 select-none transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300/60 ${
-          activo ? "text-emerald-300" : "text-gray-400 hover:text-gray-200"
+        className={`group flex min-h-[48px] flex-col items-center justify-center gap-4 rounded-2xl px-2 py-1.5 select-none transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca/60 ${
+          activo ? "text-marca" : "text-tinta-2 hover:text-tinta-1"
         }`}
       >
         <span className="relative">
           <Icon className="h-4 w-4" />
           {v === "actas" && actasSesion > 0 && (
-            <span className="absolute -right-2.5 -top-1.5 rounded-full bg-emerald-500 px-1.5 py-px font-mono text-[9px] font-bold text-black shadow-sm tabular-nums">
+            <span className="absolute -right-2.5 -top-1.5 rounded-full bg-marca px-1.5 py-px font-mono text-s1 font-bold text-black shadow-sm tabular-nums">
               {actasSesion}
             </span>
           )}
         </span>
         <span
-          className={`font-mono text-[11px] leading-none tracking-[0.08em] transition-colors ${
+          className={`text-s3 leading-none tracking-[0.08em] transition-colors ${
             activo
-              ? "text-emerald-300"
-              : "text-gray-300 group-hover:text-gray-100"
+              ? "text-marca"
+              : "text-tinta-1 group-hover:text-tinta-1"
           }`}
         >
           {label.toUpperCase()}
@@ -77,7 +77,7 @@ export function BottomNav({
       {/* Slot de CTAs (REVISIÓN): sobre la barra, como siempre */}
       {children && <div className="max-w-lg mx-auto px-4 pt-1 pb-2">{children}</div>}
       <nav
-        className="border-t border-white/[0.06] bg-[#050708]/95 backdrop-blur-xl shadow-[0_-10px_36px_rgba(0,0,0,0.6)]"
+        className="border-t border-white/[0.06] bg-ink-0/95 backdrop-blur-xl shadow-[0_-10px_36px_rgba(0,0,0,0.6)]"
         aria-label="Navegación principal"
         data-mode={mode}
       >
@@ -91,7 +91,7 @@ export function BottomNav({
             aria-current={escaneoActivo ? "page" : undefined}
             aria-label="Escanear documento"
             title="Escanear documento"
-            className="justify-self-center flex h-[56px] w-[56px] items-center justify-center rounded-full bg-[#00E676] text-black shadow-[0_0_24px_rgba(0,230,118,0.45),0_0_72px_rgba(0,230,118,0.16)] transition-all duration-150 hover:scale-[1.04] active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050708]"
+            className="justify-self-center flex h-[56px] w-[56px] items-center justify-center rounded-full bg-ok text-black shadow-[0_0_24px_color-mix(in_srgb,var(--color-ok)_45%,transparent),0_0_72px_color-mix(in_srgb,var(--color-ok)_16%,transparent)] transition-all duration-150 hover:scale-[1.04] active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca focus-visible:ring-offset-2 focus-visible:ring-offset-[#050708]"
           >
             <StitchScanGlyphIcon className="h-8 w-8" />
           </button>

@@ -38,11 +38,11 @@ type Estado = "idle" | "ocupado" | "bloqueado" | "error";
 
 /** Colores del kit dev (verde #10b981 · ámbar #f59e0b · rojo #E52222). */
 const TONO: Record<Estado | "sin-foto", string> = {
-  idle: "border-[#10b981]/60 bg-[#090d12] text-[#10b981]",
-  ocupado: "border-amber-500 bg-amber-950/60 text-amber-400",
-  bloqueado: "border-amber-500 bg-amber-950/60 text-amber-400",
-  error: "border-[#E52222]/60 bg-[#090d12] text-[#E52222]",
-  "sin-foto": "border-slate-700 bg-[#090d12] text-slate-600",
+  idle: "border-marca/60 bg-ink-1 text-marca",
+  ocupado: "border-alerta bg-alerta/60 text-alerta",
+  bloqueado: "border-alerta bg-alerta/60 text-alerta",
+  error: "border-rechazo/60 bg-ink-1 text-rechazo",
+  "sin-foto": "border-linea-dim bg-ink-1 text-tinta-3",
 };
 
 const ETIQUETA: Record<Estado | "sin-foto", string> = {
@@ -135,8 +135,8 @@ export function BotonConversionDev() {
       aria-label={aria}
       title={aria}
       // `before:-inset-2` agranda EL ÁREA HÁBIL sin tocar lo visual: un chip de
-      // text-[8px] mide ~16 px frente al mínimo táctil del repo (44 px).
-      className={`absolute -bottom-2 -right-2 font-mono text-[8px] font-black tracking-widest px-1.5 py-px rounded-md border shadow-sm before:absolute before:-inset-2 before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10b981]/60 ${TONO[tono]} ${
+      // text-s1 mide ~16 px frente al mínimo táctil del repo (44 px).
+      className={`absolute -bottom-2 -right-2 font-mono text-s1 font-black tracking-widest px-1.5 py-px rounded-md border shadow-sm before:absolute before:-inset-2 before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-marca/60 ${TONO[tono]} ${
         sinFoto ? "opacity-40 cursor-not-allowed" : ""
       }`}
     >

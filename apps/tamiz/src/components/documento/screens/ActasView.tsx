@@ -54,22 +54,22 @@ interface DocHistorial {
 /** Paleta por tono (barra izquierda, chip de tipo, badge, aviso). */
 const TONO = {
   ok: {
-    barra: "border-l-[#10b981]",
-    chip: "bg-[#10b981]/15 border-[#10b981]/40 text-[#10b981]",
-    badge: "bg-[#10b981] text-[#052012] shadow-[0_2px_10px_rgba(16,185,129,0.35)]",
-    aviso: "text-[#10b981]",
+    barra: "border-l-marca",
+    chip: "bg-marca/15 border-marca/40 text-marca",
+    badge: "bg-marca text-ok-tinta shadow-[0_2px_10px_color-mix(in srgb, var(--color-marca) 35%, transparent)]",
+    aviso: "text-marca",
   },
   warn: {
     barra: "border-l-amber-400",
-    chip: "bg-amber-400/15 border-amber-400/40 text-amber-400",
-    badge: "bg-transparent border border-amber-400 text-amber-400",
-    aviso: "text-amber-400",
+    chip: "bg-alerta/15 border-alerta/40 text-alerta",
+    badge: "bg-transparent border border-alerta text-alerta",
+    aviso: "text-alerta",
   },
   crit: {
-    barra: "border-l-[#E52222]",
-    chip: "bg-[#E52222]/15 border-[#E52222]/40 text-[#E52222]",
-    badge: "bg-[#E52222] text-white shadow-[0_2px_10px_rgba(229,34,34,0.35)]",
-    aviso: "text-[#E52222]",
+    barra: "border-l-rechazo",
+    chip: "bg-rechazo/15 border-rechazo/40 text-rechazo",
+    badge: "bg-rechazo text-white shadow-[0_2px_10px_color-mix(in_srgb,_var(--color-rechazo)_35%,_transparent)]",
+    aviso: "text-rechazo",
   },
 } as const;
 
@@ -90,18 +90,18 @@ function TarjetaDoc({
   const t = TONO[doc.tono];
   return (
     <article
-      className={`bg-[#10161f] border ${t.barra} border-slate-800 rounded-xl p-3.5 flex flex-col gap-2.5 shadow-sm`}
+      className={`bg-ink-2 border ${t.barra} border-linea rounded-xl p-3.5 flex flex-col gap-2.5 shadow-sm`}
     >
       {/* Fila 1: chip de tipo — badge de score/estado a la derecha. */}
       <div className="flex items-center justify-between gap-2">
         <span
-          className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-[9px] font-bold uppercase tracking-wider ${t.chip}`}
+          className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-s1 font-bold uppercase tracking-wider ${t.chip}`}
         >
           <DocLineIcon className="w-3 h-3" />
           {doc.tipoChip}
         </span>
         <span
-          className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md font-mono text-[11px] font-bold ${t.badge}`}
+          className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md font-mono text-s3 font-bold ${t.badge}`}
         >
           <span aria-hidden>{GLIFO_TONO[doc.tono]}</span>
           {doc.score != null ? `${doc.score.toFixed(1)}/10` : doc.tono === "ok" ? "OK" : doc.tono === "warn" ? "PARCIAL" : "ERROR"}
@@ -109,34 +109,34 @@ function TarjetaDoc({
       </div>
 
       {/* Fila 2: título COMPLETO en su propia línea (mock). */}
-      <h3 className="text-[13px] font-bold text-white uppercase tracking-wide leading-snug">
+      <h3 className="text-s4 font-bold text-white uppercase tracking-wide leading-snug">
         {doc.titulo}
       </h3>
 
       {/* Fila 2: metadata mono. */}
       {doc.meta && (
-        <p className="font-mono text-[10px] text-slate-400 uppercase tracking-wide truncate">
+        <p className="font-mono text-s2 text-tinta-2 uppercase tracking-wide truncate">
           {doc.meta}
         </p>
       )}
 
       {/* Fila 3: métricas en 3 columnas (mock: panel interno). */}
       {doc.metricas.length > 0 && (
-        <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#090d12]/70 border border-slate-800/80 px-3 py-2.5">
+        <div className="grid grid-cols-3 gap-2 rounded-lg bg-ink-1/70 border border-linea/80 px-3 py-2.5">
           {doc.metricas.map((m) => (
             <div key={m.etiqueta} className="flex flex-col gap-0.5 min-w-0">
-              <span className="font-mono text-[8.5px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              <span className="font-mono text-s1 font-bold uppercase tracking-wider text-tinta-3 truncate">
                 {m.etiqueta}
               </span>
               <span
-                className={`font-mono text-[10.5px] font-bold uppercase truncate ${
+                className={`font-mono text-s2 font-bold uppercase truncate ${
                   m.tono === "ok"
-                    ? "text-[#10b981]"
+                    ? "text-marca"
                     : m.tono === "warn"
-                      ? "text-amber-400"
+                      ? "text-alerta"
                       : m.tono === "crit"
-                        ? "text-[#E52222]"
-                        : "text-slate-200"
+                        ? "text-rechazo"
+                        : "text-tinta-1"
                 }`}
               >
                 {m.valor}
@@ -148,36 +148,36 @@ function TarjetaDoc({
 
       {/* Fila 4: franja de aviso + hora (mock: ✓ / ⚠ RECORTE / ✗ ERROR). */}
       {doc.aviso && (
-        <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
-          <span className={`flex items-center gap-1.5 min-w-0 font-mono text-[10.5px] font-bold ${TONO[doc.aviso.tono].aviso}`}>
+        <div className="flex items-center justify-between gap-2 border-t border-linea/80 pt-2">
+          <span className={`flex items-center gap-1.5 min-w-0 text-s2 font-bold ${TONO[doc.aviso.tono].aviso}`}>
             <span aria-hidden className="shrink-0">
               {doc.aviso.tono === "ok" ? "✓" : doc.aviso.tono === "warn" ? "▲" : "✗"}
             </span>
             <span className="uppercase tracking-wide truncate">{doc.aviso.texto}</span>
           </span>
           {doc.aviso.hora && (
-            <span className="shrink-0 font-mono text-[10px] text-slate-500">{doc.aviso.hora}</span>
+            <span className="shrink-0 font-mono text-s2 text-tinta-3">{doc.aviso.hora}</span>
           )}
         </div>
       )}
 
       {/* Detalle desplegable (Ver detalle). */}
       {detalleAbierto && (
-        <div className="rounded-lg bg-[#090d12]/70 border border-slate-800/80 px-3 py-2 flex flex-col gap-1">
-          <div className="flex justify-between gap-2 font-mono text-[10px]">
-            <span className="text-slate-500 uppercase tracking-wider">ID:</span>
-            <span className="text-slate-300 truncate">{doc.id}</span>
+        <div className="rounded-lg bg-ink-1/70 border border-linea/80 px-3 py-2 flex flex-col gap-1">
+          <div className="flex justify-between gap-2 font-mono text-s2">
+            <span className="text-tinta-3 uppercase tracking-wider">ID:</span>
+            <span className="text-tinta-1 truncate">{doc.id}</span>
           </div>
-          <div className="flex justify-between gap-2 font-mono text-[10px]">
-            <span className="text-slate-500 uppercase tracking-wider">ESTADO:</span>
+          <div className="flex justify-between gap-2 font-mono text-s2">
+            <span className="text-tinta-3 uppercase tracking-wider">ESTADO:</span>
             <span className={TONO[doc.tono].aviso}>
               {doc.tono === "ok" ? "PROCESADO Y GUARDADO" : doc.tono === "warn" ? "ADVERTENCIA" : "RECHAZADO"}
             </span>
           </div>
           {doc.sim && (
-            <div className="flex justify-between gap-2 font-mono text-[10px]">
-              <span className="text-slate-500 uppercase tracking-wider">ORIGEN:</span>
-              <span className="text-amber-400">SIMULACIÓN · DATOS DE PRUEBA</span>
+            <div className="flex justify-between gap-2 font-mono text-s2">
+              <span className="text-tinta-3 uppercase tracking-wider">ORIGEN:</span>
+              <span className="text-alerta">SIMULACIÓN · DATOS DE PRUEBA</span>
             </div>
           )}
         </div>
@@ -189,7 +189,7 @@ function TarjetaDoc({
           type="button"
           onClick={onToggleDetalle}
           aria-expanded={detalleAbierto}
-          className="flex items-center gap-1 font-mono text-[10.5px] font-bold text-slate-400 hover:text-white uppercase tracking-wider transition-colors cursor-pointer min-h-[32px] px-1"
+          className="flex items-center gap-1 text-s2 font-bold text-tinta-2 hover:text-white uppercase tracking-wider transition-colors cursor-pointer min-h-[32px] px-1"
         >
           Ver detalle
           <ChevronDownIcon className={`w-3 h-3 transition-transform duration-200 ${detalleAbierto ? "rotate-180" : ""}`} />
@@ -198,7 +198,7 @@ function TarjetaDoc({
           <button
             type="button"
             onClick={onRepetir}
-            className="px-3 py-1.5 rounded-lg border border-slate-700 bg-[#090d12] font-mono text-[10.5px] font-bold text-slate-200 hover:border-[#10b981]/50 hover:text-[#10b981] uppercase tracking-wider transition-colors cursor-pointer min-h-[32px]"
+            className="px-3 py-1.5 rounded-lg border border-linea-dim bg-ink-1 text-s2 font-bold text-tinta-1 hover:border-marca/50 hover:text-marca uppercase tracking-wider transition-colors cursor-pointer min-h-[32px]"
           >
             Repetir captura
           </button>
@@ -340,9 +340,9 @@ type Filtro = "todos" | "ok" | "warn" | "crit";
 
 const FILTROS: { id: Filtro; label: string; dot: string }[] = [
   { id: "todos", label: "TODOS", dot: "" },
-  { id: "ok", label: "ÓPTIMAS", dot: "bg-[#10b981]" },
-  { id: "warn", label: "ADVERTENCIA", dot: "bg-amber-400" },
-  { id: "crit", label: "RECHAZADAS", dot: "bg-[#E52222]" },
+  { id: "ok", label: "ÓPTIMAS", dot: "bg-marca" },
+  { id: "warn", label: "ADVERTENCIA", dot: "bg-alerta" },
+  { id: "crit", label: "RECHAZADAS", dot: "bg-rechazo" },
 ];
 
 /** Fecha LARGA es-CO en mayúsculas («16 NOVIEMBRE 2026»). */
@@ -433,11 +433,11 @@ export function ActasView() {
   }, [buscadorAbierto]);
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto thin-scroll bg-[#090d12] flex flex-col">
+    <div className="flex-1 min-h-0 overflow-y-auto thin-scroll bg-ink-1 flex flex-col">
       {/* Cabecera — título + SIM + lupa (mock: «HISTORIAL DE ESCANEOS» + 🔍). */}
-      <header className="sticky top-0 z-40 w-full bg-[#090d12]/92 backdrop-blur-xl border-b border-slate-800/80 px-4 pt-3 pb-2.5 shrink-0 shadow-xs">
+      <header className="sticky top-0 z-40 w-full bg-ink-1/92 backdrop-blur-xl border-b border-linea/80 px-4 pt-3 pb-2.5 shrink-0 shadow-xs">
         <div className="max-w-md lg:max-w-2xl xl:max-w-3xl mx-auto w-full flex items-center justify-between gap-2">
-          <h1 className="font-mono text-[15px] font-bold tracking-[0.12em] text-white uppercase">
+          <h1 className="text-s5 font-bold tracking-[0.12em] text-white uppercase">
             Historial de Escaneos
           </h1>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -446,10 +446,10 @@ export function ActasView() {
               onClick={alternarModoSimulacion}
               aria-pressed={modoSimulacion}
               title="Modo simulación: llena el historial con documentos demo"
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-mono text-[10px] font-bold uppercase tracking-wider transition min-h-[32px] ${
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-s2 font-bold uppercase tracking-wider transition min-h-[32px] ${
                 modoSimulacion
-                  ? "bg-amber-400/20 border-amber-400 text-amber-400 shadow-xs shadow-amber-400/10"
-                  : "bg-[#10161f] border-slate-700 text-slate-400 hover:text-white"
+                  ? "bg-alerta/20 border-alerta text-alerta shadow-xs shadow-alerta/10"
+                  : "bg-ink-2 border-linea-dim text-tinta-2 hover:text-white"
               }`}
             >
               <StitchClockIcon className="w-3 h-3" />
@@ -461,7 +461,7 @@ export function ActasView() {
               disabled={pdfLibro.length === 0 || pdfEnVuelo}
               aria-label={`Exportar ${pdfLibro.length} documentos a PDF`}
               title="Exportar la sesión a PDF multipágina (una página por documento)"
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-mono text-[10px] font-bold uppercase tracking-wider transition min-h-[32px] bg-[#10161f] border-slate-700 text-slate-300 hover:text-white disabled:opacity-40"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-s2 font-bold uppercase tracking-wider transition min-h-[32px] bg-ink-2 border-linea-dim text-tinta-1 hover:text-white disabled:opacity-40"
             >
               PDF{pdfLibro.length > 0 ? ` (${pdfLibro.length})` : ""}
             </button>
@@ -475,8 +475,8 @@ export function ActasView() {
               aria-label={buscadorAbierto ? "Cerrar buscador" : "Buscar documentos"}
               className={`flex items-center justify-center w-9 h-9 rounded-lg border transition min-h-[36px] ${
                 buscadorAbierto
-                  ? "border-[#10b981]/50 bg-[#10b981]/10 text-[#10b981]"
-                  : "border-slate-700 bg-[#10161f] text-slate-400 hover:text-white"
+                  ? "border-marca/50 bg-marca/10 text-marca"
+                  : "border-linea-dim bg-ink-2 text-tinta-2 hover:text-white"
               }`}
             >
               <SearchIcon className="w-4 h-4" />
@@ -493,13 +493,13 @@ export function ActasView() {
               placeholder="Buscar por título…"
               aria-label="Buscar documentos por título"
               autoFocus
-              className="w-full h-10 px-3 bg-[#10161f] border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 font-mono focus:outline-none focus:border-[#10b981]/60 focus:ring-1 focus:ring-[#10b981]/30 transition"
+              className="w-full h-10 px-3 bg-ink-2 border border-linea rounded-xl text-s4 text-white placeholder-slate-500 focus:outline-none focus:border-marca/60 focus:ring-1 focus:ring-marca/30 transition"
             />
             {busqueda && (
               <button
                 type="button"
                 onClick={() => setBusqueda("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1.5 text-xs"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-tinta-2 hover:text-white p-1.5 text-s4"
                 aria-label="Limpiar búsqueda"
               >
                 ✕
@@ -521,10 +521,10 @@ export function ActasView() {
                 type="button"
                 onClick={() => setFiltro(f.id)}
                 aria-pressed={activo}
-                className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-1 rounded-md border font-mono text-[9px] font-bold uppercase transition min-h-[32px] cursor-pointer ${
+                className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-1 rounded-md border text-s1 font-bold uppercase transition min-h-[32px] cursor-pointer ${
                   activo
-                    ? "bg-[#10b981] border-[#10b981] text-[#052012] shadow-[0_2px_12px_rgba(16,185,129,0.3)]"
-                    : "bg-[#10161f] border-slate-700 text-slate-300 hover:border-slate-500"
+                    ? "bg-marca border-marca text-ok-tinta shadow-[0_2px_12px_color-mix(in srgb, var(--color-marca) 30%, transparent)]"
+                    : "bg-ink-2 border-linea-dim text-tinta-1 hover:border-tinta-3"
                 }`}
               >
                 {f.dot && (
@@ -538,8 +538,8 @@ export function ActasView() {
 
         {/* Estado vacío honesto. */}
         {filtrados.length === 0 && (
-          <div className="p-8 text-center rounded-2xl bg-[#10161f]/50 border border-slate-800/60 mt-2">
-            <p className="font-mono text-xs uppercase tracking-wider text-slate-400 leading-relaxed">
+          <div className="p-8 text-center rounded-2xl bg-ink-2/50 border border-linea/60 mt-2">
+            <p className="text-s4 uppercase tracking-wider text-tinta-2 leading-relaxed">
               {busqueda
                 ? `SIN RESULTADOS PARA "${busqueda}"`
                 : modoSimulacion
@@ -547,7 +547,7 @@ export function ActasView() {
                   : "AÚN NO HAY DOCUMENTOS ESCANEADOS"}
             </p>
             {!modoSimulacion && !busqueda && historial.length === 0 && (
-              <p className="font-mono text-[10px] text-slate-500 mt-2">
+              <p className="text-s2 text-tinta-3 mt-2">
                 Active SIM para ver el historial demo o escanee un documento.
               </p>
             )}
@@ -557,7 +557,7 @@ export function ActasView() {
         {/* Grupos por fecha + tarjetas. */}
         {grupos.map((grupo) => (
           <section key={grupo.etiqueta} className="flex flex-col gap-2.5" aria-label={grupo.etiqueta}>
-            <h2 className="font-mono text-[10.5px] font-bold tracking-[0.14em] text-slate-400 uppercase pt-1">
+            <h2 className="text-s2 font-bold tracking-[0.14em] text-tinta-2 uppercase pt-1">
               {grupo.etiqueta}
             </h2>
             {grupo.docs.map((doc) => (

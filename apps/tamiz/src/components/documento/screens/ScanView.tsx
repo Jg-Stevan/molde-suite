@@ -623,7 +623,7 @@ export function ScanView() {
 
 
   // §6.8 (mock 1): obturador Ø72 — aro blanco 3.5px + shutter-glow + interior
-  // bg-brand-panel border-green/40 + documento 32px. MISMO disparo por
+  // bg-ink-2 border-green/40 + documento 32px. MISMO disparo por
   // plataforma (~alDisparar), intocado.
   const obturador = (
     <button
@@ -632,18 +632,18 @@ export function ScanView() {
       aria-label="Capturar fotografía del documento"
       onClick={alDisparar}
       disabled={procesando}
-      className={`obturador-scanner relative w-[74px] h-[74px] rounded-full p-1 bg-transparent border-2 border-white/80 flex items-center justify-center active:scale-90 transition-all duration-100 shadow-[0_0_20px_rgba(16,185,129,0.3)] hover:border-[#10b981] focus:outline-none focus:border-[#10b981] cursor-pointer ${
+      className={`obturador-scanner relative w-[74px] h-[74px] rounded-full p-1 bg-transparent border-2 border-white/80 flex items-center justify-center active:scale-90 transition-all duration-100 shadow-[0_0_20px_color-mix(in srgb, var(--color-marca) 30%, transparent)] hover:border-marca focus:outline-none focus:border-marca cursor-pointer ${
         procesando ? "opacity-50 cursor-not-allowed" : ""
       }`}
     >
-      <div className="w-full h-full rounded-full bg-[#10161f] border border-[#10b981]/50 flex items-center justify-center text-white active:bg-[#10b981]/20 transition-colors shadow-inner">
-        <StitchShutterDocIcon className="w-8 h-8 text-[#10b981]" />
+      <div className="w-full h-full rounded-full bg-ink-2 border border-marca/50 flex items-center justify-center text-white active:bg-marca/20 transition-colors shadow-inner">
+        <StitchShutterDocIcon className="w-8 h-8 text-marca" />
       </div>
     </button>
   );
 
   return (
-    <div className="relative flex-1 min-h-0 flex flex-col bg-brand-viewfinder pt-safe">
+    <div className="relative flex-1 min-h-0 flex flex-col bg-ink-0 pt-safe">
       {/* Inputs ocultos: IMPORTAR (galería) + cámara nativa iOS (capture).
           accept con .heic/.heif (lab L1536, remediación H5): en Android/Chrome
           los HEIC llegan con MIME vacío o raro y «image/*» a secas los deja
@@ -675,7 +675,7 @@ export function ScanView() {
       <div className="flex-1 min-h-0 flex">
         <div
           ref={visorRef}
-          className="relative flex-1 bg-brand-viewfinder flex items-center justify-center overflow-hidden"
+          className="relative flex-1 bg-ink-0 flex items-center justify-center overflow-hidden"
         >
           {/* FIX del mantenedor (14-oct): la vista previa va LIMPIA — sin capas
               decorativas sobre el video. Las tres del mock 1 (haze radial
@@ -717,11 +717,11 @@ export function ScanView() {
                   escaneo libre); en SIMULACIÓN/ARCHIVO queda junto al botón
                   volver y el selector de modo ocupa la derecha. */}
               <div
-                className={`pointer-events-auto absolute top-1/2 -translate-y-1/2 flex items-center gap-1.5 bg-[#10161f]/90 border border-slate-800 rounded-full px-2.5 py-1 lg:px-3.5 lg:py-1.5 backdrop-blur-md shadow-md transition-[left] ${
+                className={`pointer-events-auto absolute top-1/2 -translate-y-1/2 flex items-center gap-1.5 bg-ink-2/90 border border-linea rounded-full px-2.5 py-1 lg:px-3.5 lg:py-1.5 backdrop-blur-md shadow-md transition-[left] ${
                   escaneoLibre ? "left-1/2 -translate-x-1/2" : "left-11 lg:left-[52px]"
                 }`}
               >
-                <span className="inline-flex items-center justify-center bg-white text-slate-900 text-[10px] font-black rounded px-1.5 py-0.5 leading-none select-none">
+                <span className="inline-flex items-center justify-center bg-white text-tinta-1 text-s2 font-black rounded px-1.5 py-0.5 leading-none select-none">
                   IA
                 </span>
                 <button
@@ -730,13 +730,13 @@ export function ScanView() {
                   aria-pressed={gridOn}
                   onClick={() => setGridOn((v) => !v)}
                   className={`min-h-11 min-w-11 p-1 lg:p-1.5 rounded-full transition flex items-center justify-center gap-1.5 ${
-                    gridOn ? "text-[#10b981] bg-[#10b981]/15" : "text-slate-400 hover:text-white"
+                    gridOn ? "text-marca bg-marca/15" : "text-tinta-2 hover:text-white"
                   }`}
                 >
                   <StitchGridIcon className="w-4 h-4" />
                   {/* Task 2-b (crítica VLM): etiqueta visible en lg+ — el icono
                       solo deja de ser adivinanza; en móvil queda el aria-label. */}
-                  <span className="hidden lg:inline text-[10px] font-bold tracking-wide">
+                  <span className="hidden lg:inline text-s2 font-bold tracking-wide">
                     CUADRÍCULA
                   </span>
                 </button>
@@ -750,13 +750,13 @@ export function ScanView() {
                       : "Captura automática (disponible en modo cámara)"
                   }
                   onClick={alternarAutoHUD}
-                  className={`inline-flex items-center gap-1.5 text-[11px] lg:text-xs font-bold tracking-wide px-2 lg:px-3 py-0.5 lg:py-1 rounded-full select-none transition ${
-                    autoArmado && modoCamara ? "bg-[#10b981]/15 text-[#10b981]" : "text-slate-300 hover:text-white"
+                  className={`inline-flex items-center gap-1.5 text-s3 lg:text-s4 font-bold tracking-wide px-2 lg:px-3 py-0.5 lg:py-1 rounded-full select-none transition ${
+                    autoArmado && modoCamara ? "bg-marca/15 text-marca" : "text-tinta-1 hover:text-white"
                   }`}
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      autoArmado && modoCamara ? "bg-[#10b981] animate-ping" : "bg-slate-500"
+                      autoArmado && modoCamara ? "bg-marca animate-ping" : "bg-tinta-3"
                     }`}
                     aria-hidden
                   />
@@ -769,15 +769,15 @@ export function ScanView() {
                   onClick={abrirAyuda}
                   aria-label="Cómo funciona — abrir la guía de uso"
                   title="Cómo funciona (tecla ?)"
-                  className="ml-0.5 min-h-11 min-w-11 p-1 lg:p-1.5 rounded-full text-slate-400 hover:text-emerald-300 hover:bg-emerald-500/10 transition flex items-center justify-center gap-1.5"
+                  className="ml-0.5 min-h-11 min-w-11 p-1 lg:p-1.5 rounded-full text-tinta-2 hover:text-marca hover:bg-marca/10 transition flex items-center justify-center gap-1.5"
                 >
                   <span
                     aria-hidden
-                    className="font-mono font-extrabold text-[13px] leading-none"
+                    className="font-mono font-extrabold text-s4 leading-none"
                   >
                     ?
                   </span>
-                  <span className="hidden lg:inline text-[10px] font-bold tracking-wide">
+                  <span className="hidden lg:inline text-s2 font-bold tracking-wide">
                     AYUDA
                   </span>
                 </button>
@@ -792,14 +792,14 @@ export function ScanView() {
                   aviso ofrece SIMULACIÓN; en SIM/ARCHIVO reaparece aquí
                   para regresar a CÁMARA). */}
               {!escaneoLibre && (
-                <div className="pointer-events-auto absolute right-0 top-1/2 -translate-y-1/2 flex items-center p-0.5 lg:p-1 bg-[#10161f]/90 border border-slate-800 rounded-full backdrop-blur-md shadow-md">
+                <div className="pointer-events-auto absolute right-0 top-1/2 -translate-y-1/2 flex items-center p-0.5 lg:p-1 bg-ink-2/90 border border-linea rounded-full backdrop-blur-md shadow-md">
                 <button
                   type="button"
                   onClick={() => setFuente("CAMARA")}
-                  className={`flex items-center gap-1 px-2.5 lg:px-3.5 py-1 lg:py-1.5 rounded-full text-[11px] lg:text-xs font-semibold transition-all ${
+                  className={`flex items-center gap-1 px-2.5 lg:px-3.5 py-1 lg:py-1.5 rounded-full text-s3 lg:text-s4 font-semibold transition-all ${
                     (fuente as string) === "CAMARA"
-                      ? "bg-[#10b981] text-[#090d12] font-bold shadow-sm"
-                      : "text-slate-400 hover:text-white"
+                      ? "bg-marca text-ink-1 font-bold shadow-sm"
+                      : "text-tinta-2 hover:text-white"
                   }`}
                 >
                   <CameraNavIcon className="w-3.5 h-3.5" />
@@ -813,10 +813,10 @@ export function ScanView() {
                   aria-expanded={galeriaSim}
                   aria-label="Abrir la galería de imágenes simuladas"
                   title="Simulación — probar con imágenes simuladas del proyecto"
-                  className={`flex items-center gap-1 px-2.5 lg:px-3.5 py-1 lg:py-1.5 rounded-full text-[11px] lg:text-xs font-semibold transition-all disabled:opacity-50 ${
+                  className={`flex items-center gap-1 px-2.5 lg:px-3.5 py-1 lg:py-1.5 rounded-full text-s3 lg:text-s4 font-semibold transition-all disabled:opacity-50 ${
                     fuente === "SIMULACION" || galeriaSim
-                      ? "bg-[#10b981] text-[#090d12] font-bold shadow-sm"
-                      : "text-slate-400 hover:text-white"
+                      ? "bg-marca text-ink-1 font-bold shadow-sm"
+                      : "text-tinta-2 hover:text-white"
                   }`}
                 >
                   <SparklesIcon className="w-3.5 h-3.5" />
@@ -843,8 +843,8 @@ export function ScanView() {
               {/* Estado: iniciando cámara */}
               {camEstado === "iniciando" && (
                 <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/60">
-                  <span className="h-6 w-6 rounded-full border-2 border-brand-green/30 border-t-brand-green animate-spin" aria-hidden />
-                  <span className="text-[10px] font-bold tracking-[0.2em] text-white/60 uppercase">
+                  <span className="h-6 w-6 rounded-full border-2 border-marca/30 border-t-brand-green animate-spin" aria-hidden />
+                  <span className="text-s2 font-bold tracking-[0.2em] text-white/60 uppercase">
                     INICIANDO CÁMARA…
                   </span>
                 </div>
@@ -855,15 +855,15 @@ export function ScanView() {
                   primera persona + pasos numerados; en sm+ se centra como
                   tarjeta y en lg gana ancho/aire (no pegado al borde). */}
               {avisoCamara && camEstado !== "viva" && (
-                <div className="absolute inset-x-4 top-[72px] z-40 rounded-2xl border border-amber-500/40 bg-[#10161f]/95 backdrop-blur-xl p-5 sm:mx-auto sm:max-w-md lg:top-20 lg:max-w-lg shadow-[0_12px_40px_rgba(0,0,0,0.6)]">
+                <div className="absolute inset-x-4 top-[72px] z-40 rounded-2xl border border-alerta/40 bg-ink-2/95 backdrop-blur-xl p-5 sm:mx-auto sm:max-w-md lg:top-20 lg:max-w-lg shadow-[0_12px_40px_rgba(0,0,0,0.6)]">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" />
-                    <p className="text-xs font-bold text-amber-400 font-mono uppercase tracking-wider">
+                    <span className="w-2.5 h-2.5 rounded-full bg-alerta animate-pulse" />
+                    <p className="text-s4 font-bold text-alerta uppercase tracking-wider">
                       {avisoCamara === "denied" ? "No podemos acceder a tu cámara" : "Se perdió la señal de la cámara"}
                     </p>
                   </div>
                   {avisoCamara === "denied" ? (
-                    <ol className="list-decimal pl-4 text-xs leading-relaxed text-slate-300 font-sans marker:text-amber-400/80 marker:font-mono">
+                    <ol className="list-decimal pl-4 text-s4 leading-relaxed text-tinta-1 font-sans marker:text-alerta/80 marker:font-mono">
                       <li>
                         Revisa el permiso de la cámara en el navegador (icono de
                         candado o de cámara junto a la barra de direcciones) y
@@ -873,7 +873,7 @@ export function ScanView() {
                       <li>O sube una foto del documento desde tu galería o tu disco.</li>
                     </ol>
                   ) : (
-                    <p className="text-xs leading-relaxed text-slate-300 font-sans">
+                    <p className="text-s4 leading-relaxed text-tinta-1 font-sans">
                       La cámara se detuvo u otra aplicación se quedó con ella.
                       Ciérrala y presiona «Reintentar», o sube una foto del documento.
                     </p>
@@ -891,7 +891,7 @@ export function ScanView() {
                         setAvisoCamara(null);
                         abrirGaleriaSim();
                       }}
-                      className="h-10 rounded-xl px-4 text-xs font-bold text-[#090d12] bg-[#10b981] hover:bg-[#059669] transition shadow-md shadow-[#10b981]/20 flex items-center justify-center gap-1.5"
+                      className="h-10 rounded-xl px-4 text-s4 font-bold text-ink-1 bg-marca hover:bg-marca-oscura transition shadow-md shadow-marca/20 flex items-center justify-center gap-1.5"
                     >
                       <SparklesIcon className="w-4 h-4" />
                       PROBAR CON SIMULACIÓN
@@ -903,7 +903,7 @@ export function ScanView() {
                         setCamEstado("iniciando");
                         setReintentoCamara((n) => n + 1);
                       }}
-                      className="h-10 rounded-xl px-3 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition flex items-center justify-center"
+                      className="h-10 rounded-xl px-3 text-s4 font-medium text-tinta-1 bg-ink-2 hover:bg-ink-3 transition flex items-center justify-center"
                     >
                       Reintentar cámara
                     </button>
@@ -913,7 +913,7 @@ export function ScanView() {
                         setAvisoCamara(null);
                         inputRef.current?.click();
                       }}
-                      className="h-10 rounded-xl px-3 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition flex items-center justify-center gap-1"
+                      className="h-10 rounded-xl px-3 text-s4 font-medium text-tinta-1 bg-ink-2 hover:bg-ink-3 transition flex items-center justify-center gap-1"
                     >
                       <FolderImportIcon className="w-3.5 h-3.5" />
                       Subir foto del documento
@@ -942,7 +942,7 @@ export function ScanView() {
                     <path
                       d={`M ${puntosQuad} Z`}
                       fill="none"
-                      stroke="var(--color-brand-green)"
+                      stroke="var(--color-marca)"
                       strokeWidth={2}
                       strokeLinejoin="round"
                       vectorEffect="non-scaling-stroke"
@@ -953,7 +953,7 @@ export function ScanView() {
                     return (
                       <span
                         key={i}
-                        className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_1.5px_rgba(0,230,118,0.9),0_1px_4px_rgba(0,0,0,0.5)]"
+                        className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_1.5px_color-mix(in_srgb,_var(--color-ok)_90%,_transparent),0_1px_4px_rgba(0,0,0,0.5)]"
                         style={{ left: `${m.x}%`, top: `${m.y}%` }}
                       />
                     );
@@ -967,10 +967,10 @@ export function ScanView() {
                 <div className="pointer-events-none absolute inset-x-0 top-[72px] z-30 flex justify-center px-6">
                   <div className="flex items-center gap-2 rounded-full border border-white/10 bg-black/60 px-3.5 py-1.5 backdrop-blur-sm">
                     <span
-                      className="h-3.5 w-3.5 rounded-full border-2 border-brand-green border-t-transparent animate-spin"
+                      className="h-3.5 w-3.5 rounded-full border-2 border-marca border-t-transparent animate-spin"
                       aria-hidden
                     />
-                    <p className="text-[11px] font-bold tracking-[0.08em] text-white/85">
+                    <p className="text-s3 font-bold tracking-[0.08em] text-white/85">
                       BUSCANDO DOCUMENTO…
                     </p>
                   </div>
@@ -990,24 +990,24 @@ export function ScanView() {
                       <div className="flex h-8 items-center gap-2.5 rounded-full bg-black/55 px-3 shadow-[0_4px_14px_rgba(0,0,0,0.35)] backdrop-blur-md">
                         <GaugeIcon
                           className={`h-3.5 w-3.5 ${
-                            scorePct > SHUTTER_SCORE * 100 ? "text-[#34c759]" : "text-white/80"
+                            scorePct > SHUTTER_SCORE * 100 ? "text-ok" : "text-white/80"
                           }`}
                         />
                         <div className="h-1 w-14 overflow-hidden rounded-full bg-white/20">
                           <div
                             className={`h-full rounded-full transition-all duration-300 ease-out ${
                               scorePct > SHUTTER_SCORE * 100
-                                ? "bg-gradient-to-r from-[#30d158] to-[#34c759]"
+                                ? "bg-gradient-to-r from-ok to-ok"
                                 : scorePct > 55
-                                  ? "bg-gradient-to-r from-[#007aff] to-[#4da2ff]"
+                                  ? "bg-gradient-to-r from-info to-info"
                                   : "bg-white/50"
                             }`}
                             style={{ width: `${Math.min(100, Math.max(4, scorePct))}%` }}
                           />
                         </div>
                         <span
-                          className={`min-w-7 text-right text-[11px] font-semibold tabular-nums ${
-                            scorePct > SHUTTER_SCORE * 100 ? "text-[#34c759]" : "text-white/85"
+                          className={`min-w-7 text-right text-s3 font-semibold tabular-nums ${
+                            scorePct > SHUTTER_SCORE * 100 ? "text-ok" : "text-white/85"
                           }`}
                         >
                           {scorePct}
@@ -1022,12 +1022,12 @@ export function ScanView() {
                     <span
                       aria-hidden
                       className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        live.corners ? "bg-[#34c759]" : "bg-rose-400"
+                        live.corners ? "bg-ok" : "bg-rechazo"
                       }`}
                     />
                     <span
-                      className={`text-[10px] font-bold tracking-[0.12em] font-mono ${
-                        live.corners ? "text-brand-green" : "text-white/60"
+                      className={`text-s2 font-bold tracking-[0.12em] ${
+                        live.corners ? "text-marca" : "text-white/60"
                       }`}
                     >
                       {live.corners ? "DOCUMENTO DETECTADO" : "NO DETECTADO"}
@@ -1040,8 +1040,8 @@ export function ScanView() {
               {camaraViva && autoArmado && scoreAlto && !procesando && (
                 <div className="pointer-events-none absolute inset-x-0 top-[42%] z-30 flex justify-center px-6">
                   <div className="flex items-center gap-2.5 rounded-full bg-black/75 border border-white/10 px-4 py-2.5 shadow-[0_4px_12px_rgba(0,0,0,0.3)] backdrop-blur-sm">
-                    <span className="h-2 w-2 rounded-full bg-brand-green" aria-hidden />
-                    <p className="text-[13px] font-bold text-white">
+                    <span className="h-2 w-2 rounded-full bg-marca" aria-hidden />
+                    <p className="text-s4 font-bold text-white">
                       MANTÉN INMÓVIL EL DOCUMENTO…
                     </p>
                   </div>
@@ -1059,8 +1059,8 @@ export function ScanView() {
                     className="h-10 w-10 rounded-full border-[3px] border-white/15 border-t-brand-green animate-spin"
                     aria-hidden
                   />
-                  <p className="text-[13px] font-bold text-white">CAPTURANDO…</p>
-                  <p className="text-[10px] font-bold tracking-[0.2em] text-white/55 uppercase font-mono">
+                  <p className="text-s4 font-bold text-white">CAPTURANDO…</p>
+                  <p className="text-s2 font-bold tracking-[0.2em] text-white/55 uppercase">
                     CAPTURA RECIBIDA · PASANDO A ANÁLISIS
                   </p>
                 </div>
@@ -1072,27 +1072,27 @@ export function ScanView() {
                lg+ el marco gana tamaño (max-w/max-h mayores) — los brackets
                tácticos son spans posicionados al contenedor y escalan solos. */
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-6 pb-32 text-center select-none">
-              <div className="relative w-full max-w-[280px] sm:max-w-[320px] lg:max-w-[360px] h-[58vh] max-h-[420px] lg:max-h-[520px] rounded-2xl border-2 border-dashed border-[#10b981]/30 bg-[#10b981]/[0.03] flex flex-col items-center justify-between p-5 backdrop-blur-[2px] shadow-[0_0_40px_rgba(16,185,129,0.05)]">
+              <div className="relative w-full max-w-[280px] sm:max-w-[320px] lg:max-w-[360px] h-[58vh] max-h-[420px] lg:max-h-[520px] rounded-2xl border-2 border-dashed border-marca/30 bg-marca/[0.03] flex flex-col items-center justify-between p-5 backdrop-blur-[2px] shadow-[0_0_40px_color-mix(in_srgb,_var(--color-marca)_5%,_transparent)]">
                 {/* Esquinas tácticas */}
-                <span className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-[#10b981]" />
-                <span className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-[#10b981]" />
-                <span className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-[#10b981]" />
-                <span className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-[#10b981]" />
+                <span className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-marca" />
+                <span className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-marca" />
+                <span className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-marca" />
+                <span className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-marca" />
 
-                <div className="w-full flex items-center justify-between text-[10px] font-mono font-bold tracking-widest text-[#10b981] uppercase">
+                <div className="w-full flex items-center justify-between text-s2 font-bold tracking-widest text-marca uppercase">
                   <span>DOCUMENTO</span>
                   <span>{fuente}</span>
                 </div>
 
                 <div className="flex flex-col items-center gap-2.5 my-auto px-2">
-                  <div className="w-14 h-14 rounded-2xl bg-[#10161f] border border-slate-800 flex items-center justify-center text-[#10b981] shadow-lg">
+                  <div className="w-14 h-14 rounded-2xl bg-ink-2 border border-linea flex items-center justify-center text-marca shadow-lg">
                     {fuente === "SIMULACION" ? (
                       <SparklesIcon className="w-7 h-7" />
                     ) : (
                       <FolderImportIcon className="w-7 h-7" />
                     )}
                   </div>
-                  <h3 className="text-sm font-bold text-white tracking-wide uppercase">
+                  <h3 className="text-s5 font-bold text-white tracking-wide uppercase">
                     {fuente === "SIMULACION" ? "SIMULADOR DE DOCUMENTOS" : "IMPORTAR ARCHIVO"}
                   </h3>
                   {/* D-36 (plan 2026-11-12) — banner de DEMOSTRACIÓN NO
@@ -1103,13 +1103,13 @@ export function ScanView() {
                   {fuente === "SIMULACION" && (
                     <p
                       role="status"
-                      className="w-full max-w-[220px] lg:max-w-[280px] rounded-lg border border-amber-500/50 bg-amber-500/10 px-2.5 py-1.5 text-center text-[10px] font-bold uppercase tracking-wider text-amber-400"
+                      className="w-full max-w-[220px] lg:max-w-[280px] rounded-lg border border-alerta/50 bg-alerta/10 px-2.5 py-1.5 text-center text-s2 font-bold uppercase tracking-wider text-alerta"
                     >
                       Modo demostración — fixtures sintéticas; no usar con
                       documentos reales
                     </p>
                   )}
-                  <p className="text-[11px] font-mono text-slate-400 leading-relaxed max-w-[220px] lg:max-w-[280px]">
+                  <p className="text-s3 text-tinta-2 leading-relaxed max-w-[220px] lg:max-w-[280px]">
                     {fuente === "SIMULACION"
                       ? "Abra el icono de simulación y elija una imagen de prueba (normal, rotada, inclinada, con sombras o recortada)."
                       : "Seleccione un archivo de imagen o fotografía del documento."}
@@ -1118,7 +1118,7 @@ export function ScanView() {
                     <button
                       type="button"
                       onClick={abrirGaleriaSim}
-                      className="mt-2 px-4 py-2 rounded-xl bg-[#10b981] hover:bg-[#059669] text-[#090d12] text-xs font-bold uppercase tracking-wider transition shadow-md shadow-[#10b981]/20 cursor-pointer"
+                      className="mt-2 px-4 py-2 rounded-xl bg-marca hover:bg-marca-oscura text-ink-1 text-s4 font-bold uppercase tracking-wider transition shadow-md shadow-marca/20 cursor-pointer"
                     >
                       Ver imágenes simuladas
                     </button>
@@ -1127,15 +1127,15 @@ export function ScanView() {
                     <button
                       type="button"
                       onClick={() => inputRef.current?.click()}
-                      className="mt-2 px-4 py-2 rounded-xl bg-[#10b981] hover:bg-[#059669] text-[#090d12] text-xs font-bold uppercase tracking-wider transition shadow-md shadow-[#10b981]/20 cursor-pointer"
+                      className="mt-2 px-4 py-2 rounded-xl bg-marca hover:bg-marca-oscura text-ink-1 text-s4 font-bold uppercase tracking-wider transition shadow-md shadow-marca/20 cursor-pointer"
                     >
                       Elegir imagen
                     </button>
                   )}
                 </div>
 
-                <div className="w-full py-1 border-t border-slate-800/80 flex items-center justify-center">
-                  <span className="text-[9px] font-mono text-slate-400 tracking-wider uppercase">
+                <div className="w-full py-1 border-t border-linea/80 flex items-center justify-center">
+                  <span className="text-s1 text-tinta-2 tracking-wider uppercase">
                     DIGITALIZADOR DE DOCUMENTOS
                   </span>
                 </div>
@@ -1147,10 +1147,10 @@ export function ScanView() {
               borde y baja un poco (el HUD es más alto en lg). */}
           {avisoVisor && !procesando && (
             <div
-              className={`absolute inset-x-4 top-[72px] z-40 rounded-xl bg-[#10161f]/95 border px-3.5 py-2.5 font-mono text-xs shadow-[0_8px_32px_rgba(0,0,0,0.5)] backdrop-blur-md lg:inset-x-6 lg:top-20 ${
+              className={`absolute inset-x-4 top-[72px] z-40 rounded-xl bg-ink-2/95 border px-3.5 py-2.5 text-s4 shadow-[0_8px_32px_rgba(0,0,0,0.5)] backdrop-blur-md lg:inset-x-6 lg:top-20 ${
                 avisoVisor.tono === "crit"
-                  ? "border-red-500/40 text-red-400"
-                  : "border-amber-500/40 text-amber-400"
+                  ? "border-rechazo/40 text-rechazo"
+                  : "border-alerta/40 text-alerta"
               }`}
               role="status"
               aria-live="polite"
@@ -1166,10 +1166,10 @@ export function ScanView() {
               ni el overlay §E ni la píldora informativa ni el HUD. */}
           {avisoOperador && (
             <div
-              className={`absolute inset-x-4 bottom-[124px] z-40 rounded-xl bg-[#10161f]/95 border px-3.5 py-2.5 font-mono text-xs shadow-[0_8px_32px_rgba(0,0,0,0.5)] backdrop-blur-md lg:inset-x-6 ${
+              className={`absolute inset-x-4 bottom-[124px] z-40 rounded-xl bg-ink-2/95 border px-3.5 py-2.5 text-s4 shadow-[0_8px_32px_rgba(0,0,0,0.5)] backdrop-blur-md lg:inset-x-6 ${
                 avisoOperador.tipo === "error"
-                  ? "border-red-500/40 text-red-400"
-                  : "border-amber-500/40 text-amber-400"
+                  ? "border-rechazo/40 text-rechazo"
+                  : "border-alerta/40 text-alerta"
               }`}
               role={avisoOperador.tipo === "error" ? "alert" : "status"}
               aria-live="polite"
@@ -1183,10 +1183,10 @@ export function ScanView() {
                     <button
                       type="button"
                       onClick={reintentarDesdeAviso}
-                      className={`min-h-11 rounded-lg px-3 text-[11px] font-bold uppercase tracking-wider border transition ${
+                      className={`min-h-11 rounded-lg px-3 text-s3 font-bold uppercase tracking-wider border transition ${
                         avisoOperador.tipo === "error"
-                          ? "bg-red-500/15 border-red-500/40 text-red-300 hover:bg-red-500/25"
-                          : "bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25"
+                          ? "bg-rechazo/15 border-rechazo/40 text-rechazo hover:bg-rechazo/25"
+                          : "bg-alerta/15 border-alerta/40 text-alerta hover:bg-alerta/25"
                       }`}
                     >
                       Reintentar
@@ -1199,7 +1199,7 @@ export function ScanView() {
                     <button
                       type="button"
                       onClick={() => window.location.reload()}
-                      className="min-h-11 rounded-lg px-3 text-[11px] font-bold uppercase tracking-wider border bg-red-500/15 border-red-500/40 text-red-300 hover:bg-red-500/25 transition"
+                      className="min-h-11 rounded-lg px-3 text-s3 font-bold uppercase tracking-wider border bg-rechazo/15 border-rechazo/40 text-rechazo hover:bg-rechazo/25 transition"
                     >
                       Recargar
                     </button>
@@ -1209,7 +1209,7 @@ export function ScanView() {
                     onClick={descartarAvisoVisor}
                     aria-label="Descartar el aviso"
                     title="Descartar"
-                    className="min-h-11 min-w-11 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition flex items-center justify-center text-lg leading-none"
+                    className="min-h-11 min-w-11 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition flex items-center justify-center text-s6 leading-none"
                   >
                     <span aria-hidden>✕</span>
                   </button>
@@ -1226,7 +1226,7 @@ export function ScanView() {
           controles se apoyan en un degradado, como en la cámara del sistema.
           La fila de contexto (CÁMARA/IMPORTAR · TEST SCORES) se retiró: el
           modo ya lo indica el selector superior y sólo robaba alto. */}
-      <footer className="absolute inset-x-0 bottom-0 z-20 px-4 lg:px-6 pt-6 pb-[max(env(safe-area-inset-bottom),10px)] flex flex-col items-center bg-gradient-to-t from-[#090d12] via-[#090d12]/85 to-transparent">
+      <footer className="absolute inset-x-0 bottom-0 z-20 px-4 lg:px-6 pt-6 pb-[max(env(safe-area-inset-bottom),10px)] flex flex-col items-center bg-gradient-to-t from-ink-1 via-ink-1/85 to-transparent">
 
         {/* §6/Rev.4 Fila de disparo: [Importar | obturador | Flash] —
             EXACTAMENTE la fila de Rev. 4. Ola 4.3.2 (U6) — DOCK UNIFICADO:
@@ -1243,10 +1243,10 @@ export function ScanView() {
             aria-label="Importar imagen"
             className="group flex flex-col items-center justify-center gap-1 text-center w-16 active:opacity-70 transition-all focus:outline-none"
           >
-            <div className="w-10 h-10 rounded-full flex items-center justify-center text-white/90 group-hover:text-brand-green transition-colors">
+            <div className="w-10 h-10 rounded-full flex items-center justify-center text-white/90 group-hover:text-marca transition-colors">
               <StitchImportIcon className="w-6 h-6" />
             </div>
-            <span className="text-[11px] font-medium text-white/80 tracking-tight">
+            <span className="text-s3 font-medium text-white/80 tracking-tight">
               Importar
             </span>
           </button>
@@ -1282,17 +1282,17 @@ export function ScanView() {
             <div
               className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
                 torchOn
-                  ? "text-yellow-400"
+                  ? "text-alerta"
                   : modoCamara
-                    ? "text-white/90 group-hover:text-brand-green"
+                    ? "text-white/90 group-hover:text-marca"
                     : "text-white/50"
               }`}
             >
               <StitchBoltIcon className="w-6 h-6" />
             </div>
             <span
-              className={`text-[11px] font-medium tracking-tight ${
-                torchOn ? "text-yellow-400" : modoCamara ? "text-white/80" : "text-white/50"
+              className={`text-s3 font-medium tracking-tight ${
+                torchOn ? "text-alerta" : modoCamara ? "text-white/80" : "text-white/50"
               }`}
             >
               Flash

@@ -16,7 +16,7 @@ export function TuercaResumen({ onAbrirPanel, icono }: Props) {
       onClick={onAbrirPanel}
       aria-label="Abrir panel de diagnóstico"
       title="Diagnóstico"
-      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-brand-border text-white/70 transition hover:text-brand-green"
+      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-linea text-white/70 transition hover:text-marca"
     >
       {icono ?? (
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">

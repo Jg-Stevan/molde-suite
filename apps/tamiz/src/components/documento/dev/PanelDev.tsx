@@ -36,15 +36,15 @@ export function PanelDev({ onClose }: Props) {
       <div
         role="dialog"
         aria-label="Panel de diagnóstico"
-        className="mt-12 max-h-[85vh] w-80 overflow-y-auto rounded-2xl border border-brand-border bg-brand-surface p-4 text-white"
+        className="mt-12 max-h-[85vh] w-80 overflow-y-auto rounded-2xl border border-linea bg-ink-2 p-4 text-white"
       >
         <div className="flex items-center justify-between pb-3">
-          <p className="font-mono text-xs font-bold text-brand-green">DIAGNÓSTICO</p>
+          <p className="text-s4 font-bold text-marca">DIAGNÓSTICO</p>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="text-white/60 hover:text-white">
             ✕
           </button>
         </div>
-        <dl className="space-y-1.5 font-mono text-[10px] leading-relaxed">
+        <dl className="space-y-1.5 font-mono text-s2 leading-relaxed">
           <div className="flex justify-between">
             <dt className="text-white/50">sesión</dt>
             <dd>{sesionActual() || '—'}</dd>
@@ -72,9 +72,9 @@ export function PanelDev({ onClose }: Props) {
         </dl>
         {/* FASE 0 (blueprint DLA): molde activo — el pipeline ejecuta el motor
             universal compartido tras el gate cuando hay molde registrado. */}
-        <div className="mt-4 rounded-lg border border-brand-border p-2.5">
-          <p className="font-mono text-[10px] font-bold text-white/70">MOLDE ACTIVO (DLA)</p>
-          <dl className="mt-1.5 space-y-1 font-mono text-[10px] leading-relaxed">
+        <div className="mt-4 rounded-lg border border-linea p-2.5">
+          <p className="text-s2 font-bold text-white/70">MOLDE ACTIVO (DLA)</p>
+          <dl className="mt-1.5 space-y-1 font-mono text-s2 leading-relaxed">
             <div className="flex justify-between gap-2">
               <dt className="text-white/50">nombre</dt>
               <dd className="max-w-[55%] truncate">{molde?.nombre ?? '—'}</dd>
@@ -99,7 +99,7 @@ export function PanelDev({ onClose }: Props) {
                 desactivarMolde();
                 setMolde(null);
               }}
-              className="mt-1.5 w-full rounded-lg border border-brand-border px-3 py-2 font-mono text-[10px] font-bold text-white/80 hover:border-brand-green"
+              className="mt-1.5 w-full rounded-lg border border-linea px-3 py-2 font-mono text-s2 font-bold text-white/80 hover:border-marca"
             >
               DESACTIVAR MOLDE
             </button>
@@ -111,7 +111,7 @@ export function PanelDev({ onClose }: Props) {
           type="button"
           onClick={alternarModoDev}
           aria-pressed={modoDev}
-          className="mt-4 w-full rounded-lg border border-brand-border px-3 py-2 font-mono text-[10px] font-bold text-white/80 hover:border-brand-green"
+          className="mt-4 w-full rounded-lg border border-linea px-3 py-2 font-mono text-s2 font-bold text-white/80 hover:border-marca"
         >
           MODO DEV: {modoDev ? 'ON' : 'OFF'}
         </button>

@@ -276,9 +276,9 @@ export function PanelMoldes({ onCambio }: Props) {
   const formatoFecha = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
 
   return (
-    <div className="mt-3 rounded-lg border border-brand-border p-2.5">
-      <p className="font-mono text-[10px] font-bold text-white/70">MOLDES (UNIVERSAL v3)</p>
-      <p className="mt-1 font-mono text-[9px] leading-relaxed text-white/40">
+    <div className="mt-3 rounded-lg border border-linea p-2.5">
+      <p className="text-s2 font-bold text-white/70">MOLDES (UNIVERSAL v3)</p>
+      <p className="mt-1 text-s1 leading-relaxed text-white/40">
         AUTO: la app elige la plantilla SOLA por sus anclas. El catálogo
         empaquetado está VACÍO por diseño ({CATALOGO_NOMBRES.length} moldes): la
         biblioteca se llena creando o importando moldes, y un nombre ya
@@ -290,7 +290,7 @@ export function PanelMoldes({ onCambio }: Props) {
       </p>
 
       {/* Importar archivo */}
-      <label className="mt-2 block w-full cursor-pointer rounded-lg border border-brand-border px-3 py-2 text-center font-mono text-[10px] font-bold text-white/80 hover:border-brand-green">
+      <label className="mt-2 block w-full cursor-pointer rounded-lg border border-linea px-3 py-2 text-center text-s2 font-bold text-white/80 hover:border-marca">
         IMPORTAR ARCHIVO (.molde.json / .json)
         <input type="file" accept=".json,application/json" className="hidden" onChange={onArchivo} />
       </label>
@@ -301,13 +301,13 @@ export function PanelMoldes({ onCambio }: Props) {
         onChange={(e) => setTextoPegado(e.target.value)}
         placeholder={'Pega el JSON del molde: { "tipo": "universal", … }'}
         aria-label="Pegar JSON del molde"
-        className="mt-1.5 max-h-32 min-h-16 w-full rounded-lg border border-brand-border bg-black/40 p-2 font-mono text-[10px] text-white/80 placeholder:text-white/30"
+        className="mt-1.5 max-h-32 min-h-16 w-full rounded-lg border border-linea bg-black/40 p-2 font-mono text-s2 text-white/80 placeholder:text-white/30"
       />
       <button
         type="button"
         onClick={onAplicarPegado}
         disabled={!textoPegado.trim()}
-        className="mt-1 w-full rounded-lg border border-brand-border px-3 py-2 font-mono text-[10px] font-bold text-white/80 hover:border-brand-green disabled:opacity-40"
+        className="mt-1 w-full rounded-lg border border-linea px-3 py-2 text-s2 font-bold text-white/80 hover:border-marca disabled:opacity-40"
       >
         APLICAR JSON PEGADO
       </button>
@@ -318,16 +318,16 @@ export function PanelMoldes({ onCambio }: Props) {
         onClick={onEscanearQr}
         disabled={!soportaQr || escaneando}
         title={soportaQr ? undefined : 'Requiere Chrome Android'}
-        className="mt-1.5 w-full rounded-lg border border-brand-border px-3 py-2 font-mono text-[10px] font-bold text-white/80 hover:border-brand-green disabled:opacity-40"
+        className="mt-1.5 w-full rounded-lg border border-linea px-3 py-2 text-s2 font-bold text-white/80 hover:border-marca disabled:opacity-40"
       >
         {escaneando ? 'ESCANEANDO…' : 'ESCANEAR QR'}
       </button>
-      <p className="mt-1 font-mono text-[9px] leading-relaxed text-white/40">
+      <p className="mt-1 text-s1 leading-relaxed text-white/40">
         {soportaQr
           ? 'nota: el QR lleva el JSON crudo si cabe (~2,5 KB) o una URL de la red local de Studio.'
           : 'nota: requiere Chrome Android (BarcodeDetector nativo).'}
       </p>
-      <p className="mt-1 font-mono text-[8.5px] leading-relaxed text-white/30">
+      <p className="mt-1 text-s1 leading-relaxed text-white/30">
         LÍMITE DOCUMENTADO (F6): el lector de Tamiz acepta JSON crudo, payload
         comprimido «MOLDE1:» y URL LAN de Studio — pero Studio aún NO genera
         QR (solo exporta el archivo .molde.json con checksum). Mientras el
@@ -344,7 +344,7 @@ export function PanelMoldes({ onCambio }: Props) {
         autoPlay
         className={
           escaneando
-            ? 'mt-1.5 max-h-40 w-full rounded-lg border border-brand-border bg-black/60 object-cover'
+            ? 'mt-1.5 max-h-40 w-full rounded-lg border border-linea bg-black/60 object-cover'
             : 'sr-only'
         }
         aria-label="Vista previa de cámara para escanear QR"
@@ -355,7 +355,7 @@ export function PanelMoldes({ onCambio }: Props) {
           <button
             type="button"
             onClick={onCancelarQr}
-            className="mt-1 w-full rounded-lg border border-brand-border px-3 py-2 font-mono text-[10px] font-bold text-white/60 hover:border-brand-green"
+            className="mt-1 w-full rounded-lg border border-linea px-3 py-2 text-s2 font-bold text-white/60 hover:border-marca"
           >
             CANCELAR ESCANEO
           </button>
@@ -363,16 +363,16 @@ export function PanelMoldes({ onCambio }: Props) {
       ) : null}
 
       {estadoQr ? (
-        <p className="mt-1.5 font-mono text-[10px] text-white/60" role="status">
+        <p className="mt-1.5 font-mono text-s2 text-white/60" role="status">
           {estadoQr}
         </p>
       ) : null}
 
       {/* Errores de validación */}
       {errores.length > 0 ? (
-        <div className="mt-1.5 rounded-lg border border-red-500/40 bg-red-500/10 p-2" role="alert">
-          <p className="font-mono text-[10px] font-bold text-red-300">MOLDE RECHAZADO</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-4 font-mono text-[10px] leading-relaxed text-red-200/90">
+        <div className="mt-1.5 rounded-lg border border-rechazo/40 bg-rechazo/10 p-2" role="alert">
+          <p className="font-mono text-s2 font-bold text-rechazo">MOLDE RECHAZADO</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 font-mono text-s2 leading-relaxed text-rechazo/90">
             {errores.map((err, i) => (
               <li key={i}>{err}</li>
             ))}
@@ -382,8 +382,8 @@ export function PanelMoldes({ onCambio }: Props) {
 
       {/* Vista previa del molde importado */}
       {previa ? (
-        <div className="mt-1.5 rounded-lg border border-brand-green/50 bg-black/30 p-2">
-          <dl className="space-y-1 font-mono text-[10px] leading-relaxed">
+        <div className="mt-1.5 rounded-lg border border-marca/50 bg-black/30 p-2">
+          <dl className="space-y-1 font-mono text-s2 leading-relaxed">
             <div className="flex justify-between gap-2">
               <dt className="text-white/50">nombre</dt>
               <dd className="max-w-[55%] truncate text-white">{previa.molde.nombre}</dd>
@@ -406,7 +406,7 @@ export function PanelMoldes({ onCambio }: Props) {
             </div>
           </dl>
           {avisos.length > 0 ? (
-            <ul className="mt-1 list-disc space-y-0.5 pl-4 font-mono text-[9px] leading-relaxed text-amber-300/80">
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 font-mono text-s1 leading-relaxed text-alerta/80">
               {avisos.map((a, i) => (
                 <li key={i}>{a}</li>
               ))}
@@ -416,14 +416,14 @@ export function PanelMoldes({ onCambio }: Props) {
             <button
               type="button"
               onClick={onActivarPrevia}
-              className="flex-1 rounded-lg bg-brand-green px-3 py-2 font-mono text-[10px] font-bold text-black hover:brightness-110"
+              className="flex-1 rounded-lg bg-marca px-3 py-2 text-s2 font-bold text-black hover:brightness-110"
             >
               ACTIVAR
             </button>
             <button
               type="button"
               onClick={onGuardarPrevia}
-              className="flex-1 rounded-lg border border-brand-border px-3 py-2 font-mono text-[10px] font-bold text-white/80 hover:border-brand-green"
+              className="flex-1 rounded-lg border border-linea px-3 py-2 text-s2 font-bold text-white/80 hover:border-marca"
             >
               GUARDAR EN EL DISPOSITIVO
             </button>
@@ -433,18 +433,18 @@ export function PanelMoldes({ onCambio }: Props) {
 
       {/* Biblioteca local (IndexedDB) */}
       {guardados.length > 0 ? (
-        <div className="mt-2 border-t border-brand-border pt-2">
-          <p className="font-mono text-[10px] font-bold text-white/70">
+        <div className="mt-2 border-t border-linea pt-2">
+          <p className="text-s2 font-bold text-white/70">
             GUARDADOS ({guardados.length})
           </p>
           <ul className="mt-1 max-h-48 space-y-1.5 overflow-y-auto pr-1">
             {guardados.map((g) => (
-              <li key={g.id} className="rounded-lg border border-brand-border p-2">
+              <li key={g.id} className="rounded-lg border border-linea p-2">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="max-w-[60%] truncate font-mono text-[10px] text-white">
+                  <p className="max-w-[60%] truncate font-mono text-s2 text-white">
                     {g.nombre}
                   </p>
-                  <p className="font-mono text-[9px] text-white/50">
+                  <p className="font-mono text-s1 text-white/50">
                     v{g.version} · {formatoFecha.format(new Date(g.guardadoEn))}
                   </p>
                 </div>
@@ -452,7 +452,7 @@ export function PanelMoldes({ onCambio }: Props) {
                   <button
                     type="button"
                     onClick={() => void onActivarGuardado(g.id, g.nombre)}
-                    className="flex-1 rounded-lg bg-brand-green px-2 py-1.5 font-mono text-[10px] font-bold text-black hover:brightness-110"
+                    className="flex-1 rounded-lg bg-marca px-2 py-1.5 text-s2 font-bold text-black hover:brightness-110"
                   >
                     ACTIVAR
                   </button>
@@ -460,7 +460,7 @@ export function PanelMoldes({ onCambio }: Props) {
                     type="button"
                     onClick={() => void onBorrarGuardado(g.id)}
                     aria-label={`Borrar ${g.nombre}`}
-                    className="flex-1 rounded-lg border border-brand-border px-2 py-1.5 font-mono text-[10px] font-bold text-white/80 hover:border-red-400"
+                    className="flex-1 rounded-lg border border-linea px-2 py-1.5 text-s2 font-bold text-white/80 hover:border-rechazo"
                   >
                     BORRAR
                   </button>
@@ -472,7 +472,7 @@ export function PanelMoldes({ onCambio }: Props) {
       ) : null}
 
       {estado ? (
-        <p className="mt-1.5 font-mono text-[10px] leading-relaxed text-brand-green" role="status">
+        <p className="mt-1.5 font-mono text-s2 leading-relaxed text-marca" role="status">
           {estado}
         </p>
       ) : null}
