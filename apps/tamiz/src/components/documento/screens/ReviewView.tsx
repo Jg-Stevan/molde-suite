@@ -224,8 +224,8 @@ function CajasCampos({ cajas }: { cajas: CajaCampo[] }) {
               width: `${c.w * 100}%`,
               height: `${c.h * 100}%`,
               border: `2px solid ${tono}`,
-              backgroundColor: `${tono}26`,
-              boxShadow: `0 0 8px ${tono}73`,
+              backgroundColor: `color-mix(in srgb, ${tono} 15%, transparent)`,
+              boxShadow: `0 0 8px color-mix(in srgb, ${tono} 45%, transparent)`,
             }}
           >
             {rotulo && (
@@ -236,7 +236,7 @@ function CajasCampos({ cajas }: { cajas: CajaCampo[] }) {
                   top: 0,
                   transform: etiquetaDentro ? undefined : "translateY(-50%)",
                   color: tono,
-                  backgroundColor: "rgba(2,6,12,0.85)",
+                  backgroundColor: "color-mix(in srgb, var(--color-ink-0) 85%, transparent)",
                   border: `1px solid ${tono}`,
                 }}
               >
@@ -257,7 +257,7 @@ function CajasCampos({ cajas }: { cajas: CajaCampo[] }) {
           left: `${c.x * 100}%`,
           top: `${c.y * 100}%`,
           color: tono,
-          backgroundColor: "rgba(2,6,12,0.78)",
+          backgroundColor: "color-mix(in srgb, var(--color-ink-0) 78%, transparent)",
           border: `1px solid ${tono}`,
         }}
       >
@@ -857,7 +857,7 @@ export function ReviewView() {
           </span>
         </div>
         <span className="font-mono text-s4 text-white font-bold bg-ink-1 px-2.5 py-1 rounded-md border border-linea shrink-0">
-          {acta.enviadoAutomaticamente ?? "--:--:--"}
+          {acta.enviadoAutomaticamente ?? "--:--"}
         </span>
       </div>
     );

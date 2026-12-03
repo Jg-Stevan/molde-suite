@@ -91,7 +91,7 @@ export function BottomNav({
             aria-current={escaneoActivo ? "page" : undefined}
             aria-label="Escanear documento"
             title="Escanear documento"
-            className="justify-self-center flex h-[56px] w-[56px] items-center justify-center rounded-full bg-ok text-black shadow-[0_0_24px_color-mix(in_srgb,var(--color-ok)_45%,transparent),0_0_72px_color-mix(in_srgb,var(--color-ok)_16%,transparent)] transition-all duration-150 hover:scale-[1.04] active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca focus-visible:ring-offset-2 focus-visible:ring-offset-[#050708]"
+            className="justify-self-center flex h-[56px] w-[56px] items-center justify-center rounded-full bg-ok text-black shadow-[0_0_24px_color-mix(in_srgb,var(--color-ok)_45%,transparent),0_0_72px_color-mix(in_srgb,var(--color-ok)_16%,transparent)] transition-all duration-150 hover:scale-[1.04] active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca focus-visible:ring-offset-2 focus-visible:ring-offset-ink-0"
           >
             <StitchScanGlyphIcon className="h-8 w-8" />
           </button>
