@@ -1,0 +1,36 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [
+    "apps/tamiz/public/**",
+    "apps/molde-studio/public/**",
+    "packages/scanner-core/assets/**",
+    "packages/scanner-core/qr/vendor/**",
+    "docs/**",
+    "herramientas/**"
+  ],
+  "workspaces": {
+    ".": {
+      "ignore": ["scripts/**", "tests/**"]
+    },
+    "apps/tamiz": {
+      "ignore": [
+        "scripts/**",
+        "tests/**",
+        "src/lib/documento/bridge/ocr-worker.ts",
+        "src/**/*.d.ts"
+      ]
+    },
+    "apps/molde-studio": {
+      "ignore": ["scripts/**", "tests/**", "mini-services/**", "src/components/ui/**"]
+    },
+    "packages/scanner-core": {
+      "ignore": ["**/*.test.ts", "scripts/**", "workers/**"]
+    },
+    "packages/dla-onnx": {
+      "ignore": ["**/*.test.ts", "scripts/**"]
+    },
+    "packages/layout-core": {
+      "ignore": ["**/*.test.ts", "scripts/**"]
+    }
+  }
+}
