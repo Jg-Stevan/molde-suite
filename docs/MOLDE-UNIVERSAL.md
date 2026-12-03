@@ -421,26 +421,36 @@ Salió de medir con papeles reales (ver `lessons/INDEX.md`, patrones P1–P15):
   `TRANSFERENCIA`) necesita su `patron` declarado para poder aprobarse. Medido
   en las 9 fotos del corpus: 0 campos degradados — los moldes cuidados ya
   traían patrones.
-- **Los votos del arnés son rótulos, no memoria de papel.** Medido 2026-12-03:
-  empaquetar «todas las palabras del OCR de la referencia» metió 103 votos de
-  los cuales 84 eran contenido de UN documento ya impreso (nombres, números de
-  identidad, importes, IBAN), y casi ninguno casaba en otro recibo del mismo
-  formato (26/103). El arnés se enderezaba con la memoria del papel — regla 6 del
-  criterio. Desde aquí `votosAnclasRef` construye los votos desde
-  `vocabDeRotulos(molde, pagina)` y `votosRefDelMolde` solo admite cadenas
-  declaradas: el JSON no decide qué vota. La prueba es de datos variables — dos
-  fotos del MISMO formato con otro contenido tienen que dar **los mismos pares de
-  votos** (`packages/scanner-core/molde/votos-ref-anclas.test.ts`).
+- **Los votos del arnés son rótulos, no memoria de papel.** Medido 2026-12-03 sobre
+  el sidecar real de Studio: empaquetar «todas las palabras del OCR de la
+  referencia» metía **103 votos**, de los cuales **97 no son ningún rótulo
+  declarado** —son contenido de UN documento ya impreso (nombres, números de
+  identidad, importes, IBAN)—; votados así, solo casaban 26 en otro recibo del
+  mismo formato (esta última cifra es de la pantalla de verificación: en el repo no
+  hay más que un sidecar, así que no es reproducible). El arnés se enderezaba con
+  memoria del papel: regla 6 del criterio. Desde aquí `votosAnclasRef`
+  **construye** los votos desde `vocabDeRotulos(molde, pagina)` y `votosDeArnés`
+  **readmite** por ese vocabulario tanto el paquete del JSON como el que el host
+  pase por `opts.refPaginas` — la primera versión filtraba solo el JSON, y como
+  `refPaginas` tenía prioridad el agujero seguía abierto por esa puerta. El
+  contrato no decide qué vota; lo decide la autoría. La prueba es de datos
+  variables: dos hojas del MISMO formato con otro contenido tienen que dar **los
+  mismos pares de votos** (`packages/scanner-core/molde/votos-ref-anclas.test.ts`;
+  comprobado por mutación: quitar la admisión, la aparición única, el
+  un-voto-por-línea o el cupo rompe tests).
   Dos trampas dentro del arreglo, ambas medidas en la referencia real del recibo:
   buscar el rótulo con `buscarAncla` (umbral difuso 0,72) anclaba **tres votos
   fantasma al título** («Recibo:», «N.º de recibo» y «N.9 Recibo» casaban con
   «RECIBO DE PAGO»: es el patrón P1) y un rótulo impreso dos veces («Firma», una
   por firma; «Fecha:», en cabecera y en «Fecha de pago:») votaba desde una
   posición que la hoja no afirma. Por eso la búsqueda del productor es EXACTA
-  palabra a palabra, exige **una sola aparición** y **un voto por línea física**.
-  Coste honesto: el recibo real pasa de 103 votos a **7**, y la esquina inferior
-  derecha pierde soporte textual — se recupera declarando allí el rótulo que la
-  plantilla imprime de verdad, no con la palabra del papel.
+  palabra a palabra (`ocurrenciasDeFrase`, que arma la secuencia token a token
+  porque «N.ºRecibo:» se normaliza en dos palabras), exige **una sola aparición** y
+  **un voto por línea física**, donde gana el rótulo más largo.
+  Coste honesto: el recibo real pasa de 103 votos a **7 declarados** (0 de papel),
+  y si una plantilla densa pasa el cupo (`ARNES_REF_MAX = 24`) el recorte se hace
+  con paso uniforme: cortar por orden de línea dejaba la zona de firmas sin
+  soporte, que es justo donde más falta hace.
 
 ---
 

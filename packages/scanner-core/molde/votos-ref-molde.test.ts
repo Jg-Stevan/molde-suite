@@ -134,9 +134,9 @@ describe('admisión: solo votan las anclas declaradas (regla 6, cero memoria)', 
       { texto: 'Fecha de pago', x: 0.13, y: 0.79 },
       { texto: 'Firma', x: 0.29, y: 0.87 },
       { texto: 'Doña Fulana De Tal', x: 0.31, y: 0.34 },
-      { texto: '1.250,00', x: 0.44, y: 0.36 },
-      { texto: 'ES91', x: 0.5, y: 0.8 },
-      { texto: 'febrero', x: 0.7, y: 0.13 },
+      { texto: '4.321,00', x: 0.44, y: 0.36 },
+      { texto: 'XX99', x: 0.5, y: 0.8 },
+      { texto: 'abril', x: 0.7, y: 0.13 },
     ];
     const m = moldeCon([{ pagina: 1, imagen: 'a', votosRef: paquete }], [
       'RECIBO DE PAGO',

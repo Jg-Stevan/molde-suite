@@ -14,11 +14,16 @@
 
 import { describe, expect, test } from 'bun:test';
 import {
+  ARNES_REF_MAX,
   buscarAncla,
+  vocabDeRotulos,
   votosAnclasRef,
+  votosDeArnés,
   votosDesdeOcrRef,
   votosDesdeReferencia,
+  votosRefDelMolde,
 } from './universal-engine';
+import { normalizarSimbolo } from './texto';
 import type { CampoUniversal, MoldeUniversal } from './universal-types';
 import type { LineaOcr, PalabraOcr } from './ocr-tipos';
 
@@ -58,9 +63,9 @@ const hojaReferencia = {
     linea('Firma', 800, 1400),
     linea('R-0001', 1000, 140),
     linea('Doña Fulana De Tal', 330, 300),
-    linea('1.250,00', 330, 520),
-    linea('Transferencia', 450, 1180),
-    linea('05/02/2026', 450, 1240),
+    linea('4.321,00', 330, 520),
+    linea('Giro', 450, 1180),
+    linea('04/04/2044', 450, 1240),
   ],
 };
 
@@ -90,7 +95,7 @@ describe('votosAnclasRef: el voto es un rótulo declarado, la posición la mide 
   });
 
   test('no entra NINGÚN dato del papel: ni nombres, ni importes, ni fechas, ni IBAN', () => {
-    const prohibido = ['Doña', 'Fulana', 'Tal', '1.250,00', 'Transferencia', 'R-0001', '05/02/2026'];
+    const prohibido = ['Doña', 'Fulana', 'Tal', '4.321,00', 'Giro', 'R-0001', '04/04/2044'];
     for (const v of votos) expect(prohibido).not.toContain(v.texto);
   });
 
@@ -136,7 +141,7 @@ describe('votosAnclasRef: el voto es un rótulo declarado, la posición la mide 
     // «La suma de» y su ancla de respaldo «suma de» están en la misma línea impresa.
     const conRespaldo = {
       ...molde,
-      campos: [anclaDe('suma de', 'c_suma_corta'), anclaDe('La suma de', 'c_suma')],
+      campos: [anclaDe('La suma de', 'c_suma'), anclaDe('suma de', 'c_suma_corta')],
       identificacion: { anclas: [], minimo: 1, pagina: 1 },
     } as unknown as MoldeUniversal;
     const v = votosAnclasRef(conRespaldo, 1, hojaReferencia);
@@ -165,8 +170,8 @@ describe('cero memoria — datos variables (la prueba que pidió el dueño)', ()
       ...datos.map((d, i) => linea(d, [1000, 330, 330, 450, 450][i], [140, 300, 520, 1180, 1240][i])),
     ],
   });
-  const fotoA = foto(['R-0001', 'Doña Fulana De Tal', 'mil doscientos', 'Transferencia', 'febrero']);
-  const fotoB = foto(['R-0009', 'Don Menganito Perez', 'ochocientos', 'Efectivo', 'diciembre']);
+  const fotoA = foto(['R-0001', 'Doña Fulana De Tal', 'novecientos', 'Giro', 'abril']);
+  const fotoB = foto(['R-0009', 'Don Menganito Perez', 'ochocientos', 'Efectivo', '2044']);
 
   test('con el empaquetador CRUDO de palabras, los datos cambian la geometría', () => {
     // Este es el camino prohibido, y así queda fijado el porqué: los nombres y las
@@ -201,18 +206,62 @@ describe('cero memoria — datos variables (la prueba que pidió el dueño)', ()
   });
 
   test('un molde ajeno que traiga el paquete crudo no consigue votar datos', () => {
-    const crudos = votosDesdeOcrRef({ ...hojaReferencia, señaladas: [] });
-    // El motor admite solo lo declarado: del centenar de palabras del papel
+    // La puerta de verdad: `votosRefDelMolde` sobre un `paginasRef` tal cual llega
+    // de un molde autorado antes del filtro. Del centenar de palabras del papel
     // sobreviven los rótulos, y esos votos no dependen del contenido.
-    const autorizadas = crudos.filter((c) =>
-      ROTULOS.some((r) => r.texto.toLowerCase() === c.texto.toLowerCase()),
-    );
-    expect(autorizadas.length).toBeLessThan(crudos.length);
+    const crudos = votosDesdeOcrRef({ ...hojaReferencia, señaladas: [] });
+    expect(crudos.length).toBeGreaterThan(20);
+    const conPaqueteCrudo = {
+      ...molde,
+      paginasRef: [{ pagina: 1, imagen: '/api/upload/abc.png', votosRef: crudos }],
+    } as unknown as MoldeUniversal;
+    const admitidos = votosRefDelMolde(conPaqueteCrudo, 1) ?? [];
+    expect(admitidos.length).toBeLessThan(crudos.length);
+    expect(admitidos.map((v) => v.texto)).not.toContain('4.321,00');
+    expect(admitidos.map((v) => v.texto)).not.toContain('Doña');
     expect(
-      votosDesdeReferencia(autorizadas, fotoA.lineas, W, H),
+      votosDesdeReferencia(admitidos, fotoA.lineas, W, H),
     ).toEqual(
-      votosDesdeReferencia(autorizadas, fotoB.lineas, W, H),
+      votosDesdeReferencia(admitidos, fotoB.lineas, W, H),
     );
+  });
+
+  test('el host tampoco puede inyectar el papel por `refPaginas`', () => {
+    // `opts.refPaginas` tenía prioridad sobre el JSON y entraba crudo: por ahí se
+    // saltaba la regla 6 sin tocar el molde. Ahora pasa por la misma admisión.
+    const crudos = votosDesdeOcrRef({ ...hojaReferencia, señaladas: [] });
+    const declarados = new Set(vocabDeRotulos(molde, 1).map(normalizarSimbolo));
+    const soloPapel = crudos.filter((c) => !declarados.has(normalizarSimbolo(c.texto)));
+    expect(soloPapel.length).toBeGreaterThan(6);
+    expect(soloPapel.map((v) => v.texto)).toContain('4.321,00');
+    expect(votosDeArnés(molde, 1, soloPapel)).toBeNull();
+    // Un paquete MIXTO pierde el papel y conserva exactamente los rótulos.
+    const limpio = votosAnclasRef(molde, 1, hojaReferencia);
+    expect(votosDeArnés(molde, 1, [...limpio, ...soloPapel])).toEqual(limpio);
+    expect(votosDesdeReferencia(limpio, fotoA.lineas, W, H)).toEqual(
+      votosDesdeReferencia(limpio, fotoB.lineas, W, H),
+    );
+  });
+
+  test('el cupo de votos no abandona el tercio inferior de la hoja', () => {
+    // Con más rótulos que `ARNES_REF_MAX`, cortar por orden de línea dejaba fuera
+    // las firmas: el muestreo es con paso uniforme, así que entran la primera y la
+    // última línea declarada.
+    const densos = Array.from({ length: ARNES_REF_MAX + 8 }, (_, i) => ({
+      texto: `Rotulo numero ${i + 1}`,
+      x0: 120,
+      y: 60 + i * 40,
+    }));
+    const hojaDensa = { dims: { w: W, h: H }, lineas: densos.map((r) => linea(r.texto, r.x0, r.y)) };
+    const moldeDenso = {
+      ...molde,
+      campos: densos.map((r) => anclaDe(r.texto, r.texto)),
+      identificacion: { anclas: [], minimo: 1, pagina: 1 },
+    } as unknown as MoldeUniversal;
+    const v = votosAnclasRef(moldeDenso, 1, hojaDensa);
+    expect(v).toHaveLength(ARNES_REF_MAX);
+    expect(v.map((x) => x.texto)).toContain(densos[0].texto);
+    expect(v.map((x) => x.texto)).toContain(densos[densos.length - 1].texto);
   });
 });
 

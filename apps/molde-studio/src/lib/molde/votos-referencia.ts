@@ -12,8 +12,10 @@
 // recibo ya impreso con datos, así que el paquete crudo metía en la geometría los
 // nombres, los documentos de identidad, el importe y el IBAN de UN documento
 // concreto — y el arnés se enderezaba con memoria de papel (regla 6 del criterio).
-// Además no generalizaba: de 103 votos empaquetados solo casaban 26 en otro recibo
-// del mismo formato.
+// Además no generalizaba: de los 103, 97 no son ningún rótulo declarado (medido con
+// `vocabDeRotulos` sobre el sidecar), y votados así solo casaban 26 en otro recibo
+// del mismo formato — cifra de la pantalla de verificación, no reproducible desde el
+// repo porque aquí no hay más que un sidecar.
 //
 // Sin sidecar (referencia aún sin OCR, o import estático sin uuid) la página
 // devuelve `null` y el motor vota solo con las anclas de los campos — el

@@ -9,7 +9,7 @@
 //
 // Ejecutar desde apps/molde-studio: bun test tests/votos-referencia.test.ts
 
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, mock, test } from 'bun:test';
 import { votosDesdeSidecar } from '@/lib/molde/votos-referencia';
 import type { CampoUniversal, MoldeUniversal } from '@molde-suite/scanner-core/molde/universal-types';
 import type { LineaOcr, PalabraOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
@@ -37,9 +37,9 @@ const sidecar = {
     linea('Recibi de', 120, 300),
     linea('Doña Fulana De Tal', 330, 300),
     linea('La suma de', 120, 520),
-    linea('1.250,00 euros', 330, 520),
+    linea('4.321,00 euros', 330, 520),
     linea('Forma de pago', 120, 1180),
-    linea('Transferencia bancaria', 450, 1180),
+    linea('Giro bancario', 450, 1180),
   ],
 };
 
@@ -63,7 +63,7 @@ describe('votosDesdeSidecar: Studio empaqueta anclas, no el contenido del papel'
 
   test('cada voto es un rótulo declarado por el molde', () => {
     expect(votos.length).toBeGreaterThan(0);
-    for (const v of votos) expect(v.texto).not.toMatch(/R-0001|Doña|Fulana|1\.250|Transferencia|bancaria/);
+    for (const v of votos) expect(v.texto).not.toMatch(/R-0001|Doña|Fulana|4\.321|Giro|bancario/);
   });
 
   test('el dato variable del papel queda fuera', () => {
@@ -102,5 +102,38 @@ describe('votosDesdeSidecar: Studio empaqueta anclas, no el contenido del papel'
 
   test('dims inválidos (hoja sin medir) no producen votos', () => {
     expect(votosDesdeSidecar(moldeCon(['Forma de pago']), 1, { ...sidecar, dims: { w: 0, h: 0 } })).toEqual([]);
+  });
+});
+
+describe('empaquetarVotosRef: lo que queda escrito dentro del JSON del molde', () => {
+  test('sin sidecar resuelto la entrada se deja SIN `votosRef` (ausente ≠ vacío)', async () => {
+    const { empaquetarVotosRef } = await import('@/lib/molde/votos-referencia');
+    const m = moldeCon(['Forma de pago', 'RECIBO DE PAGO']);
+    const sal = await empaquetarVotosRef(m);
+    expect(sal.paginasRef?.[0]?.votosRef).toBeUndefined();
+    const sinRef = { ...m, paginasRef: [] } as unknown as typeof m;
+    expect(await empaquetarVotosRef(sinRef)).toBe(sinRef);
+  });
+
+  test('con sidecar, el paquete que viaja son los rótulos con su posición medida', async () => {
+    mock.module('@/lib/ocr/ocr-persistencia', () => ({
+      cargarOcr: async () => sidecar,
+    }));
+    const { empaquetarVotosRef } = await import('@/lib/molde/votos-referencia');
+    const m = {
+      ...moldeCon(['Forma de pago', 'RECIBO DE PAGO']),
+      paginasRef: [{ pagina: 1, imagen: '/api/upload/abc12345.png', ocrRef: 'abc12345' }],
+    } as unknown as MoldeUniversal;
+    const sal = await empaquetarVotosRef(m);
+    const paquete = sal.paginasRef?.[0]?.votosRef ?? [];
+    expect(paquete.map((v) => v.texto).sort()).toEqual(['RECIBO DE PAGO', 'Forma de pago'].sort());
+    for (const v of paquete) {
+      expect(Object.keys(v).sort()).toEqual(['senalada', 'texto', 'x', 'y']);
+      expect(v.senalada).toBe(true);
+      expect(v.x).toBeGreaterThan(0);
+      expect(v.x).toBeLessThan(1);
+    }
+    // El molde de entrada no se muta: lo que se guarda es una copia.
+    expect(m.paginasRef?.[0]?.votosRef).toBeUndefined();
   });
 });

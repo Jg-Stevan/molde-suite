@@ -320,12 +320,15 @@ métrica no denunció nada.
 **Síntomas:** confianza alta en la verificación de Studio y degradación al correr
 otro papel del mismo formato; `votosRef` contiene cadenas que no están en
 `vocabDeRotulos`; al emparejar contra otra foto casa una fracción pequeña de los
-votos (medido 2026-12-03: 26 de 103, y 84 de esos 103 eran contenido del papel).
+votos (medido 2026-12-03: de los 103 empaquetados, 97 no son ningún rótulo declarado;
+que solo casaban 26 en otro recibo es cifra de la pantalla de verificación, no del repo).
 
 **Mitigación (orden del dueño, 2026-12-03):** los votos se **construyen** desde
 las anclas declaradas (`votosAnclasRef` sobre `vocabDeRotulos`; la posición la
-mide `buscarAncla` en el OCR de la referencia) y el motor **readmite** solo
-cadenas declaradas (`votosRefDelMolde` + `normTxt`). La prueba queda fijada como
+mide `ocurrenciasDeFrase` en el OCR de la referencia, exacta y con aparición única)
+y el motor **readmite** solo
+cadenas declaradas (`votosDeArnés`, que cubre el JSON del molde y también el
+paquete que el host pase por `opts.refPaginas`). La prueba queda fijada como
 test: dos fotos del mismo formato con datos distintos tienen que dar **los mismos
 pares de votos**.
 

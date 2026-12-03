@@ -575,10 +575,11 @@ export interface MoldeUniversal {
    *
    *  NO son palabras leídas del papel. Un paquete de palabras mete en la geometría
    *  los nombres, importes y fechas de UN documento (regla 6 del criterio: cero
-   *  memoria) y además no generaliza — medido: de 103 palabras solo casaban 26 en
-   *  otro recibo del mismo formato. `votosRefDelMolde` admite únicamente cadenas
-   *  declaradas, así que un JSON ajeno o anterior a esta regla no consigue votar
-   *  datos: entra menos, nunca nada prohibido. */
+   *  memoria) y además no generaliza — medido sobre el sidecar real: de 103 palabras,
+   *  97 no son ningún rótulo declarado. `votosDeArnés` admite únicamente cadenas
+   *  declaradas, y lo hace igual con este paquete del JSON que con el que un host
+   *  inyecte por `opts.refPaginas`, así que un JSON ajeno o anterior a esta regla no
+   *  consigue votar datos: entra menos, nunca nada prohibido. */
   paginasRef?: {
     pagina: number;
     imagen: string;

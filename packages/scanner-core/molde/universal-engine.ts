@@ -2730,7 +2730,7 @@ const ARNES_REF_LONG_MIN = 3;
 /** Techo de votos de referencia por página. Los rótulos declarados de un formato
  *  realista caben holgadamente por debajo; el tope es cota de coste, no de calidad
  *  (el enumerado de tríos ya está acotado por `ARNES_TRIO_TOPE`). */
-const ARNES_REF_MAX = 24;
+export const ARNES_REF_MAX = 24;
 /** Hasta este nº de votos se enumeran TODOS los tríos como modelos candidatos
  *  (régimen histórico de 3-7 anclas). Con el texto de la referencia son ~100 y
  *  enumerar todos costaría C(100,3) ≈ 160k ajustes: se muestrea. */
@@ -2846,10 +2846,16 @@ export function votosAnclasRef(
     if (previa && previa.largo >= largo) continue;
     porLinea.set(i, { texto, x, y, largo });
   }
-  return [...porLinea.entries()]
+  const orden = [...porLinea.entries()]
     .sort((a, b) => a[0] - b[0])
-    .slice(0, ARNES_REF_MAX)
-    .map(([, c]) => ({ texto: c.texto, x: c.x, y: c.y, senalada: true }));
+    .map(([, c]) => c);
+  // El cupo no puede cortar por arriba: el tercio inferior de la hoja (firmas) es
+  // justo el que se quedaría sin soporte, así que se muestrea con paso uniforme.
+  const paso = orden.length > ARNES_REF_MAX ? (orden.length - 1) / (ARNES_REF_MAX - 1) : 0;
+  const elegidos = paso
+    ? Array.from({ length: ARNES_REF_MAX }, (_, i) => orden[Math.round(i * paso)])
+    : orden;
+  return elegidos.map((c) => ({ texto: c.texto, x: c.x, y: c.y, senalada: true }));
 }
 
 /**
@@ -2866,10 +2872,23 @@ export function votosRefDelMolde(
 ): VotoReferencia[] | null {
   const votos = molde.paginasRef?.find((e) => e.pagina === pagina)?.votosRef;
   if (!votos?.length) return null;
-  // ADMISIÓN (regla 6): el JSON no decide qué vota. Los moldes empaquetados antes
-  // de este filtro llevan el texto completo del papel — nombres, documentos de
-  // identidad, importes — y no pueden enderezar la geometría de todos los
-  // documentos del formato. Solo pasan cadenas declaradas como rótulo.
+  const out = admitirRotulosDeclarados(molde, pagina, votos);
+  return out.length ? out : null;
+}
+
+/** La puerta única del arnés (regla 6): un paquete de votos —venga del JSON del
+ *  molde o de la opción `refPaginas` del host— solo vota si cada texto es un
+ *  rótulo DECLARADO. Sin esto, cualquier host puede inyectar el contenido del
+ *  papel por `refPaginas` y enderezar la geometría con memoria de documento. */
+function admitirRotulosDeclarados(
+  molde: MoldeUniversal,
+  pagina: number,
+  votos: readonly VotoReferencia[],
+): VotoReferencia[] {
+  // ADMISIÓN: el JSON no decide qué vota. Los moldes empaquetados antes de este
+  // filtro llevan el texto completo del papel — nombres, documentos de identidad,
+  // importes — y no pueden gobernar la geometría de todos los documentos del
+  // formato. Solo pasan cadenas declaradas como rótulo.
   const autorizadas = new Set(vocabDeRotulos(molde, pagina).map(normTxt));
   const out: VotoReferencia[] = [];
   for (const v of votos) {
@@ -2879,7 +2898,22 @@ export function votosRefDelMolde(
     if (v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1) continue;
     out.push({ texto: v.texto, x: v.x, y: v.y, ...(v.senalada ? { senalada: true } : {}) });
   }
-  return out.length ? out : null;
+  return out;
+}
+
+/** Lo que ve `proyectarPorArnes` para una página: el paquete del host si lo hay,
+ *  si no el del molde, y en ambos casos pasado por la puerta de admisión. Un
+ *  paquete de host que no admite ni un rótulo da `null` (no se recae en el JSON:
+ *  el host pidió votar, y lo que pidió votar no es votable). */
+export function votosDeArnés(
+  molde: MoldeUniversal,
+  pagina: number,
+  delHost?: VotoReferencia[] | null,
+): VotoReferencia[] | null {
+  const fuente = delHost?.length
+    ? admitirRotulosDeclarados(molde, pagina, delHost)
+    : votosRefDelMolde(molde, pagina);
+  return fuente?.length ? fuente : null;
 }
 
 /** Ocurrencias (0-1) de una secuencia de palabras en el mapa OCR, con el índice de
@@ -4295,12 +4329,13 @@ export async function evaluarDocumentoUniversal(
      */
     canvasesBw?: (HTMLCanvasElement | null | undefined)[];
     /** VOTOS DE REFERENCIA del arnés geométrico, POR PÁGINA (mismo orden e
-     *  índice que `canvases`): palabras del OCR de la hoja de referencia
-     *  (`paginasRef[].ocrRef`) con su centro normalizado. Se construyen con
-     *  `votosDesdeOcrRef`. SE OMITEN en Tamiz (no produce sidecar de
-     *  referencia) ⇒ el arnés vota solo con las anclas declaradas, igual que
-     *  hoy. Con ref, la proyección de los huérfanos deja de extrapolar: decenas
-     *  de votos MEDIDOS repartidos por toda la hoja. */
+     *  índice que `canvases`): los rótulos que el molde DECLARA, con su centro
+     *  medido en el OCR de la hoja de referencia (`paginasRef[].ocrRef`). Los
+     *  produce `votosAnclasRef`. SEA DEL HOST SEA DEL JSON, el motor los readmite
+     *  por `vocabDeRotulos` antes de ajustar el afín (regla 6): un paquete con
+     *  palabras del papel no vota por ninguna de las dos entradas. SE OMITEN en
+     *  Tamiz, que lee el paquete del molde. Con ref, la proyección de los
+     *  huérfanos deja de extrapolar: votos MEDIDOS repartidos por la hoja. */
     refPaginas?: (VotoReferencia[] | null | undefined)[];
     /**
      * SEÑAL DE RECORTE por página (mismo orden e índice que `canvases`): lo que
@@ -4540,7 +4575,7 @@ export async function evaluarDocumentoUniversal(
           cajasLayout: opts?.cajasLayout,
           herencia: molde.herencia,
           previews,
-          ref: opts?.refPaginas?.[p] ?? votosRefDelMolde(molde, p + 1) ?? undefined,
+          ref: votosDeArnés(molde, p + 1, opts?.refPaginas?.[p]) ?? undefined,
           recorte: recortePagina?.recortada === true,
           medicionBruta,
         }) ?? undefined;
@@ -4799,6 +4834,24 @@ function contarAnclas(
     if (hit && hit.score >= ANCLA_SCORE_MIN) hits++;
   }
   return hits;
+}
+
+/** ¿Pinta de CONTENIDO del papel y no de rótulo del formato? Devuelve el motivo o
+ *  `null`. No es una prohibición — la frontera la decide la autoría, y declarar un
+ *  dato como ancla siempre pudo votarse (el límite honesto de `votosDeArnés`)— es
+ *  el detector que avisa EN EL MOMENTO de guardar, que es cuando se comete el
+ *  error. Solo mira cifras y saludos: un nombre suelto («Lucía Torres») no se
+ *  distingue de un rótulo titulado («Fecha De Pago») sin falso positivo, y un aviso
+ *  que salta en cada guardado deja de leerse. */
+export function sospechaDeDatoVariable(texto: string): string | null {
+  const t = (texto ?? '').trim();
+  if (!t) return null;
+  if (/\b[A-Z]{2}\d{4,}/i.test(t)) return 'IBAN';
+  if (/\b\d{8,}\b/.test(t)) return 'documento de identidad';
+  if (/\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/.test(t)) return 'fecha';
+  if (/\b\d{1,3}([. ]\d{3})+,\d{2}\b|\b\d+,\d{2}\b/.test(t)) return 'importe';
+  if (/\b(D|Dña|Doña|Don|Sra|Sr)\.?\s+[A-ZÁÉÍÓÚÑ]/.test(t)) return 'persona';
+  return null;
 }
 
 /**
