@@ -2694,6 +2694,30 @@ export function votosDesdeOcrRef(ref: {
   return votos;
 }
 
+/**
+ * VOTOS DE REFERENCIA EMPAQUETADOS en el molde (#75). El host que NO produce el
+ * sidecar de la hoja de referencia (Tamiz: `paginasRef[].ocrRef` es una ruta
+ * local de Studio) recibe así los mismos votos que calibran la proyección en el
+ * Studio, sin plumbing propio: el molde viaja con sus datos.
+ * `null` = el molde no los declara ⇒ el arnés vota solo con sus anclas
+ * (comportamiento histórico, idéntico).
+ */
+export function votosRefDelMolde(
+  molde: MoldeUniversal,
+  pagina: number,
+): VotoReferencia[] | null {
+  const votos = molde.paginasRef?.find((e) => e.pagina === pagina)?.votosRef;
+  if (!votos?.length) return null;
+  const out: VotoReferencia[] = [];
+  for (const v of votos) {
+    if (typeof v?.texto !== 'string' || !v.texto) continue;
+    if (!Number.isFinite(v.x) || !Number.isFinite(v.y)) continue;
+    if (v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1) continue;
+    out.push({ texto: v.texto, x: v.x, y: v.y, ...(v.senalada ? { senalada: true } : {}) });
+  }
+  return out.length ? out : null;
+}
+
 /** Palabras de la referencia emparejadas con las de la foto (texto normalizado
  *  idéntico y ÚNICO en ambos lados). Numéricos fuera: un «2026» escrito a mano
  *  en otro sitio sería un voto falso. Devuelve pares ya en fracciones 0-1. */
@@ -4292,7 +4316,7 @@ export async function evaluarDocumentoUniversal(
           cajasLayout: opts?.cajasLayout,
           herencia: molde.herencia,
           previews,
-          ref: opts?.refPaginas?.[p] ?? undefined,
+          ref: opts?.refPaginas?.[p] ?? votosRefDelMolde(molde, p + 1) ?? undefined,
           recorte: recortePagina?.recortada === true,
           medicionBruta,
         }) ?? undefined;
