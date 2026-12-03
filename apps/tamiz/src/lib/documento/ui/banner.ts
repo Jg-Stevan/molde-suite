@@ -75,8 +75,11 @@ export function faltantesDelMolde(ev: ResumenMoldeActa | null | undefined, tope 
   return unicas.slice(0, tope);
 }
 
-/** Título de la tarjeta: puesto electoral real → documento identificado por la
- *  biblioteca → estado honesto. No hay cuarto caso. */
+/** Título de la tarjeta, en este orden y sin reescribir nada: puesto electoral
+ *  REAL (fix del mantenedor 14-oct: si la clasificación trae puesto, ese dato
+ *  manda) → nombre del molde identificado TAL CUAL (el banner no recorta ni
+ *  concatena sufijos: quien autoró el nombre decide lo que se imprime) →
+ *  `DOCUMENTO_NO_RECONOCIDO`. No hay cuarto caso. */
 export function textoDelBanner(acta: Acta): string {
   if (estaClasificado(acta.clasificacion)) return acta.titulo;
   const ev = acta.evaluacionMolde;
