@@ -30,6 +30,7 @@ import type { Worker as OcrWorker } from 'litert-ocr';
 import { canvasGrayscale, otsuThreshold } from '@/lib/molde/imageproc';
 // Fase 3 (migración scanner-core): mapeo OCR compartido con Tamiz (D3).
 import { lineasDesdeBlocksTesseract } from '@molde-suite/scanner-core/molde/ocr-mapeo';
+import { canvasLadoMotor } from '@molde-suite/scanner-core/molde/ocr-pagina';
 import type { LineaOcr, PalabraOcr } from '@/lib/molde/types';
 
 // Estados del ciclo de vida de litert-ocr que la UI muestra con barra de
@@ -125,24 +126,10 @@ async function conRecuperacion<T>(op: (worker: OcrWorker) => Promise<T>): Promis
   }
 }
 
-/** Lado mayor del render que ve el motor (1600 px, decisión del dueño). */
-export const LADO_MOTOR = 1600;
-
-/** Escala un canvas a lado mayor EXACTAMENTE 1600 px (agranda si es menor). */
+/** Escala un canvas a lado mayor EXACTAMENTE 1600 px (agranda si es menor). La
+ *  cadena vive en scanner-core porque Tamiz prepara la página igual (#71). */
 export function canvasMotor1600(canvas: HTMLCanvasElement): HTMLCanvasElement {
-  const lado = Math.max(canvas.width, canvas.height);
-  if (lado === LADO_MOTOR) return canvas;
-  const escala = LADO_MOTOR / lado;
-  const w = Math.max(1, Math.round(canvas.width * escala));
-  const h = Math.max(1, Math.round(canvas.height * escala));
-  const out = document.createElement('canvas');
-  out.width = w;
-  out.height = h;
-  const ctx = out.getContext('2d', { willReadFrequently: true })!;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(canvas, 0, 0, w, h);
-  return out;
+  return canvasLadoMotor(canvas);
 }
 
 /** OCR de una pagina -> lineas con palabras y bbox (misma estructura que ocr_lines en Python). */

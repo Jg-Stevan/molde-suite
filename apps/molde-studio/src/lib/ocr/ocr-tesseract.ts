@@ -25,10 +25,8 @@
 import type { LineaOcr, ProveedorOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { lineasDesdeBlocksTesseract } from '@molde-suite/scanner-core/molde/ocr-mapeo';
 import { urlAssetPublico } from '@molde-suite/scanner-core/dominio/entorno';
-import { aplicarFiltroBw } from '@molde-suite/scanner-core/core/image-processor';
 import type { Worker as TessWorker } from 'tesseract.js';
-import { canvasMotor1600 } from './ocr-client';
-import { DPI_PAGINA, margenPagina, reescalar } from './ocr-geometria';
+import { DPI_PAGINA, prepararPaginaOcr, reescalar } from './ocr-geometria';
 import { emitirProgresoOcr } from './ocr-progreso';
 
 type SalidaBloques = Parameters<typeof lineasDesdeBlocksTesseract>[0];
@@ -159,38 +157,6 @@ async function reconocerBloques(
   return lineasDesdeBlocksTesseract(ret.data as unknown as SalidaBloques);
 }
 
-/** Binariza (el filtro B/W de Tamiz: unsharp + sombras + Bradley-Roth +
- *  despeckle, la misma `aplicarFiltroBw` que produce `canvasesBw`) y monta el
- *  margen blanco. null si no se pueden leer los píxeles → se usa el canvas sin
- *  preparar: el preprocesado mejora, nunca puede tumbar la corrida. */
-function binarizarConMargen(
-  canvas: HTMLCanvasElement,
-  margen: number,
-): HTMLCanvasElement | null {
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-  let pix: ImageData;
-  try {
-    pix = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  } catch {
-    return null;
-  }
-  const rgba = aplicarFiltroBw(pix.data, canvas.width, canvas.height);
-  if (rgba.length === 0) return null;
-  const out = document.createElement('canvas');
-  out.width = canvas.width + 2 * margen;
-  out.height = canvas.height + 2 * margen;
-  const octx = out.getContext('2d', { willReadFrequently: true });
-  if (!octx) return null;
-  // putImageData reemplaza (no compone), así que el blanco se pone a mano.
-  octx.fillStyle = '#ffffff';
-  octx.fillRect(0, 0, out.width, out.height);
-  const img = octx.createImageData(canvas.width, canvas.height);
-  img.data.set(rgba);
-  octx.putImageData(img, margen, margen);
-  return out;
-}
-
 /** OCR de página (PSM 3) para el motor: binariza + margen blanco + DPI fijo,
  *  escala a 1600 y devuelve las bboxes en las dims del canvas recibido.
  *
@@ -204,9 +170,7 @@ export function ocrLinesTesseract(
   canvas: HTMLCanvasElement,
 ): Promise<{ lines: LineaOcr[]; conf: number | null }> {
   return enCola(async () => {
-    const base = canvasMotor1600(canvas);
-    const margen = margenPagina(base.width, base.height);
-    const prep = binarizarConMargen(base, margen) ?? base;
+    const { canvas: prep, margen, fx, fy } = prepararPaginaOcr(canvas);
     const res = await conRecuperacion((w) =>
       conParametrosRecorte(
         w,
@@ -214,9 +178,6 @@ export function ocrLinesTesseract(
         () => reconocerBloques(w, prep),
       ),
     );
-    const fx = canvas.width / base.width;
-    const fy = canvas.height / base.height;
-    if (prep === base) return base === canvas ? res : reescalar(res, fx, fy);
     return reescalar(res, fx, fy, margen);
   });
 }

@@ -25,6 +25,7 @@
     "./obs-base/breadcrumbs": "./obs-base/breadcrumbs.ts",
     "./molde/ocr-tipos": "./molde/ocr-tipos.ts",
     "./molde/ocr-mapeo": "./molde/ocr-mapeo.ts",
+    "./molde/ocr-pagina": "./molde/ocr-pagina.ts",
     "./molde/universal-types": "./molde/universal-types.ts",
     "./molde/presentacion": "./molde/presentacion.ts",
     "./molde/imageproc": "./molde/imageproc.ts",
