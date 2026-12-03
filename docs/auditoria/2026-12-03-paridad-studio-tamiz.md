@@ -12,16 +12,17 @@ sintético.** Este documento contiene **cifras y banderas**: ningún valor de ca
 
 El motor y el OCR **sí son los mismos**: mismo `evaluarDocumentoUniversal`, mismo
 Tesseract `4.1.0`… en la práctica `4.0.0_fast`, idioma `spa`, OEM 1, PSM 3. La
-divergencia no viene del reconocedor sino de **tres cosas que las apps le entregan
-al motor**, y la primera es la que explica los peores números:
+divergencia no viene del reconocedor sino de **lo que cada app le entrega al motor**
+(D-1 a D-4 y D-6); la escala del lienzo quedó descartada (D-5):
 
 | # | Divergencia | Prueba |
 |---|---|---|
 | **D-1** | **No corren el mismo molde.** Tamiz evaluaba una plantilla de 12 campos con zona de firma `w = 0.340 × h = 0.062`; Studio una de 9 campos con `w = 0.381 × h = 0.086` (36 % más de área). **Es la causa dominante**: al importar el JSON de Studio en Tamiz, las cajas coinciden a ±0.007, el dictamen de la firma ausente pasa a `firma_pendiente` (igual que Studio) y `ratio_rect` deja de estar clonado del `ratio`. | §2, **§4-A** |
-| **D-2** | **El preprocesado del OCR de página es distinto.** Studio binariza + margen + DPI 300 sobre un lienzo forzado a 1000 px; Tamiz pasa el canvas crudo, sin filtro ni margen. Se ve en las anclas del encuadre: **46-48 en Studio frente a 6-9 en Tamiz** con el mismo molde. Decide si el rótulo «Firma» aparece y, si no aparece, la fuente cae a `referencia` y **el ratio no se mide** (sale `null`). | §3, §4-E2 |
+| **D-2** | **El preprocesado del OCR de página es distinto.** Studio binariza + margen + DPI 300 sobre un lienzo forzado a 1000 px; Tamiz pasa el canvas crudo, sin filtro ni margen. **CORREGIDO POR MEDICIÓN (#71, §10):** subir el preprocesado compartido a `scanner-core` y consumirlo en Tamiz dejó las anclas **6 → 6** — no era la causa de la brecha de anclas. Esa brecha es **D-6** (votos de referencia no portables). | §3, §4-E2, §10 |
 | **D-3** | **Tamiz llama al motor con `previews: false`.** Por eso no hay `rect_muestra` ni `crop` — y por tanto el recorte no puede ser igual al de Studio. | §5 |
 | D-4 | Tamiz pasa `lineas` y Studio no; Tamiz usa 3 presupuestos de rescate en tres llamadas y 6 en la cuarta. | §6 |
 | D-5 | **La escala del lienzo NO es la causa principal** (era la hipótesis del informe #36). | §4 (E1/E2/E3) |
+| **D-6** | **Los votos de la hoja de referencia no viajan.** El arnés de Studio se alimenta del sidecar `/api/ocr/<uuid>` de su propio servidor —ruta LOCAL, inalcanzable desde el teléfono—, así que Tamiz votaba solo con las anclas declaradas: medido `arnes.votosRef: 0` con 5-6 anclas frente a los 46-48 de Studio con el MISMO molde. Se cierra llevando las palabras dentro del JSON del molde (`paginasRef[].votosRef`), tarea #75. | §10 |
 
 ## 1. Corpus y dimensiones reales
 
@@ -154,8 +155,9 @@ Lo que produce cambiar solo el molde, sin tocar una línea de código:
    daban el mismo rectángulo. Queda corregido en §8.
 4. **`umbral` llega al motor** (`u=0.02` en el reporte de Tamiz; Studio no lo propaga).
 5. **Lo que NO cambia: la tinta medida.** `-02` izq. 0.0779 → 0.0684 (**−12 %**) y solo
-   quedan las anclas: **46 de Studio frente a 6 de Tamiz**. Esa brecha sí es D-2 y es la
-   que queda por cerrar.
+   quedan las anclas: **46 de Studio frente a 6 de Tamiz**. Esa brecha NO era D-2 (#71 la
+   refuta: con el preprocesado compartido las anclas siguieron en 6) — es **D-6**, y se
+   cierra en §10.
 6. **Dato incómodo y útil:** en `-01`, con el mismo molde, **Tamiz aprueba 6/9 y Studio
    se hunde a 1/9**. La divergencia no es «Tamiz lo hace peor»: es que las dos apps
    entregan material de OCR distinto al mismo motor.
@@ -191,10 +193,13 @@ binarizado, margen y DPI 300 (tareas #35 y #37). Tamiz binariza/margina/DPI **so
 `bridge/ocr.ts` para el texto de página** — y aún así sin el filtro previo que el
 verificador de Studio aplica sobre el lienzo evaluado.
 
-**Conclusión del aislamiento:** la escala es **D-5 (descartada)**. La causa dominante es
-**D-1 (molde distinto)** y se cierra con datos (§4 E-A). La causa que queda abierta es
-**D-2 (preprocesado del OCR)**, visible como la brecha de anclas 46↔6 y el −12 % de tinta
-en `-02`; **D-3 (`previews:false`)** es lo que impide el recorte igual al de Studio.
+**Conclusión del aislamiento (corregida por lo medido en §10):** la escala es
+**D-5 (descartada)**. La causa dominante es **D-1 (molde distinto)** y se cierra con datos
+(§4 E-A). **D-3 (`previews:false`)** es lo que impedía el recorte igual al de Studio y se
+cerró en #70. La brecha de anclas 46↔6 se atribuyó aquí a **D-2**; la medición de #71
+(preprocesado compartido: anclas 6 → 6) la desimputa y la reubica en **D-6** — los votos de
+referencia no viajaban. El −12 % de tinta en `-02` queda atribuido a D-1 (caja 36 % mayor),
+no al OCR.
 
 ## 5. D-3: `previews: false` en Tamiz
 
@@ -207,6 +212,10 @@ aparece con `encuadre_ajustado` (`pag-01`: 0.294 × 0.096) y `crop` está presen
 firmas. **Mientras Tamiz no active `previews`, el requisito «el recorte debe ser igual
 al de Studio, con la palabra «Firma» dentro» (tarea #74) es inalcanzable**, porque el
 encuadre visual es justo el que amplía el recorte hasta unir banda ∩ trazo.
+
+**CERRADO en #70/#74 (§10.2, §10.3):** Tamiz corre con `previews: true` y su `crop` de tinta
+llega al acta. `rect_muestra` sigue sin aparecer en estas fotos, pero por el umbral de
+insignificancia (F-E), no por el flag.
 
 ## 6. D-4: divergencias de llamada, medidas en el código
 
@@ -264,6 +273,18 @@ Reordenación, sin añadir dependencias ni tocar el detector de recorte:
 - **F-D (§3 `pag-01`):** el router de Tamiz elige plantillas distintas para fotos y para
   el escaneo plano del mismo documento, y aprueba por auto-guardado un documento que
   Studio califica 5/9.
+- **F-E (§10.3 y §10.4, medido en la ronda):** dos cifras viven literalmente pegadas a su
+  umbral y deciden el `ok/total` por sí solas. `forma_pago` en `-03`: `ratio = 0.02986`
+  contra `umbral = 0.03` — **falla por 0.00014** y es exactamente el campo que separa el
+  8/9 de Tamiz del 9/9 de Studio. Y `rect_muestra` no aparece porque el ajuste de encuadre
+  medido (|Δex| = 0.058-0.063) queda por debajo de `ENCUADRE_INSIGNIA_MIN = 0.08`. Ninguno
+  de los dos es un defecto de código: son **constantes declaradas sin margen** midiendo un
+  señal que cae encima. Antes de tocar ninguna de las dos hace falta una decisión del dueño
+  (¿el umbral de densidad de texto debe llevar banda de tolerancia? ¿el de insignia de
+  encuadre debe bajar a 0.05?), no un cambio de umbral por queja de una corrida.
+- **F-E2 (§10.4):** empacar votos mete **texto del documento** dentro del molde. El JSON que
+  viaja al teléfono deja de ser neutro (6.8 → 13.1 KB) y puede llevar nombres, cédulas o
+  cuentas impresas en la hoja de referencia. Hace falta regla de qué se empaca.
 
 ## 9. Reproducibilidad
 
@@ -275,3 +296,93 @@ anillo IndexedDB `e14-diag-v1` (store `corridas`, índice `por_ts`) y exporto de
 procesada con descarga Playwright. Las copias a 1000 px se generaron con
 System.Drawing (`reescalar.ps1`), JPEG q95, sin tocar el original. Los artefactos del rig
 viven fuera del repo (`~/.qoder/.playwright-mcp/verif37/`) y se limpian en el cierre #68.
+
+## 10. Lo ejecutado y medido después del P0 (#71, #70, #74, #75)
+
+Medidas en Tamiz de escritorio (`localhost:3100`), con las fotos REALES del corpus
+(`01-RECIBO-DE-PAGO/real`) y el molde de Studio activo. Anillo IndexedDB
+`e14-diag-v1` → store `corridas`; el id de corrida se cita en cada tabla.
+
+### 10.1 #71 — preprocesado OCR compartido: **no** mueve las anclas
+
+`packages/scanner-core/molde/ocr-pagina.ts` (upscale → B/W → margen 3 % → DPI 300 →
+reescalar) subido al paquete y consumido por las dos apps (Studio re-exporta). Medido en
+`-03` con el molde de Studio: `ocrMs` 2516 → 3712 y **anclas 6 → 6**. El preprocesado era
+un peaje de tiempo, no la brecha. **Refuta D-2** como causa del 46↔6.
+
+### 10.2 #70 — el mismo material de análisis (`4080e1f`, `260b21a`)
+
+Tamiz evalúa el **original**, pasa su B/W como `canvasesBw`, la señal de
+`esquinasDeActa` como `recortes` y `previews: true`; el puente ya no tira el `crop`.
+Efecto sobre `-03`: 8/9 · score 8.9, firma izq. `ok ancla 0.0703` (Studio 0.0811, +13 %),
+firma der. `ok arnes 0.0571` (Studio 0.0596, −4.2 %, dentro de ±0.005). `-02`: 7/9.
+
+### 10.3 #74 — el recorte ya es el de Studio, con «Firma» dentro
+
+Recortes de 467×147 y 468×147 px inspeccionados píxel a píxel: se ve el trazo **y** el
+rótulo impreso dentro de la caja. Lo que sigue sin aparecer es `rect_muestra`:
+`aplicarEncuadreVisual` exige `encuadreDifiere(k)` con |Δex| > `ENCUADRE_INSIGNIA_MIN = 0.08`
+y lo medido en estas fotos es 0.058-0.063. No es un fallo del puente: el ajuste de encuadre
+existe pero es **insignificante** para el umbral declarado. Ver F-E.
+
+### 10.4 D-6 (#75) — A/B midiendo con los votos dentro del molde
+
+Inyección: `paginasRef[0].votosRef` con los **103 votos** (43 señalados) del sidecar real,
+calculados con el MISMO `votosDesdeOcrRef` que usa Studio (`empaquetar.mjs`, fuera del repo;
+equivale a `empaquetarVotosRef` del guardado). Molde: 6.8 KB → 13.1 KB.
+
+| Imagen | condición | corrida | anclas | `arnes.votosRef` | confProyección | residuo | ok/total |
+|---|---|---|---|---|---|---|---|
+| `-03` | sin votos | 11 y 15 | 5 | **0** | 0.80 | 0.00094 | 8/9 |
+| `-03` | **con votos** | 13 | 40 | **35** | 0.972 | 0.0046 | 8/9 |
+| `-02` | sin votos | 16 | 6 | **0** | 0.833 | — | 7/9 |
+| `-02` | **con votos** | 14 | 40 | **34** | 0.972 | 0.0025 | 7/9 |
+
+- **Lo que cambia es la evidencia geométrica:** anclas 5-6 → 40 y confProyección
+  0.80-0.83 → 0.972. La firma derecha proyectada se reubica (`-03`: 0.472,0.793 →
+  0.483,0.788) con el mismo ratio (0.05706 → 0.05708): antes el arnés triangulaba con media
+  docena de anclas, ahora con cuarenta palabras medidas.
+- **Lo que NO cambia en este corpus es el dictamen:** los nueve campos de `-02` y `-03`
+  devuelven el mismo estado y el mismo ratio (a cinco decimales) con y sin votos. Motivo:
+  REC A es **impreso**, la foto lleva todos los rótulos y el motor los localiza solo. El
+  pago de D-6 se espera donde el rótulo no está impreso o no se lee (variante B «todo a
+  mano»), y **ese caso no tiene foto real** en el corpus (`real/` solo trae las tres `-a-`)
+  → queda sin medir, no resuelto ni descartado.
+- Cierra la atribución equivocada: los 46-48 anclas de Studio no venían de un OCR mejor sino
+  de que **votaba con su sidecar local**, inalcanzable desde el teléfono.
+
+**Consecuencia de D-6 (F-E):** empacar votos mete **texto del documento** dentro del molde —
+en la hoja medida aparecen nombre, DNI e IBAN impresos—. El JSON que viaja al teléfono deja
+de ser neutro y pasa de 6.8 a 13.1 KB. Opciones sobre la mesa: empacar solo las palabras
+señaladas (43 de 103), filtrar por forma (¿es rótulo?), o aceptar el texto. Es decisión del
+dueño; hoy viajan todas.
+
+### 10.5 El guardado real de Studio (no una réplica)
+
+Medido en la app (`localhost:3200`, Editor → **Guardar Plantilla**): el JSON persistido de
+`cmx3dc9f30000wab0spqkr60c` pasó de 6821 a **13103 bytes** con `paginasRef[0].votosRef` =
+103 votos (43 `senalada: true`) — los mismos 13103 bytes que produce la réplica en Node de
+`empaquetarVotosRef` sobre la misma BD. Es decir: lo que se inyectó a mano en Tamiz (§10.4)
+es **exactamente** lo que Studio ya escribe solo, y por tanto lo que viajará al teléfono en
+cuando el molde se importe por el sobre.
+
+### 10.6 Lo que NO cierra esta ronda (próxima pista medida)
+
+Criterio de cierre del plan E: `-02`/`-03` con la misma fuente y dictamen,
+`|Δratio| ≤ 0.005` en firmas, `rect_muestra` presente en Tamiz. Estado medido:
+
+| Requisito | `-03` Tamiz (con #70 y #75) | Studio (§3) | estado |
+|---|---|---|---|
+| misma fuente por campo | izq. `ancla`, der. `arnes` | izq. `ancla`, der. `arnes` | **cumplido** |
+| crop con «Firma» dentro | 467×147 y 468×147 | presente | **cumplido** (#74) |
+| `|Δratio|` firma der. | 0.0571 vs 0.0596 | — | **cumplido** (Δ 0.0025) |
+| `|Δratio|` firma izq. | 0.0703 vs 0.0811 | — | **NO** (Δ 0.0108) |
+| `rect_muestra` | ausente (\|Δex\| 0.058-0.063 < 0.08) | presente | **NO** (F-E) |
+| `ok/total` | 8/9 | 9/9 | **NO** (F-E: `forma_pago` por 0.00014) |
+
+La firma izquierda se queda a 13 % con el MISMO molde, la misma foto y la misma fuente
+(`ancla`). Con el lienzo ya igualado en resolución relativa, la hipótesis que queda es que
+**la tinta se mide sobre dos máscaras B/W distintas**: Studio binariza su lienzo evaluado;
+Tamiz pasa `canvasesBw = canvasTinta`, su propio B/W de pipeline. Comparar las dos máscaras
+píxel a píxel en la caja de la firma izq. de `-03` es el siguiente experimento (D-7), y es
+barato: no toca el detector de recorte ni el motor de decisión.
