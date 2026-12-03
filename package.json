@@ -15,7 +15,8 @@
     "privacidad": "node scripts/verificar-dato-personal.mjs"
   },
   "devDependencies": {
-    "typescript": "^5",
-    "@molde-suite/scanner-core": "workspace:*"
+    "@molde-suite/scanner-core": "workspace:*",
+    "knip": "^6.50.0",
+    "typescript": "^5"
   }
 }
