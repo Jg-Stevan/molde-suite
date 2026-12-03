@@ -111,6 +111,13 @@ function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): Re
       ...(typeof c.ratio_rect === "number" ? { ratio_rect: c.ratio_rect } : {}),
       ...(typeof c.negro_rect === "number" ? { negro_rect: c.negro_rect } : {}),
       ...(c.rect_muestra ? { rect_muestra: c.rect_muestra } : {}),
+      // #74: el RECORTE con la palabra «Firma» dentro, el mismo que muestra la
+      // tarjeta roja de Studio. Sale del motor con `previews: true` sobre la
+      // fuente de tinta (el B/W de Tamiz). SOLO campos de tinta: son las cajas
+      // que el operador inspecciona, y el acta se persiste en el teléfono.
+      ...(c.crop && c.tipo !== 'texto'
+        ? { crop: c.crop, ...(c.crop_dims ? { crop_dims: c.crop_dims } : {}) }
+        : {}),
       ...(c.candidatos && c.candidatos.length ? { candidatos: c.candidatos.length } : {}),
       ...(c.aproximada ? { aproximada: true } : {}),
       // FASE 4 (v3.2.0 — interfaz táctica): grupo/orden para la presentación
@@ -243,6 +250,10 @@ async function segundaOpinionCasillas(
  *    si ningún candidato responde (ratio < UMBRAL_RUTA_ANCLAS).
  *  · Fase 4: esa pasada de OCR alimenta también al motor (`opts.lineas`) y,
  *    si la binarizada no lee nada, se mide un A/B contra `fotoOcr` (original).
+ *  · #70 (paridad Studio): con `fotoOriginal` utilizable el OCR y el motor analizan
+ *    el ORIGINAL y `fotoProcesada` (B/W) viaja como `canvasesBw` — la fuente de
+ *    tinta de las firmas—, con `previews: true` para que el acta tenga el mismo
+ *    recorte con «Firma» dentro que muestra Studio.
  *  · Devuelve null cuando no hay moldes ni activo — el pipeline no cambia
  *    nada (honesto).
  */
@@ -250,13 +261,21 @@ export async function evaluarMoldeEnActa(
   fotoProcesada: string,
   contexto?: ContextoE14Acta,
   /**
-   * Plan primera ola (Fase 4): la MISMA geometría sin binarizar (`fotoOcr` del
-   * pipeline) para el A/B medido — si la binarizada no produce NINGUNA
-   * lectura, se reintenta el molde sobre el original y se registra la
-   * comparación. Costo acotado: el reintento SOLO ocurre con 0 lecturas.
+   * RONDA #37 (#70, paridad con Molde Studio): la MISMA geometría sin binarizar
+   * (`fotoOcr` del pipeline). Studio evalúa el ORIGINAL y pasa el filtro B/W al
+   * motor como fuente de tinta (`opts.canvasesBw`); Tamiz hacía lo inverso —
+   * evaluaba la B/W como si fuera el original—, así que el anclaje, las líneas y
+   * la tinta del acta salían de píxeles distintos a los de la verificación del
+   * dueño. Con `fotoOriginal` se invierte el sentido: se analiza el original y
+   * `fotoProcesada` alimenta los recortes de tinta. Sin ella, comportamiento
+   * idéntico al de siempre (se evalúa la binarizada).
    */
   opciones?: {
     fotoOriginal?: string;
+    /** SEÑAL DE RECORTE del pipeline (`esquinasDeActa` sobre SU imagen): la misma
+     *  que mide Studio en `normalizarPagina`. Alimenta el tope de escala del
+     *  arnés (`arnes_escala_por_recorte`). Aditiva: ausente = topes históricos. */
+    recorte?: { recortada: boolean; lados?: string[] };
   },
 ): Promise<ResumenMoldeActa | null> {
   if (!leerFlags().evaluacionMolde) return null;
@@ -273,13 +292,42 @@ export async function evaluarMoldeEnActa(
   const canvas = await canvasDesdeDataUrl(fotoProcesada, { maxLado: LADO_EVALUACION });
   const renderMs = Math.round(performance.now() - t0);
 
+  // PARIDAD Studio (#70): la imagen que se ANALIZA es la original; la binarizada
+  // pasa como `canvasesBw`, la fuente de la que el motor recorta y mide la TINTA
+  // (`fuenteParaTinta` exige las MISMAS dims en ambas, si no, degrada a original
+  // — el comportamiento de siempre). `fotoProcesada` y `fotoOcr` salen del mismo
+  // quad y del mismo ancho de salida, así que las dims coinciden; el check no es
+  // ceremonia: con dims distintas el motor ignoraría el B/W y el recorte de la
+  // firma volvería a medirse sobre píxeles de otra escala.
+  let canvasAnalisis = canvas;
+  let canvasTinta: HTMLCanvasElement | null = null;
+  if (opciones?.fotoOriginal) {
+    try {
+      const original = await canvasDesdeDataUrl(opciones.fotoOriginal, { maxLado: LADO_EVALUACION });
+      if (original.width === canvas.width && original.height === canvas.height) {
+        canvasAnalisis = original;
+        canvasTinta = canvas;
+      } else {
+        logger.warn('[molde] original y B/W no calzan de dims: se analiza la binarizada', {
+          bw: `${canvas.width}x${canvas.height}`,
+          original: `${original.width}x${original.height}`,
+        });
+      }
+    } catch (e) {
+      // Aditivo: sin original legible se evalúa la binarizada como siempre.
+      logger.warn('[molde] no se pudo decodificar la foto original (se usa la binarizada)', {
+        mensaje: (e as Error).message,
+      });
+    }
+  }
+
   // UNA pasada de OCR de página (la del router): alimenta el prefilo por
   // anclas, la telemetría de ratios y —vía opts.lineas— al motor, que ya NO
   // lanza un segundo Tesseract de página completa (Fase 4: menos latencia).
   // Plan 2026-11-29: el reuso de líneas del cascade RapidOCR se retiró con el
   // motor único — el router lee con SU Tesseract (mismo motor, worker caliente).
   const tOcr = performance.now();
-  const ocr = await ocrLines(canvas);
+  const ocr = await ocrLines(canvasAnalisis);
   const ocrRouterMs = Math.round(performance.now() - tOcr);
 
   // Telemetría de ratios ANTES de elegir: así se ve por qué la identificación
@@ -287,7 +335,7 @@ export async function evaluarMoldeEnActa(
   const activo = moldeActivo();
   const ratios = moldes.map((m) => ({
     nombre: m.nombre,
-    ratio: ratioAnclasDe(m, ocr.lines, canvas.width, canvas.height),
+    ratio: ratioAnclasDe(m, ocr.lines, canvasAnalisis.width, canvasAnalisis.height),
   }));
   // Telemetría SIEMPRE (también con molde activo): así se ve por qué la
   // identificación da 0 % — el ratio de anclas de cada molde sobre el OCR real.
@@ -304,7 +352,7 @@ export async function evaluarMoldeEnActa(
   // evalúa el activo igualmente, que es el comportamiento de siempre (el
   // escape hatch del difunto `public/moldes/LEEME.md`: usar una variante como molde
   // activo explícito).
-  const candidato = elegirCandidato(moldes, ocr.lines, canvas.width, canvas.height);
+  const candidato = elegirCandidato(moldes, ocr.lines, canvasAnalisis.width, canvasAnalisis.height);
   const molde = candidato?.molde ?? activo;
   if (!molde) return null; // biblioteca vacía: comportamiento de siempre
   const identificado = candidato != null;
@@ -323,13 +371,39 @@ export async function evaluarMoldeEnActa(
       : null,
   });
 
+  // OPCIONES COMUNES a todas las evaluaciones de esta foto (#70):
+  //  · `previews: true` → el motor emite `rect_muestra` y el `crop` con la palabra
+  //    «Firma» dentro, que es EXACTAMENTE la tarjeta que el dueño ve en Studio.
+  //    Con `false` el recorte era inalcanzable por contrato (`:1324 continue`).
+  //  · `canvasesBw` → la tinta de firmas/manuscritos se mide sobre el filtro de
+  //    Tamiz, no sobre el lienzo analizado.
+  //  · `recortes` → la señal de `esquinasDeActa` (hoja cortada = escala legítima).
+  const senalRecorte = opciones?.recorte
+    ? { recortada: opciones.recorte.recortada, ...(opciones.recorte.lados ? { lados: opciones.recorte.lados } : {}) }
+    : undefined;
+  const optsComunes = {
+    previews: true,
+    ...(canvasTinta ? { canvasesBw: [canvasTinta] } : {}),
+    ...(senalRecorte ? { recortes: [senalRecorte] } : {}),
+    rescatePresupuesto: leerFlags().ocrRescatePresupuesto,
+    htrConfDictamen: leerFlags().htrConfDictamen,
+    segundoPaseBanda: leerFlags().segundoPaseBanda,
+  };
+  logger.info('[molde] condición de análisis (paridad Studio)', {
+    analiza: canvasTinta ? 'original' : 'binarizada',
+    dims: `${canvasAnalisis.width}x${canvasAnalisis.height}`,
+    tinta_bw: Boolean(canvasTinta),
+    recorte: senalRecorte ?? null,
+    previews: true,
+  });
+
   let resultado = await evaluarDocumentoUniversal(
-    [canvas],
+    [canvasAnalisis],
     molde,
     molde.nombre,
     undefined,
     renderMs,
-    { previews: false, lineas: ocr.lines, ocrConf: ocr.conf ?? undefined, rescatePresupuesto: leerFlags().ocrRescatePresupuesto, htrConfDictamen: leerFlags().htrConfDictamen, segundoPaseBanda: leerFlags().segundoPaseBanda },
+    { ...optsComunes, lineas: ocr.lines, ocrConf: ocr.conf ?? undefined },
   );
   // Tiempos honestos del resumen: el OCR del router corre una sola vez; sus
   // ms suman al ocr_ms que el motor ya no mide (usó las líneas reutilizadas).
@@ -370,12 +444,12 @@ export async function evaluarMoldeEnActa(
       };
       try {
         const alt = await evaluarDocumentoUniversal(
-          [canvas],
+          [canvasAnalisis],
           hermano,
           hermano.nombre,
           undefined,
           renderMs,
-          { previews: false, lineas: ocr.lines, ocrConf: ocr.conf ?? undefined, rescatePresupuesto: leerFlags().ocrRescatePresupuesto, htrConfDictamen: leerFlags().htrConfDictamen, segundoPaseBanda: leerFlags().segundoPaseBanda },
+          { ...optsComunes, lineas: ocr.lines, ocrConf: ocr.conf ?? undefined },
         );
         alt.tiempos.ocr_ms = Math.round(alt.tiempos.ocr_ms + ocrRouterMs);
         const okA = obligatoriosOk(molde, resultado);
@@ -402,8 +476,11 @@ export async function evaluarMoldeEnActa(
   // A/B MEDIDO (Fase 4): binarizada sin NINGUNA lectura → reintento sobre la
   // geometría original (`fotoOcr`). Solo se adopta si mejora; la comparación
   // queda en consola. Sin tocar umbrales de enrutado.
-  let canvasFuente = canvas;
-  if (opciones?.fotoOriginal && resultado.ok_count === 0) {
+  // #70: con paridad activa el camino YA analiza el original (y la B/W va como
+  // tinta), así que el reintento quedaría evaluando lo mismo dos veces — se
+  // reserva para cuando no hubo original utilizable.
+  let canvasFuente = canvasAnalisis;
+  if (opciones?.fotoOriginal && canvasAnalisis === canvas && resultado.ok_count === 0) {
     try {
       const canvasAlt = await canvasDesdeDataUrl(opciones.fotoOriginal, { maxLado: LADO_EVALUACION });
       const alt = await evaluarDocumentoUniversal(
@@ -412,7 +489,7 @@ export async function evaluarMoldeEnActa(
         moldeFinal.nombre,
         undefined,
         renderMs,
-        { previews: false, rescatePresupuesto: leerFlags().ocrRescatePresupuesto, htrConfDictamen: leerFlags().htrConfDictamen, segundoPaseBanda: leerFlags().segundoPaseBanda },
+        { ...optsComunes },
       );
       const elegido = alt.ok_count > resultado.ok_count || alt.score > resultado.score ? 'original' : 'binarizada';
       logger.info('[molde] A/B binarizada vs original', {

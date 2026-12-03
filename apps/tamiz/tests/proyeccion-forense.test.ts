@@ -114,6 +114,21 @@ describe('proyección del puente: las cifras del motor sobreviven', () => {
     expect(fila(res, 'firma_izq')?.candidatos).toBe(1);
   });
 
+  test('#74: el recorte con la palabra «Firma» dentro viaja al acta (solo en tinta)', () => {
+    const res2 = resumir(
+      MOLDE,
+      corrida([
+        campo({ id: 'firma_izq', ratio: 0.07, crop: 'data:image/jpeg;base64,AAAA', crop_dims: [467, 147] }),
+        campo({ id: 'concepto', tipo: 'texto', crop: 'data:image/jpeg;base64,BBBB', crop_dims: [600, 30] }),
+      ]),
+    );
+    expect(fila(res2, 'firma_izq')?.crop).toBe('data:image/jpeg;base64,AAAA');
+    expect(fila(res2, 'firma_izq')?.crop_dims).toEqual([467, 147]);
+    // Los campos de texto no llevan recorte en el acta: son 9-12 JPEG más por
+    // captura y el teléfono persiste el acta. Lo que se inspecciona es la tinta.
+    expect(fila(res2, 'concepto')?.crop).toBeUndefined();
+  });
+
   test('sin ratio no se inventan cifras: las claves ausentes quedan ausentes', () => {
     const concepto = fila(res, 'concepto');
     expect(concepto?.ratio).toBeUndefined();
