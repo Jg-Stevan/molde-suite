@@ -700,7 +700,7 @@ export function ZoomableVisor({
                   className="max-h-full max-w-full touch-none select-none rounded-[6px] object-contain shadow-[0_18px_60px_rgba(0,0,0,0.65)]"
                 />
                 {/* Pill del original — estética universal del lab. */}
-                <span className="absolute left-1/2 top-3 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#1c1c1e] shadow-[0_2px_10px_rgba(0,0,0,0.35)] backdrop-blur-md">
+                <span className="absolute left-1/2 top-3 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-s3 font-bold uppercase tracking-[0.08em] text-ink-3 shadow-[0_2px_10px_rgba(0,0,0,0.35)] backdrop-blur-md">
                   <GlyphEye className="h-3.5 w-3.5" />
                   Original
                 </span>
@@ -711,40 +711,37 @@ export function ZoomableVisor({
         </motion.div>
       </motion.div>
 
-      {/* F-ZOOM — chip de zoom con % y botón de reinicio (patrón Fotos).
-          ZOOM-INLINE: SOLO fullscreen — en card NO se monta (sin chip % ni
-          RESTABLECER en la tarjeta). */}
-      {!esCard && (
-        <AnimatePresence>
-          {zoomed && (
-            <motion.div
-              key="zoom-chip"
-              initial={{ opacity: 0, y: 8, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 6, scale: 0.94 }}
-              transition={{ duration: 0.18 }}
-              className="absolute right-3 top-3 z-30"
+      {/* F-ZOOM — chip de zoom con % y botón de reinicio (patrón Fotos). */}
+      <AnimatePresence>
+        {zoomed && (
+          <motion.div
+            key="zoom-chip"
+            initial={{ opacity: 0, y: 8, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 6, scale: 0.94 }}
+            transition={{ duration: 0.18 }}
+            /* top-16 (antes top-3): la esquina superior derecha la ocupa el
+               OJO del modal (ReviewView), que solo convive con este chip. */
+            className="absolute right-3 top-16 z-30"
+          >
+            <button
+              type="button"
+              aria-label="Restablecer el zoom"
+              onClick={resetZoom}
+              className="flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1.5 text-s3 font-semibold tabular-nums text-white backdrop-blur-md transition-transform active:scale-95"
             >
-              <button
-                type="button"
-                aria-label="Restablecer el zoom"
-                onClick={resetZoom}
-                className="flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1.5 text-[11px] font-semibold tabular-nums text-white backdrop-blur-md transition-transform active:scale-95"
-              >
-                {zoomPct}%
-                <span className="text-white/50" aria-hidden="true">·</span>
-                <span className="font-medium text-[#007aff]">Restablecer</span>
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      )}
+              {zoomPct}%
+              <span className="text-white/50" aria-hidden="true">·</span>
+              <span className="font-medium text-info">Restablecer</span>
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* Hint de zoom (una vez por montaje — 6 s; gate showHint del
-          consumidor). ZOOM-INLINE: SOLO fullscreen — en card NO se monta. */}
-      {!esCard && !zoomed && showHint && zoomHintVisible && (
+      {/* Hint de zoom (una vez por montaje — 6 s; gate showHint del consumidor). */}
+      {!zoomed && showHint && zoomHintVisible && (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-6">
-          <span className="rounded-full bg-black/45 px-3 py-1 text-[10.5px] font-medium text-white/70 backdrop-blur-md">
+          <span className="rounded-full bg-black/45 px-3 py-1 text-s2 font-medium text-white/70 backdrop-blur-md">
             {compareSrc
               ? "Pellizca para ampliar · mantén pulsado para ver el original"
               : "Pellizca para ampliar · doble toque = 2.5×"}

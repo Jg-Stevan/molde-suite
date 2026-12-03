@@ -37,7 +37,7 @@ export interface DesenlaceMolde {
 }
 
 /** ¿La zona quedó localizada por un hit REAL del ancla (no por layout)? */
-export function anclaUbicada(c: ResumenMoldeCampo): boolean {
+function anclaUbicada(c: ResumenMoldeCampo): boolean {
   return c.fuente === 'ancla' && c.ancla_rect != null;
 }
 

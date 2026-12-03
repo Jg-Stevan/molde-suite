@@ -13,7 +13,7 @@ import { getWorker, marcarReconocimientoTesseract } from './ocr-worker';
 
 /** Lado mayor de la pasada de página (§N.7): 1600 — en un papel vertical 3:4
  *  equivale a un ancho de ~1240 px. Sin agrandar: una foto menor se usa tal cual. */
-export const LADO_OCR_PAGINA = 1600;
+const LADO_OCR_PAGINA = 1600;
 
 export interface LecturaPagina {
   texto: string;

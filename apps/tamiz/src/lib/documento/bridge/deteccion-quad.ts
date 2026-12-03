@@ -14,12 +14,13 @@ import { loadImageMemo } from '@molde-suite/scanner-core/dominio/image-utils';
 import { detectDocumentEdgesDetail } from '@molde-suite/scanner-core/core/image-processor';
 import type { OrigenQuad } from '@molde-suite/scanner-core/core/image-processor';
 import { defaultQuad, type Quad } from '@molde-suite/scanner-core/core/types';
+import { ESPERA_WORKER_MS } from '../politica/umbrales';
 
-/** Tope por etapa: un worker colgado no puede frenar el escaneo (la
- *  heurística local es el respaldo y siempre responde). El arranque en frío
- *  del worker en móvil se midió en 2.7–6.7 s (A56) — con el tope viejo de 3 s
- *  la detección caía al Sobel/identidad y la «procesada» era el fotograma. */
-const ESPERA_WORKER_MS = 8000;
+/** Tope de la etapa de detección (la espera del worker usa la compartida
+ *  ESPERA_WORKER_MS de politica/umbrales): un worker colgado no puede frenar
+ *  el escaneo — la heurística local es el respaldo y siempre responde. Con el
+ *  tope viejo de 3 s la detección caía al Sobel/identidad y la «procesada»
+ *  era el fotograma. */
 const DETECCION_TIMEOUT_MS = 3000;
 
 /** Área mínima del quad del worker para creerle (fracción del fotograma). */

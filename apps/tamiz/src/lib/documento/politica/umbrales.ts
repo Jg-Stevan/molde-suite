@@ -20,3 +20,10 @@ export const TECHO_SEGUNDO_INTENTO = 8.9;
 export const TIMEOUT_ALTO_MS = 120_000;
 export const TIMEOUT_MEDIO_MS = 240_000;
 export const TIMEOUT_BAJO_MS = 480_000;
+
+/** Tope de espera del worker OpenCV (waitReady), UNICA fuente tras fundir los
+ *  dos duplicados de bridge/: captura.ts usaba 10_000 y deteccion-quad.ts
+ *  8_000 cubriendo el MISMO arranque en frío medido (2.7–6.7 s, A56) — sin
+ *  razón documentada para la diferencia, se toma la mayor para no acortar
+ *  ningún timeout. */
+export const ESPERA_WORKER_MS = 10_000;

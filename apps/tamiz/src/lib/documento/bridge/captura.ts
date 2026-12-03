@@ -3,6 +3,7 @@
 
 import { defaultQuad, type Quad } from '@molde-suite/scanner-core/core/types';
 import { getScannerWorker } from '@molde-suite/scanner-core/core/detector-client';
+import { ESPERA_WORKER_MS } from '../politica/umbrales';
 import { dibujarImagenSimulada, type ImagenSimuladaId } from '../simulacion-imagenes';
 
 /**
@@ -56,10 +57,6 @@ export async function entradaSimDeImagen(id: ImagenSimuladaId): Promise<{ archiv
   const archivo = new File([blob], `sim-${id}.jpg`, { type: 'image/jpeg' });
   return { archivo };
 }
-
-/** Tope del warm-up: cubre el arranque en frío del worker en móvil (medido
- *  2.7–6.7 s en el A56) sin colgar el escaneo si el worker no arranca. */
-const ESPERA_WORKER_MS = 10_000;
 
 let workerCaliente = false;
 

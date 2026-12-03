@@ -25,7 +25,7 @@ export function getSensorSafeCap(): number {
 
 /** Margen del tope (KIT captura-fluida-v1): sensores que anuncian el tope
  *  +48 px (Galaxy A56: 4080) no pagan un re-encode por 48 px. */
-export const MARGEN_TOPE_PX = 64;
+const MARGEN_TOPE_PX = 64;
 
 /** ¿El lado mayor cae dentro del tope (margen incluido)? */
 export function dentroDelTope(lado: number, capPx: number): boolean {
@@ -81,15 +81,4 @@ export function profileActiveSensor(stream: MediaStream | null): SensorProfile |
     safeCapPx: topeLadoLargoPx(),
     label: pista.label || `${ancho}x${alto}`,
   };
-}
-
-/** Verifica/limita un archivo contra el tope del perfil (dimensiones). */
-export function archivoDentroDeTope(archivo: File, perfil: SensorProfile | null): { ok: boolean; razon?: string } {
-  if (!perfil) return { ok: true };
-  // Límite aproximado por bytes: un JPEG del tope rara vez supera 8 MB.
-  const topeBytesAprox = 8 * 1024 * 1024;
-  if (archivo.size > topeBytesAprox) {
-    return { ok: false, razon: 'La foto excede el tamaño esperado del sensor' };
-  }
-  return { ok: true };
 }

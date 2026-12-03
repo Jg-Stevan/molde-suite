@@ -48,7 +48,7 @@ import {
   type ShutterHealth,
 } from "./quality";
 
-export interface FrameLoopTelemetry {
+interface FrameLoopTelemetry {
   /** Quad en fracciones 0–1 del frame (TL,TR,BR,BL) o null sin detección. */
   corners: Quad | null;
   /** Score compuesto 0–1 (null si aún no hay muestra). */

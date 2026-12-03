@@ -4,9 +4,9 @@
 
 import { TIMEOUT_ALTO_MS, TIMEOUT_BAJO_MS, TIMEOUT_MEDIO_MS } from '../politica/umbrales';
 
-export type TierDispositivo = 'ALTO' | 'MEDIO' | 'BAJO';
+type TierDispositivo = 'ALTO' | 'MEDIO' | 'BAJO';
 
-export function tierDelDispositivo(): TierDispositivo {
+function tierDelDispositivo(): TierDispositivo {
   if (typeof navigator === 'undefined') return 'ALTO';
   const nucleos = navigator.hardwareConcurrency ?? 4;
   const memoriaGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;

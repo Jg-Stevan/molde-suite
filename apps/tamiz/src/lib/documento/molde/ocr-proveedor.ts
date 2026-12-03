@@ -62,7 +62,7 @@ export async function ocrLines(
 }
 
 /** OCR de una línea única (recorte de campo) con psm/whitelist opcionales. */
-export async function ocrTextoUnico(
+async function ocrTextoUnico(
   canvas: HTMLCanvasElement,
   opts?: { whitelist?: string; psm?: '6' | '7' | '8' | '13' },
 ): Promise<{ texto: string; conf: number | null }> {

@@ -42,7 +42,7 @@ export const UMBRAL_RUTA_SCORE = 65;
 /** Ratio de anclas encontradas (prefiltro) para elegir un candidato. */
 export const UMBRAL_RUTA_ANCLAS = 0.5;
 /** Score mínimo de un hit de ancla individual (mismo criterio del motor). */
-export const UMBRAL_HIT_ANCLA = 0.6;
+const UMBRAL_HIT_ANCLA = 0.6;
 
 /** Contexto que el pipeline entrega al router: ¿el clasificador E-14
  *  reconoció el documento? (tipo TRANSMISION/DELEGADOS). */

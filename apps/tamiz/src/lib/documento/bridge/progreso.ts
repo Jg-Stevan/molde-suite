@@ -3,8 +3,9 @@
 
 import type { EtapaAnalisis, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
 
-/** Peso relativo de cada etapa (normalizado al vuelo). */
-export const PESOS: Record<EtapaAnalisis, number> = {
+/** Peso relativo de cada etapa (normalizado al vuelo). ÚNICA tabla de pesos:
+ *  `conRampa` ya devuelve progreso global 0..1 y la UI lo consume tal cual. */
+const PESOS: Record<EtapaAnalisis, number> = {
   DETECTANDO: 1,
   RECORTANDO: 1.5,
   REALZANDO: 1,
@@ -16,7 +17,7 @@ export const PESOS: Record<EtapaAnalisis, number> = {
 };
 
 /** Orden canónico de las etapas. */
-export const ORDEN_ETAPAS: EtapaAnalisis[] = [
+const ORDEN_ETAPAS: EtapaAnalisis[] = [
   'DETECTANDO',
   'RECORTANDO',
   'REALZANDO',

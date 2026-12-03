@@ -77,7 +77,7 @@ export interface CampoResumenVisor {
 }
 
 /** Una página tal como la ve el OCR: foto procesada + palabras con bbox px. */
-export interface CapturaPagina {
+interface CapturaPagina {
   foto: string;
   ancho: number;
   alto: number;

@@ -14,6 +14,7 @@
 //    lo copia a la biblioteca (idempotente — mismo contenido, misma id).
 
 import type { MoldeUniversal } from '@molde-suite/scanner-core/molde/universal-types';
+import { pedir } from '../idb';
 import { activarMolde } from './registry';
 
 const DB_NOMBRE = 'tamiz-moldes-v1';
@@ -29,14 +30,6 @@ export interface GuardadoMolde {
   json: MoldeUniversal;
   /** Hex del sha256 si vino del sobre con checksum de Studio. */
   checksum?: string;
-}
-
-/** Promisifica una IDBRequest mínima (sin polyfills externos). */
-function pedir<T>(req: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error('IndexedDB: error desconocido'));
-  });
 }
 
 /** Abre (y migra si hace falta) la base. Falla honesto si no hay IndexedDB. */

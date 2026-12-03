@@ -61,13 +61,13 @@ export class ErrorBoundaryObs extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.error) {
       return (
-        <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-brand-black p-6 text-center">
-          <p className="font-mono text-sm font-bold text-brand-green">ALGO SE ROMPIÓ</p>
-          <p className="max-w-md text-xs text-white/60">{this.state.error.message}</p>
+        <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-ink-1 p-6 text-center">
+          <p className="text-s5 font-bold text-marca">ALGO SE ROMPIÓ</p>
+          <p className="max-w-md text-s4 text-white/60">{this.state.error.message}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="rounded-lg bg-brand-green px-4 py-2 text-xs font-bold text-black"
+            className="rounded-lg bg-marca px-4 py-2 text-s4 font-bold text-black"
           >
             RECARGAR
           </button>
