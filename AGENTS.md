@@ -299,6 +299,18 @@ Para reabrir cualquiera hace falta una medición en contra, no una opinión.
   Los moldes tampoco se siembran: la Biblioteca de Studio (IndexedDB) y el
   catálogo de Tamiz arrancan VACÍOS, y documentar el `e14` exige un acta
   sintética que todavía no está hecha (tarea abierta).
+- **Corpus de verificación: SOLO fotos reales del dueño, nunca sintéticas.** Las
+  pruebas de extremo a extremo que deciden si un cambio quedó bien se corren contra
+  `C:/Users/JG/Downloads/3-DOCUMENTOS-IMPRESOS - copia/01-RECIBO-DE-PAGO/real/`, que
+  son tres JPG (`recibo-a-impreso-firmas-vacias-01.jpg`, `-02.jpg`, `-03.jpg`) y nada
+  más. Los fixtures de `scripts/resultados/fixtures/` y las escenas del SIMULADOR de
+  Tamiz sirven para desarrollar el motor, pero no para verificar: una hoja sintética
+  llega siempre bien encuadrada, siempre es del tipo esperado y nunca produce el caso
+  que falla en la mesa (orden del dueño, 2026-12-02, ronda #37: «solo con imágenes
+  reales, nada de sintéticas»). Dos trampas medidas: el nombre del archivo NO describe
+  el contenido (`-01` trae las dos firmas vacías; `-02` y `-03` sí llevan trazo) y las
+  copias de trabajo se ponen fuera del repo (`.playwright-mcp/`), porque ninguna imagen
+  de documento se versiona.
 - **Push a `main` solo con autorización explícita del dueño.** El flujo por
   defecto es rama + PR.
 - **Sin dependencias nuevas** sin confirmación explícita del dueño. Para tipos
