@@ -22,7 +22,8 @@
  * D2 (redesign-stitch §4): SIN notificaciones — el feedback vive en la UI
  * persistente (píldoras, banner, píldora flotante, feedback en botón).
  */
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { cajaPintada, insigniaUbicacion } from "@molde-suite/scanner-core/molde/presentacion";
 import type { Acta } from "@/lib/documento/fachada";
 import { useE14Store } from "@/lib/documento/store";
 import type { DocumentoEnCurso } from "@/lib/documento/store/tipos";
@@ -164,7 +165,25 @@ type CajaCampo = {
   esManuscrito: boolean;
   /** Tinta medida en la zona (ratio del motor ≥ 0.001). */
   tinta: boolean;
+  /** Rect que el motor REALMENTE midió (`rect`), cuando el recorte visible se movió
+   *  por el encuadre de la hoja (`rect_muestra`). Se dibuja PUNTEADO debajo de la
+   *  caja sólida: la diferencia entre las dos es exactamente lo que el encuadre
+   *  cambió, y sin verla no se puede juzgar un mal recorte (ronda #37, F1.4). */
+  medida?: { x: number; y: number; w: number; h: number } | null;
+  /** Insignia de la UBICACIÓN compartida con Studio: «RÚBRICA MEDIDA» cuando la caja
+   *  salió del trazo y no del rótulo (era invisible hasta medir por CDP). */
+  insignia?: string | null;
 };
+
+/** ¿El recorte visible se movió respecto de lo medido? Comparación por claves: los
+ *  rects son fracciones y un `!==` sobre floats confunde un reencuadre con ruido. */
+function mismoRect(
+  a: { x: number; y: number; w: number; h: number },
+  b: { x: number; y: number; w: number; h: number },
+): boolean {
+  return Math.abs(a.x - b.x) < 1e-4 && Math.abs(a.y - b.y) < 1e-4 &&
+    Math.abs(a.w - b.w) < 1e-4 && Math.abs(a.h - b.h) < 1e-4;
+}
 
 /** Cajas del overlay por campo (%). Las usan la tarjeta y el visor ampliado:
  *  mismo contrato de coordenadas normalizadas sobre la foto PROCESADA. Los
@@ -177,38 +196,54 @@ function CajasCampos({ cajas }: { cajas: CajaCampo[] }) {
       // Rótulo SOLO cuando falta tinta, montado sobre el borde superior de la
       // caja (mock rechazada). Si la caja toca el filo superior, va dentro.
       const etiquetaDentro = c.y < 0.04;
+      const rotulo = c.tinta ? c.insignia : `FALTA ${c.etiqueta}`;
       return (
-        <span
-          key={`campo-${i}`}
-          aria-hidden
-          data-testid="campo-manuscrito"
-          className="absolute rounded-[4px]"
-          style={{
-            left: `${c.x * 100}%`,
-            top: `${c.y * 100}%`,
-            width: `${c.w * 100}%`,
-            height: `${c.h * 100}%`,
-            border: `2px solid ${tono}`,
-            backgroundColor: `${tono}26`,
-            boxShadow: `0 0 8px ${tono}73`,
-          }}
-        >
-          {!c.tinta && (
+        <Fragment key={`campo-${i}`}>
+          {c.medida && (
             <span
-              data-testid="campo-manuscrito-etiqueta"
-              className="absolute left-0 max-w-[240px] overflow-hidden text-ellipsis whitespace-nowrap rounded-[3px] px-1 py-[1px] font-mono text-[9px] font-bold leading-tight"
+              aria-hidden
+              data-testid="campo-medido"
+              className="absolute rounded-[4px]"
               style={{
-                top: 0,
-                transform: etiquetaDentro ? undefined : "translateY(-50%)",
-                color: tono,
-                backgroundColor: "rgba(2,6,12,0.85)",
-                border: `1px solid ${tono}`,
+                left: `${c.medida.x * 100}%`,
+                top: `${c.medida.y * 100}%`,
+                width: `${c.medida.w * 100}%`,
+                height: `${c.medida.h * 100}%`,
+                border: `1px dashed ${tono}`,
               }}
-            >
-              FALTA {c.etiqueta}
-            </span>
+            />
           )}
-        </span>
+          <span
+            aria-hidden
+            data-testid="campo-manuscrito"
+            className="absolute rounded-[4px]"
+            style={{
+              left: `${c.x * 100}%`,
+              top: `${c.y * 100}%`,
+              width: `${c.w * 100}%`,
+              height: `${c.h * 100}%`,
+              border: `2px solid ${tono}`,
+              backgroundColor: `${tono}26`,
+              boxShadow: `0 0 8px ${tono}73`,
+            }}
+          >
+            {rotulo && (
+              <span
+                data-testid="campo-manuscrito-etiqueta"
+                className="absolute left-0 max-w-[240px] overflow-hidden text-ellipsis whitespace-nowrap rounded-[3px] px-1 py-[1px] font-mono text-[9px] font-bold leading-tight"
+                style={{
+                  top: 0,
+                  transform: etiquetaDentro ? undefined : "translateY(-50%)",
+                  color: tono,
+                  backgroundColor: "rgba(2,6,12,0.85)",
+                  border: `1px solid ${tono}`,
+                }}
+              >
+                {rotulo}
+              </span>
+            )}
+          </span>
+        </Fragment>
       );
     }
     return (
@@ -424,7 +459,14 @@ export function ReviewView() {
     const recorte = (s: string) => (s.length > 28 ? `${s.slice(0, 27)}…` : s);
     const out: CajaCampo[] = [];
     for (const c of campos) {
-      if (!c.rect) continue;
+      // RONDA #37 (F1.4): la caja la decide la REGLA COMPARTIDA con Studio, no la
+      // presencia de un rect. `cajaPintada` responde `null` para la PLANTILLA de un
+      // campo cuyo rótulo nunca apareció — y dibujarla era justo lo que mentía: en la
+      // corrida D/F las dos firmas salieron con caja sólida (una de ellas de 0,800 de
+      // ancho, tragándose la columna vecina) sobre posiciones que el motor no verificó.
+      // El campo NO desaparece: sigue en la lista con su estado y su insignia.
+      const caja = cajaPintada(c);
+      if (!caja) continue;
       const esFirma = c.tipo === "firma";
       const esHtr = !esFirma && c.htr === true;
       // Huella/sello/manuscrito declarados por ETIQUETA también son manuscritos
@@ -447,7 +489,7 @@ export function ReviewView() {
           ? c.valor.trim()
           : c.etiqueta;
       out.push({
-        ...c.rect,
+        ...caja,
         clase: esManuscrito
           ? tinta
             ? "ok"
@@ -461,6 +503,8 @@ export function ReviewView() {
         palabra: recorte(texto),
         esManuscrito,
         tinta,
+        medida: c.rect && !mismoRect(caja, c.rect) ? c.rect : null,
+        insignia: insigniaUbicacion(c),
       });
     }
     return out.slice(0, MAX_CAJAS_OVERLAY);
