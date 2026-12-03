@@ -191,7 +191,7 @@ export function TopBar() {
                 ? "En línea — los envíos salen al servidor"
                 : "Sin conexión — los envíos se acumulan en cola local"
             }
-            className={`flex w-10 h-10 items-center justify-center rounded-full border tap-action transition-colors hover:bg-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/60 ${nube}`}
+            className={`flex w-10 h-10 items-center justify-center rounded-full border tap-action transition-colors hover:bg-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca/60 ${nube}`}
           >
             <StitchCloudCheckIcon className="w-4.5 h-4.5" />
           </button>

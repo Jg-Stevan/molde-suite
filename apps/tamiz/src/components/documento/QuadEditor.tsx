@@ -4,7 +4,7 @@
  * QUAD EDITOR (§7.5, D19 rev.2) — COPIA del subsistema CROP del lab
  * (apps/scanner-lab/src/components/scanner/EditorView.tsx, ~2.554 líneas):
  * NO se re-inventa; se copia el subsistema de recorte PROBADO en táctil real
- * y se re-veste con la estética STITCH (brand-green / brand surfaces /
+ * y se re-veste con la estética STITCH (marca / brand surfaces /
  * font-mono). Fuera de la copia (fuera de alcance del modelo de 1 acta):
  * zoom 1×–6×, sheet OCR, sheet de filtros (drawer), modo DOC multi-página,
  * carrusel de miniaturas.
@@ -16,7 +16,7 @@
  *   · pointerToNormalized · updateLoupe · onHandleDown · onContainerPointerMove
  *     · onContainerPointerUp (~L950–1050) — LITERAL (React puro).
  *   · JSX asas 4 esquinas + 4 medios (~L2005–2040) — estructura COPIADA,
- *     re-vestida: #007AFF → brand-green; hit-area 44×44 como el origen.
+ *     re-vestida: #007AFF → marca; hit-area 44×44 como el origen.
  *   · Lupa 3× (~L2087–2130) — COPIADA, re-vestida (crosshair → ámbar).
  *   · Tween del quad (L39/L873–887, animador del lab) → REEMPLAZADO: el
  *     aterrizaje del quad corre por rAF propio del lab (easeOutCubic,
@@ -526,7 +526,7 @@ export function QuadEditor({
                 </>
               ) : (
                 <>
-                  <span className="block h-7 w-7 rounded-full border-[3px] border-linea border-t-brand-green animate-spin" />
+                  <span className="block h-7 w-7 rounded-full border-[3px] border-linea border-t-marca animate-spin" />
                   <span className="text-s2 tracking-widest text-tinta-2 uppercase">
                     Decodificando foto…
                   </span>
@@ -564,7 +564,7 @@ export function QuadEditor({
                 />
 
                 {/* Marco de perspectiva (coordenadas normalizadas 0-1) —
-                    brand-green en vez de #007aff */}
+                    marca en vez de #007aff */}
                 <svg
                   className="pointer-events-none absolute inset-0 h-full w-full"
                   viewBox="0 0 100 100"

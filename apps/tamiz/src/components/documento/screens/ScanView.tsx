@@ -671,7 +671,7 @@ export function ScanView() {
           anillo de análisis de AnalyzingView es OTRA pantalla y conserva su
           animación). La cámara real sigue siendo el <video>/stream actual.
           En modo CÁMARA se conservan TODOS los overlays funcionales,
-          re-vestidos a brand-green. */}
+          re-vestidos a marca. */}
       <div className="flex-1 min-h-0 flex">
         <div
           ref={visorRef}
@@ -708,7 +708,7 @@ export function ScanView() {
                 onClick={volverAlApp}
                 aria-label="Volver a la vista anterior"
                 title="Volver"
-                className="pointer-events-auto absolute left-0 top-1/2 -translate-y-1/2 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/55 text-white/85 backdrop-blur-md shadow-md transition hover:bg-black/75 hover:text-white active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-green"
+                className="pointer-events-auto absolute left-0 top-1/2 -translate-y-1/2 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/55 text-white/85 backdrop-blur-md shadow-md transition hover:bg-black/75 hover:text-white active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca"
               >
                 <StitchChevronLeftIcon className="w-5 h-5" />
               </button>
@@ -843,7 +843,7 @@ export function ScanView() {
               {/* Estado: iniciando cámara */}
               {camEstado === "iniciando" && (
                 <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/60">
-                  <span className="h-6 w-6 rounded-full border-2 border-marca/30 border-t-brand-green animate-spin" aria-hidden />
+                  <span className="h-6 w-6 rounded-full border-2 border-marca/30 border-t-marca animate-spin" aria-hidden />
                   <span className="text-s2 font-bold tracking-[0.2em] text-white/60 uppercase">
                     INICIANDO CÁMARA…
                   </span>
@@ -923,7 +923,7 @@ export function ScanView() {
               )}
 
               {/* Quad en vivo (lab L1693-1711) — SVG sobre el video,
-                  brand-green, transición CSS ~150 ms. */}
+                  marca, transición CSS ~150 ms. */}
               {camaraViva && puntosQuad && (
                 <div
                   className="absolute inset-0 pointer-events-none z-20 transition-opacity duration-150"
@@ -1056,7 +1056,7 @@ export function ScanView() {
                   aria-live="polite"
                 >
                   <span
-                    className="h-10 w-10 rounded-full border-[3px] border-white/15 border-t-brand-green animate-spin"
+                    className="h-10 w-10 rounded-full border-[3px] border-white/15 border-t-marca animate-spin"
                     aria-hidden
                   />
                   <p className="text-s4 font-bold text-white">CAPTURANDO…</p>

@@ -60,7 +60,7 @@ const TONO = {
     aviso: "text-marca",
   },
   warn: {
-    barra: "border-l-amber-400",
+    barra: "border-l-alerta",
     chip: "bg-alerta/15 border-alerta/40 text-alerta",
     badge: "bg-transparent border border-alerta text-alerta",
     aviso: "text-alerta",
@@ -493,7 +493,7 @@ export function ActasView() {
               placeholder="Buscar por título…"
               aria-label="Buscar documentos por título"
               autoFocus
-              className="w-full h-10 px-3 bg-ink-2 border border-linea rounded-xl text-s4 text-white placeholder-slate-500 focus:outline-none focus:border-marca/60 focus:ring-1 focus:ring-marca/30 transition"
+              className="w-full h-10 px-3 bg-ink-2 border border-linea rounded-xl text-s4 text-white placeholder-tinta-3 focus:outline-none focus:border-marca/60 focus:ring-1 focus:ring-marca/30 transition"
             />
             {busqueda && (
               <button
