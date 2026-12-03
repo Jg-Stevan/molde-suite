@@ -11,6 +11,7 @@ import {
 } from '@/lib/molde/universal-types';
 import { repo } from '@/lib/repo';
 import { empaquetarVotosRef } from '@/lib/molde/votos-referencia';
+import { sospechaDeDatoVariable } from '@/lib/molde/universal-engine';
 import type { MoldeDB, PruebaDB } from '@/lib/repo-types';
 import { toast } from '@/hooks/use-toast';
 
@@ -140,6 +141,21 @@ export const useStudio = create<StudioState>((set, get) => ({
     // puede abrirla — su arnés votaba con 0 votos frente a los 46-48 de acá.
     // Es dato DERIVADO: se recalcula en cada guardado, nunca se edita a mano.
     const conVotos = await empaquetarVotosRef(molde);
+    // El arnés solo vota rótulos declarados, pero la autoría puede declarar un DATO
+    // como ancla (entonces vota, y eso es memoria de documento). Se avisa aquí, en
+    // el único momento en que aún se puede corregir: el guardado. No corta.
+    const sospechosos = (conVotos.paginasRef ?? [])
+      .flatMap((e) => e.votosRef ?? [])
+      .map((v) => [v.texto, sospechaDeDatoVariable(v.texto)] as const)
+      .filter((x): x is readonly [string, string] => typeof x[1] === 'string');
+    if (sospechosos.length) {
+      toast({
+        title: 'Anclas con pinta de dato del papel',
+        description:
+          sospechosos.slice(0, 3).map(([t, m]) => `«${t}» (${m})`).join(' · ') +
+          (sospechosos.length > 3 ? ` … (+${sospechosos.length - 3})` : ''),
+      });
+    }
     const r = await repo.actualizarMolde(moldeId, { json: conVotos, nombre: molde.nombre });
     if (r.ok) {
       await get().cargarMoldes();
