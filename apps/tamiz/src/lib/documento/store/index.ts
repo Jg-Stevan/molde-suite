@@ -29,6 +29,7 @@ import { ErrorRescateHeic } from '@molde-suite/scanner-core/core/image-processor
 import { reiniciarWorkerTesseractSiInactivo } from '../bridge/ocr-worker';
 import { leerFlags } from '../flags';
 import { decidirAutoGuardado, procedeArchivadoAutomatico } from '../politica/auto-guardado';
+import { guardarCorridaEvidencia } from '../diagnostico/almacen-evidencia';
 import { editarCampoActa } from './edicion';
 import type { E14Get, E14Store, Vista } from './tipos';
 
@@ -418,6 +419,12 @@ function crearCaptura(
         return;
       }
       logger.info('[store] sin auto-guardado', { motivo: decision.motivo, status: actaActual.status });
+      // RONDA #37 (F2): el acta y las crudas quedan a 0 filas por decisión de
+      // política, y con eso se iba la ÚNICA prueba de lo que el motor vio. Aquí se
+      // escribe el anillo de 5 corridas del panel DEV: fire-and-forget (no puede
+      // romper el escaneo), cubre el archivado automático y el EN_REVISION_HUMANA,
+      // y no es auto-guardado — no cambia `decidirAutoGuardado` ni el negocio.
+      void guardarCorridaEvidencia(actaActual);
       // RECHAZADA también va a REVISIÓN: el veredicto y su motivo (incluido
       // el corte temprano del gate estructural) deben llegar al operador —
       // volver a ESCANEAR en silencio ocultaba la regla que faltó.

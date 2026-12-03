@@ -6,7 +6,7 @@
 
 ## 1. Qué llama cada función
 
-Total: 5061 aristas.
+Total: 5104 aristas.
 
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: DELETE** → `protegerEscritura`
 - **apps/molde-studio/src/app/api/moldes/[id]/route.ts :: PUT** → `esMoldeUniversal`, `protegerEscritura`
@@ -302,6 +302,7 @@ Total: 5061 aristas.
 - **apps/tamiz/src/components/documento/dev/BotonConversionDev.tsx :: pulsar** → `abrirUrlVisor`, `claveRevisionVisor`, `error`, `info`, `prepararVisorConversionDev`, `setError`, `setEstado`
 - **apps/tamiz/src/components/documento/dev/PanelDev.tsx :: PanelDev** → `desactivarMolde`, `estadoPuente`, `hubEnUso`, `leerFlags`, `moldeActivo`, `sesionActual`, `setMolde`, `setPuente`, `useE14Store`, `useModoDev`
 - **apps/tamiz/src/components/documento/dev/PanelDev.tsx :: refrescarMolde** → `moldeActivo`, `setMolde`
+- **apps/tamiz/src/components/documento/dev/PanelEvidencia.tsx :: PanelEvidencia** → `blobADataUrl`, `borrarEvidencia`, `lineasGeometria`, `listarCorridasEvidencia`, `refrescar`, `setAbierto`, `setCargando`, `setCorridas`, `setFoto`, `textoDiagnosticoChat`
 - **apps/tamiz/src/components/documento/dev/puente.ts :: leer** → `setModo`
 - **apps/tamiz/src/components/documento/dev/puente.ts :: useModoDev** → `leer`
 - **apps/tamiz/src/components/documento/fit-scale.tsx :: compute** → `setScale`
@@ -451,6 +452,13 @@ Total: 5061 aristas.
 - **apps/tamiz/src/lib/documento/core/wake-lock.ts :: adquirir** → `addEventListener`, `adquirir`, `request`
 - **apps/tamiz/src/lib/documento/core/wake-lock.ts :: alVisible** → `adquirir`
 - **apps/tamiz/src/lib/documento/core/wake-lock.ts :: useWakeLock** → `adquirir`, `release`
+- **apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts :: abrirDb** → `reject`, `resolve`
+- **apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts :: blobADataUrl** → `resolve`
+- **apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts :: borrarEvidencia** → `abrirDb`, `reject`, `resolve`, `warn`
+- **apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts :: compactarFoto** → `dataUrlABlob`, `resolve`
+- **apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts :: guardarCorridaEvidencia** → `abrirDb`, `cabeceraEvidencia`, `compactarFoto`, `mereceEvidencia`, `pedir`, `reject`, `resolve`, `warn`
+- **apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts :: listarCorridasEvidencia** → `abrirDb`, `pedir`, `warn`
+- **apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts :: pedir** → `reject`, `resolve`
 - **apps/tamiz/src/lib/documento/dla/config.ts :: (módulo)** → `configurarModelo`
 - **apps/tamiz/src/lib/documento/dla/plusl.ts :: (módulo)** → `rutaPublica`
 - **apps/tamiz/src/lib/documento/dla/plusl.ts :: descargarPlusL** → `combinarTrozos`, `formatearMB`, `onProgreso`, `sha256HexDeBytes`, `urlPlusL`
@@ -536,7 +544,7 @@ Total: 5061 aristas.
 - **apps/tamiz/src/lib/documento/store/envio.ts :: tituloPaginaActual** → `etiquetaFormulario`, `get`
 - **apps/tamiz/src/lib/documento/store/guion.ts :: refrescarMesasDeArchivo** → `get`, `mesasRealesDe`, `set`
 - **apps/tamiz/src/lib/documento/store/index.ts :: (módulo)** → `crearCaptura`, `crearEnvio`, `crearJornada`, `crearNavegacion`, `enFalloEscrituraJornada`, `guardarJornada`, `warn`
-- **apps/tamiz/src/lib/documento/store/index.ts :: crearCaptura** → `archivarCaptura`, `debug`, `decidirAutoGuardado`, `dispararEscaneo`, `editarCampoActa`, `error`, `escanearActa`, `esFalloMemoriaMotor`, `evaluarMoldeMultipagina`, `get`, `getBridge`, `info`, `leerFlags`, `mejorarResolucion`, `moldeActivo`, `mostrarAvisoVisor`, `paginasEsperadas`, `procedeArchivadoAutomatico`, `reciclarWorkersPostEscaneo`, `reconocerTexto`, `recortar`, `registrarEnvio`, `revelar`, `rotarDataUrl90`, `set`, `simularImagen`, `tituloDeArchivo`, `veredictoDeResumen`, `warn`
+- **apps/tamiz/src/lib/documento/store/index.ts :: crearCaptura** → `archivarCaptura`, `debug`, `decidirAutoGuardado`, `dispararEscaneo`, `editarCampoActa`, `error`, `escanearActa`, `esFalloMemoriaMotor`, `evaluarMoldeMultipagina`, `get`, `getBridge`, `guardarCorridaEvidencia`, `info`, `leerFlags`, `mejorarResolucion`, `moldeActivo`, `mostrarAvisoVisor`, `paginasEsperadas`, `procedeArchivadoAutomatico`, `reciclarWorkersPostEscaneo`, `reconocerTexto`, `recortar`, `registrarEnvio`, `revelar`, `rotarDataUrl90`, `set`, `simularImagen`, `tituloDeArchivo`, `veredictoDeResumen`, `warn`
 - **apps/tamiz/src/lib/documento/store/index.ts :: crearJornada** → `cargarJornada`, `guardarActaEnRevision`, `guardarJornada`, `refrescarMesasDeArchivo`, `set`, `warn`
 - **apps/tamiz/src/lib/documento/store/index.ts :: reciclarWorkersPostEscaneo** → `leerFlags`, `reiniciarWorkerTesseractSiInactivo`
 - **apps/tamiz/src/lib/documento/store/index.ts :: tituloDeArchivo** → `get`, `moldeActivo`, `tituloPaginaActual`
@@ -910,7 +918,7 @@ Total: 5061 aristas.
 
 ## 2. Cómo se conecta cada botón
 
-Total: 306 elementos con manejador.
+Total: 309 elementos con manejador.
 
 | Archivo | Línea | Componente | Etiqueta | Manejador | Dispara |
 |---|---|---|---|---|---|
@@ -1125,9 +1133,12 @@ Total: 306 elementos con manejador.
 | `apps/tamiz/src/components/documento/BottomNav.tsx` | 44 | button | (sin texto) | `onClick=() => navegar(v)` | `navegar` |
 | `apps/tamiz/src/components/documento/BottomNav.tsx` | 88 | button | Escanear documento | `onClick=() => navegar("escanear")` | `navegar` |
 | `apps/tamiz/src/components/documento/dev/BotonConversionDev.tsx` | 129 | button | aria} | `onClick=() => void pulsar()` | `pulsar` |
-| `apps/tamiz/src/components/documento/dev/PanelDev.tsx` | 43 | button | Cerrar | `onClick=onClose` | `onClose` |
-| `apps/tamiz/src/components/documento/dev/PanelDev.tsx` | 96 | button | DESACTIVAR MOLDE | `onClick=() => { desactivarMolde(); setMolde(null); }` | `desactivarMolde`, `setMolde` |
-| `apps/tamiz/src/components/documento/dev/PanelDev.tsx` | 110 | button | MODO DEV: | `onClick=alternarModoDev` | `alternarModoDev` |
+| `apps/tamiz/src/components/documento/dev/PanelDev.tsx` | 45 | button | Cerrar | `onClick=onClose` | `onClose` |
+| `apps/tamiz/src/components/documento/dev/PanelDev.tsx` | 98 | button | DESACTIVAR MOLDE | `onClick=() => { desactivarMolde(); setMolde(null); }` | `desactivarMolde`, `setMolde` |
+| `apps/tamiz/src/components/documento/dev/PanelDev.tsx` | 114 | button | MODO DEV: | `onClick=alternarModoDev` | `alternarModoDev` |
+| `apps/tamiz/src/components/documento/dev/PanelEvidencia.tsx` | 67 | button | Refrescar la lista de corridas | `onClick=() => void refrescar()` | `refrescar` |
+| `apps/tamiz/src/components/documento/dev/PanelEvidencia.tsx` | 89 | button | (sin texto) | `onClick=() => setAbierto(abierto === c.id ? null : c.id)` | `setAbierto` |
+| `apps/tamiz/src/components/documento/dev/PanelEvidencia.tsx` | 146 | button | BORRAR TODO | `onClick=() => { void borrarEvidencia().then(refrescar); }` | `borrarEvidencia` |
 | `apps/tamiz/src/components/documento/dev/TuercaResumen.tsx` | 14 | button | Abrir panel de diagnóstico | `onClick=onAbrirPanel` | `onAbrirPanel` |
 | `apps/tamiz/src/components/documento/GaleriaSimulacion.tsx` | 16 | div | (sin texto) | `onClick=(e) => { if (e.target === e.currentTarget) onCerrar(); }` | `onCerrar` |
 | `apps/tamiz/src/components/documento/GaleriaSimulacion.tsx` | 30 | button | Cerrar galería | `onClick=onCerrar` | `onCerrar` |
@@ -1269,7 +1280,7 @@ Total: 306 elementos con manejador.
 - `getContext` en packages/scanner-core/molde/arnes-geometrico.test.ts:325, packages/scanner-core/molde/canvas-falso.ts:159, packages/scanner-core/molde/recorte-tinta-bw.test.ts:173
 - `getImageData` en packages/scanner-core/molde/arnes-geometrico.test.ts:261, packages/scanner-core/molde/canvas-falso.ts:94, packages/scanner-core/molde/recorte-tinta-bw.test.ts:108
 - `hashFNV` en packages/scanner-core/molde/canvas-falso.ts:15, packages/scanner-core/molde/recorte-tinta-bw.test.ts:28
-- `pedir` en apps/tamiz/src/lib/documento/jornada.ts:117, packages/scanner-core/obs-base/buffer.ts:70
+- `pedir` en apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts:92, apps/tamiz/src/lib/documento/jornada.ts:117, packages/scanner-core/obs-base/buffer.ts:70
 - `punto` en apps/molde-studio/src/lib/molde/deteccion-quad.ts:145, apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:93
 - `putImageData` en packages/scanner-core/molde/arnes-geometrico.test.ts:283, packages/scanner-core/molde/canvas-falso.ts:116, packages/scanner-core/molde/recorte-tinta-bw.test.ts:130
 - `scale` en packages/scanner-core/molde/canvas-falso.ts:51, packages/scanner-core/molde/recorte-tinta-bw.test.ts:65
@@ -1279,7 +1290,7 @@ Total: 306 elementos con manejador.
 - `urlAbsoluta` en apps/molde-studio/src/lib/ocr/ocr-tesseract.ts:39, apps/tamiz/src/lib/documento/bridge/ocr-worker.ts:18
 - `vencido` en packages/scanner-core/qr/identidad-qr.ts:360, packages/scanner-core/workers/capa0-qr.worker.ts:253
 
-### 3.2 Copia con nombres cambiados (hash estructural): 28 grupos
+### 3.2 Copia con nombres cambiados (hash estructural): 29 grupos
 
 - {alloc} en packages/scanner-core/molde/arnes-geometrico.test.ts:320, packages/scanner-core/molde/canvas-falso.ts:154, packages/scanner-core/molde/recorte-tinta-bw.test.ts:168
 - {areaDeQuad, quadArea} en apps/molde-studio/src/lib/molde/deteccion-quad.ts:51, apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:38, packages/scanner-core/core/image-processor.ts:222
@@ -1290,6 +1301,7 @@ Total: 306 elementos con manejador.
 - {comoCanvas} en packages/scanner-core/molde/arnes-geometrico.test.ts:332, packages/scanner-core/molde/canvas-falso.ts:170, packages/scanner-core/molde/recorte-tinta-bw.test.ts:184
 - {conTimeout} en apps/molde-studio/src/lib/molde/deteccion-quad.ts:44, apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:31
 - {createImageData} en packages/scanner-core/molde/arnes-geometrico.test.ts:279, packages/scanner-core/molde/canvas-falso.ts:112, packages/scanner-core/molde/recorte-tinta-bw.test.ts:126
+- {dataUrlABlob} en apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts:99, apps/tamiz/src/lib/documento/jornada.ts:230
 - {dirUploads} en apps/molde-studio/src/app/api/ocr/[[...file]]/route.ts:43, apps/molde-studio/src/app/api/upload/[[...file]]/route.ts:63
 - {dist} en packages/scanner-core/molde/homografia.ts:120, packages/scanner-core/workers/fallback-canvas.ts:142
 - {drawImage} en packages/scanner-core/molde/canvas-falso.ts:57, packages/scanner-core/molde/recorte-tinta-bw.test.ts:71
@@ -1299,7 +1311,7 @@ Total: 306 elementos con manejador.
 - {hashFNV} en packages/scanner-core/molde/canvas-falso.ts:15, packages/scanner-core/molde/recorte-tinta-bw.test.ts:28
 - {lienzo} en packages/scanner-core/molde/arnes-geometrico.test.ts:337, packages/scanner-core/molde/recorte-tinta-bw.test.ts:195
 - {norm, normTxt} en packages/scanner-core/dominio/senal-lectura.ts:49, packages/scanner-core/molde/universal-engine.ts:71
-- {pedir} en apps/tamiz/src/lib/documento/jornada.ts:117, packages/scanner-core/obs-base/buffer.ts:70
+- {pedir} en apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts:92, apps/tamiz/src/lib/documento/jornada.ts:117, packages/scanner-core/obs-base/buffer.ts:70
 - {punto} en apps/molde-studio/src/lib/molde/deteccion-quad.ts:145, apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:93
 - {putImageData} en packages/scanner-core/molde/arnes-geometrico.test.ts:283, packages/scanner-core/molde/canvas-falso.ts:116, packages/scanner-core/molde/recorte-tinta-bw.test.ts:130
 - {scale} en packages/scanner-core/molde/canvas-falso.ts:51, packages/scanner-core/molde/recorte-tinta-bw.test.ts:65
@@ -1310,12 +1322,12 @@ Total: 306 elementos con manejador.
 - {urlAbsoluta} en apps/molde-studio/src/lib/ocr/ocr-tesseract.ts:39, apps/tamiz/src/lib/documento/bridge/ocr-worker.ts:18
 - {vencido} en packages/scanner-core/qr/identidad-qr.ts:360, packages/scanner-core/workers/capa0-qr.worker.ts:253
 
-### 3.3 Mismo nombre en varios archivos: 83 grupos
+### 3.3 Mismo nombre en varios archivos: 86 grupos
 
 - `clamp01` (7×): apps/molde-studio/src/components/studio/LayoutAssistant.tsx:131, apps/molde-studio/src/lib/molde/declaracion-resumen.ts:34, apps/molde-studio/src/lib/molde/importar-chandra.ts:85, apps/tamiz/src/lib/documento/bridge/estructura.ts:103, packages/dla-onnx/src/worker.ts:414, packages/layout-core/src/geom.ts:34, packages/scanner-core/core/image-processor.ts:234
 - `GET` (6×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:9, apps/molde-studio/src/app/api/moldes/route.ts:7, apps/molde-studio/src/app/api/ocr/[[...file]]/route.ts:106, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:8, apps/molde-studio/src/app/api/pruebas/route.ts:23, apps/molde-studio/src/app/api/upload/[[...file]]/route.ts:128
 - `onKey` (6×): apps/molde-studio/src/components/studio/EditorTab.tsx:319, apps/tamiz/src/app/page.tsx:145, apps/tamiz/src/components/documento/AyudaOverlay.tsx:172, apps/tamiz/src/components/documento/QuadEditor.tsx:451, apps/tamiz/src/components/documento/screens/ActasView.tsx:425, apps/tamiz/src/components/documento/screens/ReviewView.tsx:517
-- `pedir` (5×): apps/molde-studio/src/lib/repo-idb.ts:55, apps/tamiz/src/lib/documento/jornada.ts:117, apps/tamiz/src/lib/documento/molde/almacen.ts:35, packages/dla-onnx/src/runtime.ts:78, packages/scanner-core/obs-base/buffer.ts:70
+- `pedir` (6×): apps/molde-studio/src/lib/repo-idb.ts:55, apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts:92, apps/tamiz/src/lib/documento/jornada.ts:117, apps/tamiz/src/lib/documento/molde/almacen.ts:35, packages/dla-onnx/src/runtime.ts:78, packages/scanner-core/obs-base/buffer.ts:70
 - `campo` (4×): packages/scanner-core/molde/banda-fina.test.ts:16, packages/scanner-core/molde/extraccion-relacional.test.ts:215, packages/scanner-core/molde/medicion-rect.test.ts:178, packages/scanner-core/molde/numero.test.ts:7
 - `correr` (4×): packages/scanner-core/molde/encuadre.test.ts:269, packages/scanner-core/molde/medicion-rect.test.ts:166, packages/scanner-core/molde/orientacion.test.ts:85, packages/scanner-core/molde/recorte-tinta-bw.test.ts:303
 - `iou` (4×): packages/dla-onnx/src/worker.ts:429, packages/layout-core/src/geom.ts:22, packages/scanner-core/molde/banda-fina.ts:156, packages/scanner-core/molde/universal-engine.ts:2484
@@ -1339,11 +1351,14 @@ Total: 306 elementos con manejador.
 - `recortar` (3×): apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts:348, packages/scanner-core/conversion/recortes.ts:43, packages/scanner-core/molde/universal-engine.ts:1058
 - `tick` (3×): apps/tamiz/src/components/documento/QuadEditor.tsx:219, apps/tamiz/src/components/documento/screens/AnalyzingView.tsx:148, apps/tamiz/src/lib/documento/core/frame-loop.ts:230
 - `tri` (3×): apps/molde-studio/src/lib/molde/deteccion-quad.ts:53, apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:40, packages/scanner-core/core/image-processor.ts:224
+- `abrirDb` (2×): apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts:59, apps/tamiz/src/lib/documento/molde/almacen.ts:43
 - `areaDeQuad` (2×): apps/molde-studio/src/lib/molde/deteccion-quad.ts:51, apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:38
 - `ASSET` (2×): apps/molde-studio/src/lib/ocr/ocr-tesseract.ts:43, apps/tamiz/src/lib/documento/bridge/ocr-worker.ts:23
+- `blobADataUrl` (2×): apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts:112, apps/tamiz/src/lib/documento/jornada.ts:249
 - `conRecuperacion` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:109, apps/molde-studio/src/lib/ocr/ocr-tesseract.ts:115
 - `conTimeout` (2×): apps/molde-studio/src/lib/molde/deteccion-quad.ts:44, apps/tamiz/src/lib/documento/bridge/deteccion-quad.ts:31
 - `crearWorker` (2×): apps/molde-studio/src/lib/ocr/ocr-client.ts:64, apps/molde-studio/src/lib/ocr/ocr-tesseract.ts:56
+- `dataUrlABlob` (2×): apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts:99, apps/tamiz/src/lib/documento/jornada.ts:230
 - `dataUrlToBlob` (2×): apps/tamiz/src/components/documento/screens/ReviewView.tsx:62, packages/scanner-core/core/image-processor.ts:606
 - `debug` (2×): apps/tamiz/src/lib/logger.ts:11, packages/scanner-core/dominio/logger.ts:102
 - `DELETE` (2×): apps/molde-studio/src/app/api/moldes/[id]/route.ts:50, apps/molde-studio/src/app/api/pruebas/[id]/route.ts:85
@@ -1398,4 +1413,4 @@ Total: 306 elementos con manejador.
 
 ---
 
-Total: 1562 funciones, 5061 aristas de llamada, 306 botones, 272 archivos.
+Total: 1573 funciones, 5104 aristas de llamada, 309 botones, 274 archivos.
