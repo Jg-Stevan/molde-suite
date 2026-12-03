@@ -2,17 +2,21 @@
 
 /**
  * TopBar — solo en REVISIÓN. MOCK del mantenedor (2026-11-16): [retro ← w-10
- * h-10] · [píldora de estado: dot ping del color + score font-mono del color
- * + label blanco uppercase; contenedor con borde del color (rechazada
- * border-red-500/40 · advertencia bg-amber-950/60 + glow · óptima
- * border-brand-green/30 + glow verde)] · [botón circular derecho: nube de
+ * h-10] · [píldora de estado: dot ping del color + NOMBRE del documento
+ * font-sans uppercase; contenedor con borde del color (rechazada
+ * border-rechazo/40 · advertencia bg-alerta/60 + glow · óptima
+ * border-marca/30 + glow verde)] · [botón circular derecho: nube de
  * transmisión verde (online+transmitida) · roja offline/rechazada · ámbar
  * pendiente de envío — mapeo §6.4/AC11].
- * La lógica de datos (palabra real por estado, score real, alternar
+ * Dueño 2026-12-03: el SCORE se fue de acá (vive sobre la foto, en la píldora
+ * de la tarjeta de ReviewView) y la píldora pasó a nombrar el documento; el
+ * nombre reemplazó además al banner de ubicación, para devolverle altura a la
+ * hoja. La lógica de datos (palabra real por estado, score real, alternar
  * conexión) queda INTACTA de D1 — solo re-vestida.
  */
 import { useE14Store } from "@/lib/documento/store";
 import type { Acta, ActaStatus } from "@/lib/documento/fachada";
+import { textoDelBanner } from "@/lib/documento/ui/banner";
 import { StitchArrowLeftIcon, StitchCloudCheckIcon } from "./icons";
 // KIT e14-observabilidad-v1 (agente 2 · C2): badge DEV — chip no intrusivo
 // que recuerda que el modo de diagnóstico está activo. Re-render barato:
@@ -38,37 +42,37 @@ function estiloTopBar(status: ActaStatus, score: number) {
       // <8 ENVIADA CON ADVERTENCIA (envío observado).
       return {
         palabra: score >= 8 ? "ÓPTIMA" : "ENVIADA CON ADVERTENCIA",
-        pill: "bg-brand-surface border border-brand-green/30 shadow-[0_0_12px_rgba(0,230,118,0.15)]",
-        dot: "bg-brand-green",
+        pill: "bg-ink-2 border border-marca/30 shadow-[0_0_12px_color-mix(in_srgb,_var(--color-ok)_15%,_transparent)]",
+        dot: "bg-marca",
         ping: true,
-        score: "text-brand-green",
+        score: "text-marca",
       };
     case "ADVERTENCIA":
       // Mock 4: píldora ámbar con glow (bg amber-950/60).
       return {
         palabra: "ADVERTENCIA",
         pill:
-          "bg-amber-950/60 border border-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.25)]",
-        dot: "bg-amber-400",
+          "bg-alerta/60 border border-alerta shadow-[0_0_12px_color-mix(in srgb, var(--color-alerta) 25%, transparent)]",
+        dot: "bg-alerta",
         ping: false,
-        score: "text-amber-400",
+        score: "text-alerta",
       };
     case "RECHAZADA":
       return {
         palabra: "RECHAZADA",
-        pill: "bg-brand-surface border border-red-500/40 shadow-sm",
-        dot: "bg-red-500",
+        pill: "bg-ink-2 border border-rechazo/40 shadow-sm",
+        dot: "bg-rechazo",
         ping: true,
-        score: "text-red-500",
+        score: "text-rechazo",
       };
     case "EN_REVISION_HUMANA":
       return {
         palabra: "REVISIÓN HUMANA",
         pill:
-          "bg-amber-950/60 border border-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.25)]",
-        dot: "bg-amber-400",
+          "bg-alerta/60 border border-alerta shadow-[0_0_12px_color-mix(in srgb, var(--color-alerta) 25%, transparent)]",
+        dot: "bg-alerta",
         ping: false,
-        score: "text-amber-400",
+        score: "text-alerta",
       };
     default:
       // C-26 — «DUPLICADA» inalcanzable en el móvil: sin píldora (no se
@@ -83,12 +87,12 @@ function estiloTopBar(status: ActaStatus, score: number) {
  *  · ÁMBAR  = ADVERTENCIA / EN_REVISION_HUMANA online (pendiente de envío) */
 function nubeTransmision(status: ActaStatus, online: boolean) {
   if (!online || status === "RECHAZADA") {
-    return "bg-red-500/20 border border-red-500/40 text-red-500";
+    return "bg-rechazo/20 border border-rechazo/40 text-rechazo";
   }
   if (status === "ENVIADA" || status === "OPTIMA") {
-    return "bg-brand-greendark border border-brand-green/40 text-brand-green";
+    return "bg-marca-oscura border border-marca/40 text-marca";
   }
-  return "bg-amber-950/60 border border-amber-500 text-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.25)]";
+  return "bg-alerta/60 border border-alerta text-alerta shadow-[0_0_12px_color-mix(in srgb, var(--color-alerta) 25%, transparent)]";
 }
 
 function PillEstado({ acta }: { acta: Acta }) {
@@ -96,9 +100,10 @@ function PillEstado({ acta }: { acta: Acta }) {
   // móvil (DUPLICADA): sin píldora, sin fabricar estilos muertos.
   const est = estiloTopBar(acta.status, acta.score);
   if (!est) return null;
+  const nombre = textoDelBanner(acta);
   return (
     <div
-      className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs transition-all ${est.pill}`}
+      className={`flex items-center gap-2 min-w-0 max-w-full px-3.5 py-1.5 rounded-full text-s4 transition-all ${est.pill}`}
       role="status"
     >
       {est.ping ? (
@@ -109,9 +114,18 @@ function PillEstado({ acta }: { acta: Acta }) {
       ) : (
         <span className={`w-2 h-2 rounded-full shrink-0 ${est.dot}`} aria-hidden />
       )}
-      <span className={`font-mono font-bold text-xs tracking-tight ${est.score}`}>{acta.score.toFixed(1)}/10</span>
-      <span className="text-gray-200 font-semibold uppercase tracking-wider text-[10px]">
-        {est.palabra}
+      {/* Dueño 2026-12-03: la píldora de arriba muestra el NOMBRE del documento,
+          no el score (el score vive sobre la foto, en la píldora de la tarjeta).
+          El dot y el tono de `est.pill` siguen comunicando el veredicto. El nombre
+          es chrome de la app, no un dato leído del papel → sans (regla tipográfica
+          del dueño). `truncate` recorta en pantalla, así que `title`/`aria-label`
+          llevan el nombre completo para el operador. */}
+      <span
+        title={nombre}
+        aria-label={nombre}
+        className="font-sans font-bold text-s4 uppercase tracking-wider text-white truncate min-w-0"
+      >
+        {nombre}
       </span>
     </div>
   );
@@ -128,13 +142,13 @@ export function TopBar() {
   const nube = acta ? nubeTransmision(acta.status, online) : null;
 
   return (
-    <header className="relative z-30 pt-safe shrink-0 bg-brand-black/95 backdrop-blur border-b border-brand-border/60">
+    <header className="relative z-30 pt-safe shrink-0 bg-ink-1/95 backdrop-blur border-b border-linea/60">
       <div className="max-w-md lg:max-w-2xl mx-auto px-4 pt-4 pb-2.5 flex items-center justify-between gap-2">
         <button
           aria-label="Volver al menú de escaneo"
           type="button"
           onClick={() => navegar("escanear")}
-          className="w-10 h-10 rounded-full flex items-center justify-center text-brand-green hover:bg-brand-surfacelight tap-action transition-colors"
+          className="w-10 h-10 rounded-full flex items-center justify-center text-marca hover:bg-ink-3 tap-action transition-colors"
         >
           <StitchArrowLeftIcon />
         </button>
@@ -144,14 +158,14 @@ export function TopBar() {
           {acta ? (
             <PillEstado acta={acta} />
           ) : (
-            <h1 className="font-mono font-bold text-[11px] uppercase tracking-wider text-brand-green text-center">
+            <h1 className="font-bold text-s3 uppercase tracking-wider text-marca text-center">
               REVISIÓN DE DOCUMENTO
             </h1>
           )}
           {modoDev && (
             <span
               title="Modo desarrollador activo"
-              className="absolute -top-2 -right-2 pointer-events-none font-mono text-[8px] font-black tracking-widest px-1.5 py-px rounded-md border border-[#10b981]/60 bg-[#090d12] text-[#10b981] shadow-sm"
+              className="absolute -top-2 -right-2 pointer-events-none font-mono text-s1 font-black tracking-widest px-1.5 py-px rounded-md border border-marca/60 bg-ink-1 text-marca shadow-sm"
             >
               DEV
             </span>
@@ -177,7 +191,7 @@ export function TopBar() {
                 ? "En línea — los envíos salen al servidor"
                 : "Sin conexión — los envíos se acumulan en cola local"
             }
-            className={`flex w-10 h-10 items-center justify-center rounded-full border tap-action transition-colors hover:bg-brand-surfacelight focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/60 ${nube}`}
+            className={`flex w-10 h-10 items-center justify-center rounded-full border tap-action transition-colors hover:bg-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/60 ${nube}`}
           >
             <StitchCloudCheckIcon className="w-4.5 h-4.5" />
           </button>
