@@ -32,6 +32,9 @@
 import type { Acta } from "@molde-suite/scanner-core/dominio/types";
 import type { ActaArchivada, PuestoActual } from "./store";
 import type { HistorialRow, Mesa, MesaPagina } from "@molde-suite/scanner-core/dominio/types";
+// Pedidos IDB promisifyados — helper compartido con molde/almacen.ts (gemelo
+// fundido; cada callsite conserva su texto de contexto, ver ./idb.ts).
+import { pedir } from "./idb";
 
 const DB_NOMBRE = "e14-jornada-v1";
 const DB_VERSION = 2;
@@ -111,13 +114,6 @@ function abrirJornada(): Promise<IDBDatabase> {
     };
     req.onerror = () => reject(req.error ?? new Error("IDB_JORNADA_NO_ABRIO"));
     req.onblocked = () => reject(new Error("IDB_JORNADA_BLOQUEADA"));
-  });
-}
-
-function pedir<T>(req: IDBRequest<T>, contexto: string): Promise<T> {
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error(contexto));
   });
 }
 

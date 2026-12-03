@@ -31,7 +31,7 @@ const MODELO_PLUS_L = MODELOS_LAYOUT.plusL;
 
 /** URL de origen del binario: build-time env o la ruta canónica servida
  *  junto a la app (desarrollo: apps/tamiz/public/models/). */
-export function urlPlusL(): string {
+function urlPlusL(): string {
   return process.env.NEXT_PUBLIC_DLA_MODELO_PLUSL ?? rutaPublica('/models/pp_doclayout_plus_l.onnx');
 }
 

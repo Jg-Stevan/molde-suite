@@ -334,7 +334,7 @@ export interface HuecoArchivado {
 }
 /** Entrada Fase B (§6): clasificación guardada + huecos ocupados de la mesa. */
 /** Bloque 2.6 — entrada del libro de PDF de la sesión. */
-export interface PdfLibroEntry {
+interface PdfLibroEntry {
   id: string;
   titulo: string;
   estado: string;
@@ -350,7 +350,7 @@ export interface ActaArchivada {
 }
 
 /** Fase 3 (multipágina): página capturada y acumulada de un documento. */
-export interface PaginaDocumento {
+interface PaginaDocumento {
   /** Número de página (1-indexado) que el documento esperaba. */
   pagina: number;
   fotoProcesada: string;
@@ -392,5 +392,3 @@ export interface PuestoActual {
 export type E14Set = StoreApi<E14Store>["setState"];
 /** get de la tienda e14 — siempre devuelve el estado completo. */
 export type E14Get = StoreApi<E14Store>["getState"];
-/** API vanilla completa (getState/setState/subscribe) — la usa el persister. */
-export type E14StoreApi = StoreApi<E14Store>;

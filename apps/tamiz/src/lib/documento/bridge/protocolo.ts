@@ -208,7 +208,7 @@ export type CamposActa = {
  * ya declaran la porción mínima que necesitan.
  */
 /** Etapa CAPTURA: entrada → dataUrl + quad (decode, detección, warm-up). */
-export type PasosCaptura = {
+type PasosCaptura = {
   conRampa: typeof conRampa;
   decodeArchivoMemo: typeof decodeArchivoMemo;
   quadIdentidad: Quad;
@@ -217,19 +217,19 @@ export type PasosCaptura = {
   deskewHabilitado: boolean;
 };
 /** Etapa CALIDAD: warp/crop → métricas → score bruto (§4.1). */
-export type PasosCalidad = {
+type PasosCalidad = {
   calidadDeActa: typeof calidadDeActa;
   scoreDeCalidad: typeof scoreDeCalidad;
   contrasteEfectivoDe: typeof contrasteEfectivoDe;
 };
 /** Etapa OCR: pasada única de Tesseract sobre la página (plan 2026-11-29). */
-export type PasosOcr = {
+type PasosOcr = {
   /** ÚNICO motor del escaneo — Tesseract fast PSM 3 @1600. */
   reconocerTesseractPagina: typeof reconocerTesseractPagina;
 };
 /** Etapa GATE: señales, clasificación y desenlace (§4.2 — la política vive
  *  además en politica/gate.ts desde 7.2; estas piezas llegan inyectadas). */
-export type PasosGate = {
+type PasosGate = {
   senalDeContenido: typeof senalDeContenido;
   esquinasDeActa: typeof import("./calidad").esquinasDeActa;
   fmtClasif: typeof fmtClasif;
@@ -262,7 +262,7 @@ export type PasosGate = {
  * (score/estado/banner del molde). En el resto de casos el resultado viaja
  * ADITIVO en `acta.evaluacionMolde` sin tocar score/status.
  */
-export type PasosMolde = {
+type PasosMolde = {
   evaluarMolde: (
     fotoProcesada: string,
     contexto?: { esE14: boolean },
@@ -282,7 +282,7 @@ export type PasosMolde = {
  * PLAN-AGENTE-LAYOUT F4: etapa LAYOUT — gate estructural ANTES del OCR.
  * null/ausente = molde sin layout o modelo no configurado (la etapa se salta).
  */
-export type PasosEstructura = {
+type PasosEstructura = {
   evaluarEstructuraActa?: (fotoProcesada: string) => Promise<EstructuraActa | null>;
 };
 

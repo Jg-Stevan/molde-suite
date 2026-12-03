@@ -33,7 +33,7 @@
 import type { ActaStatus, ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 
 /** Motivos HONESTOS de NO auto-guardado (telemetría/aviso del operador). */
-export type MotivoNoAutoGuardado =
+type MotivoNoAutoGuardado =
   | 'FLAG_APAGADA'
   | 'RECHAZADA'
   | 'EN_REVISION_HUMANA'

@@ -12,14 +12,13 @@ import {
   jpegDimensionsFromBlob,
 } from '@molde-suite/scanner-core/core/image-processor';
 import { detectarQuadDeFoto } from './bridge/deteccion-quad';
-import { getBridge } from './get-bridge';
 import { esperarWorkerCaliente } from './bridge/captura';
 
 export type { Acta, ActaStatus, EtapaAnalisis, FuenteCaptura, HistorialRow, ProgresoAnalisis, ClasificacionE14, Quad };
 
 export type TipoCopia = 'TRANSMISION' | 'DELEGADOS';
 
-export { defaultQuad, getBridge };
+export { defaultQuad };
 
 export type Point = Quad[number];
 

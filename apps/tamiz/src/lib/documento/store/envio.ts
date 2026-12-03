@@ -28,10 +28,8 @@ import type { ActaArchivada, E14Get, E14Set, E14Store, HuecoArchivado, PuestoAct
  *  en el MISMO milisegundo (envío auto + escalación, ráfaga MASIVA)
  *  colisionaban como React keys. Mismo patrón del contador de construirActa. */
 let contadorHistorial = 0;
-/** Id de fila de historial — lo comparten los slices que estampan filas
- *  (captura: contingencia C4 · análisis: rechazo/cancelación/interrupción ·
- *  envío: registro y escalación). */
-export function idHistorial(): string {
+/** Id de fila de historial. */
+function idHistorial(): string {
   return `h-${Date.now()}-${contadorHistorial++}`;
 }
 
