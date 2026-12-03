@@ -2553,6 +2553,90 @@ export function endurecerFallbackNoVerificado(
   r.estado = campo.obligatorio ? 'requiere_revision' : 'no_encontrado';
 }
 
+/**
+ * REGLA 7 de AGENTS.md (2026-12-02): «lo que se muestra es lo que se leyó».
+ *
+ * Un campo cuya POSICIÓN se proyectó (arnés), cuyo TEXTO se rescató por patrón o
+ * por anti-tachón, o cuyo respaldo cayó por debajo del piso de confianza, NO es
+ * una lectura: es una hipótesis del motor. Medido en el banco real con el acta
+ * al revés — `datos_receptor` en `fuente:'arnes'` devolvió «N2 Recibo:
+ * REC-2026-0187», o sea el RÓTULO vecino leído como valor, con chip verde
+ * pintándolo, y `numero_recibo` en `fuente:'respaldo'` a conf 0,39 cerrando 'ok'.
+ *
+ * Esta barrido convierte esos 'ok' en `requiere_revision` conservando la EVIDENCIA
+ * (la `rect` se pinta sobre la foto de revisión; el `crop` se produjo con
+ * `previews:true` y viaja en el resultado, aunque el acta guarda el resumen LIGERO
+ * sin recortes) y no inventa valores nuevos. También barre el 'ok' cuyo valor trae
+ * tokens duplicados (`lectura_repetida`): basura del OCR que el umbral de confianza
+ * dejó pasar — medido con la foto 02 del banco: «Forma de pago» realzaba
+ * `Transferencia bancaria — cuenta ES91 2100…` y el OCR devolvió
+ * `—ensterencia _Transferen…`, que salía con chip verde a conf 0,58.
+ * Corre DESPUÉS de todas las pasadas (ancla → banda fina
+ * → arnés → tinta → rúbrica → grupos), que es cuando `fuente`/banderas son
+ * definitivas. Documento limpio: ningún campo llega aquí con bandera inferida, así
+ * que el coste en revisiones es cero — solo revisa lo que el motor no leyó.
+ */
+export const BANDERAS_INFERIDAS = [
+  'ancla_inferida',
+  'lectura_inferida_patron',
+  'ancla_rescate_anti_tachon',
+  'rotulo_hermano',
+  'valor_de_respaldos',
+] as const;
+
+/** Piso de confianza compartido con el disparador de `conf_baja` (:3796) y con
+ *  `ARNES_TEXTO_CONF_MIN`: por debajo, la lectura no se afirma sola. */
+export const CONF_LECTURA_MIN = 0.7;
+
+/** Repeticiones ADYACENTES de un token (≥3 caracteres) dentro del valor leído.
+ *
+ *  Medido en el banco real (recibo 01 vertical y girado 180°, 2026-12-02):
+ *  «Forma de pago» cerró `ok` a conf 0,60 con
+ *  `transferencia bancaria bancaria — — cuenta cuenta es91 es91 1332 1332`.
+ *  La duplicación es firma de la segmentación anti-tachón tragándose el mismo
+ *  ítem dos veces, no de un texto real: ningún valor legible repite dos tokens
+ *  seguidos. Se exigen ≥2 para no marcar un tropiezo aislado del OCR. */
+export function tokensRepetidos(valor: string): number {
+  const toks = valor
+    .toLowerCase()
+    .split(/[^0-9a-záéíóúñü]+/)
+    .filter((t) => t.length >= 3);
+  let rep = 0;
+  for (let i = 1; i < toks.length; i++) if (toks[i] === toks[i - 1]) rep++;
+  return rep;
+}
+
+/** Pasa a revisión todo 'ok' cuya lectura no se obtuvo en su sitio. Devuelve
+ *  cuántos campos endureció (el test lo exige > 0 y la telemetría lo loguea). */
+export function endurecerLecturaInferida(
+  resultados: ResultadoCampoUniversal[],
+  confMin: number = CONF_LECTURA_MIN,
+): number {
+  let endurecidos = 0;
+  for (const r of resultados) {
+    if (r.estado !== 'ok') continue;
+    // OJO al alcance: `fuente:'referencia'` y `ancla_solo_textual` ya tienen su
+    // propio endurecido (`endurecerFallbackNoVerificado`) y el escalón de tinta
+    // cierra 'ok' midiendo trazo REAL en la banda de plantilla — barrerlos aquí
+    // convertiría cada firma legible en revisión, que no es honestidad sino ruido.
+    const inferida =
+      r.fuente === 'arnes' ||
+      (r.fuente === 'respaldo' && (r.conf ?? 0) < confMin) ||
+      BANDERAS_INFERIDAS.some((b) => r.banderas.includes(b));
+    // La lectura repetida no es «inferida»: es basura del OCR que cerró bien.
+    // Se barre aquí porque es el único punto del pipeline donde NADIE afirma
+    // nada sin haberlo leído (REGLA 7), y este caso lo pidió el banco real.
+    const repetida =
+      typeof r.valor === 'string' && r.tipo !== 'firma' && tokensRepetidos(r.valor) >= 2;
+    if (!inferida && !repetida) continue;
+    if (repetida && !r.banderas.includes('lectura_repetida')) r.banderas.push('lectura_repetida');
+    if (!r.banderas.includes('lectura_inferida')) r.banderas.push('lectura_inferida');
+    r.estado = 'requiere_revision';
+    endurecidos++;
+  }
+  return endurecidos;
+}
+
 // ---- FASE 5 (plan extracción relacional): ARNÉS GEOMÉTRICO ----------------
 // El ancla textual falló (el tachón/recorte/barra rompió esa línea del OCR)
 // pero el resto del documento SÍ ancló. Con ≥3 anclas encontradas se ajusta
@@ -4382,6 +4466,8 @@ export async function evaluarDocumentoUniversal(
     if (molde.grupos?.length) {
       evaluarGrupos(molde.grupos, molde.campos, resultados);
     }
+    // REGLA 7 (barrido final): ningún 'ok' sobrevive si su lectura fue inferida.
+    endurecerLecturaInferida(resultados);
     anclasPorPagina.push(anclasEnPagina > 0);
     if (noIdentificado) {
       noIdentificados.push({

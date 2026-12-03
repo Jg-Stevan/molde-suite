@@ -146,3 +146,80 @@ describe('franja de geometría de la página', () => {
     ]);
   });
 });
+
+// ── La revisión tiene que entenderse SIN abrir la consola ──────────────────
+//
+// Medido en el banco real (2026-12-02): las filas en español llevaban las banderas
+// del motor en crudo — `conf_baja`, `forma_borrosa`, `ancla_rescate_anti_tachon` —
+// y había que saberse el pipeline para entender por qué un campo pedía revisión.
+// El escáner lee el motor y exige que TODO nombre que se emite tenga palabra aquí:
+// si alguien añade una bandera y no la nombra, esta prueba se cae.
+
+import { readdirSync, readFileSync } from 'node:fs';
+
+const SRC_MOTOR = new URL('../../../packages/scanner-core/', import.meta.url);
+
+/** Valores que el motor puede insertar en una bandera PLANTILLA. Una variable sin
+ *  muestra aquí hace que el test falle: obliga a quien añade un grado o un lado
+ *  nuevo a nombrarlo también en `forense.ts`. */
+const MUESTRAS: Record<string, string[]> = {
+  // `universal-engine.ts:4506` — el sondeo de orientación prueba estos tres.
+  grados: ['90', '180', '270'],
+  // `diferencialSiNo()` (:1814) devuelve 'si' | 'no' | null.
+  lado: ['si', 'no'],
+};
+
+function banderasEmitidas(): string[] {
+  const found = new Set<string>();
+  const sinMuestra: string[] = [];
+  const pila = [SRC_MOTOR];
+  while (pila.length) {
+    const dir = pila.pop()!;
+    for (const e of readdirSync(dir, { withFileTypes: true, encoding: 'utf8' })) {
+      if (e.isDirectory()) {
+        if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
+        pila.push(new URL(`./${e.name}/`, dir));
+        continue;
+      }
+      if (!e.name.endsWith('.ts') || e.name.endsWith('.d.ts')) continue;
+      if (e.name.endsWith('.test.ts') || e.name.includes('canvas-falso')) continue;
+      const src = readFileSync(new URL(`./${e.name}`, dir), 'utf8');
+      for (const m of src.matchAll(/banderas\??\.push\('([a-z0-9_]+)'\)/g)) found.add(m[1]);
+      for (const t of src.matchAll(/banderas\??\.push\(`([^`]+)`\)/g)) {
+        let salidas = [t[1]];
+        for (const v of new Set([...t[1].matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map((x) => x[1]))) {
+          const muestra = MUESTRAS[v];
+          if (!muestra) {
+            sinMuestra.push(`\`${t[1]}\` (variable ${v})`);
+            continue;
+          }
+          salidas = salidas.flatMap((s) => muestra.map((x) => s.replace(`\${${v}}`, x)));
+        }
+        for (const s of salidas) if (!s.includes('${')) found.add(s);
+      }
+    }
+  }
+  if (sinMuestra.length) throw new Error(`plantillas sin muestra: ${sinMuestra.join(', ')}`);
+  return [...found].sort();
+}
+
+describe('banderas del motor → palabra en español', () => {
+  const banderas = banderasEmitidas();
+
+  test('el escáner del motor no se quedó ciego', () => {
+    expect(banderas.length).toBeGreaterThan(30);
+    // Si la expansión de plantillas se rompiera, la puerta anti-snake_case se
+    // quedaría mirando solo la mitad de las banderas.
+    expect(banderas).toContain('rotacion_180_corregida');
+    expect(banderas).toContain('si_no_diferencial_si');
+  });
+
+  test('ninguna bandera sale en snake_case a la pantalla', () => {
+    // `detalleForense` escribe `BANDERA_LEIBLE[b] ?? b`: si el identificador crudo
+    // aparece en la línea, es que no tiene palabra.
+    const crudas = banderas.filter((b) =>
+      (detalleForense(fila({ id: 'campo', fuente: 'ancla', banderas: [b] })) ?? '').includes(b),
+    );
+    expect(crudas).toEqual([]);
+  });
+});

@@ -40,7 +40,7 @@ import { estaClasificado, estaIdentificado, notaDelBanner, textoDelBanner, titul
 import { PanelClasificacion } from "../PanelClasificacion";
 // VERIFICACIÓN DOCUMENTAL (mock del mantenedor, 2026-11-16) — P4 del plan
 // PLAN-AJUSTES-VISUALES (adaptación E-14 del zip): overlay sobre la foto con
-// acordeón por estado (P4) y documento sin plantilla → «NO IDENTIFICADO».
+// acordeón por estado (P4) y documento sin plantilla → «NO RECONOCIDO».
 import { VerificacionDocumental } from "../VerificacionDocumental";
 // FitScale (P5 del plan): la FOTO es el único elemento flexible — se escala
 // para caber completa sin scroll ni recortes.
@@ -593,7 +593,7 @@ export function ReviewView() {
         : "bg-red-500";
   // AUTO (2026-11-27): el texto sale del helper puro (`ui/banner.ts`) — nombre
   // del documento identificado por la biblioteca, puesto electoral SOLO si la
-  // clasificación trae datos reales, y «DOCUMENTO NO IDENTIFICADO» en otro
+  // clasificación trae datos reales, y «DOCUMENTO NO RECONOCIDO» en otro
   // caso. Adentro estaba «CLASIFICACIÓN PENDIENTE», que ya no se muestra.
   const textoBanner = textoDelBanner(acta);
   const notaBanner = notaDelBanner(acta);
@@ -714,8 +714,15 @@ export function ReviewView() {
           </button>
         )}
       </div>
-      {/* Área del documento: foto ESCALADA (FitScale) + overlays de cajas */}
-      <div className="relative flex-1 min-h-0 w-full mt-1.5" data-purpose="visor-documento">
+      {/* Área del documento: foto ESCALADA (FitScale) + overlays de cajas.
+          El piso de altura es MEDIDO (banco real, 2026-12-02): con `min-h-0` la
+          tarjeta se quedaba en 107 px y FitScale entregaba la hoja a 70 px de
+          ancho — la foto que había que mirar para confirmar una revisión no se
+          veía. Un recibo (aspecto 0,8) solo llena los ~386 px de anchura si el
+          visor tiene altura suficiente; 56vh es lo que hace falta para que la
+          hoja se vea entera sin scroll en un teléfono corriente. El `flex-1`
+          sigue cediendo el resto y el scroll de la zona es la válvula. */}
+      <div className="relative flex-1 min-h-[56vh] w-full mt-1.5" data-purpose="visor-documento">
         <FitScale className="absolute inset-0">
           <div className="relative w-fit max-w-full overflow-hidden rounded-lg border border-slate-800 bg-black/40">
             <img

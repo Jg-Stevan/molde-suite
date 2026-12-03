@@ -146,6 +146,9 @@ function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): Re
 function geometriaDe(resultado: ResultadoUniversal): ResumenMoldeActa['geometria'] {
   const p = resultado.paginas[0];
   if (!p) return undefined;
+  // F1 (regla 5): el giro que el motor aplicó por página. Con `rotacion` solo de la
+  // página 1 el lote multipágina horneaba una foto y dejaba las demás en otro cuadro.
+  const rotaciones = resultado.paginas.map((x) => x.rotacion ?? 0);
   return {
     pagina: p.pagina,
     ...(p.encuadre
@@ -166,6 +169,7 @@ function geometriaDe(resultado: ResultadoUniversal): ResumenMoldeActa['geometria
       ? { recorte: { recortada: p.recorte.recortada, ...(p.recorte.lados ? { lados: [...p.recorte.lados] } : {}) } }
       : {}),
     ...(p.rotacion ? { rotacion: p.rotacion } : {}),
+    ...(rotaciones.some((g) => g !== 0) ? { rotaciones } : {}),
     ...(resultado.motivo ? { motivo: resultado.motivo } : {}),
   };
 }

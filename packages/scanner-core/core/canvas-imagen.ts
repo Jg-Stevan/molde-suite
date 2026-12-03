@@ -106,3 +106,14 @@ export async function rotarDataUrl90(dataUrl: string): Promise<string> {
   const c = await canvasDesdeDataUrl(dataUrl);
   return rotarCanvas90(c).toDataURL('image/jpeg', 0.92);
 }
+
+/** Rota 90°/180°/270° en sentido horario (múltiplos de 90; lo demás se redondea).
+ *  El host la necesita cuando el MOTOR ya giró la página para leerla: la foto
+ *  canónica tiene que quedar en el cuadro del que salieron los rects (regla 5). */
+export async function rotarDataUrl(dataUrl: string, grados: number): Promise<string> {
+  const veces = ((Math.round(grados / 90) % 4) + 4) % 4;
+  if (veces === 0) return dataUrl;
+  let c = await canvasDesdeDataUrl(dataUrl);
+  for (let i = 0; i < veces; i++) c = rotarCanvas90(c);
+  return c.toDataURL('image/jpeg', 0.92);
+}
