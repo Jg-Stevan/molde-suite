@@ -6,7 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Acta } from "@molde-suite/scanner-core/dominio/types";
 import {
-  DOCUMENTO_NO_IDENTIFICADO,
+  DOCUMENTO_NO_RECONOCIDO,
   estaClasificado,
   estaIdentificado,
   faltantesDelMolde,
@@ -72,15 +72,15 @@ describe("banner con identificación automática", () => {
     const vacia = { nivel: "SUGERIDA", tipo: null, mesa: null, pagina: null } as const;
     expect(estaClasificado(vacia)).toBe(false);
     const a = acta({ titulo: "— · DOC — — DOC", clasificacion: vacia as unknown as Acta["clasificacion"] });
-    expect(textoDelBanner(a)).toBe(DOCUMENTO_NO_IDENTIFICADO);
+    expect(textoDelBanner(a)).toBe(DOCUMENTO_NO_RECONOCIDO);
     expect(textoDelBanner(a)).not.toContain("· DOC —");
   });
 
-  test("sin molde y sin clasificación → DOCUMENTO NO IDENTIFICADO", () => {
+  test("sin molde y sin clasificación → DOCUMENTO NO RECONOCIDO", () => {
     const a = acta({ titulo: "— · DOC — — DOC", evaluacionMolde: null });
-    expect(textoDelBanner(a)).toBe(DOCUMENTO_NO_IDENTIFICADO);
+    expect(textoDelBanner(a)).toBe(DOCUMENTO_NO_RECONOCIDO);
     expect(notaDelBanner(a)).toBe("Ninguna plantilla de la biblioteca coincide con esta foto.");
-    expect(tituloDelAviso(a)).toBe(DOCUMENTO_NO_IDENTIFICADO);
+    expect(tituloDelAviso(a)).toBe(DOCUMENTO_NO_RECONOCIDO);
   });
 
   test("el aviso de un documento identificado dice QUÉ falta, no cuántos intentos", () => {

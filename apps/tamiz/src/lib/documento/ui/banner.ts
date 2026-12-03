@@ -13,7 +13,15 @@ import type { Acta, ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/t
 import type { ClasificacionE14 } from '@molde-suite/scanner-core/dominio/clasificador';
 import { clasificarDesenlace, etiquetasInseguras } from '../molde/desenlaces';
 
-export const DOCUMENTO_NO_IDENTIFICADO = 'DOCUMENTO NO IDENTIFICADO';
+/** ÚNICA salida honesta cuando la hoja no se leyó (regla 7 de AGENTS.md, decisión
+ *  del dueño 2026-12-02: reemplaza al antiguo «DOCUMENTO NO IDENTIFICADO»). No hay
+ *  segunda etiqueta ni sinónimos: si no hay lectura, esto es lo que se ve. */
+export const DOCUMENTO_NO_RECONOCIDO = 'DOCUMENTO NO RECONOCIDO';
+
+/** Qué hacer con esa frase en pantalla: la tarjeta no puede dejar al operador sin
+ *  siguiente paso. Va debajo del rótulo, no sustituye al rótulo. */
+export const INSTRUCCION_NO_RECONOCIDO =
+  'Ninguna etiqueta de la biblioteca se leyó en esta hoja · acerca el papel, enderézalo y repite la foto';
 
 /**
  * ¿La clasificación electoral trae algo REAL? `pipeline` inyecta una
@@ -73,7 +81,7 @@ export function textoDelBanner(acta: Acta): string {
   if (estaClasificado(acta.clasificacion)) return acta.titulo;
   const ev = acta.evaluacionMolde;
   if (estaIdentificado(ev) && ev!.moldeNombre) return ev!.moldeNombre;
-  return DOCUMENTO_NO_IDENTIFICADO;
+  return DOCUMENTO_NO_RECONOCIDO;
 }
 
 /** Título del bloque ámbar de REVISIÓN: tres estados y uno solo verdadero.
@@ -84,7 +92,7 @@ export function tituloDelAviso(acta: Acta): string {
     return acta.status === 'EN_REVISION_HUMANA' ? 'NO SE PUDO VERIFICAR' : 'DATOS INCOMPLETOS';
   }
   if (estaClasificado(acta.clasificacion)) return 'REVISIÓN HUMANA';
-  return DOCUMENTO_NO_IDENTIFICADO;
+  return DOCUMENTO_NO_RECONOCIDO;
 }
 
 /** Línea secundaria del bloque de aviso. `null` = no hay nada que decir. Sin

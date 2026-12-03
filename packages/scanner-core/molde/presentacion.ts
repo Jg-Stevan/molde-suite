@@ -137,7 +137,7 @@ export function rotuloDesdeMotivo(m: MotivoDocumento | null | undefined): string
   const mas = m.buscadas.length > 6 ? ` (+${m.buscadas.length - 6})` : '';
   const giradas = m.rotaciones_probadas.filter((g) => g !== 0);
   return (
-    `DOCUMENTO NO IDENTIFICADO — ninguna ancla del molde apareció en la ` +
+    `DOCUMENTO NO RECONOCIDO — ninguna ancla del molde apareció en la ` +
     `página ${m.paginas.join(', ')} · buscaba: ${buscadas}${mas} · ` +
     `orientación probada: ${m.rotaciones_probadas.join('/')}°` +
     (giradas.length ? ' (el verificador intentó enderezar)' : '') +

@@ -25,7 +25,7 @@ export interface ImagenSimulada {
 /** Catálogo del selector SIMULACIÓN (la primera es el default).
  *  P4 (plan PLAN-AJUSTES-VISUALES, adaptación E-14): «no-identificado» es un
  *  documento SIN PLANTILLA CONOCIDA (no es un E-14) que produce la tarjeta
- *  «DOCUMENTO NO IDENTIFICADO». ETAPA B (enrutamiento universal): «recibo»
+ *  «DOCUMENTO NO RECONOCIDO». ETAPA B (enrutamiento universal): «recibo»
  *  es un documento legible que NO es un E-14 y SÍ coincide con el molde demo
  *  «RECIBO DE LUZ» de la biblioteca → el banner muestra su nombre y el
  *  score/semáforo salen del resultado del MOLDE. */
@@ -38,7 +38,7 @@ export const IMAGENES_SIMULADAS: ImagenSimulada[] = [
   { id: 'recortada', titulo: 'Recortada', descripcion: 'Falta la esquina inferior del papel' },
   { id: 'optima', titulo: 'Óptima', descripcion: 'E-14 nítida — auto-envío (guardado automático)' },
   { id: 'rechazada', titulo: 'Rechazada', descripcion: 'E-14 borrosa — score bajo el umbral (6.5)' },
-  { id: 'no-identificado', titulo: 'No identificado', descripcion: 'Documento sin plantilla conocida (no es E-14)' },
+  { id: 'no-identificado', titulo: 'No reconocido', descripcion: 'Documento sin plantilla conocida (no es E-14)' },
   { id: 'recibo', titulo: 'Recibo de luz', descripcion: 'Otro documento legible — se enruta al molde de la biblioteca' },
 ];
 
@@ -209,7 +209,7 @@ function dibujarActaRechazada(): string {
  *    gruesa pero MUY DESFOCADA — tinta suficiente para el realce,
  *    texto ilegible para el OCR (ILEGIBLE) y nitidez bajo el umbral:
  *    RECHAZADA sin clasificación → tarjeta «DOCUMENTO NO
- *    IDENTIFICADO — SIN PLANTILLA CONOCIDA» (P4).
+ *    RECONOCIDO» (P4).
  * ------------------------------------------------------------------ */
 function dibujarActaOptima(): string {
   const W = 850;
@@ -275,12 +275,11 @@ function dibujarActaOptima(): string {
 }
 
 /* ------------------------------------------------------------------
- * P4 — DOCUMENTO NO IDENTIFICADO (5.º estado del ciclo, plan v2):
+ * P4 — DOCUMENTO NO RECONOCIDO (5.º estado del ciclo, plan v2):
  * un documento REAL pero sin plantilla conocida (recibo público —
  * no es un E-14) con CALIDAD INSUFICIENTE (texto desenfocado + tinta
  * débil): el gate real lo rechaza sin clasificación y la REVISIÓN
- * muestra la tarjeta «DOCUMENTO NO IDENTIFICADO — SIN PLANTILLA
- * CONOCIDA». El desenfoque es deliberado: el score de calidad
+ * muestra la tarjeta «DOCUMENTO NO RECONOCIDO». El desenfoque es deliberado: el score de calidad
  * (nitidez 0.55 · contraste 0.25 · brillo 0.2) debe caer bajo el
  * umbral de rechazo (6.5) para producir el estado completo.
  * ------------------------------------------------------------------ */

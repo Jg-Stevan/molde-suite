@@ -145,6 +145,9 @@ export interface ResumenMoldeActa {
     recorte?: { recortada: boolean; lados?: string[] };
     /** Grados que hubo que ROTAR la página para leerla (sondeo de orientación). */
     rotacion?: number;
+    /** Grados por página (índice 0 = página 1): lo que el host tiene que hornear
+     *  en cada foto para que el cuadro mostrado sea el cuadro leído (regla 5). */
+    rotaciones?: number[];
     /** Frase de «documento no identificado»: cuántas anclas se buscaron y cuántas se leyeron. */
     motivo?: {
       paginas: number[];

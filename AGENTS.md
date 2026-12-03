@@ -17,8 +17,9 @@ de actas E-14 ni de un formulario concreto:
 - Todo es **offline-first**: el ciclo completo (capturar → evaluar → verificar)
   funciona sin conexión, sin cuentas y sin subir documentos, fotos ni moldes a
   ningún servidor. Esto es un REQUISITO de funcionamiento, no una prohibición de
-  arquitectura: los datos viven en el dispositivo o en la máquina de quien edita
-  (Tamiz en IndexedDB; Studio en SQLite local). El detalle normativo está en
+  arquitectura: lo que hay vive en el dispositivo o en la máquina de quien edita
+  (Tamiz en IndexedDB; Studio en SQLite local) — pero **ningún dato de documento
+  se memoriza ahí**, ver regla 6 del criterio. El detalle normativo está en
   «Restricciones duras».
 - El **E-14 es el banco de pruebas** del sistema (multipágina, manuscritos,
   firmas, aritmética, 28 reglas de layout). No es el alcance del producto.
@@ -108,9 +109,51 @@ Reglas de obligado cumplimiento para cualquier cambio en motor, molde o UI:
    (ilegible, ambiguo, ausente), no por desplazamiento.
 4. **Toda revisión es explicable:** cada `requiere_revision`/`no_encontrado`
    lleva banderas y evidencia visual del campo, sin excepción.
-5. **Definición de terminado de cualquier fase:** (a) 0 falsos `ok`;
+5. **Un solo cuadro — lo que se muestra es lo que se leyó.** Valor, caja y foto
+   comparten SIEMPRE el mismo sistema de coordenadas. Si el motor gira o rectifica
+   la hoja para leerla, la imagen que ve el operador es ESA. Prohibido dibujar
+   overlays con rects de un cuadro sobre una imagen de otro, y prohibido que un
+   control de edición gire la foto sin re-evaluar (`rotarFoto`,
+   `apps/tamiz/src/lib/documento/store/index.ts:592` — hoy hornea la rotación «sin
+   re-ejecutar el pipeline», así que los chips quedan en la orientación vieja).
+   *(Medido 2026-12-02 por CDP sobre el A56: una hoja importada boca abajo dio
+   lecturas correctas con los `rect` en el marco rotado 180° — los caían donde no
+   hay texto: `forma_pago` `y=0.724` contra el rótulo real en `y≈0.25`.)*
+6. **Prohibido memorizar dato de documento** (orden del dueño, 2026-12-02).
+   Prohibido en el sentido estricto: **ninguna lectura, recorte, foto o salida de
+   OCR puede persistirse si después alimenta, respalda o sustituye un veredicto.**
+   Nada de cachés de lecturas, anillos de evidencia, logs con texto leído ni
+   "ya lo leímos antes": el ciclo vive en memoria y se descarta al salir. Lo único
+   que sobrevive es (a) el **molde** (reglas, sin dato de documento), (b) la
+   configuración de la app y (c) el **archivo que el operador o el auto-guardado
+   entrega como producto** — ese sí puede guardar su acta y sus fotos, pero **solo
+   como salida consultable, jamás como fuente de verdad** para evaluar una captura
+   nueva. La frontera se comprueba en una frase: si mañana borraran el almacén,
+   ¿cambiaría algún veredicto? Si la respuesta es sí, esa persistencia es memoria
+   prohibida. Queda **derogado** el anillo de evidencia de la ronda #37 F2
+   (`e14-diag-v1`/`corridas`,
+   `apps/tamiz/src/lib/documento/diagnostico/almacen-evidencia.ts`): medido el
+   2026-12-02 guardaba 5 corridas con lecturas y JPEG del papel, y llevaba la
+   bandera `rotacion_180_corregida`, que no existe en el código que servía el
+   :3100 — el anillo mezclaba salidas de un build muerto y tampoco servía como
+   registro forense. La evidencia que haga falta se mide **en vivo** por CDP y se
+   anota en `lessons/` sin valores, nombres ni documentos de identidad.
+7. **Sin lectura, se dice: `DOCUMENTO NO RECONOCIDO`.** Cuando el OCR global no
+   devuelve una lectura utilizable, la salida es ese rótulo único con la instrucción
+   concreta (repetir captura, acercar, enderezar) — nunca un valor reconstruido de
+   memoria, inferido por geometría o heredado de otra corrida. No toca la
+   precedencia 1 ni la regla 3: sigue prohibido rechazar por geometría; lo que se
+   prohíbe aquí es **afirmar sin leer**. Consecuencia obligada sobre las banderas de
+   inferencia —`ancla_inferida`, `lectura_inferida_patron`,
+   `ancla_rescate_anti_tachon`, y `fuente: 'arnes'`/`'respaldo'` con confianza
+   baja—: `requiere_revision` con el recorte, jamás `ok` ni chip pintando el valor.
+   *(Medido 2026-12-02: `numero_recibo` salió `ok`-aparente con conf 0.39 por
+   `respaldo`, y `datos_receptor` mostró «N2 Recibo: REC-2026-0187» — el rótulo del
+   vecino, por `arnes` + `relacion_ambigua`.)*
+8. **Definición de terminado de cualquier fase:** (a) 0 falsos `ok`;
    (b) 0 revisiones sobre documentos completos y legibles del banco de imágenes;
-   (c) los números del banco se reproducen, no se transcriben.
+   (c) los números del banco se reproducen, no se transcriben; (d) **0 bytes de
+   documento persistidos** al cerrar la app.
 
 El estado actual y las desviaciones conocidas se registran en `lessons/`
 y `docs/INDICE.md`; no se reescriben aquí. El README del banco local
@@ -239,6 +282,11 @@ Para reabrir cualquiera hace falta una medición en contra, no una opinión.
   máquina**; Tamiz usa IndexedDB/localStorage. «Backend» en este repo significa
   ese proceso local de Studio, no un servicio remoto. Nada viaja fuera sin
   autorización explícita del dueño.
+  **Y en ese almacenamiento no cabe dato de documento** (regla 6 del criterio,
+  orden del dueño 2026-12-02): solo moldes, configuración y estado del turno sin
+  contenido del papel. La guarda `scripts/verificar-dato-personal.mjs` debe seguir
+  rompiendo el build si aparece una escritura de lectura/foto/recorte a
+  IndexedDB, localStorage o ficheros.
 - **Nada de pesos de modelos al repo**: nunca commitear ONNX ni bytes de
   modelos (rompen el clone; los modelos son stock y se sirven por URL).
   **Excepción única y deliberada**: el runtime Tesseract de Studio

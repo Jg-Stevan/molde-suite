@@ -10,6 +10,7 @@ import {
   type ClasificacionE14,
 } from '@molde-suite/scanner-core/dominio/clasificador';
 import { processImage, processImageDual } from '@molde-suite/scanner-core/core/image-processor';
+import { rotarDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen';
 import { loadImageMemo } from '@molde-suite/scanner-core/dominio/image-utils';
 import { defaultQuad, type PageFilter } from '@molde-suite/scanner-core/core/types';
 import type { Acta, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
@@ -359,6 +360,26 @@ export async function correrPipelineL2(
       encuadre: evaluacionMolde.geometria?.encuadre,
       arnes: evaluacionMolde.geometria?.arnes,
     });
+    // F1 (regla 5 de AGENTS.md — UN SOLO CUADRO). El sondeo de orientación del
+    // motor gira la página cuando en 0° no lee ninguna ancla y entrega sus rects
+    // normalizados contra EL LIENZO GIRADO (`geometria.rotacion` lo dice). Mientras
+    // el acta guardaba la foto sin girar, cada caja y cada chip caían en espejo del
+    // texto que los originó: medido el 2026-12-02 con un recibo al revés — OCR
+    // correcto, overlays a 180° de su rótulo, y la app afirmando datos sobre una
+    // imagen que no era la que se leyó. Se HORNEA el mismo giro en la foto canónica:
+    // lo que se muestra pasa a ser literalmente lo que se leyó.
+    const girada = evaluacionMolde.geometria?.rotacion ?? 0;
+    if (girada && campos.fotoProcesada) {
+      try {
+        campos.fotoProcesada = await rotarDataUrl(campos.fotoProcesada, girada);
+        logger.info('[pipeline] foto horneada a la orientación que leyó el motor', { grados: girada });
+      } catch (e) {
+        // Sin hornear, el cuadro vuelve a divergir: se dice, no se calla.
+        logger.warn('[pipeline] no se pudo hornear la rotación (overlay desalineado)', {
+          mensaje: (e as Error).message,
+        });
+      }
+    }
   }
   // Acta ENRUTADA al molde: score/estado/rechazo derivan del RESULTADO DEL
   // MOLDE (semáforo universal con la misma escala del gate). La clasificación

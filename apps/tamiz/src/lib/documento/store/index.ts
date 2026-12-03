@@ -8,6 +8,7 @@ import type { PageFilter, Quad } from '@molde-suite/scanner-core/core/types';
 import type { ClasificacionE14 } from '@molde-suite/scanner-core/dominio/clasificador';
 import { getBridge } from '../get-bridge';
 import { rotarDataUrl90 } from '@molde-suite/scanner-core/core/canvas-imagen';
+import { rotarRect } from '@molde-suite/scanner-core/core/cuadre';
 import { IMAGENES_SIMULADAS, type ImagenSimuladaId } from '../simulacion-imagenes';
 import { TEXTO_MOTIVO, esFalloMemoriaMotor, type AvisoOperador, type MotivoOperador } from '../errores';
 import { logger } from '../../logger';
@@ -29,7 +30,6 @@ import { ErrorRescateHeic } from '@molde-suite/scanner-core/core/image-processor
 import { reiniciarWorkerTesseractSiInactivo } from '../bridge/ocr-worker';
 import { leerFlags } from '../flags';
 import { decidirAutoGuardado, procedeArchivadoAutomatico } from '../politica/auto-guardado';
-import { guardarCorridaEvidencia } from '../diagnostico/almacen-evidencia';
 import { editarCampoActa } from './edicion';
 import type { E14Get, E14Store, Vista } from './tipos';
 
@@ -324,6 +324,28 @@ function crearCaptura(
         }
         let actaFinal = actaActual;
         if (resumen) {
+          // F1 (regla 5 de AGENTS.md): el motor gira la página que no lee en 0° y
+          // entrega los rects en ESE cuadro. Sin hornear el mismo giro en cada foto,
+          // la caja de un campo cae en espejo de su rótulo. Se hornea por página y se
+          // reescribe el lote — las páginas archivadas/entregadas son las leídas.
+          const giros = resumen.geometria?.rotaciones ?? [];
+          if (giros.some((g) => g !== 0)) {
+            const { rotarDataUrl } = await import('@molde-suite/scanner-core/core/canvas-imagen');
+            for (let i = 0; i < paginas.length; i++) {
+              const g = giros[i] ?? 0;
+              if (!g) continue;
+              try {
+                paginas[i] = { ...paginas[i], fotoProcesada: await rotarDataUrl(paginas[i].fotoProcesada, g) };
+              } catch (e) {
+                logger.warn('[store] no se pudo hornear la rotación de la página', {
+                  pagina: i + 1,
+                  mensaje: (e as Error).message,
+                });
+              }
+            }
+            const ultima = paginas[paginas.length - 1];
+            if (ultima) actaFinal = { ...actaFinal, fotoProcesada: ultima.fotoProcesada };
+          }
           const veredicto = veredictoDeResumen(resumen);
           actaFinal = {
             ...actaActual,
@@ -419,12 +441,6 @@ function crearCaptura(
         return;
       }
       logger.info('[store] sin auto-guardado', { motivo: decision.motivo, status: actaActual.status });
-      // RONDA #37 (F2): el acta y las crudas quedan a 0 filas por decisión de
-      // política, y con eso se iba la ÚNICA prueba de lo que el motor vio. Aquí se
-      // escribe el anillo de 5 corridas del panel DEV: fire-and-forget (no puede
-      // romper el escaneo), cubre el archivado automático y el EN_REVISION_HUMANA,
-      // y no es auto-guardado — no cambia `decidirAutoGuardado` ni el negocio.
-      void guardarCorridaEvidencia(actaActual);
       // RECHAZADA también va a REVISIÓN: el veredicto y su motivo (incluido
       // el corte temprano del gate estructural) deben llegar al operador —
       // volver a ESCANEAR en silencio ocultaba la regla que faltó.
@@ -598,10 +614,27 @@ function crearCaptura(
       rotandoFotoEnVuelo = true;
       try {
         const url = await rotarDataUrl90(acta.fotoProcesada);
+        // Regla 5 (un solo cuadro): girar la foto SIN girar los rects deja cada
+        // caja en otro cuadro — chips y recuadros apuntando a píxeles que ya no
+        // son el texto leído. La rotación de un rect 0-1 es aritmética exacta, así
+        // que la lectura conserva su evidencia sin gastar un OCR.
+        const e = acta.evaluacionMolde;
+        const evaluacion = e
+          ? {
+              ...e,
+              campos: (e.campos ?? []).map((c) => ({
+                ...c,
+                ...(c.rect ? { rect: rotarRect(c.rect, 90) } : {}),
+                ...(c.ancla_rect ? { ancla_rect: rotarRect(c.ancla_rect, 90) } : {}),
+                ...(c.rect_muestra ? { rect_muestra: rotarRect(c.rect_muestra, 90) } : {}),
+              })),
+            }
+          : undefined;
         set({
           actaActual: {
             ...acta,
             fotoProcesada: url,
+            ...(evaluacion ? { evaluacionMolde: evaluacion } : {}),
             rotation: ((acta.rotation ?? 0) + 90) % 360,
           },
         });

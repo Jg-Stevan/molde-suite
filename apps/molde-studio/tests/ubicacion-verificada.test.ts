@@ -145,7 +145,7 @@ describe('insignias legibles del veredicto (plan §2, §3, §4)', () => {
     expect(insigniaUbicacion(campo({ id: 's', fuente: 'arnes' }))).toBeNull();
   });
 
-  test('DOCUMENTO NO IDENTIFICADO: la línea dice QUÉ se buscaba y en QUÉ orientación', () => {
+  test('DOCUMENTO NO RECONOCIDO: la línea dice QUÉ se buscaba y en QUÉ orientación', () => {
     const res = {
       motivo: {
         paginas: [1],
@@ -155,7 +155,7 @@ describe('insignias legibles del veredicto (plan §2, §3, §4)', () => {
       },
     } as unknown as ResultadoUniversal;
     const txt = rotuloDocumentoNoIdentificado(res)!;
-    expect(txt).toContain('DOCUMENTO NO IDENTIFICADO');
+    expect(txt).toContain('DOCUMENTO NO RECONOCIDO');
     expect(txt).toContain('página 1');
     expect(txt).toContain('Fecha:');
     expect(txt).toContain('(+1)'); // tope de 6 rótulos listados, el resto contado

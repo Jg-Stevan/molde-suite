@@ -18,7 +18,7 @@
  *        faltantes del checklist electoral de siempre. El badge [pasados/total]
  *        conserva el conteo COMPLETO.
  *      - RECHAZADA sin clasificación y SIN molde identificado: mensaje
- *        «DOCUMENTO NO IDENTIFICADO — SIN PLANTILLA CONOCIDA».
+ *        «DOCUMENTO NO RECONOCIDO» + qué hacer (regla 7 de AGENTS.md).
  *
  * Los datos siguen siendo los MISMOS data-driven de lib/documento/checklist.ts
  * (cero lógica nueva en el motor, solo la piel del mock).
@@ -28,7 +28,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Acta } from '@/lib/documento/fachada';
 import type { ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
-import { mandaElMolde } from '@/lib/documento/ui/banner';
+import { INSTRUCCION_NO_RECONOCIDO, mandaElMolde } from '@/lib/documento/ui/banner';
 import { textoDiagnosticoChat } from '@/lib/documento/molde/diagnostico-chat';
 // RONDA #37 (F1.4): la línea forense de cada fila y la franja de geometría de la
 // página. Viven en un módulo PURO (`ui/forense.ts`, como `ui/banner.ts`) para
@@ -585,12 +585,12 @@ export function VerificacionDocumental({
             data-testid="checklist-counter"
             aria-label={
               sinPlantilla
-                ? 'Documento no identificado — sin plantilla'
+                ? 'Documento no reconocido'
                 : `${pct} por ciento · ${PALABRA_TONO[tono]}`
             }
             className={`font-mono text-[9px] font-bold px-2 py-0.5 rounded-md border ${piel.texto}`}
           >
-            {sinPlantilla ? 'SIN PLANTILLA' : `${pct}% ${PALABRA_TONO[tono]}`}
+            {sinPlantilla ? 'NO RECONOCIDO' : `${pct}% ${PALABRA_TONO[tono]}`}
           </span>
           <span
             aria-hidden
@@ -761,10 +761,10 @@ export function VerificacionDocumental({
                 ⚠
               </span>
               <p className="text-[11px] font-extrabold tracking-widest text-[#E52222] uppercase">
-                Documento no identificado
+                Documento no reconocido
               </p>
-              <p className="text-[9.5px] text-slate-400 font-mono tracking-tight">
-                SIN PLANTILLA CONOCIDA — NO VERIFICADO
+              <p className="max-w-[95%] font-mono text-[9.5px] leading-tight text-slate-400 tracking-tight">
+                {INSTRUCCION_NO_RECONOCIDO}
               </p>
               {/* RONDA #37 (F1.4): el «no identificado» se NOMBRA. El motor ya
                   sabía qué rótulos buscaba, en qué orientaciones y cuántas anclas

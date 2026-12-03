@@ -14,8 +14,6 @@ import { desactivarMolde, moldeActivo } from '@/lib/documento/molde/registry';
 import { leerFlags } from '@/lib/documento/flags';
 import { PanelMoldes } from '../PanelMoldes';
 import { PanelModelos } from '../PanelModelos';
-// RONDA #37 (F2): visor del anillo local de evidencia (IndexedDB `e14-diag-v1`).
-import { PanelEvidencia } from './PanelEvidencia';
 import type { MoldeUniversal } from '@molde-suite/scanner-core/molde/universal-types';
 
 interface Props {
@@ -109,8 +107,6 @@ export function PanelDev({ onClose }: Props) {
         </div>
         {/* F5 (PLAN-AGENTE-LAYOUT): estado de modelos S/plus-L + almacenamiento. */}
         <PanelModelos />
-        {/* RONDA #37 (F2): las últimas 5 corridas que no se auto-guardaron. */}
-        <PanelEvidencia />
         <button
           type="button"
           onClick={alternarModoDev}

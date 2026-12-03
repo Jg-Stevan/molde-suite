@@ -386,3 +386,49 @@ La firma izquierda se queda a 13 % con el MISMO molde, la misma foto y la misma 
 Tamiz pasa `canvasesBw = canvasTinta`, su propio B/W de pipeline. Comparar las dos máscaras
 píxel a píxel en la caja de la firma izq. de `-03` es el siguiente experimento (D-7), y es
 barato: no toca el detector de recorte ni el motor de decisión.
+
+## 11. Verificación en el dispositivo (SM-A566E), 2026-12-03
+
+El dueño pidió probar «cómo quedó» en el celular. Preparación y medida real:
+
+**El bloqueo era de origen, no de código.** Con `http://192.168.1.7:3100` la vista se quedaba
+en «INICIANDO CÁMARA…» para siempre: medido por CDP, `isSecureContext:false` y
+`navigator.mediaDevices` **`undefined`** — `getUserMedia` exige contexto seguro y Chrome no lo
+da por IP de LAN aunque el teléfono y el PC estén en la misma red. No es un fallo del pipeline.
+
+**Salida usada:** `adb reverse tcp:3100` + `http://localhost:3100`, que Chrome trata como
+confiable. Medido tras el cambio: `seguro:true`, `getUserMedia` presente, `<video>` a
+720×1280 con `readyState:4` y permiso de cámara `granted`. (La foto NO sale del preview: sale
+de `takePhoto` con sonda de resolución y tope de 4032 px en el lado largo, así que la captura
+en vivo tiene la misma materia prima que el import.)
+
+**Sembrado del molde:** el teléfono seguía en el origen viejo sin los votos. Se escribió el
+molde empaquetado de §10.5 (13103 bytes, 103 `votosRef`) en `localStorage
+tamiz.moldeActivo.v1` y en la biblioteca IndexedDB `tamiz-moldes-v1`. El propio catálogo del
+dispositivo podó la fila duplicada del molde pre-#75; quedó una sola. Sin service worker
+registrado, así que el teléfono ejecuta el código actual del `dev`, no una caché.
+
+**Ruta elegida por la app (no por nosotros):** con `huella.paginas = 1` el lote multipágina no
+corre, así que la evaluación la hace el puente por página (`pipeline.ts:331` →
+`evaluacion.ts:385/397`, `previews:true`) — el MISMO camino que se midió en el escritorio.
+Ojo a un detalle del enrutamiento AUTO: `candidatosDeSesion()` pone el molde ACTIVO primero y
+`elegirCandidato` mejora solo con `>` estricto, así que en empate gana el nuestro.
+
+**Medida con la foto real `-03` importada en el teléfono** (`fuente: ARCHIVO`):
+
+| Métrica | Teléfono (A56) | Escritorio (§10.4) | ¿igual? |
+|---|---|---|---|
+| `arnes.anclas` | 40 | 40 | **sí** |
+| `arnes.confProyeccion` | 0.9722222222 | 0.972 | **sí** |
+| `arnes.residuo` | 0.004490705203373675 | 0.0046 | **sí** (mismo float) |
+| `arnes.votosRef` | 35 | 34/35 | **sí** |
+| `ok/total` · `score` | 8/9 · 8.9 | 8/9 | **sí** |
+| `moldeNombre` | REC A (el nuestro, no «Recibo de pago») | — | **sí** |
+| crops de firmas | 467×147 y 468×147 | 467×147 / 468×147 | **sí** (#74) |
+| `forma_pago` | ratio 0.029861 vs umbral 0.03 | igual | **sí** (F-E, cae por 0.00014) |
+| `rect_muestra` | ausente | ausente | **sí** (F-E, \|Δex\| < 0.08) |
+
+El `residuo` coincide dígito a dígito: el teléfono está ejecutando el mismo código sobre la
+misma imagen, no una aproximación. La paridad celular ↔ escritorio queda verificada; lo que
+distingue al teléfono del Studio (`Δ` firma izq., `rect_muestra`, `forma_pago`) es exactamente
+lo mismo que ya estaba abierto en §10.6 (D-7, F-E), no un defecto del dispositivo.

@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Guarda de privacidad V6 (regla en AGENTS.md).
 //
-// El repo es público. Sobre los archivos RASTREADOS comprueba tres cosas y sale
+// El repo es público. Sobre los archivos RASTREADOS comprueba cuatro cosas y sale
 // con código 1 si alguna falla:
 //   1. Rutas prohibidas: cualquier archivo que nazca del dataset real.
 //   2. Blobs prohibidos: el contenido exacto del material retirado (2026-11-29
 //      y 2026-11-30)
 //   3. Cédulas reales: las 4 cédulas de los jurados publicados por error. Se
 //      comparan por sha256, nunca por el número, así que esta lista no filtra.
+//   4. Memoria de documento: el anillo derogado de la ronda #37 y cualquier
+//      almacén nuevo que persista lecturas (regla 6 del criterio autónomo).
 //
 // Uso: bun run privacidad   ·   node scripts/verificar-dato-personal.mjs
 // Límite honesto: la lista de blobs y cédulas es la que se conozca; un documento
@@ -119,6 +121,72 @@ for (const ruta of tracked) {
   }
   for (const c of encontradas) {
     fallos.push(`cédula real de un jurado publicada en ${ruta}`);
+  }
+}
+
+// --- 4. MEMORIA DE DOCUMENTO (regla 6 del criterio autónomo, 2026-12-02) ---
+// El anillo de evidencia de la ronda #37 F2 quedó DEROGADO: medido sobre el A56
+// guardaba 5 corridas con las lecturas del OCR y el JPEG del papel, y encima
+// mezclaba salidas de un build muerto. Esta pata evita que vuelva, en este o en
+// cualquier otro almacén nuevo, sin necesidad de abrir el teléfono.
+const CODIGO = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
+const DEROGADO = [
+  'e14-diag-v1',
+  'guardarCorridaEvidencia',
+  'listarCorridasEvidencia',
+  'mereceEvidencia',
+  'cabeceraEvidencia',
+  'PanelEvidencia',
+  'TOPE_EVIDENCIA',
+];
+const DBS_PERMITIDAS = new Set([
+  'tamiz-moldes-v1', // biblioteca de moldes: definición de reglas, sin dato de documento
+  'e14-jornada-v1',  // archivo del turno: SALIDA consultable, jamás fuente de verdad
+  'keyval-store',    // caché de tesseract.js (./spa.traineddata): modelo, no documento
+  'molde-studio',    // laboratorio de autoría: el papel fuente se necesita PARA calibrar;
+                     // `pruebas.resultadoJson` es salida histórica, no alimenta un veredicto nuevo
+  'e14-obs',         // métricas y errores (tope 500, TTL 30 d). Riesgo residual: el tipo
+                     // `datos` admite Record<string, unknown> — por eso el texto leído no
+                     // puede añadirse aquí, lo corteja esta misma guarda al revisar diffs
+]);
+// Escritura de lecturas/campos/OCR a localStorage: la forma exacta que tendría una
+// caché que sustituye una lectura. Se ancla al patrón, no al archivo, para que una
+// app nueva no se salte la regla por renombrada.
+const ESCRITURA_LECTURAS = /\.setItem\(\s*[^,)]+,\s*JSON\.stringify\(\s*[\w.$[\]]*(resumen|campos|lecturas?|ocr)/i;
+
+for (const ruta of tracked) {
+  if (!CODIGO.test(ruta)) continue;
+  if (/(\.next|node_modules|[/\\]dist[/\\]|\.d\.ts$)/.test(ruta)) continue;
+  let texto;
+  try {
+    texto = readFileSync(ruta, 'utf8');
+  } catch {
+    continue;
+  }
+  for (const ident of DEROGADO) {
+    // La lista vive en este archivo: sin esta exclusión la guarda se caza a sí
+    // misma y el gate deja de ser señal.
+    if (ruta === 'scripts/verificar-dato-personal.mjs') break;
+    if (texto.includes(ident)) {
+      fallos.push(`memoria de documento derogada (regla 6 de AGENTS.md): '${ident}' en ${ruta}`);
+    }
+  }
+  if (!/indexedDB\.open\(/.test(texto)) continue;
+  // El nombre del almacén suele vivir en una constante (`DB_NOMBRE`), no en el
+  // literal de `open`, así que se recogen las dos formas.
+  const nombres = new Set();
+  for (const m of texto.matchAll(/indexedDB\.open\(\s*['"`]([^'"`]+)['"`]/g)) nombres.add(m[1]);
+  for (const m of texto.matchAll(/const\s+(?:DB_NOMBRE|DB_NAME|NOMBRE_DB)\s*=\s*['"`]([^'"`]+)['"`]/g)) nombres.add(m[1]);
+  for (const n of nombres) {
+    if (!DBS_PERMITIDAS.has(n)) {
+      fallos.push(
+        `almacén IndexedDB nuevo sin autorizar: '${n}' en ${ruta}. Regla 6: si guarda dato de documento, no se hace; ` +
+          `si es legítimo (molde/configuración), se añade a DBS_PERMITIDAS con su causa escrita.`,
+      );
+    }
+  }
+  if (ESCRITURA_LECTURAS.test(texto)) {
+    fallos.push(`persistencia de lecturas del OCR (regla 6 — memoria que sustituye una lectura): ${ruta}`);
   }
 }
 

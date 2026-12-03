@@ -43,7 +43,92 @@ const BANDERA_LEIBLE: Record<string, string> = {
   arnes_geometria_insuficiente: 'geometría insuficiente',
   rotulo_hermanado: 'rótulo hermanado',
   zona_proyectada: 'zona proyectada',
+  // REGLA 7 de AGENTS.md: lo inferido se nombra como inferido. Estas cuatro
+  // banderas son las que el motor ponía en un campo que aún cerraba 'ok' con
+  // chip verde (medido: `datos_receptor` = «N2 Recibo: REC-2026-0187», el rótulo
+  // vecino leído como valor). Hoy llegan como `requiere_revision` y la fila tiene
+  // que decir POR QUÉ, no solo que falta.
+  ancla_inferida: 'posición inferida (arnés) — no se leyó el rótulo',
+  lectura_inferida_patron: 'lectura rescatada por patrón — no es lectura directa',
+  // El motor tiene DOS banderas anti-tachón distintas (:1709 y :1964). La de la
+  // ancla dice que solo se encontró el RÓTULO en el mapa limpio; llamarla
+  // «lectura rescatada» pintaba de tachón una fila cuyo valor no se tocó.
+  ancla_rescate_anti_tachon: 'el rótulo solo apareció bajo el tachón (mapa limpio)',
+  valor_rescate_anti_tachon: 'lectura rescatada bajo el tachón',
+  rescate_anti_tachon: 'lectura tomada del mapa sin tachones',
+  lectura_repetida: 'el OCR repitió el mismo trozo — el valor no es limpio',
+  lectura_inferida: 'NO LEÍDO: el motor lo infirió, hay que confirmarlo',
+  // ---- El resto de señales que el motor EMITE y que llegaban en crudo (:snake)
+  // `rotulo_hermano` y `valor_de_respaldos` no las emite hoy el motor
+  // (`universal-engine.ts:2579-2580` las lista por si una pasada futura las
+  // escribe); van nombradas ya para que no salgan en crudo si aparecen.
+  rotulo_hermano: 'el valor es el rótulo hermano',
+  valor_de_respaldos: 'valor tomado de las anclas de respaldo',
+  conf_baja: 'confianza por debajo del piso',
+  sin_confianza_ocr: 'el OCR no reportó confianza',
+  ocr_vacio: 'el OCR no devolvió texto',
+  patron_no_cumple: 'el valor no cumple el patrón del campo',
+  patron_invalido: 'patrón del molde ilegible',
+  limpiar_invalido: 'la limpieza del valor falló',
+  valor_limpiado: 'valor normalizado (se quitó ruido)',
+  valor_es_rotulo: 'se leyó el rótulo en lugar del valor',
+  auto_reparado_numero: 'número reparado por coincidencia con el escrito',
+  ancla_respaldo: 'ancla de respaldo, no la principal',
+  ancla_solo_textual: 'ubicado solo por texto, sin geometría',
+  ancla_colision: 'dos anclas reclamaron la misma zona',
+  ancla_fuera_de_zona: 'el ancla cayó fuera de su zona',
+  ancla_consensuada: 'ancla acordada por votación',
+  anclas_discrepantes: 'las anclas no coinciden entre sí',
+  anclas_de_la_pagina_ausentes: 'faltan las anclas de esta página',
+  respaldo_sustituye: 'el valor viene de un respaldo',
+  respaldo_obligatorio_ausente: 'falta el ancla de respaldo obligatoria',
+  fallback_no_verificado: 'posición de plantilla sin verificar',
+  sin_rect: 'no se pudo resolver la caja',
+  zona_invalida: 'zona inválida',
+  franja_rotulo_invalida: 'la franja del rótulo no es válida',
+  relacion_ambigua: 'la relación entre anclas es ambigua',
+  relacion_sin_candidato: 'ningún candidato para la relación',
+  extraccion_relacional: 'valor tomado por relación con otra ancla',
+  segundo_pase_banda: 'cerró en el segundo pase de la banda',
+  realce_retry: 'valor del releído tras realce',
+  rescate_fallido: 'el rescate no encontró nada',
+  desambiguacion_fallida: 'no se pudo desambiguar el ancla',
+  encuadre_ajustado: 'caja ajustada al encuadre',
+  arnes_escala_por_recorte: 'escala del arnés estimada por recorte',
+  trazos_insuficientes: 'menos trazo del que pide la firma',
+  rubrica_sin_anclas: 'sin anclas para ubicar la rúbrica',
+  rubrica_poco_aislada: 'la rúbrica no está aislada',
+  // ---- Firmas y formas (medición de tinta)
+  rubrica_fuera_de_banda: 'la rúbrica cayó fuera de su banda',
+  forma_borrosa: 'trazo borroso, no decide firma',
+  forma_sin_caja: 'trazo sin recuadro que lo acote',
+  forma_discrepa: 'la casilla contradice lo leído',
+  marca_forma: 'casilla marcada',
+  firma_ausente: 'firma ausente',
+  si_no_ambiguo: 'sí/no ambiguo',
+  htr_manual: 'manuscrito: siempre va a humano',
+  validacion_fallida: 'la validación aritmética no cuadra',
+  validacion_no_evaluable: 'no se puede validar (faltan piezas)',
+  posible_pagina_equivocada: 'quizá pertenece a otra página',
+  ubicacion_aproximada: 'ubicación aproximada',
 };
+
+/** Banderas con un DATO INSERTO en el nombre (`rotacion_${grados}_corregida` en
+ *  `universal-engine.ts:4508`, `si_no_diferencial_${lado}` en :1818): no se
+ *  enumeran, se nombran por patrón — el valor es parte del mensaje. */
+const BANDERA_PATRON: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
+  [/^rotacion_(\d+)_corregida$/, (m) => `la página se leyó girada ${m[1]}° (así se hornó la foto)`],
+  [/^si_no_diferencial_(si|no)$/, (m) => `sí/no por delta de tinta: ganó ${m[1] === 'si' ? 'SÍ' : 'NO'}`],
+];
+
+function nombreBandera(b: string): string {
+  if (BANDERA_LEIBLE[b]) return BANDERA_LEIBLE[b];
+  for (const [re, f] of BANDERA_PATRON) {
+    const m = b.match(re);
+    if (m) return f(m);
+  }
+  return b;
+}
 
 /** ORIGEN del quad de recorte (ronda #37, defecto 1 del informe): «identidad» es
  *  la respuesta a «¿se corrigió la perspectiva?» — NO se corrigió. */
@@ -58,7 +143,7 @@ const ORIGEN_QUAD_LEIBLE: Record<string, string> = {
  *  = corrida anterior a la ronda #37 (acta sin ninguna de estas claves): la fila
  *  no se ensucia con un «sin dato» en cada campo. */
 export function detalleForense(c: ResumenMoldeCampo): string | null {
-  const banderas = (c.banderas ?? []).map((b) => BANDERA_LEIBLE[b] ?? b);
+  const banderas = (c.banderas ?? []).map(nombreBandera);
   if (!c.fuente && !c.rect && typeof c.ratio !== 'number' && !banderas.length) return null;
   const partes: string[] = [
     c.fuente ? FUENTE_LEIBLE[c.fuente] : 'ubicación sin resolver',

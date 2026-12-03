@@ -19,6 +19,7 @@
     "./core/ocr": "./core/ocr.ts",
     "./core/calidad": "./core/calidad.ts",
     "./core/canvas-imagen": "./core/canvas-imagen.ts",
+    "./core/cuadre": "./core/cuadre.ts",
     "./core/hash": "./core/hash.ts",
     "./contract": "./src/contract/contrato.ts",
     "./contract/sobre": "./src/contract/sobre.ts",
