@@ -207,7 +207,7 @@ item(
   !!veredOpt && simOpt.ms < 240000,
   `veredicto=${veredOpt ?? "NINGUNO"} en ${(simOpt.ms / 1000).toFixed(1)}s`,
 );
-const autoEnviada = /ENVIADO AUTOMÁTICAMENTE|ENVIADA/.test(cuerpoOpt);
+const autoEnviada = /(?:ENVIADO|GUARDADO) AUTOMÁTICAMENTE|ENVIADA/.test(cuerpoOpt);
 const seguir = /SEGUIR ESCANEANDO/i.test(cuerpoOpt);
 item(
   "AUTO-GUARDADO sin toque (banner ENVIADA + SEGUIR ESCANEANDO)",
@@ -220,7 +220,7 @@ if (veredOpt === "ÓPTIMA") {
   await captura(pagina, "a03-sim-banner-enviada.png");
   await irHistorial();
   const cuerpoHist = await cuerpo();
-  const filaOk = /ENVIADO AUTOMÁTICAMENTE|ENVIADA|CAPTURA ARCHIVADA|PROCESADO Y GUARDADO|ÓPTIMAS \(1\)/.test(cuerpoHist);
+  const filaOk = /(?:ENVIADO|GUARDADO) AUTOMÁTICAMENTE|ENVIADA|CAPTURA ARCHIVADA|PROCESADO Y GUARDADO|ÓPTIMAS \(1\)/.test(cuerpoHist);
   item("HISTORIAL refleja el auto-guardado (una fila, estado real)", filaOk, filaOk ? "fila visible en HISTORIAL" : `sin fila — cuerpo: ${cuerpoHist.slice(0, 160)}`);
   await captura(pagina, "a04-sim-historial-enviada.png");
 }
@@ -238,7 +238,7 @@ resultados.corridas.push({
   watchdog240s: simRej.ms >= 240000,
 });
 const veredRej = veredictoDe(simRej.texto);
-const sinEnviada = !/ENVIADO AUTOMÁTICAMENTE/.test(simRej.texto ?? "");
+const sinEnviada = !/(?:ENVIADO|GUARDADO) AUTOMÁTICAMENTE/.test(simRej.texto ?? "");
 item(
   "SIM Rechazada → NO auto-guarda (sin banner ENVIADA)",
   veredRej === "RECHAZADA" && sinEnviada,
@@ -263,7 +263,7 @@ resultados.corridas.push({
   watchdog240s: imp1.ms >= 240000,
 });
 const veredImp = veredictoDe(imp1.texto);
-const sinEnviada2 = !/ENVIADO AUTOMÁTICAMENTE/.test(imp1.texto ?? "");
+const sinEnviada2 = !/(?:ENVIADO|GUARDADO) AUTOMÁTICAMENTE/.test(imp1.texto ?? "");
 item(
   "Legible con obligatorio faltante → NO auto-guarda",
   !!veredImp && veredImp !== "ÓPTIMA" && veredImp !== "ENVIADA" && sinEnviada2,

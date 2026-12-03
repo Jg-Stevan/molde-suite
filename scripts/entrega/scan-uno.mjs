@@ -64,7 +64,7 @@ while (Date.now() - t0 < 300000) {
 const ms = Date.now() - t0;
 await p.waitForTimeout(2500); // pintado de la tarjeta
 console.log(`veredicto=${(cuerpo.match(VER) ?? ["NINGUNO"])[0]} en ${(ms/1000).toFixed(1)}s`);
-console.log("ENVIADA banner:", /ENVIADO AUTOMÁTICAMENTE/.test(cuerpo), "| SEGUIR:", /SEGUIR ESCANEANDO/i.test(cuerpo));
+console.log("ENVIADA banner:", /(?:ENVIADO|GUARDADO) AUTOMÁTICAMENTE/.test(cuerpo), "| SEGUIR:", /SEGUIR ESCANEANDO/i.test(cuerpo));
 const idx = cuerpo.indexOf("MOLDE: RECIBO DE PAGO");
 console.log("--- CAMPOS ---");
 console.log(cuerpo.slice(Math.max(0, idx - 700), idx + 300));
