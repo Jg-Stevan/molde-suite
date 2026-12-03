@@ -2693,23 +2693,31 @@ function distCentros(a: RectNorm, b: RectNorm): number {
 export type ResultadoArn = DiagnosticoArnes;
 
 /**
- * Voto geométrico tomado del TEXTO DE LA HOJA DE REFERENCIA: una palabra del
- * sidecar `paginasRef[].ocrRef` con su centro normalizado (0-1) medido sobre el
- * OCR de la propia referencia. Lo construye el host (Studio); Tamiz no lo
- * produce y el arnés vota entonces solo con las anclas declaradas —
- * comportamiento histórico, idéntico.
+ * Voto geométrico tomado de la HOJA DE REFERENCIA: un **rótulo declarado por el
+ * molde** con su centro normalizado (0-1) medido sobre el OCR de esa hoja. Lo
+ * construye el host al hacer la autoría (`votosAnclasRef`); Tamiz no lo produce y el arnés
+ * vota entonces solo con las anclas de los campos — comportamiento histórico.
  *
  * Para qué: las anclas del molde son rects DIBUJADOS A MANO y, en el recibo
  * medido, los únicos rótulos del tercio inferior estaban en la columna
- * izquierda (x ≈ 0,11–0,12). Proyectar la firma derecha era extrapolar. Con el
- * texto impreso completo emparejado palabra↔palabra entran decenas de votos
- * medidos en ambos lados y la proyección deja de ser extrapolación.
+ * izquierda (x ≈ 0,11–0,12). Proyectar la firma derecha era extrapolar. Estos
+ * votos aportan posiciones MEDIDAS en la hoja de referencia sin pedirle al
+ * operador que dibuje coordenadas.
+ *
+ * Qué NO puede ser: texto del papel. Medido 2026-12-03, un paquete construido
+ * sobre todas las palabras del OCR de la referencia metía en la geometría los
+ * nombres, los documentos de identidad, el importe y el IBAN de UN recibo
+ * concreto — que además no casaban en otro del mismo formato (26 de 103 votos).
+ * Eso es memoria prohibida (regla 6 del criterio), así que `texto` es SIEMPRE
+ * una cadena de `vocabDeRotulos`.
  */
 export interface VotoReferencia {
+  /** Rótulo fijo declarado por el molde (`vocabDeRotulos`), jamás una palabra leída. */
   texto: string;
   x: number;
   y: number;
-  /** true = palabra señalada en el Editor del molde (peso doble). */
+  /** true = vota con peso fuerte. En los votos construidos desde anclas declaradas
+   *  lo son todos por definición; la bandera queda para el marcado del Editor. */
   senalada?: boolean;
 }
 
@@ -2719,6 +2727,10 @@ const ARNES_PESO_FUERTE = 2;
 const ARNES_PESO_DEBIL = 1;
 /** «DE», «N», fichas sueltas… son ambiguas donde estén: no votan. */
 const ARNES_REF_LONG_MIN = 3;
+/** Techo de votos de referencia por página. Los rótulos declarados de un formato
+ *  realista caben holgadamente por debajo; el tope es cota de coste, no de calidad
+ *  (el enumerado de tríos ya está acotado por `ARNES_TRIO_TOPE`). */
+const ARNES_REF_MAX = 24;
 /** Hasta este nº de votos se enumeran TODOS los tríos como modelos candidatos
  *  (régimen histórico de 3-7 anclas). Con el texto de la referencia son ~100 y
  *  enumerar todos costaría C(100,3) ≈ 160k ajustes: se muestrea. */
@@ -2744,10 +2756,17 @@ const ARNES_ESCALA_RECORTE = 1.8;
 /** Piso simétrico relajado con recorte declarado. */
 const ARNES_ESCALA_RECORTE_MIN = 0.5;
 
-/** OCR de la hoja de referencia (sidecar `paginasRef[].ocrRef`) → votos. El host
- *  solo tiene que pasar `lineas`, `dims` y las anotaciones del editor:
- *  `señaladas` (id `línea:palabra`) sube el peso y `excluidas` (índices de línea
- *  potados al mapear) saca la línea entera del conjunto. */
+/** OCR de la hoja de referencia (sidecar `paginasRef[].ocrRef`) → votos CRUDOS,
+ *  una entrada por palabra leída. El host solo tiene que pasar `lineas`, `dims` y
+ *  las anotaciones del editor: `señaladas` (id `línea:palabra`) sube el peso y
+ *  `excluidas` (índices de línea potados al mapear) saca la línea entera del
+ *  conjunto.
+ *
+ *  ⚠ No es el empaquetador del molde: sobre una hoja ya rellenada emite también el
+ *  contenido del papel (nombres, importes, fechas) y eso es memoria de documento
+ *  conduciendo la geometría. Para hacer la autoría de un molde va por `votosAnclasRef`; esta
+ *  función queda para los tests del emparejador y para hosts que garanticen que su
+ *  hoja de referencia está en blanco. */
 export function votosDesdeOcrRef(ref: {
   lineas: LineaOcr[];
   dims: { w: number; h: number };
@@ -2779,6 +2798,61 @@ export function votosDesdeOcrRef(ref: {
 }
 
 /**
+ * Votos LEGÍTIMOS de la hoja de referencia: SOLO los rótulos que el molde declara.
+ *
+ * El TEXTO lo elige la autoría (`vocabDeRotulos`: `ancla.texto`, `anclas[]`,
+ * `desambiguadores`, `ancla_respaldo`, `etiqueta`, `identificacion.anclas` con sus
+ * `variantes`); la POSICIÓN la mide el OCR de la hoja (`ocurrenciasDeFrase`, sobre los
+ * bbox de las palabras). Así el arnés se endereza contra la estructura del formato y
+ * no contra el contenido de un papel: regla 6 del criterio, cero memoria de documento.
+ *
+ * Dos condiciones más, medidas 2026-12-03 en la referencia real del recibo (16 líneas,
+ * 22 rótulos declarados → 12 votos con `buscarAncla`, 7 honestos con estas reglas):
+ *
+ * 1. **Aparición única.** Un rótulo impreso dos veces en la hoja («Firma», una por
+ *    firma; «Fecha:», en la cabecera y en «Fecha de pago:») no puede decir DÓNDE
+ *    está: `buscarAncla` devolvía una de las dos y el voto salía con peso fuerte
+ *    sobre una posición arbitraria. Lo que `votosDesdeReferencia` exige al lado de la
+ *    foto (`n === 1`) se exige aquí al de la referencia. Por eso la búsqueda es
+ *    EXACTA palabra a palabra y no difusa: el fuzzing de `buscarAncla` (umbral 0,72)
+ *    aceptaba el rótulo vecino —patrón P1 de `lessons/INDEX.md`— y metía votos
+ *    fantasma anclados al título («Recibo:», «N.º de recibo» y «N.9 Recibo» caían los
+ *    tres sobre «RECIBO DE PAGO»).
+ * 2. **Un voto por línea física.** «La suma de» y su `ancla_respaldo` «suma de» son el
+ *    mismo soporte geométrico: vota el rótulo más específico (más largo tras `normTxt`).
+ *
+ * Un rótulo declarado que no está impreso en la referencia no vota (el autor lo
+ * declaró para otro caso, o el OCR no lo lee). `votosDesdeOcrRef` es el emisor
+ * crudo de palabras y se queda solo para tests: alimentarlo al molde es lo que
+ * metía nombres e importes en la geometría.
+ */
+export function votosAnclasRef(
+  molde: MoldeUniversal,
+  pagina: number,
+  ref: { lineas: LineaOcr[]; dims: { w: number; h: number } },
+): VotoReferencia[] {
+  const { w, h } = ref.dims;
+  if (!(w > 0) || !(h > 0)) return [];
+  const porLinea = new Map<number, { texto: string; x: number; y: number; largo: number }>();
+  for (const texto of vocabDeRotulos(molde, pagina)) {
+    const pals = normTxt(texto).split(' ').filter(Boolean);
+    if (!pals.length) continue;
+    const oc = ocurrenciasDeFrase(pals, ref.lineas, w, h);
+    if (oc.length !== 1) continue;
+    const { i, x, y } = oc[0];
+    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) continue;
+    const largo = normTxt(texto).length;
+    const previa = porLinea.get(i);
+    if (previa && previa.largo >= largo) continue;
+    porLinea.set(i, { texto, x, y, largo });
+  }
+  return [...porLinea.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, ARNES_REF_MAX)
+    .map(([, c]) => ({ texto: c.texto, x: c.x, y: c.y, senalada: true }));
+}
+
+/**
  * VOTOS DE REFERENCIA EMPAQUETADOS en el molde (#75). El host que NO produce el
  * sidecar de la hoja de referencia (Tamiz: `paginasRef[].ocrRef` es una ruta
  * local de Studio) recibe así los mismos votos que calibran la proyección en el
@@ -2792,9 +2866,15 @@ export function votosRefDelMolde(
 ): VotoReferencia[] | null {
   const votos = molde.paginasRef?.find((e) => e.pagina === pagina)?.votosRef;
   if (!votos?.length) return null;
+  // ADMISIÓN (regla 6): el JSON no decide qué vota. Los moldes empaquetados antes
+  // de este filtro llevan el texto completo del papel — nombres, documentos de
+  // identidad, importes — y no pueden enderezar la geometría de todos los
+  // documentos del formato. Solo pasan cadenas declaradas como rótulo.
+  const autorizadas = new Set(vocabDeRotulos(molde, pagina).map(normTxt));
   const out: VotoReferencia[] = [];
   for (const v of votos) {
     if (typeof v?.texto !== 'string' || !v.texto) continue;
+    if (!autorizadas.has(normTxt(v.texto))) continue;
     if (!Number.isFinite(v.x) || !Number.isFinite(v.y)) continue;
     if (v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1) continue;
     out.push({ texto: v.texto, x: v.x, y: v.y, ...(v.senalada ? { senalada: true } : {}) });
@@ -2802,10 +2882,63 @@ export function votosRefDelMolde(
   return out.length ? out : null;
 }
 
-/** Palabras de la referencia emparejadas con las de la foto (texto normalizado
+/** Ocurrencias (0-1) de una secuencia de palabras en el mapa OCR, con el índice de
+ *  la línea que las llevó. Comparación EXACTA palabra a palabra tras `normTxt` — sin
+ *  fuzzing: si el rótulo se lee mal, esa aparición no cuenta. Mide la
+ *  posición sobre los bbox de las palabras, que es de donde `buscarAncla` saca el suyo.
+ *  Sin solapamientos.
+ *
+ *  Un token de OCR puede normalizarse a VARIAS palabras («N.ºRecibo:» → «n recibo»),
+ *  así que la secuencia se arma token a token y el bbox del span es el de los tokens
+ *  primero y último: la puntuación pegada no puede costar un voto. */
+function ocurrenciasDeFrase(
+  pals: string[],
+  lineas: LineaOcr[],
+  canvasW: number,
+  canvasH: number,
+): { i: number; x: number; y: number }[] {
+  const out: { i: number; x: number; y: number }[] = [];
+  if (!pals.length) return out;
+  for (let i = 0; i < lineas.length; i++) {
+    const toks = lineas[i].palabras ?? [];
+    const seq: string[] = [];
+    const tokenDe: number[] = [];
+    toks.forEach((p, t) => {
+      for (const wd of normTxt(p.texto).split(' ')) {
+        if (!wd) continue;
+        seq.push(wd);
+        tokenDe.push(t);
+      }
+    });
+    for (let k = 0; k + pals.length <= seq.length; k++) {
+      let ok = true;
+      for (let j = 0; j < pals.length; j++) {
+        if (seq[k + j] !== pals[j]) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+      const primera = toks[tokenDe[k]];
+      const ultima = toks[tokenDe[k + pals.length - 1]];
+      out.push({
+        i,
+        x: (primera.bbox[0] + ultima.bbox[2]) / 2 / canvasW,
+        y: (primera.bbox[1] + ultima.bbox[3]) / 2 / canvasH,
+      });
+      k += pals.length - 1;
+    }
+  }
+  return out;
+}
+
+/** Rótulos de la referencia emparejados con los de la foto (texto normalizado
  *  idéntico y ÚNICO en ambos lados). Numéricos fuera: un «2026» escrito a mano
- *  en otro sitio sería un voto falso. Devuelve pares ya en fracciones 0-1. */
-function votosDesdeReferencia(
+ *  en otro sitio sería un voto falso. Un rótulo declarado en varias palabras
+ *  («Forma de pago») se busca como secuencia contigua y exige una sola aparición.
+ *  Devuelve pares ya en fracciones 0-1. Exportado para el contrato de tests y el
+ *  diagnóstico del host: lo consume `proyectarPorArnes`. */
+export function votosDesdeReferencia(
   ref: VotoReferencia[],
   lineas: LineaOcr[],
   canvasW: number,
@@ -2841,12 +2974,19 @@ function votosDesdeReferencia(
     const t = normTxt(p.texto);
     if (t.length < ARNES_REF_LONG_MIN || /^\d+([.,]\d+)?$/.test(t)) continue;
     if ((cuentas.get(t) ?? 0) !== 1) continue;
-    const f = fotos.get(t);
-    if (!f || f.n !== 1) continue;
     if (!(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)) continue;
+    let encontrado: { x: number; y: number } | null = null;
+    if (t.includes(' ')) {
+      const hits = ocurrenciasDeFrase(t.split(' '), lineas, canvasW, canvasH);
+      if (hits.length === 1) encontrado = { x: hits[0].x, y: hits[0].y };
+    } else {
+      const f = fotos.get(t);
+      if (f && f.n === 1) encontrado = f;
+    }
+    if (!encontrado) continue;
     pares.push({
       origen: { x: p.x, y: p.y },
-      encontrado: { x: f.x, y: f.y },
+      encontrado,
       peso: p.senalada ? ARNES_PESO_FUERTE : ARNES_PESO_DEBIL,
     });
   }

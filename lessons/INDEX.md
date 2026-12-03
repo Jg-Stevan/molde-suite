@@ -307,3 +307,26 @@ importar; (4) `Network.clearBrowserCache()` y **nunca** `setCacheDisabled(true)`
 — re-baja ~48 MB de ONNX y el escaneo pasa de 26 s a 669 s.
 
 **Lecciones:** app_tamiz/2026-11-27-cdp-constante-node-in-page.md
+
+## P16 — Un arnés que vota las palabras del papel se endereza con memoria
+
+**Patrón:** el paquete de votos de referencia se construyó con *todas* las
+palabras del OCR de la hoja de referencia. Esa hoja es un documento ya impreso
+con sus datos, así que nombres, importes, números de identidad e IBAN entraron
+como votos —y con peso doble, porque una hoja legible los marcaba `senalada`— y
+el afín de mínimos cuadrados se ajustó a ellos. `confProyeccion` subió y la
+métrica no denunció nada.
+
+**Síntomas:** confianza alta en la verificación de Studio y degradación al correr
+otro papel del mismo formato; `votosRef` contiene cadenas que no están en
+`vocabDeRotulos`; al emparejar contra otra foto casa una fracción pequeña de los
+votos (medido 2026-12-03: 26 de 103, y 84 de esos 103 eran contenido del papel).
+
+**Mitigación (orden del dueño, 2026-12-03):** los votos se **construyen** desde
+las anclas declaradas (`votosAnclasRef` sobre `vocabDeRotulos`; la posición la
+mide `buscarAncla` en el OCR de la referencia) y el motor **readmite** solo
+cadenas declaradas (`votosRefDelMolde` + `normTxt`). La prueba queda fijada como
+test: dos fotos del mismo formato con datos distintos tienen que dar **los mismos
+pares de votos**.
+
+**Lecciones:** recibo_pago/2026-12-03-votos-arnes-memoria-papel.md

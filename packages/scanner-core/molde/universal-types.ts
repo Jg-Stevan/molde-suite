@@ -567,12 +567,18 @@ export interface MoldeUniversal {
    *  `/api/ocr/<uuid>`), con `imagenHash` (sha256 de la imagen) como sello de
    *  procedencia. Opcionales: sin `ocrRef` el host recalcula el OCR.
    *
-   *  `votosRef` (ronda #37 #75) son las PALABRAS de esa hoja ya normalizadas
-   *  (centro 0-1), es decir el puntero local de Studio RESUELTO Y EMPAQUETADO.
-   *  Sin ellas el otro host —Tamiz, que no puede abrir `/api/ocr/…`— vota solo
-   *  con las anclas declaradas (5-6) y la proyección del arnés es extrapolación;
-   *  con ellas vota con el texto impreso completo (46-48 medidos). Studio las
-   *  escribe al GUARDAR el molde desde su sidecar; el JSON viaja al teléfono. */
+   *  `votosRef` (ronda #37 #75; restringido 2026-12-03) son los RÓTULOS DECLARADOS
+   *  del molde — `ancla.texto`, `anclas[]`, `etiqueta`, `identificacion.anclas` con
+   *  sus `variantes` (o sea `vocabDeRotulos`) — con el centro 0-1 MEDIDO en el OCR
+   *  de esa hoja de referencia. Es el puntero local de Studio resuelto y
+   *  empaquetado, para que el arnés de Tamiz triangule sin abrir `/api/ocr/…`.
+   *
+   *  NO son palabras leídas del papel. Un paquete de palabras mete en la geometría
+   *  los nombres, importes y fechas de UN documento (regla 6 del criterio: cero
+   *  memoria) y además no generaliza — medido: de 103 palabras solo casaban 26 en
+   *  otro recibo del mismo formato. `votosRefDelMolde` admite únicamente cadenas
+   *  declaradas, así que un JSON ajeno o anterior a esta regla no consigue votar
+   *  datos: entra menos, nunca nada prohibido. */
   paginasRef?: {
     pagina: number;
     imagen: string;
