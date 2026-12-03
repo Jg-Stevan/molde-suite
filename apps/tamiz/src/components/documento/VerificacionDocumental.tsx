@@ -30,6 +30,13 @@ import type { Acta } from '@/lib/documento/fachada';
 import type { ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import { mandaElMolde } from '@/lib/documento/ui/banner';
 import { textoDiagnosticoChat } from '@/lib/documento/molde/diagnostico-chat';
+// RONDA #37 (F1.4): la línea forense de cada fila y la franja de geometría de la
+// página. Viven en un módulo PURO (`ui/forense.ts`, como `ui/banner.ts`) para
+// probarlas sin DOM.
+import { detalleForense, lineasGeometria } from '@/lib/documento/ui/forense';
+// Reglas de presentación compartidas con Molde Studio (subidas a scanner-core en
+// esta ronda): Tamiz dice lo mismo de la misma hoja porque llama al mismo código.
+import { rotuloDesdeMotivo } from '@molde-suite/scanner-core/molde/presentacion';
 import {
   construirChecklist,
   tonoDeStatus,
@@ -103,8 +110,9 @@ function FilaVerificacion({ item }: { item: ItemChecklist }) {
   return (
     <li
       data-testid="checklist-item"
-      className="flex items-center justify-between gap-3 rounded-lg bg-[#090d12]/70 border border-slate-800/70 px-2.5 py-1 min-h-[28px]"
+      className="flex flex-col gap-0.5 rounded-lg bg-[#090d12]/70 border border-slate-800/70 px-2.5 py-1 min-h-[28px]"
     >
+      <div className="flex w-full items-center justify-between gap-3">
       <span className="flex items-center gap-2 min-w-0">
         <span
           aria-hidden
@@ -133,6 +141,18 @@ function FilaVerificacion({ item }: { item: ItemChecklist }) {
           </span>
         )}
       </span>
+      </div>
+      {/* RONDA #37 (F1.4): la línea forense. No sustituye la lectura — la
+          ACOMPAÑA: el dueño necesita ver POR QUÉ la fila dice lo que dice sin
+          conectar el teléfono a CDP. */}
+      {item.forense && (
+        <p
+          data-testid="fila-forense"
+          className="font-mono text-[9px] leading-tight text-slate-500 break-words"
+        >
+          {item.forense}
+        </p>
+      )}
     </li>
   );
 }
@@ -304,6 +324,7 @@ function itemDeFilaMolde(c: ResumenMoldeCampo): ItemChecklist {
     detalle,
     estado,
     conf: c.conf ?? null,
+    forense: detalleForense(c),
   };
 }
 
@@ -356,6 +377,13 @@ export function VerificacionDocumental({
   // clasificación real → el check list curado conserva la autoridad) → pista de
   // una línea (el % y las filas del checklist NO cambian).
   const moldeAditivo = acta.evaluacionMolde && !molde ? acta.evaluacionMolde : null;
+  // RONDA #37 (F1.4): la GEOMETRÍA que el motor midió, en pantalla. Hasta ahora
+  // solo vivía en el objeto `evaluacionMolde` (accessible por CDP), así que la
+  // pregunta «¿se corrigió la perspectiva?» no la respondía la aplicación. Se lee
+  // también cuando el molde NO manda (acta aditiva o sin identificar).
+  const geo = molde?.geometria ?? moldeAditivo?.geometria ?? null;
+  const lineasGeo = geo ? lineasGeometria(geo) : [];
+  const rotuloNoIdentificado = rotuloDesdeMotivo(geo?.motivo);
   // Filas del motor universal → items del checklist (derivación barata; el
   // compilador de React memoiza automáticamente). Fase 3 (multipágina):
   // `filtroPagina` restringe la verificación a la página capturada.
@@ -479,7 +507,12 @@ export function VerificacionDocumental({
   const copiarDiagnostico = async () => {
     if (!molde) return;
     const texto = textoDiagnosticoChat(
-      { moldeNombre: molde.moldeNombre, ok: molde.ok, total: molde.total },
+      {
+        moldeNombre: molde.moldeNombre,
+        ok: molde.ok,
+        total: molde.total,
+        origenQuad: geo?.origenQuad ?? null,
+      },
       filasMolde,
     );
     setDiagnostico(texto);
@@ -612,6 +645,26 @@ export function VerificacionDocumental({
               <p className="font-mono text-[9.5px] font-bold tracking-widest text-slate-300 uppercase shrink-0">
                 Molde: {molde.moldeNombre.toUpperCase()} · {molde.ok}/{molde.total} campos ok
               </p>
+              {/* RONDA #37 (F1.4): franja de GEOMETRÍA de la página. Cada línea es
+                  una señal que el motor ya medía y nadie mostraba. */}
+              {lineasGeo.length > 0 && (
+                <div
+                  data-testid="geometria-pagina"
+                  className="rounded-md border border-slate-800/70 bg-[#060a0e]/70 px-2 py-1 flex flex-col gap-0.5 shrink-0"
+                >
+                  <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-500">
+                    Geometría de la página
+                  </p>
+                  {lineasGeo.map((l) => (
+                    <p
+                      key={l}
+                      className="font-mono text-[9.5px] leading-tight text-slate-400 break-words"
+                    >
+                      {l}
+                    </p>
+                  ))}
+                </div>
+              )}
               {/* Toggle de lectura: despliega/oculta los campos que el motor ya
                   leyó BIEN. No hay corrección manual — lo que falta se repite. */}
               {hayFilas && (
@@ -713,6 +766,29 @@ export function VerificacionDocumental({
               <p className="text-[9.5px] text-slate-400 font-mono tracking-tight">
                 SIN PLANTILLA CONOCIDA — NO VERIFICADO
               </p>
+              {/* RONDA #37 (F1.4): el «no identificado» se NOMBRA. El motor ya
+                  sabía qué rótulos buscaba, en qué orientaciones y cuántas anclas
+                  leyó; el veredicto lo decía con un score 0. */}
+              {rotuloNoIdentificado && (
+                <p
+                  data-testid="rotulo-no-identificado"
+                  className="max-w-[95%] font-mono text-[9px] leading-tight text-amber-400 break-words"
+                >
+                  {rotuloNoIdentificado}
+                </p>
+              )}
+              {lineasGeo.length > 0 && (
+                <div data-testid="geometria-pagina" className="flex flex-col gap-0.5">
+                  {lineasGeo.map((l) => (
+                    <p
+                      key={l}
+                      className="font-mono text-[9px] leading-tight text-slate-500 break-words"
+                    >
+                      {l}
+                    </p>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <>

@@ -41,6 +41,12 @@ export interface ItemChecklist {
    *  (null = el OCR no reportó). Presente SOLO en filas del motor universal;
    *  el panel la muestra junto al valor («conf 87%»). */
   conf?: number | null;
+  /** RONDA #37 (F1.4): línea FORENSE de la fila — qué posición se usó, con qué
+   *  evidencia y qué midió el motor (`fuente`, `tinta/umbral`, `caja`, `negro`).
+   *  Presente SOLO en filas del molde: es lo que el dueño leía en Studio y en
+   *  Tamiz estaba ciego (el informe de auditoría tuvo que reconstruirlo por
+   *  CDP). `null` = no hay nada que decir, la fila se ve como siempre. */
+  forense?: string | null;
 }
 
 export interface GrupoChecklist {

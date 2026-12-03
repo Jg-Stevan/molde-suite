@@ -5,11 +5,46 @@
 // React ni de iconos, asi que las dos apps las comparten. Lo que si queda por app es lo
 // estetico: `COLOR_VEREDICTO`, `PruebaDetalle` y `detalleObligatorio` (clases CSS e
 // iconos de lucide) siguen en cada `verificacion-veredictos.ts`.
-import { type EncuadrePagina, type RectNorm, type ResultadoCampoUniversal, type ResultadoUniversal } from './universal-types';
+import {
+  type EncuadrePagina,
+  type MotivoDocumento,
+  type RectNorm,
+  type ResultadoCampoUniversal,
+  type ResultadoUniversal,
+} from './universal-types';
 
 export type Veredicto = 'ok' | 'tenue' | 'ausente';
 
-export function veredictoDe(c: ResultadoCampoUniversal): Veredicto {
+/**
+ * LO MÍNIMO que la presentación necesita saber de un campo. Es un subconjunto
+ * estructural de `ResultadoCampoUniversal` (lo que devuelve el motor) y a la vez lo
+ * que publica el acta (`ResumenMoldeCampo`): así la MISMA regla del dueño se aplica
+ * en Studio sobre la corrida viva y en Tamiz sobre el acta persistida, SIN cast.
+ *
+ * Existe precisamente porque el cast era el agujero: `fuente:'tinta'` se perdió en la
+ * proyección del puente (ronda #36, defecto 2) y nadie se dio cuenta hasta medir por
+ * CDP. Aquí el tipo de entrada dice qué se lee, y lo que no está en la lista no
+ * puede sustentar ni una caja ni un color.
+ */
+export type CampoPintable = {
+  tipo: ResultadoCampoUniversal['tipo'];
+  estado: ResultadoCampoUniversal['estado'];
+  /** Banderas del motor; ausentes = corrida anterior a la salida diagnosticable. */
+  banderas?: readonly string[] | null;
+  fuente?: ResultadoCampoUniversal['fuente'];
+  rect?: RectNorm | null;
+  rect_muestra?: RectNorm | null;
+  aproximada?: boolean;
+  ratio?: number | null;
+  ratio_rect?: number | null;
+  negro_rect?: number | null;
+  crop?: string | null;
+};
+
+/** Banderas siempre legibles: el acta puede venir de una corrida vieja. */
+const sinBanderas: readonly string[] = [];
+
+export function veredictoDe(c: CampoPintable): Veredicto {
   // G-5: criterio ÚNICO en todas las vistas — ok_count del motor = estado 'ok'.
   // 'requiere_revision' (umbral al borde, conf baja en obligatorio, HTR o
   // validación aritmética fallida) se muestra como Tenue: hay lectura pero
@@ -21,7 +56,8 @@ export function veredictoDe(c: ResultadoCampoUniversal): Veredicto {
   // `tipo:'firma'` y la tarjeta decía «TRAZO VÁLIDO» sobre un papel en blanco.
   if (c.estado === 'firma_pendiente') return 'ausente';
   if (c.estado === 'requiere_revision') return 'tenue';
-  if (c.banderas.includes('umbral_al_borde') || c.banderas.includes('zona_vacia')) return 'tenue';
+  const banderas = c.banderas ?? sinBanderas;
+  if (banderas.includes('umbral_al_borde') || banderas.includes('zona_vacia')) return 'tenue';
   return 'ok';
 }
 
@@ -33,14 +69,15 @@ export function veredictoDe(c: ResultadoCampoUniversal): Veredicto {
  *  apareció (`fuente: 'referencia'`) ni una proyección del arnés que no llegó a
  *  reubicar: tapa datos erróneos y finge una verificación que no existe. El campo
  *  sigue en la lista, con su estado y su motivo. */
-export function ubicacionVerificada(c: ResultadoCampoUniversal): boolean {
+export function ubicacionVerificada(c: CampoPintable): boolean {
   if (c.fuente === 'ancla' || c.fuente === 'respaldo' || c.fuente === 'fija') return true;
   // Rúbrica por tinta: la caja es el bbox del clúster de trazo, medido sobre el
   // B/W de ESTA página. Plan §3: `ubicacionVerificada` acepta `fuente:'tinta'`.
   if (c.fuente === 'tinta') return true;
+  const banderas = c.banderas ?? sinBanderas;
   return (
     c.fuente === 'arnes' &&
-    (c.banderas.includes('zona_proyectada') || c.banderas.includes('rotulo_hermanado'))
+    (banderas.includes('zona_proyectada') || banderas.includes('rotulo_hermanado'))
   );
 }
 
@@ -48,7 +85,7 @@ export function ubicacionVerificada(c: ResultadoCampoUniversal): boolean {
  *  plantilla (ni ancla localizada ni trazo medido) y su confianza está topada a 0,6.
  *  NO es una caja pintada — `ubicacionVerificada` sigue diciendo que no — es la
  *  etiqueta honesta de la tarjeta. `null` = la posición es verificada o no hay rect. */
-export function insigniaUbicacion(c: ResultadoCampoUniversal): string | null {
+export function insigniaUbicacion(c: CampoPintable): string | null {
   if (c.aproximada) return 'UBICACIÓN APROXIMADA';
   if (c.fuente === 'tinta') return 'UBICACIÓN: RÚBRICA MEDIDA';
   return null;
@@ -61,7 +98,7 @@ export function insigniaUbicacion(c: ResultadoCampoUniversal): string | null {
  * regla del dueño sigue mandando (la plantilla de un campo sin ancla localizada jamás se
  * dibuja; el texto conserva su caja porque es la fila que hay que ir a mirar).
  */
-export function cajaPintada(c: ResultadoCampoUniversal): RectNorm | null {
+export function cajaPintada(c: CampoPintable): RectNorm | null {
   const base = c.rect_muestra ?? c.rect ?? null;
   if (!base) return null;
   return c.tipo === 'texto' || ubicacionVerificada(c) ? base : null;
@@ -91,11 +128,10 @@ export function chipEncuadre(e: EncuadrePagina | null | undefined): string | nul
   return `×${k.toFixed(2)} · la hoja ocupa ${Math.round(k * 100)} % del encuadre`;
 }
 
-/** Frande de Verificación (plan §4): convierte un «score 0 · 9 campos sin lectura»
- *  mudo en la frase que el dueño quiere leer, con QUÉ se buscaba y en QUÉ
- *  orientaciones. `null` = el documento sí se identificó (no hay que decir nada). */
-export function rotuloDocumentoNoIdentificado(res: ResultadoUniversal): string | null {
-  const m = res.motivo;
+/** La FRASE del motivo, separada del envoltorio para que Tamiz pueda armarla
+ *  desde el acta (`geometria.motivo`), que es la MISMA forma y no el
+ *  `ResultadoUniversal` vivo. Una sola redacción para las dos apps. */
+export function rotuloDesdeMotivo(m: MotivoDocumento | null | undefined): string | null {
   if (!m || !m.paginas.length) return null;
   const buscadas = m.buscadas.slice(0, 6).join(' · ') || 'ningún rótulo declarado';
   const mas = m.buscadas.length > 6 ? ` (+${m.buscadas.length - 6})` : '';
@@ -107,6 +143,13 @@ export function rotuloDocumentoNoIdentificado(res: ResultadoUniversal): string |
     (giradas.length ? ' (el verificador intentó enderezar)' : '') +
     ` · anclas leídas: ${m.anclas_lectoras.encontradas}/${m.anclas_lectoras.declaradas}`
   );
+}
+
+/** Frande de Verificación (plan §4): convierte un «score 0 · 9 campos sin lectura»
+ *  mudo en la frase que el dueño quiere leer, con QUÉ se buscaba y en QUÉ
+ *  orientaciones. `null` = el documento sí se identificó (no hay que decir nada). */
+export function rotuloDocumentoNoIdentificado(res: ResultadoUniversal): string | null {
+  return rotuloDesdeMotivo(res.motivo);
 }
 
 /** Porcentaje legible de una densidad: `—` cuando no hay número (jamás NaN). */
@@ -139,7 +182,7 @@ export function deltaMedicion(
  * PRUEBA. La ventana nueva son las firmas ausentes (`firma_pendiente` / `no_encontrado`
  * / `requiere_revision` con `firma_dudosa`); todo lo demás conserva la regla histórica.
  */
-export function recorteVisible(c: ResultadoCampoUniversal | null | undefined): boolean {
+export function recorteVisible(c: CampoPintable | null | undefined): boolean {
   if (!c?.crop) return false;
   if (c.tipo === 'firma' && veredictoDe(c) === 'ausente') return true;
   return veredictoDe(c) !== 'ausente';
@@ -153,7 +196,7 @@ export function recorteVisible(c: ResultadoCampoUniversal | null | undefined): b
  * o campo que no es firma: la tarjeta no inventa números.
  */
 export function filasMedicionBruta(
-  c: ResultadoCampoUniversal | null | undefined,
+  c: CampoPintable | null | undefined,
 ): { etiqueta: string; valor: string; nota: string }[] {
   if (!c || c.tipo !== 'firma') return [];
   const filas: { etiqueta: string; valor: string; nota: string }[] = [];
