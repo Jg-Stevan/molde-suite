@@ -279,8 +279,8 @@ export function ResumenView() {
   };
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto thin-scroll bg-[#090d12] flex flex-col">
-      <header className="sticky top-0 z-40 w-full bg-[#090d12]/92 backdrop-blur-xl border-b border-slate-800/80 px-4 h-14 shrink-0 shadow-xs">
+    <div className="flex-1 min-h-0 overflow-y-auto thin-scroll bg-ink-1 flex flex-col">
+      <header className="sticky top-0 z-40 w-full bg-ink-1/92 backdrop-blur-xl border-b border-linea/80 px-4 h-14 shrink-0 shadow-xs">
         {/* KIT e14-observabilidad-v1 (agente 2 · C1): tuerca SIEMPRE visible
             arriba-izquierda del header; el contenido se corre a la derecha. */}
         <div className="absolute left-2 top-1/2 -translate-y-1/2 z-50">
@@ -288,12 +288,12 @@ export function ResumenView() {
         </div>
         <div className="max-w-md lg:max-w-2xl mx-auto w-full h-full flex items-center justify-between pl-[56px]">
           <div className="flex items-center gap-2 min-w-0">
-            <StitchDocIcon className="w-4 h-4 text-[#10b981] shrink-0" />
-            <h1 className="font-mono text-sm font-bold tracking-widest text-[#10b981] uppercase truncate">
+            <StitchDocIcon className="w-4 h-4 text-marca shrink-0" />
+            <h1 className="text-s5 font-bold tracking-widest text-marca uppercase truncate">
               PLANTILLAS
             </h1>
           </div>
-          <span className="font-mono text-[10px] font-bold text-slate-300 bg-slate-800/60 px-2 py-1 rounded-md border border-slate-700/60 uppercase tracking-wider whitespace-nowrap shrink-0">
+          <span className="text-s2 font-bold text-tinta-1 bg-ink-2/60 px-2 py-1 rounded-md border border-linea-dim/60 uppercase tracking-wider whitespace-nowrap shrink-0">
             MODO LOCAL
           </span>
         </div>
@@ -302,7 +302,7 @@ export function ResumenView() {
       <div className="flex-grow flex flex-col gap-4 px-4 pt-4 pb-8 max-w-md lg:max-w-2xl mx-auto w-full">
         {/* ── CARGAR MOLDE .JSON (mock: borde punteado + botón verde). */}
         <section
-          className="rounded-2xl border-2 border-dashed border-slate-700 bg-[#10161f]/60 p-5 flex flex-col items-center gap-3 text-center"
+          className="rounded-2xl border-2 border-dashed border-linea-dim bg-ink-2/60 p-5 flex flex-col items-center gap-3 text-center"
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
@@ -310,23 +310,23 @@ export function ResumenView() {
             if (file) void registrarArchivo(file);
           }}
         >
-          <span className="w-14 h-14 rounded-xl bg-[#10b981]/15 border border-[#10b981]/40 text-[#10b981] flex items-center justify-center">
+          <span className="w-14 h-14 rounded-xl bg-marca/15 border border-marca/40 text-marca flex items-center justify-center">
             <StitchDocIcon className="w-6 h-6" />
           </span>
-          <h2 className="font-mono text-sm font-bold tracking-wider text-white uppercase">
+          <h2 className="text-s5 font-bold tracking-wider text-white uppercase">
             Cargar Molde .JSON
           </h2>
-          <p className="text-[11px] font-mono text-slate-400 leading-relaxed">
+          <p className="text-s3 text-tinta-2 leading-relaxed">
             Arrastra o selecciona el archivo de definición (.json)
           </p>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-700 bg-[#090d12] font-mono text-[9.5px] font-bold text-slate-400 uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-linea-dim bg-ink-1 text-s1 font-bold text-tinta-2 uppercase tracking-wider">
             <DocLineIcon className="w-3 h-3" />
             Almacenamiento local en dispositivo
           </span>
           <button
             type="button"
             onClick={() => inputArchivo.current?.click()}
-            className="mt-1 px-5 py-2.5 rounded-lg bg-[#10b981] text-[#052012] font-mono text-[11px] font-bold uppercase tracking-wider shadow-[0_2px_14px_rgba(16,185,129,0.35)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer min-h-[44px]"
+            className="mt-1 px-5 py-2.5 rounded-lg bg-marca text-ok-tinta text-s3 font-bold uppercase tracking-wider shadow-[0_2px_14px_color-mix(in srgb, var(--color-marca) 35%, transparent)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer min-h-[44px]"
           >
             Seleccionar archivo local
           </button>
@@ -348,12 +348,12 @@ export function ResumenView() {
           <a
             href={rutaPublica("/guia/molde-universal-chat.md")}
             download="molde-universal-chat.md"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-700 bg-[#090d12] font-mono text-[9.5px] font-bold text-slate-300 uppercase tracking-wider hover:border-[#10b981]/50 hover:text-[#10b981] transition min-h-[36px]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-linea-dim bg-ink-1 text-s1 font-bold text-tinta-1 uppercase tracking-wider hover:border-marca/50 hover:text-marca transition min-h-[36px]"
           >
             <DocLineIcon className="w-3 h-3" />
             Descargar guía para el chat (.md)
           </a>
-          <p className="font-mono text-[9.5px] text-slate-500 leading-relaxed">
+          <p className="text-s1 text-tinta-3 leading-relaxed">
             Pásale la guía + 2 fotos del mismo documento (datos distintos) a tu
             chat de IA. Te preguntará qué campos son obligatorios y devolverá el
             .molde.json para cargar aquí.
@@ -362,7 +362,7 @@ export function ResumenView() {
               Claude) a partir de una foto; en el celular copiar/pegar es más
               simple que salvar un archivo. Misma puerta de importación. */}
           <details className="w-full text-left">
-            <summary className="cursor-pointer select-none text-center font-mono text-[10px] font-bold text-slate-400 uppercase tracking-wider hover:text-[#10b981] transition">
+            <summary className="cursor-pointer select-none text-center text-s2 font-bold text-tinta-2 uppercase tracking-wider hover:text-marca transition">
               o pega el JSON (generado por un chat de IA)
             </summary>
             <textarea
@@ -374,13 +374,13 @@ export function ResumenView() {
               autoCorrect="off"
               spellCheck={false}
               rows={6}
-              className="mt-2 w-full rounded-lg border border-slate-700 bg-[#090d12] p-2.5 font-mono text-[10px] leading-relaxed text-slate-200 placeholder:text-slate-600 focus:border-[#10b981]/60 focus:outline-none"
+              className="mt-2 w-full rounded-lg border border-linea-dim bg-ink-1 p-2.5 font-mono text-s2 leading-relaxed text-tinta-1 placeholder:text-tinta-3 focus:border-marca/60 focus:outline-none"
             />
             <button
               type="button"
               onClick={() => void registrarPegado()}
               disabled={!textoPegadoMold.trim()}
-              className="mt-1.5 w-full px-4 py-2.5 rounded-lg border border-[#10b981]/40 bg-[#10b981]/10 font-mono text-[10px] font-bold text-[#10b981] uppercase tracking-wider hover:bg-[#10b981]/20 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer min-h-[44px]"
+              className="mt-1.5 w-full px-4 py-2.5 rounded-lg border border-marca/40 bg-marca/10 text-s2 font-bold text-marca uppercase tracking-wider hover:bg-marca/20 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer min-h-[44px]"
             >
               Usar JSON pegado
             </button>
@@ -388,8 +388,8 @@ export function ResumenView() {
           {feedbackMolde && (
             <p
               role="status"
-              className={`font-mono text-[10px] leading-relaxed ${
-                feedbackMolde.startsWith("MOLDE ACTIVO") ? "text-[#10b981]" : "text-amber-400"
+              className={`font-mono text-s2 leading-relaxed ${
+                feedbackMolde.startsWith("MOLDE ACTIVO") ? "text-marca" : "text-alerta"
               }`}
             >
               {feedbackMolde}
@@ -399,38 +399,38 @@ export function ResumenView() {
 
         {/* ── MOLDE VINCULADO AL DISPOSITIVO (mock: sección + 1 ACTIVO). */}
         <div className="flex items-center justify-between gap-2 pt-1">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+          <span className="text-s2 font-bold uppercase tracking-[0.14em] text-tinta-2">
             Molde vinculado al dispositivo
           </span>
-          <span className="shrink-0 inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[#10b981] uppercase tracking-wider">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#10b981]" aria-hidden />
+          <span className="shrink-0 inline-flex items-center gap-1 text-s2 font-bold text-marca uppercase tracking-wider">
+            <span className="w-1.5 h-1.5 rounded-full bg-marca" aria-hidden />
             1 ACTIVO
           </span>
         </div>
 
-        <section className="bg-[#10161f] border border-[#10b981]/30 rounded-2xl p-4 lg:p-5 flex flex-col gap-3 shadow-sm">
+        <section className="bg-ink-2 border border-marca/30 rounded-2xl p-4 lg:p-5 flex flex-col gap-3 shadow-sm">
           {/* Chips de estado (mock: ACTIVO EN DISPOSITIVO · SCHEMA · COMPATIBLE). */}
           <div className="flex flex-wrap gap-1.5">
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#10b981]/40 bg-[#10b981]/10 font-mono text-[9px] font-bold text-[#10b981] uppercase tracking-wider">
-              <span className="w-1 h-1 rounded-full bg-[#10b981]" aria-hidden />
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-marca/40 bg-marca/10 text-s1 font-bold text-marca uppercase tracking-wider">
+              <span className="w-1 h-1 rounded-full bg-marca" aria-hidden />
               {previewMolde.custom ? "Molde personalizado" : "Activo en dispositivo"}
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-700 bg-[#090d12] font-mono text-[9px] font-bold text-slate-300 uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-linea-dim bg-ink-1 text-s1 font-bold text-tinta-1 uppercase tracking-wider">
               Esquema base v1
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-700 bg-[#090d12] font-mono text-[9px] font-bold text-slate-300 uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-linea-dim bg-ink-1 text-s1 font-bold text-tinta-1 uppercase tracking-wider">
               ✓ Compatible motor OCR
             </span>
           </div>
 
           {/* Título + archivo. */}
           <div>
-            <h2 className="text-base lg:text-lg font-bold text-[#10b981] leading-snug">
+            <h2 className="text-s5 lg:text-s6 font-bold text-marca leading-snug">
               {previewMolde.custom
                 ? moldeLocal?.nombre.replace(/\.json$/i, "") ?? previewMolde.nombre
                 : "Documento · Plantilla base integrada"}
             </h2>
-            <p className="font-mono text-[10px] text-slate-500 mt-0.5">
+            <p className="font-mono text-s2 text-tinta-3 mt-0.5">
               {previewMolde.custom
                 ? moldeLocal?.nombre ?? "molde activo · importado en este dispositivo"
                 : "plantilla base · integrada en la app"}
@@ -438,40 +438,40 @@ export function ResumenView() {
           </div>
 
           {/* Tamaño en caché (mock: fila interna). */}
-          <div className="flex items-center justify-between rounded-lg bg-[#090d12]/70 border border-slate-800/80 px-3 py-2.5">
-            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="flex items-center justify-between rounded-lg bg-ink-1/70 border border-linea/80 px-3 py-2.5">
+            <span className="text-s2 font-bold uppercase tracking-wider text-tinta-2">
               Tamaño en caché:
             </span>
-            <span className="font-mono text-[11px] font-bold text-white">
+            <span className="font-mono text-s3 font-bold text-white">
               {moldeLocal ? `${moldeLocal.tamanoKb} KB` : previewMolde.custom ? "JSON ACTIVO" : "INTEGRADA"}
             </span>
           </div>
           {moldeLocal?.fecha && (
-            <p className="font-mono text-[9.5px] text-slate-500 -mt-1.5">
+            <p className="font-mono text-s1 text-tinta-3 -mt-1.5">
               Registrado: {moldeLocal.fecha}
             </p>
           )}
 
           {/* Preview del molde (REAL: campos definidos por la plantilla). */}
-          <div className="flex items-center gap-2 border-t border-slate-800/80 pt-3">
-            <span className="w-4 h-4 rounded border border-[#10b981]/40 bg-[#10b981]/10 text-[#10b981] flex items-center justify-center font-mono text-[9px] font-black shrink-0">
+          <div className="flex items-center gap-2 border-t border-linea/80 pt-3">
+            <span className="w-4 h-4 rounded border border-marca/40 bg-marca/10 text-marca flex items-center justify-center font-mono text-s1 font-black shrink-0">
               ⚙
             </span>
-            <span className="font-mono text-[10.5px] font-bold text-white uppercase tracking-wide">
+            <span className="text-s2 font-bold text-white uppercase tracking-wide">
               Preview del molde
             </span>
-            <span className="font-mono text-[10px] font-bold text-[#10b981] ml-auto whitespace-nowrap">
+            <span className="font-mono text-s2 font-bold text-marca ml-auto whitespace-nowrap">
               {obligatorios} OBLIGATORIOS / {opcionales} OPCIONALES
             </span>
           </div>
-          <p className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-slate-500">
+          <p className="text-s1 font-bold uppercase tracking-wider text-tinta-3">
             Campos que verifica la plantilla:
           </p>
           <div className="flex flex-wrap gap-1.5">
             {previewPlantilla.map((g) => (
               <span
                 key={g.titulo}
-                className="px-2 py-1 rounded-md border border-slate-700 bg-[#090d12] font-mono text-[9.5px] font-bold text-slate-200 uppercase tracking-wide"
+                className="px-2 py-1 rounded-md border border-linea-dim bg-ink-1 font-mono text-s1 font-bold text-tinta-1 uppercase tracking-wide"
               >
                 {g.titulo} ({g.total})
               </span>
@@ -479,11 +479,11 @@ export function ResumenView() {
           </div>
 
           {/* Acciones (mock: REEMPLAZAR · ELIMINAR · PROBAR). */}
-          <div className="grid grid-cols-3 gap-2 border-t border-slate-800/80 pt-3">
+          <div className="grid grid-cols-3 gap-2 border-t border-linea/80 pt-3">
             <button
               type="button"
               onClick={() => inputArchivo.current?.click()}
-              className="px-2 py-2.5 rounded-lg border border-slate-700 bg-[#090d12] font-mono text-[10px] font-bold text-slate-200 hover:border-[#10b981]/50 hover:text-[#10b981] uppercase tracking-wider transition cursor-pointer min-h-[40px]"
+              className="px-2 py-2.5 rounded-lg border border-linea-dim bg-ink-1 text-s2 font-bold text-tinta-1 hover:border-marca/50 hover:text-marca uppercase tracking-wider transition cursor-pointer min-h-[40px]"
             >
               Reemplazar .JSON
             </button>
@@ -492,14 +492,14 @@ export function ResumenView() {
               onClick={eliminarMolde}
               disabled={!previewMolde.custom}
               aria-disabled={!previewMolde.custom}
-              className="px-2 py-2.5 rounded-lg border border-red-500/40 bg-[#090d12] font-mono text-[10px] font-bold text-[#E52222] hover:border-red-500 hover:bg-red-500/10 uppercase tracking-wider transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed min-h-[40px]"
+              className="px-2 py-2.5 rounded-lg border border-rechazo/40 bg-ink-1 text-s2 font-bold text-rechazo hover:border-rechazo hover:bg-rechazo/10 uppercase tracking-wider transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed min-h-[40px]"
             >
               Eliminar
             </button>
             <button
               type="button"
               onClick={() => navegar("escanear")}
-              className="px-2 py-2.5 rounded-lg bg-[#10b981] text-[#052012] font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_2px_12px_rgba(16,185,129,0.3)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer min-h-[40px]"
+              className="px-2 py-2.5 rounded-lg bg-marca text-ok-tinta text-s2 font-bold uppercase tracking-wider shadow-[0_2px_12px_color-mix(in srgb, var(--color-marca) 30%, transparent)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer min-h-[40px]"
             >
               Probar
             </button>
@@ -508,26 +508,26 @@ export function ResumenView() {
 
         {/* ── AJUSTES DE SISTEMA (colapsado al pie — operativa del
             mantenedor: puente a supervisión + reiniciar jornada). */}
-        <section className="rounded-2xl border border-slate-800 bg-[#10161f]/60 overflow-hidden">
+        <section className="rounded-2xl border border-linea bg-ink-2/60 overflow-hidden">
           <button
             type="button"
             onClick={() => setAjustesAbiertos((v) => !v)}
             aria-expanded={ajustesAbiertos}
-            className="w-full min-h-[44px] px-4 py-2.5 flex items-center justify-between gap-2 cursor-pointer select-none text-left hover:bg-[#17222f] transition-colors"
+            className="w-full min-h-[44px] px-4 py-2.5 flex items-center justify-between gap-2 cursor-pointer select-none text-left hover:bg-ink-3 transition-colors"
           >
-            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+            <span className="text-s2 font-bold uppercase tracking-[0.14em] text-tinta-2">
               Ajustes de sistema
             </span>
             <span className="flex items-center gap-2">
               <span
-                className={`font-mono text-[9px] font-bold uppercase ${
-                  puenteEstado && !puenteEstado.activo ? "text-red-400" : "text-[#10b981]"
+                className={`text-s1 font-bold uppercase ${
+                  puenteEstado && !puenteEstado.activo ? "text-rechazo" : "text-marca"
                 }`}
               >
                 {puenteEstado ? (puenteEstado.activo ? "PUENTE ACTIVO" : "PUENTE DETENIDO") : "—"}
               </span>
               <span
-                className={`font-mono text-[10px] text-slate-400 transition-transform duration-200 ${
+                className={`font-mono text-s2 text-tinta-2 transition-transform duration-200 ${
                   ajustesAbiertos ? "rotate-180" : ""
                 }`}
                 aria-hidden
@@ -538,18 +538,18 @@ export function ResumenView() {
           </button>
 
           {ajustesAbiertos && (
-            <div className="px-4 pb-4 flex flex-col gap-3 border-t border-slate-800/80 pt-3">
+            <div className="px-4 pb-4 flex flex-col gap-3 border-t border-linea/80 pt-3">
               {/* Puente a supervisión. */}
               <div className="flex flex-col gap-2.5">
-                <p className="text-xs text-slate-400 font-mono">
+                <p className="text-s4 text-tinta-2">
                   Envía los documentos ENVIADOS al panel de supervisión en vivo.
                 </p>
                 {hubUsado && (
-                  <p className="text-[11px] font-mono text-slate-400 break-all">
+                  <p className="text-s3 font-mono text-tinta-2 break-all">
                     hub: {hubUsado}
                   </p>
                 )}
-                <div className="text-[11px] font-mono text-slate-400 flex flex-col gap-1">
+                <div className="text-s3 font-mono text-tinta-2 flex flex-col gap-1">
                   <span>
                     {puentePendientes} pendientes · {puenteEstado?.enviadasOk ?? 0} enviadas
                     {puenteEstado?.ultimaSyncTs
@@ -557,7 +557,7 @@ export function ResumenView() {
                       : ""}
                   </span>
                   {puenteEstado?.ultimoError && (
-                    <span className="text-amber-400 break-words">
+                    <span className="text-alerta break-words">
                       Último error: {puenteEstado.ultimoError}
                     </span>
                   )}
@@ -569,7 +569,7 @@ export function ResumenView() {
                   }}
                   disabled={puenteSincronizando}
                   aria-label="Sincronizar ahora con el panel de supervisión"
-                  className="w-full min-h-[44px] px-4 rounded-xl border font-mono text-[11px] font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer disabled:opacity-60 disabled:cursor-wait border-emerald-500/40 bg-[#10161f] text-[#10b981] hover:border-emerald-400 hover:bg-emerald-500/10"
+                  className="w-full min-h-[44px] px-4 rounded-xl border text-s3 font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer disabled:opacity-60 disabled:cursor-wait border-marca/40 bg-ink-2 text-marca hover:border-marca hover:bg-marca/10"
                 >
                   {puenteSincronizando ? "SINCRONIZANDO…" : "SINCRONIZAR AHORA"}
                 </button>
@@ -580,7 +580,7 @@ export function ResumenView() {
                       onClick={apuntarHubLocal}
                       aria-pressed={hubEsLocal}
                       aria-label="Apuntar el puente al hub local de este equipo"
-                      className="w-full min-h-[44px] px-4 rounded-xl border font-mono text-[11px] font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer border-sky-500/40 bg-[#10161f] text-sky-300 hover:border-sky-400 hover:bg-sky-500/10"
+                      className="w-full min-h-[44px] px-4 rounded-xl border text-s3 font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer border-info/40 bg-ink-2 text-info hover:border-info hover:bg-info/10"
                     >
                       {hubEsLocal
                         ? "HUB LOCAL: ESTE EQUIPO · tocar para producción"
@@ -588,14 +588,14 @@ export function ResumenView() {
                     </button>
                     <a
                       href="/supervision/"
-                      className="w-full min-h-[44px] px-4 py-3 rounded-xl border border-slate-700 text-center font-mono text-[11px] font-bold uppercase tracking-wider text-slate-300 no-underline hover:border-slate-500"
+                      className="w-full min-h-[44px] px-4 py-3 rounded-xl border border-linea-dim text-center text-s3 font-bold uppercase tracking-wider text-tinta-1 no-underline hover:border-tinta-3"
                     >
                       abrir panel de supervisión
                     </a>
                   </div>
                 )}
                 {puenteFeedback && (
-                  <span className="text-[11px] font-mono text-slate-300">
+                  <span className="text-s3 font-mono text-tinta-1">
                     {puenteFeedback}
                   </span>
                 )}
@@ -607,7 +607,7 @@ export function ResumenView() {
                 onClick={exportarPdf}
                 disabled={pdfLibro.length === 0 || pdfEnVuelo}
                 aria-label={`Exportar ${pdfLibro.length} documentos a PDF`}
-                className="w-full min-h-[44px] px-4 rounded-xl border font-mono text-[11px] font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer border-emerald-600/60 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-40"
+                className="w-full min-h-[44px] px-4 rounded-xl border text-s3 font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer border-marca-oscura/60 bg-marca/10 text-marca hover:bg-marca/20 disabled:opacity-40"
               >
                 {pdfEnVuelo
                   ? "GENERANDO PDF…"
@@ -630,10 +630,10 @@ export function ResumenView() {
                     ? "Confirmar reiniciar la jornada completa"
                     : "Reiniciar la jornada completa"
                 }
-                className={`w-full min-h-[44px] px-4 rounded-xl border font-mono text-[11px] font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer ${
+                className={`w-full min-h-[44px] px-4 rounded-xl border text-s3 font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer ${
                   reiniciarArmado
-                    ? "border-red-500 text-red-400 bg-red-500/15 shadow-sm shadow-red-500/20"
-                    : "border-slate-800 bg-[#10161f] text-slate-400 hover:border-red-500/50 hover:text-red-400"
+                    ? "border-rechazo text-rechazo bg-rechazo/15 shadow-sm shadow-rechazo/20"
+                    : "border-linea bg-ink-2 text-tinta-2 hover:border-rechazo/50 hover:text-rechazo"
                 }`}
               >
                 {reiniciarArmado

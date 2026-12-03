@@ -51,7 +51,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#070A0D",
+  themeColor: "#0a0c0f",
   width: "device-width",
   initialScale: 1,
   // Ola 4.1 (U2 — WCAG 1.4.4): maximumScale/userScalable ELIMINADOS — el
@@ -84,7 +84,7 @@ export default function RootLayout({
         <meta name="referrer" content="strict-origin-when-cross-origin" />
       </head>
       <body
-        className={`${inter.variable} ${jbmono.variable} antialiased bg-brand-black text-gray-100 font-sans`}
+        className={`${inter.variable} ${jbmono.variable} antialiased bg-ink-1 text-tinta-1 font-sans`}
         suppressHydrationWarning
       >
         {children}

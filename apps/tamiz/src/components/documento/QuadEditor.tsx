@@ -477,22 +477,22 @@ export function QuadEditor({
     >
       {/* Header propio del modo CROP (lab L1666–1691, re-vestido). Task 2-b:
           respiro horizontal en lg. */}
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-brand-border px-3 lg:px-5 pt-safe pb-2">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-linea px-3 lg:px-5 pt-safe pb-2">
         <button
           type="button"
           aria-label="Cancelar el ajuste de bordes"
           onClick={aplicando ? undefined : onCancelar}
           disabled={aplicando}
-          className="rounded-xl px-3 py-1.5 font-mono text-[11px] font-bold tracking-widest text-gray-300 bg-brand-surface border border-brand-border transition-all active:scale-95 disabled:opacity-40"
+          className="rounded-xl px-3 py-1.5 text-s3 font-bold tracking-widest text-tinta-1 bg-ink-2 border border-linea transition-all active:scale-95 disabled:opacity-40"
         >
           CANCELAR
         </button>
-        <span className="font-mono text-[11px] font-bold tracking-[0.2em] text-white uppercase">
+        <span className="text-s3 font-bold tracking-[0.2em] text-white uppercase">
           Ajustar bordes
         </span>
         <span
-          className={`font-mono text-[10px] tracking-wider tabular-nums min-w-[92px] text-right ${
-            mensajeReadout ? "text-red-500" : "text-brand-green"
+          className={`font-mono text-s2 tracking-wider tabular-nums min-w-[92px] text-right ${
+            mensajeReadout ? "text-rechazo" : "text-marca"
           }`}
           aria-live={mensajeReadout ? "assertive" : "off"}
         >
@@ -517,17 +517,17 @@ export function QuadEditor({
             <div className="flex flex-col items-center gap-3" aria-label={falloDecode ? "Error decodificando" : "Cargando imagen"}>
               {falloDecode ? (
                 <>
-                  <span className="font-mono text-[10px] tracking-widest text-red-400 uppercase text-center">
+                  <span className="text-s2 tracking-widest text-rechazo uppercase text-center">
                     NO SE PUDO DECODIFICAR LA FOTO
                   </span>
-                  <span className="font-mono text-[10px] tracking-wider text-gray-400 uppercase text-center">
+                  <span className="text-s2 tracking-wider text-tinta-2 uppercase text-center">
                     CANCELA Y VUELVE A CAPTURAR EL DOCUMENTO
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="block h-7 w-7 rounded-full border-[3px] border-brand-border border-t-brand-green animate-spin" />
-                  <span className="font-mono text-[10px] tracking-widest text-gray-400 uppercase">
+                  <span className="block h-7 w-7 rounded-full border-[3px] border-linea border-t-brand-green animate-spin" />
+                  <span className="text-s2 tracking-widest text-tinta-2 uppercase">
                     Decodificando foto…
                   </span>
                 </>
@@ -573,8 +573,8 @@ export function QuadEditor({
                 >
                   <polygon
                     points={polygonPoints}
-                    fill="rgba(0,230,118,0.05)"
-                    stroke="var(--color-brand-green)"
+                    fill="color-mix(in srgb, var(--color-ok) 5%, transparent)"
+                    stroke="var(--color-marca)"
                     strokeWidth={2.5}
                     strokeLinejoin="round"
                     vectorEffect="non-scaling-stroke"
@@ -609,7 +609,7 @@ export function QuadEditor({
                         top: `${cy}%`,
                       }}
                     >
-                      <span className="pointer-events-none block h-3 w-3 rounded-full border-[1.5px] border-brand-green bg-white shadow-[0_1px_4px_rgba(0,0,0,0.4)]" />
+                      <span className="pointer-events-none block h-3 w-3 rounded-full border-[1.5px] border-marca bg-white shadow-[0_1px_4px_rgba(0,0,0,0.4)]" />
                     </button>
                   );
                 })}
@@ -637,10 +637,10 @@ export function QuadEditor({
                       top: `${p.y * 100}%`,
                     }}
                   >
-                    <span className="pointer-events-none relative block h-4 w-4 rounded-full border-2 border-brand-green bg-white shadow-[0_2px_8px_rgba(0,0,0,0.4)]">
+                    <span className="pointer-events-none relative block h-4 w-4 rounded-full border-2 border-marca bg-white shadow-[0_2px_8px_rgba(0,0,0,0.4)]">
                       <span
                         aria-hidden="true"
-                        className="absolute inset-0 rounded-full border-2 border-brand-green animate-handle-pulse"
+                        className="absolute inset-0 rounded-full border-2 border-marca animate-handle-pulse"
                       />
                     </span>
                   </button>
@@ -680,8 +680,8 @@ export function QuadEditor({
                   }}
                 />
                 {/* Crosshair: marca el punto de corte real (F4) — ámbar del sistema */}
-                <span className="absolute left-1/2 top-0 h-full w-[1.5px] -translate-x-1/2 bg-amber-400/95" />
-                <span className="absolute left-0 top-1/2 h-[1.5px] w-full -translate-y-1/2 bg-amber-400/95" />
+                <span className="absolute left-1/2 top-0 h-full w-[1.5px] -translate-x-1/2 bg-alerta/95" />
+                <span className="absolute left-0 top-1/2 h-[1.5px] w-full -translate-y-1/2 bg-alerta/95" />
               </div>
             );
           })() : null}
@@ -690,11 +690,11 @@ export function QuadEditor({
 
       {/* Footer de confirmación — F4 (§F4.6): fila FIJA de ROTAR 90° +
           DETECCIÓN AUTOMÁTICA sobre el hint, mismo estilo del footer
-          (border-brand-borderdim, font-mono, alto táctil 44px). Task 2-b:
+          (border-linea-dim, font-mono, alto táctil 44px). Task 2-b:
           el contenido se acota a max-w-2xl centrado en lg (el CTA a 1000 px
           de ancho no se lee) y los botones ganan alto táctil en lg; los
           handles del quad ya son pads 44×44 (h-11 w-11) — VERIFICADO. */}
-      <footer className="shrink-0 border-t border-brand-borderdim bg-[#0a0e0c]/90 backdrop-blur-md px-4 lg:px-6 pt-2.5 pb-safe">
+      <footer className="shrink-0 border-t border-linea-dim bg-ink-1/90 backdrop-blur-md px-4 lg:px-6 pt-2.5 pb-safe">
         <div className="w-full max-w-2xl mx-auto flex flex-col gap-1.5">
         <div className="flex gap-2">
           {/* F4 (§F4.2): rotación LOCAL — el quad NO se remapea (vive en
@@ -704,9 +704,9 @@ export function QuadEditor({
             aria-label="Rotar la imagen 90 grados"
             onClick={aplicando ? undefined : () => setRotLocal((r) => (r + 90) % 360)}
             disabled={aplicando}
-            className="flex-1 min-w-0 h-11 lg:h-12 rounded-xl bg-brand-surface hover:bg-brand-surfacelight border border-brand-border font-mono text-[10px] font-bold tracking-widest uppercase text-gray-300 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-40"
+            className="flex-1 min-w-0 h-11 lg:h-12 rounded-xl bg-ink-2 hover:bg-ink-3 border border-linea text-s2 font-bold tracking-widest uppercase text-tinta-1 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-40"
           >
-            <RotateIcon className="w-4 h-4 text-gray-300 shrink-0" />
+            <RotateIcon className="w-4 h-4 text-tinta-1 shrink-0" />
             <span className="truncate">ROTAR 90°</span>
           </button>
           {/* Fuente: apps/scanner-lab/src/components/scanner/EditorView.tsx
@@ -717,7 +717,7 @@ export function QuadEditor({
             aria-label="Detectar automáticamente los bordes del documento"
             onClick={aplicando || detectando ? undefined : () => void detectar()}
             disabled={aplicando || detectando}
-            className="flex-1 min-w-0 h-11 lg:h-12 rounded-xl bg-brand-green hover:bg-emerald-400 text-black font-mono text-[10px] font-bold tracking-widest uppercase flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-40 shadow-[0_4px_20px_rgba(0,230,118,0.35)]"
+            className="flex-1 min-w-0 h-11 lg:h-12 rounded-xl bg-marca hover:bg-marca text-black text-s2 font-bold tracking-widest uppercase flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-40 shadow-[0_4px_20px_color-mix(in_srgb,_var(--color-ok)_35%,_transparent)]"
           >
             {detectando ? (
               <span className="h-4 w-4 shrink-0 rounded-full border-2 border-black/30 border-t-black animate-spin" />
@@ -727,7 +727,7 @@ export function QuadEditor({
             <span className="truncate">DETECCIÓN AUTOMÁTICA</span>
           </button>
         </div>
-        <span className="font-mono text-[9px] tracking-[0.18em] text-gray-400 uppercase text-center">
+        <span className="text-s1 tracking-[0.18em] text-tinta-2 uppercase text-center">
           Arrastra las asas · la lupa amplía 3× el punto de corte
         </span>
         <button
@@ -736,7 +736,7 @@ export function QuadEditor({
           data-autofocus
           onClick={aplicando ? undefined : () => onAplicar(displayRef.current, rotLocal)}
           disabled={aplicando}
-          className="w-full h-12 lg:h-14 py-3 px-5 bg-brand-green hover:bg-emerald-400 text-black font-extrabold text-sm uppercase tracking-wider rounded-2xl flex items-center justify-center gap-2.5 shadow-[0_4px_20px_rgba(0,230,118,0.35)] transition-all transform active:scale-[0.98] disabled:opacity-70 disabled:cursor-wait"
+          className="w-full h-12 lg:h-14 py-3 px-5 bg-marca hover:bg-marca text-black font-extrabold text-s5 uppercase tracking-wider rounded-2xl flex items-center justify-center gap-2.5 shadow-[0_4px_20px_color-mix(in_srgb,_var(--color-ok)_35%,_transparent)] transition-all transform active:scale-[0.98] disabled:opacity-70 disabled:cursor-wait"
         >
           {aplicando ? (
             <>

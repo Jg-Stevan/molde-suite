@@ -37,10 +37,10 @@ import { CheckIcon, MapPinIcon, RefreshIcon } from "./icons";
 import { PrimaryBtn } from "./primitives";
 
 const CLASE_CAMPO =
-  "w-full h-11 min-h-11 rounded-xl bg-brand-black border border-brand-border px-3 text-sm font-semibold text-white " +
-  "appearance-none cursor-pointer focus:outline-none focus:border-brand-green/60 transition-colors";
+  "w-full h-11 min-h-11 rounded-xl bg-ink-1 border border-linea px-3 text-s5 font-semibold text-white " +
+  "appearance-none cursor-pointer focus:outline-none focus:border-marca/60 transition-colors";
 
-const CLASE_LABEL = "font-mono text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1 block";
+const CLASE_LABEL = "text-s2 font-bold uppercase tracking-wider text-tinta-2 mb-1 block";
 
 function FilaCampo({
   label,
@@ -81,12 +81,12 @@ function Segmento<T extends string | number>({
             disabled={off}
             aria-pressed={activo}
             onClick={() => onCambiar(o.valor)}
-            className={`h-11 min-h-11 lg:h-12 rounded-xl border text-xs font-bold uppercase tracking-wide transition-all active:scale-[0.97] ${
+            className={`h-11 min-h-11 lg:h-12 rounded-xl border text-s4 font-bold uppercase tracking-wide transition-all active:scale-[0.97] ${
               activo
-                ? "border-[#00E676]/40 bg-[#00E676]/10 text-brand-green"
+                ? "border-ok/40 bg-ok/10 text-marca"
                 : off
-                  ? "border-brand-border bg-brand-surface/50 text-gray-500 cursor-not-allowed"
-                  : "border-brand-border bg-brand-surface text-gray-300"
+                  ? "border-linea bg-ink-2/50 text-tinta-3 cursor-not-allowed"
+                  : "border-linea bg-ink-2 text-tinta-1"
             }`}
           >
             {o.label}
@@ -221,16 +221,16 @@ export function PanelClasificacion() {
   return (
     <section
       aria-label="Corrección de ubicación del documento"
-      className="shrink-0 w-full max-w-md lg:max-w-2xl mx-auto bg-brand-surface border border-brand-border rounded-2xl px-4 lg:px-6 pt-2.5 pb-2"
+      className="shrink-0 w-full max-w-md lg:max-w-2xl mx-auto bg-ink-2 border border-linea rounded-2xl px-4 lg:px-6 pt-2.5 pb-2"
     >
       {/* Cabecera del panel */}
       <div className="flex items-center gap-2 pb-2">
-        <MapPinIcon className="w-4 h-4 text-amber-400 shrink-0" />
+        <MapPinIcon className="w-4 h-4 text-alerta shrink-0" />
         <div className="flex flex-col min-w-0">
-          <span className="text-[11px] font-bold tracking-wide uppercase text-white font-mono">
+          <span className="text-s3 font-bold tracking-wide uppercase text-white">
             CORREGIR UBICACIÓN
           </span>
-          <span className="text-[10px] text-gray-400 font-mono">
+          <span className="text-s2 text-tinta-2 font-mono">
             {sinBase
               ? "SIN BASE DE DATOS — modo texto libre"
               : sugerencia
@@ -384,7 +384,7 @@ export function PanelClasificacion() {
             onChange={(e) => setMesa(e.target.value)}
             min={1}
             max={sinBase ? undefined : mesasMax || undefined}
-            className={`${CLASE_CAMPO} ${mesa && mesasMax && (mesaNum < 1 || mesaNum > mesasMax) ? "border-red-500/60" : ""}`}
+            className={`${CLASE_CAMPO} ${mesa && mesasMax && (mesaNum < 1 || mesaNum > mesasMax) ? "border-rechazo/60" : ""}`}
             placeholder="12"
             inputMode="numeric"
             aria-label="Número de documento"

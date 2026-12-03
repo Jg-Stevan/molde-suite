@@ -81,16 +81,16 @@ export function PanelModelos() {
   const pct = progreso?.pct ?? null;
 
   return (
-    <div className="mt-3 rounded-lg border border-brand-border p-2.5">
-      <p className="font-mono text-[10px] font-bold text-white/70">MODELOS (DLA)</p>
+    <div className="mt-3 rounded-lg border border-linea p-2.5">
+      <p className="text-s2 font-bold text-white/70">MODELOS (DLA)</p>
 
       {/* Modelo S — gate por defecto */}
-      <dl className="mt-1.5 space-y-1 font-mono text-[10px] leading-relaxed">
+      <dl className="mt-1.5 space-y-1 font-mono text-s2 leading-relaxed">
         <div className="flex justify-between gap-2">
           <dt className="text-white/50">S</dt>
           <dd className="text-right">
             {formatearMB(s.bytes)} — gate por defecto ·{' '}
-            <span className={sLista ? 'text-brand-green' : 'text-white/40'}>
+            <span className={sLista ? 'text-marca' : 'text-white/40'}>
               {sLista ? 'CONFIGURADO' : 'NO CONFIGURADO'}
             </span>
           </dd>
@@ -104,13 +104,13 @@ export function PanelModelos() {
       </dl>
 
       {/* plus-L — descarga opcional */}
-      <div className="mt-2 border-t border-brand-border pt-2">
-        <dl className="space-y-1 font-mono text-[10px] leading-relaxed">
+      <div className="mt-2 border-t border-linea pt-2">
+        <dl className="space-y-1 font-mono text-s2 leading-relaxed">
           <div className="flex justify-between gap-2">
             <dt className="text-white/50">plus-L</dt>
             <dd className="text-right">
               {formatearMB(plusL.bytes)} — validación fina ·{' '}
-              <span className={plusLEnCache.presente ? 'text-brand-green' : 'text-white/40'}>
+              <span className={plusLEnCache.presente ? 'text-marca' : 'text-white/40'}>
                 {plusLEnCache.presente ? 'EN EL DISPOSITIVO' : 'NO DESCARGADO'}
               </span>
             </dd>
@@ -121,7 +121,7 @@ export function PanelModelos() {
           <button
             type="button"
             onClick={onBorrar}
-            className="mt-1.5 w-full rounded-lg border border-brand-border px-3 py-2 font-mono text-[10px] font-bold text-white/80 hover:border-brand-green"
+            className="mt-1.5 w-full rounded-lg border border-linea px-3 py-2 text-s2 font-bold text-white/80 hover:border-marca"
           >
             BORRAR PLUS-L
           </button>
@@ -130,7 +130,7 @@ export function PanelModelos() {
             type="button"
             onClick={onDescargar}
             disabled={descargando}
-            className="mt-1.5 w-full rounded-lg border border-brand-border px-3 py-2 font-mono text-[10px] font-bold text-white/80 hover:border-brand-green disabled:opacity-40"
+            className="mt-1.5 w-full rounded-lg border border-linea px-3 py-2 text-s2 font-bold text-white/80 hover:border-marca disabled:opacity-40"
           >
             {descargando ? 'DESCARGANDO…' : `Descargar plus-L (${formatearMB(plusL.bytes)})`}
           </button>
@@ -140,11 +140,11 @@ export function PanelModelos() {
           <div className="mt-1.5">
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Progreso de descarga de plus-L">
               <div
-                className="h-full bg-brand-green transition-[width]"
+                className="h-full bg-marca transition-[width]"
                 style={{ width: `${pct ?? 0}%` }}
               />
             </div>
-            <p className="mt-1 font-mono text-[10px] text-white/60" role="status">
+            <p className="mt-1 font-mono text-s2 text-white/60" role="status">
               {pct !== null ? `${pct}% — ` : ''}
               {formatearMB(progreso.recibidos)}
               {progreso.total ? ` de ${formatearMB(progreso.total)}` : ''}
@@ -152,15 +152,15 @@ export function PanelModelos() {
           </div>
         ) : null}
 
-        <p className="mt-1.5 font-mono text-[9px] leading-relaxed text-white/40">
+        <p className="mt-1.5 text-s1 leading-relaxed text-white/40">
           La inferencia con plus-L llega en una fase posterior; hoy el gate usa S. El binario se
           verifica (SHA-256) antes de guardarse.
         </p>
       </div>
 
       {/* Almacenamiento del dispositivo */}
-      <div className="mt-2 border-t border-brand-border pt-2">
-        <dl className="space-y-1 font-mono text-[10px] leading-relaxed">
+      <div className="mt-2 border-t border-linea pt-2">
+        <dl className="space-y-1 font-mono text-s2 leading-relaxed">
           <div className="flex justify-between gap-2">
             <dt className="text-white/50">almacenamiento</dt>
             <dd className="text-right text-white/60">
@@ -171,7 +171,7 @@ export function PanelModelos() {
           </div>
           <div className="flex justify-between gap-2">
             <dt className="text-white/50">persistente</dt>
-            <dd className={persistida ? 'text-brand-green' : 'text-white/60'}>
+            <dd className={persistida ? 'text-marca' : 'text-white/60'}>
               {persistida ? 'SÍ' : 'NO'}
             </dd>
           </div>
@@ -180,7 +180,7 @@ export function PanelModelos() {
           <button
             type="button"
             onClick={onPersistir}
-            className="mt-1.5 w-full rounded-lg border border-brand-border px-3 py-2 font-mono text-[10px] font-bold text-white/80 hover:border-brand-green"
+            className="mt-1.5 w-full rounded-lg border border-linea px-3 py-2 text-s2 font-bold text-white/80 hover:border-marca"
           >
             ACTIVAR ALMACENAMIENTO PERSISTENTE
           </button>
@@ -188,7 +188,7 @@ export function PanelModelos() {
       </div>
 
       {mensaje ? (
-        <p className="mt-1.5 font-mono text-[10px] leading-relaxed text-white/70" role="status">
+        <p className="mt-1.5 font-mono text-s2 leading-relaxed text-white/70" role="status">
           {mensaje}
         </p>
       ) : null}

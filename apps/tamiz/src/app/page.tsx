@@ -60,6 +60,9 @@ const ResumenView = dynamic(
 import { PwaRegister } from "@/components/documento/PwaRegister";
 // Task 4: guía de uso (onboarding 1.ª visita + «?»/«h» + SideNav).
 import { AyudaOverlay, abrirAyuda } from "@/components/documento/AyudaOverlay";
+// TEMPORAL-DEV-PILDORA-ESTADOS: navegador de estados, solo con modo dev ON.
+// Retirable borrando esta línea y el bloque JSX del borde del shell.
+import { PildoraEstados } from "@/components/documento/dev/PildoraEstados";
 // KIT e14-observabilidad-v1 (A1-C7): bootstrap del rastreo — captura de
 // errores + ErrorBoundary + breadcrumbs + uso + salud (modo dev) +
 // transporte (stub → agente 3) + refresco de flags. TODO idempotente y
@@ -175,7 +178,7 @@ export default function Page() {
           gestiona su propio scroll (Actas/Resumen ya son overflow-y-auto;
           ScanView cabe por diseño). Task 2-a: en lg+ el shell se vuelve
           horizontal — SideNav + columna. */}
-      <div className="h-dvh bg-[#090d12] text-slate-100 flex font-sans overflow-hidden">
+      <div className="h-dvh bg-ink-1 text-tinta-1 flex font-sans overflow-hidden">
         {/* Navegación de escritorio (lg+) — en móvil la da BottomNav */}
         <SideNav />
 
@@ -237,6 +240,8 @@ export default function Page() {
         <PwaRegister />
         {/* Task 4: guía de uso — montada única, se abre en 1.ª visita. */}
         <AyudaOverlay />
+        {/* TEMPORAL-DEV-PILDORA-ESTADOS — se auto-apaga con el modo dev OFF. */}
+        <PildoraEstados />
       </div>
     </ErrorBoundaryObs>
   );

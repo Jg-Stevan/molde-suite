@@ -23,10 +23,10 @@ export function GaleriaSimulacion({ abierta, onCerrar, onElegir }: Props) {
       <div
         role="dialog"
         aria-label="Galería de simulación"
-        className="w-full max-w-md rounded-2xl border border-brand-border bg-brand-surface p-4"
+        className="w-full max-w-md rounded-2xl border border-linea bg-ink-2 p-4"
       >
         <div className="flex items-center justify-between pb-3">
-          <p className="font-mono text-xs font-bold text-brand-green">IMÁGENES DE PRUEBA</p>
+          <p className="text-s4 font-bold text-marca">IMÁGENES DE PRUEBA</p>
           <button type="button" onClick={onCerrar} aria-label="Cerrar galería" className="text-white/60 hover:text-white">
             ✕
           </button>
@@ -37,10 +37,10 @@ export function GaleriaSimulacion({ abierta, onCerrar, onElegir }: Props) {
               key={img.id}
               type="button"
               onClick={() => onElegir(img.id)}
-              className="flex flex-col items-start gap-1 rounded-xl border border-brand-border bg-brand-surfacelight p-3 text-left transition hover:border-brand-green"
+              className="flex flex-col items-start gap-1 rounded-xl border border-linea bg-ink-3 p-3 text-left transition hover:border-marca"
             >
-              <span className="text-xs font-bold text-white">{img.titulo}</span>
-              <span className="text-[10px] leading-snug text-white/60">{img.descripcion}</span>
+              <span className="text-s4 font-bold text-white">{img.titulo}</span>
+              <span className="text-s2 leading-snug text-white/60">{img.descripcion}</span>
             </button>
           ))}
         </div>

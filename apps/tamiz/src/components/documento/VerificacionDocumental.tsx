@@ -1,24 +1,31 @@
 'use client';
 
 /**
- * VERIFICACIÓN DOCUMENTAL — fila-resumen propia del layout ARRIBA de la foto
- * (mocks del mantenedor 2026-11-25; overlay del panel 2026-11-26): la
- * fila-resumen (icono del gate + título + badge % + chevron) siempre visible y
- * clicable; el panel se despliega como ACORDEÓN suave (grid-rows 0fr→1fr),
- * scrollea por dentro y FLOTA sobre la foto (portal al visor) — la imagen no
- * se re-escala al abrir ni al cerrar y la pantalla no scrollea.
+ * DATOS EXTRAÍDOS (antes «VERIFICACIÓN DOCUMENTAL») — fila-resumen propia del
+ * layout ARRIBA de la foto (mocks del mantenedor 2026-11-25; overlay del panel
+ * 2026-11-26): la fila (icono del gate + título + badge % + ojo + chevron)
+ * siempre visible y clicable; el panel se despliega como ACORDEÓN suave
+ * (grid-rows 0fr→1fr), scrollea por dentro y FLOTA sobre la foto (portal al
+ * visor) — la imagen no se re-escala al abrir ni al cerrar.
+ *  · LISTA PLANA (dueño 2026-12-03): el panel muestra LOS DATOS que pide el
+ *    molde, claros y concisos («PERIODO FACTURADO: 2026-10»), TODOS juntos —
+ *    sin separar obligatorios de opcionales — y con lo más importante de
+ *    primero. La única señal de estado es el COLOR del valor (verde leído ·
+ *    ámbar por confirmar · rojo sin lectura): fuera la confianza numérica, el
+ *    glifo y la línea forense. Sin molde identificado mandan los ítems del
+ *    check list de siempre, con la misma cara.
  *  · Comportamiento por estado:
- *      - OPTIMA/ENVIADA (todo OK): COLAPSADA por defecto; al abrirla muestra
- *        el detalle completo (todos los items).
+ *      - OPTIMA/ENVIADA (todo OK): COLAPSADA por defecto; al abrirla muestra la
+ *        lista completa.
  *      - ADVERTENCIA / RECHAZADA / EN_REVISION_HUMANA: auto-despliegue al
- *        segundo de vida del acta. AUTO (2026-11-27): si la biblioteca
- *        IDENTIFICÓ el documento, la lista son los CAMPOS DEL MOLDE — y se
- *        muestran TODOS (lo que se pide, en verde y rojo); el toggle los
- *        comprime a «solo campos con problemas». Sin identificación quedan los
- *        faltantes del checklist electoral de siempre. El badge [pasados/total]
- *        conserva el conteo COMPLETO.
+ *        segundo de vida del acta.
  *      - RECHAZADA sin clasificación y SIN molde identificado: mensaje
  *        «DOCUMENTO NO RECONOCIDO» + qué hacer (regla 7 de AGENTS.md).
+ *
+ * Lo TÉCNICO (geometría de la página, confianza por campo, diagnóstico para el
+ * chat que autoró el molde) salió del panel y tiene que aterrizar en el visor
+ * «VER LO LEÍDO» — PENDIENTE. Los módulos puros que lo calculan
+ * (`ui/forense.ts`, `molde/diagnostico-chat.ts`) siguen vivos y probados.
  *
  * Los datos siguen siendo los MISMOS data-driven de lib/documento/checklist.ts
  * (cero lógica nueva en el motor, solo la piel del mock).
@@ -28,15 +35,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Acta } from '@/lib/documento/fachada';
 import type { ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
-import { INSTRUCCION_NO_RECONOCIDO, mandaElMolde } from '@/lib/documento/ui/banner';
-import { textoDiagnosticoChat } from '@/lib/documento/molde/diagnostico-chat';
-// RONDA #37 (F1.4): la línea forense de cada fila y la franja de geometría de la
-// página. Viven en un módulo PURO (`ui/forense.ts`, como `ui/banner.ts`) para
-// probarlas sin DOM.
-import { detalleForense, lineasGeometria } from '@/lib/documento/ui/forense';
-// Reglas de presentación compartidas con Molde Studio (subidas a scanner-core en
-// esta ronda): Tamiz dice lo mismo de la misma hoja porque llama al mismo código.
-import { rotuloDesdeMotivo } from '@molde-suite/scanner-core/molde/presentacion';
+import { INSTRUCCION_NO_RECONOCIDO, mandaElMolde, textoDelBanner } from '@/lib/documento/ui/banner';
+import { StitchEyeIcon } from './icons';
 import {
   construirChecklist,
   tonoDeStatus,
@@ -55,35 +55,55 @@ const PALABRA_TONO: Record<TonoChecklist, string> = {
 /** Paleta de la fila-resumen por tono del gate. */
 const TONO_TARJETA: Record<TonoChecklist, { borde: string; texto: string; icono: string }> = {
   ok: {
-    borde: 'border-[#10b981]/40',
-    texto: 'text-[#10b981] border-[#10b981]/40 bg-[#10b981]/10',
-    icono: 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40',
+    borde: 'border-marca/40',
+    texto: 'text-marca border-marca/40 bg-marca/10',
+    icono: 'bg-marca/15 text-marca border-marca/40',
   },
   warn: {
-    borde: 'border-amber-500/60',
-    texto: 'text-amber-400 border-amber-500/50 bg-amber-500/10',
-    icono: 'bg-amber-500/15 text-amber-400 border-amber-500/40',
+    borde: 'border-alerta/60',
+    texto: 'text-alerta border-alerta/50 bg-alerta/10',
+    icono: 'bg-alerta/15 text-alerta border-alerta/40',
   },
   crit: {
-    borde: 'border-red-500/60',
-    texto: 'text-[#E52222] border-red-500/50 bg-red-500/10',
-    icono: 'bg-red-500/15 text-[#E52222] border-red-500/40',
+    borde: 'border-rechazo/60',
+    texto: 'text-rechazo border-rechazo/50 bg-rechazo/10',
+    icono: 'bg-rechazo/15 text-rechazo border-rechazo/40',
   },
 };
 
-/** Colores del VALOR de cada fila según el estado del item. */
+/** Colores del VALOR de cada fila según el estado del item. Dueño 2026-12-03:
+ *  el COLOR es la única señal que ve el usuario — la confianza numérica
+ *  (`conf 87%`), el glifo ✓/•/✗ y la línea forense se fueron del panel (van al
+ *  visor de «VER LO LEÍDO», pendiente). */
 const VALOR_ESTADO: Record<EstadoChecklist, string> = {
-  ok: 'text-[#10b981]',
-  alerta: 'text-amber-400',
-  fallo: 'text-[#E52222]',
+  ok: 'text-marca',
+  alerta: 'text-alerta',
+  fallo: 'text-rechazo',
 };
 
-const GLIFO: Record<EstadoChecklist, string> = { ok: '✓', alerta: '•', fallo: '✗' };
-const GLIFO_COLOR: Record<EstadoChecklist, string> = {
-  ok: 'text-[#10b981]',
-  alerta: 'text-amber-400',
-  fallo: 'text-[#E52222]',
-};
+/** Una FILA del panel — LISTA PLANA (dueño 2026-12-03): «ETIQUETA: valor», una
+ *  sola línea, claro y directo. Sin glifo, sin `conf`, sin forense: lo que el
+ *  motor no leyó se ve igual de claro por el COLOR del valor (ámbar = por
+ *  confirmar, rojo = sin lectura). Lectura PURA: no hay lápiz ni editor — lo que
+ *  falta se resuelve REPITIENDO LA FOTO, no escribiendo encima. */
+function FilaDato({ item }: { item: ItemChecklist }) {
+  return (
+    <li
+      data-testid="checklist-item"
+      className="flex w-full items-baseline justify-between gap-3 py-0.5"
+    >
+      <span className="text-s4 text-tinta-2 min-w-0 truncate">
+        {item.etiqueta}:
+      </span>
+      <span
+        className={`font-mono text-s4 font-bold text-right shrink-0 max-w-[55%] truncate ${VALOR_ESTADO[item.estado]}`}
+      >
+        {item.detalle}
+      </span>
+    </li>
+  );
+}
+
 
 /** Icono circular del header por tono (mock: ✓ / ⚠ / ✗ dentro de un chip). */
 function IconoGate({ tono }: { tono: TonoChecklist }) {
@@ -91,192 +111,9 @@ function IconoGate({ tono }: { tono: TonoChecklist }) {
   return (
     <span
       aria-hidden
-      className={`shrink-0 w-6 h-6 rounded-full border flex items-center justify-center font-mono text-xs font-black ${TONO_TARJETA[tono].icono}`}
+      className={`shrink-0 w-7 h-7 rounded-full border flex items-center justify-center font-mono text-s5 font-black ${TONO_TARJETA[tono].icono}`}
     >
       {glifo}
-    </span>
-  );
-}
-
-/** Una FILA del panel: glifo de estado + etiqueta + confianza del OCR + valor
- *  leído. LECTURA PURA (dueño 2026-11-27): NO hay lápiz ni editor — «todo se
- *  debe de detectar automáticamente». Lo que el motor no leyó se ve como
- *  SIN LECTURA/CONFIRMAR y se resuelve REPITIENDO LA FOTO, no escribiendo
- *  encima (un valor tecleado no es evidencia del documento). */
-function FilaVerificacion({ item }: { item: ItemChecklist }) {
-  const confTxt =
-    typeof item.conf === 'number' ? `conf ${Math.round(item.conf * 100)}%` : null;
-
-  return (
-    <li
-      data-testid="checklist-item"
-      className="flex flex-col gap-0.5 rounded-lg bg-[#090d12]/70 border border-slate-800/70 px-2.5 py-1 min-h-[28px]"
-    >
-      <div className="flex w-full items-center justify-between gap-3">
-      <span className="flex items-center gap-2 min-w-0">
-        <span
-          aria-hidden
-          className={`shrink-0 font-mono text-[11px] font-black leading-none ${GLIFO_COLOR[item.estado]}`}
-        >
-          {GLIFO[item.estado]}
-        </span>
-        <span className="font-mono text-[11px] font-semibold text-slate-200 truncate">
-          {item.etiqueta}
-        </span>
-      </span>
-      <span className="flex items-center gap-1.5 shrink-0">
-        {confTxt && (
-          <span
-            title="Confianza de lectura del OCR"
-            className="font-mono text-[9px] text-slate-500 tabular-nums"
-          >
-            {confTxt}
-          </span>
-        )}
-        {item.detalle && (
-          <span
-            className={`font-mono text-[10px] font-bold uppercase tracking-wide text-right ${VALOR_ESTADO[item.estado]} max-w-[55%] truncate`}
-          >
-            {item.detalle}
-          </span>
-        )}
-      </span>
-      </div>
-      {/* RONDA #37 (F1.4): la línea forense. No sustituye la lectura — la
-          ACOMPAÑA: el dueño necesita ver POR QUÉ la fila dice lo que dice sin
-          conectar el teléfono a CDP. */}
-      {item.forense && (
-        <p
-          data-testid="fila-forense"
-          className="font-mono text-[9px] leading-tight text-slate-500 break-words"
-        >
-          {item.forense}
-        </p>
-      )}
-    </li>
-  );
-}
-/** Una sección del panel (mock: título bold + badge [N/M] + filas).
- *  P4: cuando `soloFaltantes` está activo, la LISTA muestra únicamente los
- *  items con problema (los OK no se listan); el badge conserva el conteo
- *  completo [pasados/total] para no perder la perspectiva del progreso.
- *  Las filas son una sola cosa (FilaVerificacion): moldee E-14 comparten fila
- *  desde que no hay edición — la confianza solo aparece cuando el motor la dio. */
-function SeccionVerificacion({
-  titulo,
-  items,
-  soloFaltantes,
-  desplegable,
-  abierta,
-  onToggle,
-}: {
-  titulo: string;
-  items: ItemChecklist[];
-  soloFaltantes: boolean;
-  desplegable?: boolean;
-  abierta?: boolean;
-  onToggle?: () => void;
-}) {
-  const total = items.length;
-  const pasados = items.filter((it) => it.estado === 'ok').length;
-  const completo = pasados === total;
-  const tonoSeccion: TonoChecklist = items.some((it) => it.estado === 'fallo')
-    ? 'crit'
-    : items.some((it) => it.estado === 'alerta')
-      ? 'warn'
-      : 'ok';
-
-  // P4 — solo faltantes cuando el gate no está OK (defensivo: si el filtro
-  // vaciara la sección, se muestra la lista completa para no perder info).
-  const visibles = soloFaltantes
-    ? items.filter((it) => it.estado !== 'ok')
-    : items;
-  const lista = visibles.length > 0 ? visibles : items;
-
-  // Encabezado de la sección: cuando es desplegable, el encabezado ES el
-  // toggle (evita duplicar la fila «Campos Opcionales»). Título dinámico
-  // del mock: colapsado añade «(desplegables)».
-  const tituloMostrado =
-    desplegable && !abierta ? `${titulo} (desplegables)` : titulo;
-
-  return (
-    <section aria-label={tituloMostrado} className="flex flex-col">
-      {desplegable && onToggle ? (
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={abierta}
-          className="w-full flex items-center justify-between gap-2 min-h-[34px] cursor-pointer select-none text-left"
-        >
-          <EncabezadoContenido titulo={tituloMostrado} tonoSeccion={tonoSeccion} />
-          <span className="flex items-center gap-1.5 shrink-0">
-            <BadgeConteo completo={completo} tonoSeccion={tonoSeccion} pasados={pasados} total={total} soloFaltantes={soloFaltantes} />
-            <span aria-hidden className="font-mono text-[10px] text-slate-400">
-              {abierta ? '▲' : '▼'}
-            </span>
-          </span>
-        </button>
-      ) : (
-        <div className="w-full flex items-center justify-between gap-2 min-h-[34px]">
-          <EncabezadoContenido titulo={tituloMostrado} tonoSeccion={tonoSeccion} />
-          <BadgeConteo completo={completo} tonoSeccion={tonoSeccion} pasados={pasados} total={total} soloFaltantes={soloFaltantes} />
-        </div>
-      )}
-
-      {/* La lista se oculta SOLO en las secciones desplegables colapsadas
-          (las secciones fijas — Campos Obligatorios — siempre la muestran). */}
-      {(!desplegable || abierta) && (
-        <ul className="mt-1 space-y-0.5">
-        {lista.map((item) => (
-          <FilaVerificacion key={item.id} item={item} />
-        ))}
-      </ul>
-      )}
-    </section>
-  );
-}
-
-/** Contenido del encabezado de sección (dot + título bold). */
-function EncabezadoContenido({ titulo, tonoSeccion }: { titulo: string; tonoSeccion: TonoChecklist }) {
-  return (
-    <span className="flex items-center gap-2 min-w-0">
-      <span
-        aria-hidden
-        className={`shrink-0 w-1.5 h-1.5 rounded-full ${
-          tonoSeccion === 'ok' ? 'bg-[#10b981]' : tonoSeccion === 'warn' ? 'bg-amber-400' : 'bg-[#E52222]'
-        }`}
-      />
-      <span className="text-[12px] font-bold text-white truncate">{titulo}</span>
-    </span>
-  );
-}
-
-/** Badge [pasados/total] de la sección (conteo COMPLETO, P4). */
-function BadgeConteo({
-  completo,
-  tonoSeccion,
-  pasados,
-  total,
-  soloFaltantes,
-}: {
-  completo: boolean;
-  tonoSeccion: TonoChecklist;
-  pasados: number;
-  total: number;
-  soloFaltantes: boolean;
-}) {
-  return (
-    <span
-      className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 ${
-        completo
-          ? 'text-[#10b981] border-[#10b981]/40 bg-[#10b981]/10'
-          : tonoSeccion === 'crit'
-            ? 'text-[#E52222] border-red-500/40 bg-red-500/10'
-            : 'text-amber-400 border-amber-500/40 bg-amber-500/10'
-      }`}
-    >
-      {pasados}/{total}
-      {completo ? ' ✓' : soloFaltantes ? ` · FALTAN ${total - pasados}` : ''}
     </span>
   );
 }
@@ -293,8 +130,9 @@ function fusionarGrupos(
  *  checklist con el MISMO semáforo. Valores legibles por tipo de campo:
  *  texto → el valor leído; presencia/firma/checkbox → diligenciado o sin
  *  marca; dudoso → CONFIRMAR (revisión humana); vacío → SIN LECTURA.
- *  La fila es la LECTURA del motor y nada más: sin lápiz (dueño 2026-11-27),
- *  la confianza `conf` es lo único que dice qué tan segura es esa lectura. */
+ *  La fila es la LECTURA del motor y nada más: sin lápiz (dueño 2026-11-27).
+ *  La confianza numérica y la línea forense NO se calculan acá desde la lista
+ *  plana (dueño 2026-12-03): lo único que ve el usuario es el COLOR del valor. */
 function itemDeFilaMolde(c: ResumenMoldeCampo): ItemChecklist {
   const estado: EstadoChecklist =
     c.estado === 'ok'
@@ -324,7 +162,6 @@ function itemDeFilaMolde(c: ResumenMoldeCampo): ItemChecklist {
     detalle,
     estado,
     conf: c.conf ?? null,
-    forense: detalleForense(c),
   };
 }
 
@@ -353,6 +190,7 @@ export function VerificacionDocumental({
   acta,
   modo = 'flujo',
   filtroPagina,
+  ojoCampos,
 }: {
   acta: Acta;
   modo?: 'overlay' | 'flujo';
@@ -360,6 +198,11 @@ export function VerificacionDocumental({
    *  `c.pagina ?? 1`); el % del badge es el de la página. `null/undefined` =
    *  documento completo / molde de una página (sin filtro). */
   filtroPagina?: number | null;
+  /** OJO que enciende/apaga las cajas del molde sobre la foto (dueño
+   *  2026-12-03: vive en esta fila, a la derecha del badge de %). El estado es
+   *  de `ReviewView` — acá solo se pinta el control. `null` = no hay cajas del
+   *  molde (o no hay foto): sin ojo. */
+  ojoCampos?: { visibles: boolean; alternar: () => void } | null;
 }) {
   const checklist = useMemo(() => construirChecklist(acta), [acta]);
   const tono = tonoDeStatus(acta.status);
@@ -377,13 +220,6 @@ export function VerificacionDocumental({
   // clasificación real → el check list curado conserva la autoridad) → pista de
   // una línea (el % y las filas del checklist NO cambian).
   const moldeAditivo = acta.evaluacionMolde && !molde ? acta.evaluacionMolde : null;
-  // RONDA #37 (F1.4): la GEOMETRÍA que el motor midió, en pantalla. Hasta ahora
-  // solo vivía en el objeto `evaluacionMolde` (accessible por CDP), así que la
-  // pregunta «¿se corrigió la perspectiva?» no la respondía la aplicación. Se lee
-  // también cuando el molde NO manda (acta aditiva o sin identificar).
-  const geo = molde?.geometria ?? moldeAditivo?.geometria ?? null;
-  const lineasGeo = geo ? lineasGeometria(geo) : [];
-  const rotuloNoIdentificado = rotuloDesdeMotivo(geo?.motivo);
   // Filas del motor universal → items del checklist (derivación barata; el
   // compilador de React memoiza automáticamente). Fase 3 (multipágina):
   // `filtroPagina` restringe la verificación a la página capturada.
@@ -392,41 +228,6 @@ export function VerificacionDocumental({
     if (filtroPagina == null) return filas;
     return filas.filter((c) => (c.pagina ?? 1) === filtroPagina);
   }, [molde, filtroPagina]);
-  const obligatoriosMolde = filasMolde
-    .filter((c) => c.obligatorio)
-    .map((c) => itemDeFilaMolde(c));
-  const opcionalesMolde = filasMolde
-    .filter((c) => !c.obligatorio)
-    .map((c) => itemDeFilaMolde(c));
-
-  // ── FASE 4 (v3.2.0 — interfaz táctica): cuando el molde declara `grupo`
-  // (importador Chandra), el checklist se presenta AGRUPADO por sección de
-  // lectura (Encabezado → Identificación → Cuerpo → Cierre) y ordenado por
-  // `orden`, con los CRÍTICOS (obligatorios) arriba de cada grupo. Cero
-  // lógica de negocio: solo presentación. Retrocompatible: sin grupo en el
-  // molde → secciones Obligatorios/Opcionales de siempre.
-  const gruposTacticos = useMemo(() => {
-    if (!filasMolde.some((c) => (c.grupo ?? '').trim() !== '')) return null;
-    const map = new Map<string, ResumenMoldeCampo[]>();
-    for (const c of filasMolde) {
-      const g = (c.grupo ?? '').trim() || 'General';
-      if (!map.has(g)) map.set(g, []);
-      map.get(g)!.push(c);
-    }
-    return [...map.entries()].map(([titulo, camposGrupo]) => ({
-      titulo,
-      items: [...camposGrupo]
-        .sort((a, b) => {
-          // Críticos (obligatorios) arriba; luego por orden de lectura.
-          if (Boolean(a.obligatorio) !== Boolean(b.obligatorio)) return a.obligatorio ? -1 : 1;
-          const oa = a.orden ?? Number.MAX_SAFE_INTEGER;
-          const ob = b.orden ?? Number.MAX_SAFE_INTEGER;
-          if (oa !== ob) return oa - ob;
-          return a.etiqueta.localeCompare(b.etiqueta);
-        })
-        .map((c) => itemDeFilaMolde(c)),
-    }));
-  }, [filasMolde]);
 
   // ── P4 — SIN PLANTILLA: rechazada sin clasificación NI molde identificado
   // (ILEGIBLE: ni código de barras ni cabecera detectados, y la biblioteca no
@@ -449,10 +250,27 @@ export function VerificacionDocumental({
     [checklist],
   );
 
-  // Desplegable de OPCIONALES: null = automático por tono (colapsado cuando
-  // todo está OK, desplegado en advertencia/rechazo). El toque del operador
-  // fija el override; se resetea al cambiar el acta.
-  const [overrideOpcionales, setOverrideOpcionales] = useState<boolean | null>(null);
+  // LISTA PLANA (dueño 2026-12-03): el panel despliega LOS DATOS que pide el
+  // molde, claros y concisos, TODOS juntos — sin separar obligatorios de
+  // opcionales — y con lo más importante de primero: obligatorios, luego el
+  // `orden` de lectura que declara la plantilla, finalmente el rótulo. Es el
+  // mismo orden que ya usaban los grupos tácticos, aplicado a la lista entera;
+  // cero lógica de negocio. Sin molde mandan los ítems del checklist de siempre
+  // (bloqueantes primero) con la misma cara, para no tener dos versiones de la
+  // misma fila.
+  const filasPlanas = useMemo(() => {
+    if (!molde) return [...obligatorios, ...opcionales];
+    return [...filasMolde]
+      .sort((a, b) => {
+        if (Boolean(a.obligatorio) !== Boolean(b.obligatorio)) return a.obligatorio ? -1 : 1;
+        const oa = a.orden ?? Number.MAX_SAFE_INTEGER;
+        const ob = b.orden ?? Number.MAX_SAFE_INTEGER;
+        if (oa !== ob) return oa - ob;
+        return a.etiqueta.localeCompare(b.etiqueta);
+      })
+      .map((c) => itemDeFilaMolde(c));
+  }, [molde, filasMolde, obligatorios, opcionales]);
+
   // P4 — tarjeta completa: colapsada por defecto cuando el gate está OK;
   // desplegada en advertencia/rechazo (y siempre en sin plantilla). El toque
   // del header fija el override. Reset al cambiar el acta.
@@ -467,7 +285,6 @@ export function VerificacionDocumental({
   const [autoAbierta, setAutoAbierta] = useState(false);
   const actaId = acta.id ?? null;
   useEffect(() => {
-    setOverrideOpcionales(null);
     setOverrideAbierta(null);
     setAutoAbierta(false);
   }, [actaId]);
@@ -480,68 +297,11 @@ export function VerificacionDocumental({
     return () => window.clearTimeout(t);
   }, [actaId, abiertaPorDefecto]);
   const abierta = overrideAbierta ?? autoAbierta;
-  const opcionalesAbiertos = overrideOpcionales ?? tono !== 'ok';
 
-  // Toggle de LECTURA (no de corrección): P4 solo-mostraba los faltantes; con
-  // documento identificado se listan TODOS los campos del molde. El operador
-  // puede comprimir otra vez a «solo con problemas». Reset al cambiar acta.
-  const [mostrarTodos, setMostrarTodos] = useState(false);
-  useEffect(() => {
-    // AUTO (2026-11-27): con documento identificado, LAS FILAS DEL MOLDE SON los
-    // datos que se piden — se muestran todos (verde y rojo), no solo los
-    // problemas. El toggle sigue mandando: el operador puede comprimir a
-    // «SOLO CAMPOS CON PROBLEMAS». Sin identificar → comportamiento de siempre.
-    setMostrarTodos(mandaElMolde(acta));
-  }, [actaId]);
-  const hayFilas = filasMolde.length > 0;
-
-  // Segunda ronda del ciclo del chat: el diagnóstico que Tamiz ya sabe es lo
-  // único que hace falta para que el molde mejore. Se arma al pedirlo (no en
-  // cada render) y se queda en el dispositivo: portapapeles o selección manual.
-  const [diagnostico, setDiagnostico] = useState<string | null>(null);
-  const [diagnosticoCopiado, setDiagnosticoCopiado] = useState(false);
-  useEffect(() => {
-    setDiagnostico(null);
-    setDiagnosticoCopiado(false);
-  }, [actaId]);
-  const copiarDiagnostico = async () => {
-    if (!molde) return;
-    const texto = textoDiagnosticoChat(
-      {
-        moldeNombre: molde.moldeNombre,
-        ok: molde.ok,
-        total: molde.total,
-        origenQuad: geo?.origenQuad ?? null,
-      },
-      filasMolde,
-    );
-    setDiagnostico(texto);
-    setDiagnosticoCopiado(false);
-    try {
-      await navigator.clipboard?.writeText(texto);
-      setDiagnosticoCopiado(true);
-    } catch {
-      // Sin contexto seguro (http en la red local) el portapapeles está
-      // cerrado: el textarea select-address gana por Focus, se copia a mano.
-    }
-  };
-
-  // P4 — contenido: óptima muestra TODO; el resto SOLO lo faltante.
-  // El toggle «mostrar todos» del operador gana (ver comentario arriba).
-  const soloFaltantes = tono !== 'ok' && !mostrarTodos;
-
-  // Porcentaje global del gate (mock: badge del header) — para actas
-  // ENRUTADAS el conteo sale de las filas del MOLDE (semáforo universal).
-  const totalItems = molde
-    ? obligatoriosMolde.length + opcionalesMolde.length
-    : obligatorios.length + opcionales.length;
-  const pasadosItems = molde
-    ?
-      obligatoriosMolde.filter((it) => it.estado === 'ok').length +
-      opcionalesMolde.filter((it) => it.estado === 'ok').length
-    :
-      obligatorios.filter((it) => it.estado === 'ok').length +
-      opcionales.filter((it) => it.estado === 'ok').length;
+  // Porcentaje del badge de la fila = la MISMA lista plana que se despliega
+  // (con molde son sus campos, sin molde los ítems del checklist).
+  const totalItems = filasPlanas.length;
+  const pasadosItems = filasPlanas.filter((it) => it.estado === 'ok').length;
   const pct = totalItems > 0 ? Math.round((pasadosItems / totalItems) * 100) : 0;
 
   const esOverlay = modo === 'overlay';
@@ -560,53 +320,83 @@ export function VerificacionDocumental({
 
   return (
     <div
-      aria-label="Verificación documental"
+      aria-label="Datos extraídos"
       data-testid="verificacion-documental"
       className="flex flex-col gap-1.5 shrink-0"
     >
       {/* Fila-resumen: SIEMPRE visible y clicable, en su propia fila del
-          layout (fuera de la imagen). */}
-      <button
-        type="button"
-        onClick={() => setOverrideAbierta(!abierta)}
-        aria-expanded={abierta}
-        aria-controls="verificacion-detalle"
-        data-testid="verificacion-toggle"
-        className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#0d131a] border ${piel.borde} w-full text-left cursor-pointer select-none transition-colors hover:border-slate-600 shrink-0`}
+          layout (fuera de la imagen). Dueño 2026-12-03: se llama «DATOS
+          EXTRAÍDOS» (es lo que muestra: lo que el molde pidió y el motor leyó),
+          se agrandó — título 11→13 px, chip 9→10.5 px, glifo 24→28 px, fila
+          38→48 px— y el OJO de las cajas del molde vive acá, a la derecha del
+          badge de %. La fila es un `div` con el `verificacion-toggle` adentro:
+          el ojo es HERMANO del botón (un botón dentro de otro botón no es HTML
+          válido) y por eso el toque en el ojo no abre ni cierra el panel.
+          Los `data-testid` NO se tocan: los scripts de entrega
+          (`auto-molde-a56.mjs`, `impresos-a56.mjs`) leen `checklist-counter` y
+          tocan `verificacion-toggle`. */}
+      <div
+        className={`flex items-center gap-2 px-3 py-2 rounded-lg bg-ink-2 border ${piel.borde} transition-colors hover:border-linea shrink-0`}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <IconoGate tono={tono} />
-          <h2 className="text-[11px] font-bold text-white uppercase tracking-wider truncate">
-            Verificación Documental
-          </h2>
-        </div>
-        <span className="flex items-center gap-1.5 shrink-0">
-          <span
-            data-testid="checklist-counter"
-            aria-label={
-              sinPlantilla
-                ? 'Documento no reconocido'
-                : `${pct} por ciento · ${PALABRA_TONO[tono]}`
-            }
-            className={`font-mono text-[9px] font-bold px-2 py-0.5 rounded-md border ${piel.texto}`}
-          >
-            {sinPlantilla ? 'NO RECONOCIDO' : `${pct}% ${PALABRA_TONO[tono]}`}
+        <button
+          type="button"
+          onClick={() => setOverrideAbierta(!abierta)}
+          aria-expanded={abierta}
+          aria-controls="verificacion-detalle"
+          data-testid="verificacion-toggle"
+          className="flex flex-1 items-center justify-between gap-2 min-w-0 text-left cursor-pointer select-none"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <IconoGate tono={tono} />
+            <h2 className="text-s4 font-bold text-white uppercase tracking-wider truncate">
+              Datos extraídos
+            </h2>
+          </div>
+          <span className="flex items-center gap-2 shrink-0">
+            <span
+              data-testid="checklist-counter"
+              aria-label={
+                sinPlantilla
+                  ? 'Documento no reconocido'
+                  : `${pct} por ciento · ${PALABRA_TONO[tono]}`
+              }
+              className={`font-mono text-s2 font-bold px-2 py-1 rounded-md border ${piel.texto}`}
+            >
+              {sinPlantilla ? 'NO RECONOCIDO' : `${pct}% ${PALABRA_TONO[tono]}`}
+            </span>
+            <span
+              aria-hidden
+              className={`font-mono text-s2 text-tinta-2 transition-transform duration-150 ${abierta ? 'rotate-180' : ''}`}
+            >
+              ▼
+            </span>
           </span>
-          <span
-            aria-hidden
-            className={`font-mono text-[10px] text-slate-400 transition-transform duration-150 ${abierta ? 'rotate-180' : ''}`}
+        </button>
+        {ojoCampos && (
+          <button
+            type="button"
+            aria-pressed={ojoCampos.visibles}
+            aria-label={ojoCampos.visibles ? 'Ocultar datos extraídos' : 'Mostrar datos extraídos'}
+            title="Datos que pidió el molde: verde leído · ámbar por confirmar · rojo no leído"
+            data-testid="toggle-campos"
+            onClick={ojoCampos.alternar}
+            className={`shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors ${
+              ojoCampos.visibles
+                ? 'border-info/60 bg-info/20 text-info'
+                : 'border-linea-dim bg-ink-1 text-tinta-2 hover:text-white'
+            }`}
           >
-            ▼
-          </span>
-        </span>
-      </button>
+            <StitchEyeIcon className="h-5 w-5" />
+          </button>
+        )}
+      </div>
 
       {/* Pista ADITIVA del molde (solo si evaluó pero no enrutó): hace visible
           la identificación sin tocar el % ni las filas del checklist. */}
       {moldeAditivo && (
         <p
           data-testid="molde-pista"
-          className="px-2.5 -mt-0.5 font-mono text-[10px] text-slate-400/90 truncate shrink-0"
+          className="px-2.5 -mt-0.5 font-mono text-s2 text-tinta-2/90 truncate shrink-0"
         >
           MOLDE: {moldeAditivo.moldeNombre.toUpperCase()} · {Math.round(moldeAditivo.score)}% ·{' '}
           {moldeAditivo.ok}/{moldeAditivo.total}
@@ -631,189 +421,56 @@ export function VerificacionDocumental({
         <div
           id="verificacion-detalle"
           role="region"
-          aria-label="Detalle de verificación documental"
+          aria-label="Datos extraídos del documento"
           data-testid="verificacion-detalle"
-          className={`rounded-lg border border-slate-800/80 p-2.5 flex flex-col gap-2.5 overflow-y-auto thin-scroll ${
+          className={`rounded-lg border border-linea/80 p-2.5 flex flex-col gap-2.5 overflow-y-auto thin-scroll ${
             esOverlay
-              ? `h-full bg-[#0d131a]/95 backdrop-blur-[2px] ${abierta ? 'pointer-events-auto' : ''}`
-              : 'bg-[#0d131a] max-h-[60vh]'
+              ? `h-full bg-ink-2/95 backdrop-blur-[2px] ${abierta ? 'pointer-events-auto' : ''}`
+              : 'bg-ink-2 max-h-[60vh]'
           }`}
         >
-          {molde ? (
-            <>
-              {/* ETAPA B — caption del molde que identificó el documento. */}
-              <p className="font-mono text-[9.5px] font-bold tracking-widest text-slate-300 uppercase shrink-0">
-                Molde: {molde.moldeNombre.toUpperCase()} · {molde.ok}/{molde.total} campos ok
-              </p>
-              {/* RONDA #37 (F1.4): franja de GEOMETRÍA de la página. Cada línea es
-                  una señal que el motor ya medía y nadie mostraba. */}
-              {lineasGeo.length > 0 && (
-                <div
-                  data-testid="geometria-pagina"
-                  className="rounded-md border border-slate-800/70 bg-[#060a0e]/70 px-2 py-1 flex flex-col gap-0.5 shrink-0"
-                >
-                  <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-500">
-                    Geometría de la página
-                  </p>
-                  {lineasGeo.map((l) => (
-                    <p
-                      key={l}
-                      className="font-mono text-[9.5px] leading-tight text-slate-400 break-words"
-                    >
-                      {l}
-                    </p>
-                  ))}
-                </div>
-              )}
-              {/* Toggle de lectura: despliega/oculta los campos que el motor ya
-                  leyó BIEN. No hay corrección manual — lo que falta se repite. */}
-              {hayFilas && (
-                <button
-                  type="button"
-                  data-testid="toggle-mostrar-todos"
-                  aria-pressed={mostrarTodos}
-                  onClick={() => setMostrarTodos((v) => !v)}
-                  className="w-full rounded-md border border-slate-700 bg-[#0d131a] px-2 py-1 font-mono text-[9.5px] font-bold uppercase tracking-wide text-slate-300 hover:border-slate-500 cursor-pointer shrink-0"
-                >
-                  {mostrarTodos
-                    ? 'SOLO CAMPOS CON PROBLEMAS'
-                    : 'MOSTRAR TODOS LOS CAMPOS LEÍDOS'}
-                </button>
-              )}
-              {hayFilas && (
-                <>
-                  <button
-                    type="button"
-                    data-testid="copiar-diagnostico"
-                    title="Copia lo que Tamiz no pudo leer, para pegarlo en el chat que autoró el molde. Lleva los valores leídos: pégalo solo donde quieras."
-                    onClick={() => void copiarDiagnostico()}
-                    className="w-full rounded-md border border-slate-700 bg-[#0d131a] px-2 py-1 font-mono text-[9.5px] font-bold uppercase tracking-wide text-slate-300 hover:border-slate-500 cursor-pointer shrink-0"
-                  >
-                    {diagnosticoCopiado
-                      ? 'DIAGNÓSTICO COPIADO ✓'
-                      : 'COPIAR DIAGNÓSTICO PARA EL CHAT'}
-                  </button>
-                  {diagnostico !== null && (
-                    <>
-                      <textarea
-                        readOnly
-                        rows={8}
-                        aria-label="Diagnóstico para el chat"
-                        value={diagnostico}
-                        onFocus={(e) => e.currentTarget.select()}
-                        className="w-full rounded-md border border-slate-700 bg-[#060a0e] px-2 py-1.5 font-mono text-[10px] leading-snug text-slate-300 shrink-0"
-                      />
-                      {!diagnosticoCopiado && (
-                        <p className="font-mono text-[9px] uppercase tracking-wide text-amber-400 shrink-0">
-                          No se copió solo (http sin contexto seguro): toca el
-                          texto y copia la selección.
-                        </p>
-                      )}
-                    </>
-                  )}
-                </>
-              )}
-              {gruposTacticos ? (
-                <>
-                  {/* FASE 4 (v3.2.0 — interfaz táctica): checklist AGRUPADO por
-                      `grupo`/`orden` del molde (importador Chandra), críticos
-                      arriba de cada grupo. */}
-                  {gruposTacticos.map((g) => (
-                    <SeccionVerificacion
-                      key={g.titulo}
-                      titulo={g.titulo}
-                      items={g.items}
-                      soloFaltantes={soloFaltantes}
-                    />
-                  ))}
-                </>
-              ) : (
-                <>
-                  {/* Campos Obligatorios del molde (P4: solo faltantes si el
-                      veredicto no está OK; badge con conteo completo). */}
-                  {obligatoriosMolde.length > 0 && (
-                    <SeccionVerificacion
-                      titulo="Campos Obligatorios"
-                      items={obligatoriosMolde}
-                      soloFaltantes={soloFaltantes}
-                    />
-                  )}
-                  {/* Campos informativos del molde (desplegable, regla del mock). */}
-                  {opcionalesMolde.length > 0 && (
-                    <SeccionVerificacion
-                      titulo="Campos Opcionales"
-                      items={opcionalesMolde}
-                      soloFaltantes={soloFaltantes}
-                      desplegable
-                      abierta={mostrarTodos || opcionalesAbiertos}
-                      onToggle={() => setOverrideOpcionales(!opcionalesAbiertos)}
-                    />
-                  )}
-                </>
-              )}
-            </>
-          ) : sinPlantilla ? (
+          {sinPlantilla ? (
+            /* Sin molde identificado y sin clasificación no hay datos que
+               listar: el panel dice qué pasó y qué hacer (regla 7 de AGENTS.md). */
             <div className="min-h-[110px] flex flex-col items-center justify-center gap-1.5 text-center py-3">
               <span
                 aria-hidden
-                className="shrink-0 w-9 h-9 rounded-full border border-red-500/40 bg-red-500/15 text-[#E52222] flex items-center justify-center font-mono text-base font-black"
+                className="shrink-0 w-9 h-9 rounded-full border border-rechazo/40 bg-rechazo/15 text-rechazo flex items-center justify-center font-mono text-s5 font-black"
               >
                 ⚠
               </span>
-              <p className="text-[11px] font-extrabold tracking-widest text-[#E52222] uppercase">
+              <p className="text-s3 font-extrabold tracking-widest text-rechazo uppercase">
                 Documento no reconocido
               </p>
-              <p className="max-w-[95%] font-mono text-[9.5px] leading-tight text-slate-400 tracking-tight">
+              <p className="max-w-[95%] text-s1 leading-tight text-tinta-2 tracking-tight">
                 {INSTRUCCION_NO_RECONOCIDO}
               </p>
-              {/* RONDA #37 (F1.4): el «no identificado» se NOMBRA. El motor ya
-                  sabía qué rótulos buscaba, en qué orientaciones y cuántas anclas
-                  leyó; el veredicto lo decía con un score 0. */}
-              {rotuloNoIdentificado && (
-                <p
-                  data-testid="rotulo-no-identificado"
-                  className="max-w-[95%] font-mono text-[9px] leading-tight text-amber-400 break-words"
-                >
-                  {rotuloNoIdentificado}
-                </p>
-              )}
-              {lineasGeo.length > 0 && (
-                <div data-testid="geometria-pagina" className="flex flex-col gap-0.5">
-                  {lineasGeo.map((l) => (
-                    <p
-                      key={l}
-                      className="font-mono text-[9px] leading-tight text-slate-500 break-words"
-                    >
-                      {l}
-                    </p>
-                  ))}
-                </div>
-              )}
             </div>
           ) : (
+            /* LISTA PLANA: los datos que pidió la plantilla (molde) — o los del
+               check list de siempre cuando no manda el molde — en «ETIQUETA:
+               valor», obligatorios primero. Fuera del panel quedaron la caption
+               «MOLDE: …», la geometría de la página, el toggle «solo campos con
+               problemas» y «COPIAR DIAGNÓSTICO PARA EL CHAT»: es detalle
+               técnico y va al visor «VER LO LEÍDO» (pendiente, dueño
+               2026-12-03). */
             <>
-              {/* Sección 1 — Campos Obligatorios (P4: solo faltantes si el
-                  gate no está OK; badge con conteo completo). */}
-              {obligatorios.length > 0 && (
-                <SeccionVerificacion
-                  titulo="Campos Obligatorios"
-                  items={obligatorios}
-                  soloFaltantes={soloFaltantes}
-                />
-              )}
-
-              {/* Sección 2 — Campos Opcionales (desplegable, regla del mock):
-                  el encabezado de la sección ES el toggle (una sola fila). */}
-              {opcionales.length > 0 && (
-                <SeccionVerificacion
-                  titulo="Campos Opcionales"
-                  items={opcionales}
-                  soloFaltantes={soloFaltantes}
-                  desplegable
-                  abierta={opcionalesAbiertos}
-                  onToggle={() => setOverrideOpcionales(!opcionalesAbiertos)}
-                />
-              )}
+              {/* Título del documento ARRIBA Y CENTRADO, siempre en mayúsculas
+                  (dueño 2026-12-03): el desplegable encabeza con «qué es» y
+                  debajo sigue «qué dice». Es el mismo nombre que ya nombra la
+                  píldora de la barra superior (clasificación → título; molde →
+                  nombre de la plantilla). */}
+              <p
+                data-testid="titulo-documento"
+                className="shrink-0 pb-2 border-b border-linea/70 font-mono text-s4 font-black uppercase tracking-widest text-white text-center break-words"
+              >
+                {textoDelBanner(acta)}
+              </p>
+              <ul className="flex flex-col gap-0.5">
+                {filasPlanas.map((item) => (
+                  <FilaDato key={item.id} item={item} />
+                ))}
+              </ul>
             </>
           )}
         </div>

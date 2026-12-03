@@ -3,46 +3,31 @@
 /**
  * ANALIZANDO (§7.2) — anillo de progreso + % + línea de escaneo + 4 barras
  * de paso + etapas canónicas.
- * FASE LÓGICA L1: event-driven — el % se deriva de `progresoAnalisis` (eventos
- * del bridge) ponderado por etapa (DETECTANDO .15 · RECORTANDO .15 ·
- * REALZANDO .20 · CALIDAD .15 · OCR .35 — el OCR domina) y se suaviza con un
- * lerp por rAF. Piso escénico D16: el % nunca llega a 100 hasta que el
- * pipeline resolvió Y pasaron ≥1200 ms del montaje; entonces anima a 100
- * (~350 ms) y navega a REVISIÓN (mismo feel de ~2.5 s de la fase gráfica).
+ * FASE LÓGICA L1: event-driven — el % se deriva de `progresoAnalisis`, que YA
+ * viene como progreso global 0..1 del bridge (`bridge/progreso.ts · conRampa`)
+ * y se suaviza con un lerp por rAF. Piso escénico D16: el % nunca llega a 100
+ * hasta que el pipeline resolvió Y pasaron ≥1200 ms del montaje; entonces anima
+ * a 100 (~350 ms) y navega a REVISIÓN (mismo feel de ~2.5 s de la fase gráfica).
  */
 import { useEffect, useRef, useState } from "react";
 import { useE14Store } from "@/lib/documento/store";
 import { leerFlags } from "@/lib/documento/flags";
 import { useWakeLock } from "@/lib/documento/core/wake-lock";
-import type { EtapaAnalisis, ProgresoAnalisis } from "@/lib/documento/fachada";
 import { DocScannerIcon, ShieldCheckIcon, WarnTriangleIcon } from "../icons";
+import type { EtapaAnalisis } from "@/lib/documento/fachada";
 
-const ETAPAS = [
-  "DETECTANDO BORDES",
-  "LEYENDO CAMPOS",
-  "CALCULANDO SCORE",
-  "VALIDACIÓN COMPLETADA CON ÉXITO",
-];
-
-/** Pesos por etapa del pipeline (§7 AnalyzingView): el OCR domina.
- *  PLAN-AGENTE-LAYOUT F4: LAYOUT entra entre CALIDAD y OCR con peso pequeño
- *  (una inferencia S + evaluador puro — la etapa es rápida). */
-const PESOS: Record<EtapaAnalisis, number> = {
-  DETECTANDO: 0.15,
-  RECORTANDO: 0.15,
-  REALZANDO: 0.2,
-  CALIDAD: 0.15,
-  LAYOUT: 0.05,
-  OCR: 0.35,
+/** Rótulo por etapa REAL del bridge. Antes se derivaba del % mostrado, así que
+ *  a partir del 75 % decía «VALIDACIÓN COMPLETADA» y durante el OCR —la etapa
+ *  larga— afirmaba «CALCULANDO SCORE» mientras el papel aún se leía. */
+const ROTULO: Record<EtapaAnalisis, string> = {
+  DETECTANDO: "DETECTANDO BORDES",
+  RECORTANDO: "MEJORANDO LA IMAGEN",
+  REALZANDO: "MEJORANDO LA IMAGEN",
+  CALIDAD: "MIDIENDO CALIDAD",
+  LAYOUT: "MIDIENDO CALIDAD",
+  OCR: "LEYENDO CAMPOS",
 };
-const ORDEN_ETAPAS: readonly EtapaAnalisis[] = [
-  "DETECTANDO",
-  "RECORTANDO",
-  "REALZANDO",
-  "CALIDAD",
-  "LAYOUT",
-  "OCR",
-];
+const ROTULO_OK = "VALIDACIÓN COMPLETADA CON ÉXITO";
 
 /** Piso escénico (D16): mínimo en pantalla antes de poder cerrar al 100 %.
  *  KIT e14-velocidad-5s-v1: ahora es flag (`pisoEscenicoMs`, default 300) —
@@ -51,18 +36,6 @@ const ORDEN_ETAPAS: readonly EtapaAnalisis[] = [
  *  ⇒ la animación de siempre (snap 350 incluido). */
 /** Constante de tiempo del tween del % (suaviza los saltos de los eventos). */
 const TAU_SUAVIZADO_MS = 140;
-
-/** Progreso global 0..1: pesos de etapas completadas + peso × avance actual. */
-function progresoPonderado(p: ProgresoAnalisis | null): number {
-  if (!p) return 0;
-  const avance = Math.min(1, Math.max(0, p.progreso));
-  let acumulado = 0;
-  for (const etapa of ORDEN_ETAPAS) {
-    if (etapa === p.etapa) return acumulado + PESOS[etapa] * avance;
-    acumulado += PESOS[etapa];
-  }
-  return acumulado;
-}
 
 const CIRCUNFERENCIA = 427.25; // 2π × r(68)
 
@@ -126,9 +99,10 @@ export function AnalyzingView() {
   }, [progresoAnalisis, analisisResuelto]);
 
   // Últimos datos del store, leídos por el loop de rAF (no se re-crea).
-  const datosRef = useRef({ ponderado: 0, resuelto: false });
+  const datosRef = useRef({ global: 0, resuelto: false });
   useEffect(() => {
-    datosRef.current.ponderado = progresoPonderado(progresoAnalisis);
+    // El progreso ya viene global 0..1 del bridge (`conRampa`), solo se clampea.
+    datosRef.current.global = Math.min(1, Math.max(0, progresoAnalisis?.progreso ?? 0));
     datosRef.current.resuelto = analisisResuelto;
   }, [progresoAnalisis, analisisResuelto]);
 
@@ -148,7 +122,7 @@ export function AnalyzingView() {
     const tick = (t: number) => {
       const dt = Math.min(Math.max(t - anterior, 1), 120);
       anterior = t;
-      const { ponderado, resuelto } = datosRef.current;
+      const { global, resuelto } = datosRef.current;
       // Piso escénico D16: nunca 100 hasta (pipeline resuelto && ≥piso).
       const puedeCerrar = resuelto && t - inicioReloj >= pisoEscenicoMs;
       // KIT e14-velocidad-5s-v1 (`cierreInstantaneo`): el teatro de abajo gasta
@@ -162,7 +136,7 @@ export function AnalyzingView() {
         analisisCompletado();
         return;
       }
-      const objetivo = puedeCerrar ? 1 : Math.min(ponderado, 0.99);
+      const objetivo = puedeCerrar ? 1 : Math.min(global, 0.99);
       // Tween corto hacia el objetivo (anti saltos a golpes).
       mostrado += (objetivo - mostrado) * (1 - Math.exp(-dt / TAU_SUAVIZADO_MS));
       mostrado = Math.min(mostrado, puedeCerrar ? 1 : 0.99);
@@ -208,24 +182,31 @@ export function AnalyzingView() {
     };
   }, [analisisCompletado]);
 
-  const etapa = Math.min(Math.floor((progreso / 100) * ETAPAS.length), ETAPAS.length - 1);
+  // El éxito solo con el anillo cerrado: `analisisResuelto` salta antes de que
+  // el tween termine la subida y sería lo mismo que mentir por %.
+  const rotulo =
+    progreso >= 100
+      ? ROTULO_OK
+      : progresoAnalisis
+        ? ROTULO[progresoAnalisis.etapa]
+        : ROTULO.DETECTANDO;
   const offset = CIRCUNFERENCIA - (progreso / 100) * CIRCUNFERENCIA;
   const barras = Math.ceil((progreso / 100) * 4);
 
   return (
-    <div className="flex-1 flex flex-col bg-[#090d12] backdrop-blur pt-safe pb-6 select-none">
+    <div className="flex-1 flex flex-col bg-ink-1 backdrop-blur pt-safe pb-6 select-none">
       {/* Task 2-b: lg:max-w-lg — el anillo y el checklist ganan aire en
           escritorio sin tocar las medidas fijas del anillo (concentrico). */}
       <div className="flex-1 flex flex-col justify-between items-center w-full max-w-md lg:max-w-lg mx-auto px-4">
         {/* Beacon superior: EN PROCESO + latencia */}
         <div className="w-full flex items-center justify-between pt-4">
-          <div className="flex items-center gap-2 bg-[#10161f] border border-slate-800 px-3.5 py-1.5 rounded-full shadow-xs">
-            <span className="inline-block w-2 h-2 rounded-full bg-[#10b981] animate-pulse" />
-            <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-slate-300">
+          <div className="flex items-center gap-2 bg-ink-2 border border-linea px-3.5 py-1.5 rounded-full shadow-xs">
+            <span className="inline-block w-2 h-2 rounded-full bg-marca animate-pulse" />
+            <span className="text-s3 font-bold uppercase tracking-widest text-tinta-1">
               PROCESANDO DOCUMENTO
             </span>
           </div>
-          <span className="font-mono text-xs text-slate-400 tabular-nums bg-slate-800/50 px-2 py-0.5 rounded-md border border-slate-700/50">
+          <span className="font-mono text-s4 text-tinta-2 tabular-nums bg-ink-2/50 px-2 py-0.5 rounded-md border border-linea-dim/50">
             {latencia}ms
           </span>
         </div>
@@ -239,9 +220,9 @@ export function AnalyzingView() {
             aria-live="polite"
             className="w-full flex justify-center pt-3"
           >
-            <div className="flex items-center gap-2 bg-amber-950/60 border border-amber-500 px-3.5 py-1.5 rounded-full shadow-sm">
-              <WarnTriangleIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-300">
+            <div className="flex items-center gap-2 bg-alerta/60 border border-alerta px-3.5 py-1.5 rounded-full shadow-sm">
+              <WarnTriangleIcon className="w-3.5 h-3.5 text-alerta shrink-0" />
+              <span className="text-s2 font-bold uppercase tracking-widest text-alerta">
                 Mantén la pestaña visible durante el análisis
               </span>
             </div>
@@ -252,7 +233,7 @@ export function AnalyzingView() {
         <div className="flex flex-col items-center justify-center my-auto w-full max-w-xs">
           <div className="relative flex items-center justify-center w-52 h-52 mb-6">
             {/* Glow ambiental */}
-            <div className="absolute inset-0 rounded-full bg-[#10b981]/15 blur-2xl" aria-hidden />
+            <div className="absolute inset-0 rounded-full bg-marca/15 blur-2xl" aria-hidden />
 
             {/* Pista + anillo de progreso */}
             <svg
@@ -261,7 +242,7 @@ export function AnalyzingView() {
               aria-hidden
             >
               <circle
-                className="text-slate-800/80"
+                className="text-tinta-1/80"
                 cx="80"
                 cy="80"
                 fill="none"
@@ -270,7 +251,7 @@ export function AnalyzingView() {
                 strokeWidth="3"
               />
               <circle
-                className="text-[#10b981] transition-all duration-200 ease-out"
+                className="text-marca transition-all duration-200 ease-out"
                 cx="80"
                 cy="80"
                 fill="none"
@@ -284,15 +265,15 @@ export function AnalyzingView() {
             </svg>
 
             {/* Anillo medio */}
-            <div className="absolute w-40 h-40 rounded-full bg-[#10161f] border border-slate-800/80 flex items-center justify-center shadow-lg">
+            <div className="absolute w-40 h-40 rounded-full bg-ink-2 border border-linea/80 flex items-center justify-center shadow-lg">
               {/* Núcleo de escaneo */}
-              <div className="relative w-30 h-30 rounded-full bg-[#090d12] border border-slate-800 flex flex-col items-center justify-center overflow-hidden">
+              <div className="relative w-30 h-30 rounded-full bg-ink-1 border border-linea flex flex-col items-center justify-center overflow-hidden">
                 <div
-                  className="absolute left-[10%] right-[10%] h-[2px] bg-[#10b981] shadow-[0_0_12px_rgba(16,185,129,0.7)] animate-scan"
+                  className="absolute left-[10%] right-[10%] h-[2px] bg-marca shadow-[0_0_12px_color-mix(in_srgb,_var(--color-marca)_70%,_transparent)] animate-scan"
                   aria-hidden
                 />
                 <div className="relative z-10 flex items-center justify-center mb-1">
-                  <DocScannerIcon className="w-9 h-9 text-[#10b981] drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+                  <DocScannerIcon className="w-9 h-9 text-marca drop-shadow-[0_0_8px_color-mix(in_srgb,_var(--color-marca)_50%,_transparent)]" />
                 </div>
                 {/* Ola 4.2.5 (U5 — plan 4.2.5): el % es progressbar con
                     aria-valuenow real y un span role="status" aria-live="polite"
@@ -305,7 +286,7 @@ export function AnalyzingView() {
                   aria-valuenow={Math.round(progreso)}
                   className="relative z-10 flex flex-col items-center"
                 >
-                  <span className="font-mono text-xs font-bold text-white tabular-nums">
+                  <span className="font-mono text-s4 font-bold text-white tabular-nums">
                     {Math.round(progreso)}%
                   </span>
                   <span role="status" aria-live="polite" className="sr-only">
@@ -316,17 +297,17 @@ export function AnalyzingView() {
             </div>
 
             {/* Micro marcas de esquina */}
-            <div className="absolute -top-1 -left-1 w-3 h-3 border-t-2 border-l-2 border-[#10b981]" aria-hidden />
-            <div className="absolute -top-1 -right-1 w-3 h-3 border-t-2 border-r-2 border-[#10b981]" aria-hidden />
-            <div className="absolute -bottom-1 -left-1 w-3 h-3 border-b-2 border-l-2 border-[#10b981]" aria-hidden />
-            <div className="absolute -bottom-1 -right-1 w-3 h-3 border-b-2 border-r-2 border-[#10b981]" aria-hidden />
+            <div className="absolute -top-1 -left-1 w-3 h-3 border-t-2 border-l-2 border-marca" aria-hidden />
+            <div className="absolute -top-1 -right-1 w-3 h-3 border-t-2 border-r-2 border-marca" aria-hidden />
+            <div className="absolute -bottom-1 -left-1 w-3 h-3 border-b-2 border-l-2 border-marca" aria-hidden />
+            <div className="absolute -bottom-1 -right-1 w-3 h-3 border-b-2 border-r-2 border-marca" aria-hidden />
           </div>
 
           {/* Jerarquía tipográfica */}
           <div className="flex flex-col items-center text-center gap-1.5">
-            <h2 className="text-xl font-bold text-white tracking-tight">Analizando Documento</h2>
-            <p className="font-mono text-xs text-[#10b981] tracking-widest uppercase max-w-[280px] min-h-[18px] transition-opacity duration-200 font-semibold">
-              {progreso >= 100 ? "VALIDACIÓN COMPLETADA CON ÉXITO" : ETAPAS[etapa]}
+            <h2 className="text-s6 font-bold text-white tracking-tight">Analizando Documento</h2>
+            <p className="text-s4 text-marca tracking-widest uppercase max-w-[280px] min-h-[18px] transition-opacity duration-200 font-semibold">
+              {rotulo}
             </p>
           </div>
 
@@ -336,7 +317,7 @@ export function AnalyzingView() {
               <span
                 key={i}
                 className={`h-1.5 flex-1 rounded-[2px] transition-colors duration-300 ${
-                  i < barras ? "bg-[#10b981] shadow-xs shadow-[#10b981]/50" : "bg-slate-800"
+                  i < barras ? "bg-marca shadow-xs shadow-marca/50" : "bg-ink-2"
                 }`}
               />
             ))}
@@ -351,7 +332,7 @@ export function AnalyzingView() {
               <button
                 type="button"
                 onClick={cancelarAnalisis}
-                className="min-h-11 rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 font-mono text-[11px] font-bold uppercase tracking-widest text-amber-300 hover:bg-amber-500/20 active:scale-95 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                className="min-h-11 rounded-xl border border-alerta/50 bg-alerta/10 px-4 text-s3 font-bold uppercase tracking-widest text-alerta hover:bg-alerta/20 active:scale-95 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-alerta"
               >
                 Cancelar análisis
               </button>
@@ -363,13 +344,13 @@ export function AnalyzingView() {
 
         {/* Sello de integridad */}
         <div className="w-full flex flex-col items-center gap-1 pt-2">
-          <div className="flex items-center gap-2 bg-[#10161f] border border-slate-800 px-3.5 py-1.5 rounded-full shadow-xs">
-            <ShieldCheckIcon className="w-4 h-4 text-[#10b981]" />
-            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-300">
+          <div className="flex items-center gap-2 bg-ink-2 border border-linea px-3.5 py-1.5 rounded-full shadow-xs">
+            <ShieldCheckIcon className="w-4 h-4 text-marca" />
+            <span className="text-s2 font-bold uppercase tracking-wider text-tinta-1">
               DIGITALIZADOR DE DOCUMENTOS
             </span>
           </div>
-          <span className="font-mono text-[11px] text-slate-400 text-center">
+          <span className="text-s3 text-tinta-2 text-center">
             VALIDACIÓN AUTOMÁTICA
           </span>
         </div>

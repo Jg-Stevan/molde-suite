@@ -98,20 +98,20 @@ const NIVELES = [
   {
     chip: "ÓPTIMA",
     rango: "score ≥ 8.0",
-    color: "text-emerald-300 border-emerald-500/40 bg-emerald-500/10",
+    color: "text-marca border-marca/40 bg-marca/10",
     accion: "Se envía automáticamente.",
   },
   {
     chip: "ADVERTENCIA",
     rango: "6.5 – 7.9",
-    color: "text-amber-300 border-amber-500/40 bg-amber-500/10",
+    color: "text-alerta border-alerta/40 bg-alerta/10",
     // C-12 (Vía B): lo que HACE la app hoy — sin promesa de CTA retirado.
     accion: "No se envía sola: toca REPETIR FOTO; tras varios intentos, revisión humana.",
   },
   {
     chip: "RECHAZADA",
     rango: "score < 6.5",
-    color: "text-red-300 border-red-500/40 bg-red-500/10",
+    color: "text-rechazo border-rechazo/40 bg-rechazo/10",
     accion: "Hay que repetir la foto (varios intentos → revisión humana).",
   },
 ];
@@ -197,18 +197,18 @@ export function AyudaOverlay() {
       onClick={cerrarYRecordar}
     >
       <div
-        className="w-full max-w-lg max-h-[88dvh] overflow-y-auto thin-scroll bg-[#10161f] border border-slate-700/80 rounded-3xl shadow-[0_24px_80px_rgba(0,0,0,0.6)] animate-view-enter"
+        className="w-full max-w-lg max-h-[88dvh] overflow-y-auto thin-scroll bg-ink-2 border border-linea-dim/80 rounded-3xl shadow-[0_24px_80px_rgba(0,0,0,0.6)] animate-view-enter"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Cabecera */}
-        <div className="sticky top-0 z-10 bg-[#10161f]/95 backdrop-blur px-6 pt-6 pb-4 border-b border-slate-800/80">
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400">
+        <div className="sticky top-0 z-10 bg-ink-2/95 backdrop-blur px-6 pt-6 pb-4 border-b border-linea/80">
+          <p className="text-s2 font-bold uppercase tracking-[0.2em] text-marca">
             Guía rápida
           </p>
-          <h2 className="text-xl font-extrabold text-white mt-1">
+          <h2 className="text-s6 font-extrabold text-white mt-1">
             ¿Cómo funciona el Digitalizador?
           </h2>
-          <p className="text-sm text-slate-400 mt-1.5 leading-relaxed">
+          <p className="text-s5 text-tinta-2 mt-1.5 leading-relaxed">
             Convierte las fotos de tus documentos en registros digitales
             verificados: escanea, la app los lee con OCR y envía el
             resultado.
@@ -220,14 +220,14 @@ export function AyudaOverlay() {
           <section aria-label="Flujo de trabajo" className="flex flex-col gap-3">
             {PASOS.map(({ Icon, titulo, detalle }) => (
               <div key={titulo} className="flex items-start gap-3.5">
-                <span className="shrink-0 w-10 h-10 rounded-xl bg-[#0b1117] border border-slate-800 flex items-center justify-center text-emerald-400">
+                <span className="shrink-0 w-10 h-10 rounded-xl bg-ink-1 border border-linea flex items-center justify-center text-marca">
                   <Icon className="w-5 h-5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-white">
+                  <p className="text-s3 font-bold uppercase tracking-wider text-white">
                     {titulo}
                   </p>
-                  <p className="text-[13px] text-slate-400 leading-relaxed mt-0.5">
+                  <p className="text-s4 text-tinta-2 leading-relaxed mt-0.5">
                     {detalle}
                   </p>
                 </div>
@@ -237,24 +237,24 @@ export function AyudaOverlay() {
 
           {/* Niveles de calidad */}
           <section aria-label="Niveles de calidad">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+            <p className="text-s2 font-bold uppercase tracking-wider text-tinta-2 mb-2.5">
               Niveles de calidad (score)
             </p>
             <div className="flex flex-col gap-2">
               {NIVELES.map((n) => (
                 <div
                   key={n.chip}
-                  className="flex items-center gap-3 rounded-xl border px-3.5 py-2.5 bg-[#0b1117]"
+                  className="flex items-center gap-3 rounded-xl border px-3.5 py-2.5 bg-ink-1"
                 >
                   <span
-                    className={`shrink-0 font-mono text-[10px] font-extrabold uppercase tracking-wider rounded-md px-2 py-1 border ${n.color}`}
+                    className={`shrink-0 text-s2 font-extrabold uppercase tracking-wider rounded-md px-2 py-1 border ${n.color}`}
                   >
                     {n.chip}
                   </span>
-                  <span className="font-mono text-[10px] text-slate-400 tabular-nums w-[74px] shrink-0">
+                  <span className="font-mono text-s2 text-tinta-2 tabular-nums w-[74px] shrink-0">
                     {n.rango}
                   </span>
-                  <span className="text-[12px] text-slate-400 leading-snug">
+                  <span className="text-s4 text-tinta-2 leading-snug">
                     {n.accion}
                   </span>
                 </div>
@@ -263,17 +263,17 @@ export function AyudaOverlay() {
           </section>
 
           {/* 0.6.1 — privacidad y retención (mínimo legal, §9.2 fase 2) */}
-          <section aria-label="Privacidad y retención" className="rounded-2xl border border-sky-500/20 bg-sky-500/5 px-4 py-3.5">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-2.5">
+          <section aria-label="Privacidad y retención" className="rounded-2xl border border-info/20 bg-info/5 px-4 py-3.5">
+            <p className="text-s2 font-bold uppercase tracking-wider text-info mb-2.5">
               Privacidad y retención
             </p>
             <dl className="flex flex-col gap-2.5">
               {PRIVACIDAD.map(([term, def]) => (
                 <div key={term} className="flex flex-col gap-0.5">
-                  <dt className="font-mono text-[11px] font-bold text-slate-200">
+                  <dt className="text-s3 font-bold text-tinta-1">
                     {term}
                   </dt>
-                  <dd className="text-[12.5px] text-slate-400 leading-relaxed">
+                  <dd className="text-s4 text-tinta-2 leading-relaxed">
                     {def}
                   </dd>
                 </div>
@@ -283,16 +283,16 @@ export function AyudaOverlay() {
 
           {/* Glossario */}
           <section aria-label="Glosario">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+            <p className="text-s2 font-bold uppercase tracking-wider text-tinta-2 mb-2.5">
               Términos clave
             </p>
             <dl className="flex flex-col gap-2.5">
               {GLOSARIO.map(([term, def]) => (
                 <div key={term} className="flex flex-col gap-0.5">
-                  <dt className="font-mono text-[11px] font-bold text-slate-200">
+                  <dt className="text-s3 font-bold text-tinta-1">
                     {term}
                   </dt>
-                  <dd className="text-[12.5px] text-slate-400 leading-relaxed">
+                  <dd className="text-s4 text-tinta-2 leading-relaxed">
                     {def}
                   </dd>
                 </div>
@@ -301,14 +301,14 @@ export function AyudaOverlay() {
           </section>
 
           {/* Tips */}
-          <section aria-label="Consejos de foto" className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3.5">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-2">
+          <section aria-label="Consejos de foto" className="rounded-2xl border border-marca/20 bg-marca/5 px-4 py-3.5">
+            <p className="text-s2 font-bold uppercase tracking-wider text-marca mb-2">
               Tips para un escaneo óptimo
             </p>
             <ul className="flex flex-col gap-1.5">
               {TIPS.map((t) => (
-                <li key={t} className="flex gap-2 text-[12.5px] text-slate-300 leading-relaxed">
-                  <span className="text-emerald-400 font-mono shrink-0" aria-hidden>
+                <li key={t} className="flex gap-2 text-s4 text-tinta-1 leading-relaxed">
+                  <span className="text-marca font-mono shrink-0" aria-hidden>
                     ▸
                   </span>
                   {t}
@@ -319,16 +319,16 @@ export function AyudaOverlay() {
         </div>
 
         {/* CTA */}
-        <div className="sticky bottom-0 bg-[#10161f]/95 backdrop-blur px-6 py-4 border-t border-slate-800/80">
+        <div className="sticky bottom-0 bg-ink-2/95 backdrop-blur px-6 py-4 border-t border-linea/80">
           <button
             type="button"
             onClick={cerrarYRecordar}
             data-autofocus
-            className="w-full min-h-11 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-black font-mono font-extrabold text-sm uppercase tracking-widest transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+            className="w-full min-h-11 rounded-xl bg-marca hover:bg-marca active:bg-marca-oscura text-black font-extrabold text-s5 uppercase tracking-widest transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-marca"
           >
             Entendido — empezar
           </button>
-          <p className="text-center text-[10px] text-slate-400 mt-2 font-mono">
+          <p className="text-center text-s2 text-tinta-2 mt-2">
             Vuelve a abrirla con «?» — CÓMO FUNCIONA (menú lateral)
           </p>
         </div>

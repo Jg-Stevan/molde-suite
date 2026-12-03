@@ -6,13 +6,13 @@
  * mismo esqueleto con 6 vestidos — TopBar (en page.tsx: retro + píldora de
  * estado + nube) + banner de ubicación (mono, dot del estado; ruta con `>`
  * en óptima/enviada) + chips grid-cols-3 (activo sólido del color del
- * estado) + tarjeta bg-brand-surface rounded-2xl con ESQUINAS AR del color
+ * estado) + tarjeta bg-ink-2 rounded-2xl con ESQUINAS AR del color
  * del estado y PÍLDORA FLOTANTE con el motivo real + LA FOTO REAL del acta
- * (rounded-lg border-gray-300 — NUNCA el formulario dibujado del mock,
+ * (rounded-lg border-tinta-1 — NUNCA el formulario dibujado del mock,
  * §3.5/AC7) + fila de acciones neutra grid-cols-3 + CTAs por estado (mock
  * 2-6: rojo sólido con badge azul giratorio · ámbar outline · par con
  * REVISIÓN HUMANA surface · verde SEGUIR ESCANEANDO) + bloque
- * «✓ ENVIADO AUTOMÁTICAMENTE» + nav (shell BottomNav).
+ * «✓ GUARDADO AUTOMÁTICAMENTE» + nav (shell BottomNav).
  * LA LÓGICA SIGUE INTACTA (Rev. 5 del score-ocr + todas las specs
  * previas): datos data-driven, gate, escalación, candado RH, parciales,
  * fallback de foto D4, visor F-ZOOM (SERIE 1).
@@ -23,6 +23,7 @@
  * persistente (píldoras, banner, píldora flotante, feedback en botón).
  */
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { cajaPintada, insigniaUbicacion } from "@molde-suite/scanner-core/molde/presentacion";
 import type { Acta } from "@/lib/documento/fachada";
 import { useE14Store } from "@/lib/documento/store";
@@ -36,7 +37,7 @@ import { downloadBlob } from "@/lib/documento/core/pdf-export";
 import { nombreExportacion } from "@/lib/documento/fachada";
 import { QuadEditor } from "../QuadEditor";
 import { ZoomableVisor } from "@/lib/documento/ui/ZoomableVisor";
-import { estaClasificado, estaIdentificado, notaDelBanner, textoDelBanner, tituloDelAviso } from "@/lib/documento/ui/banner";
+import { notaDelBanner, tituloDelAviso } from "@/lib/documento/ui/banner";
 import { PanelClasificacion } from "../PanelClasificacion";
 // VERIFICACIÓN DOCUMENTAL (mock del mantenedor, 2026-11-16) — P4 del plan
 // PLAN-AJUSTES-VISUALES (adaptación E-14 del zip): overlay sobre la foto con
@@ -117,24 +118,24 @@ const ESTADO_ESTRUCTURA_TONO: Record<
   { chip: string; borde: string; relleno: string }
 > = {
   ok: {
-    chip: "bg-emerald-500/10 text-emerald-400 border-emerald-500/40",
-    borde: "#10b981",
-    relleno: "rgba(16,185,129,0.12)",
+    chip: "bg-marca/10 text-marca border-marca/40",
+    borde: "var(--color-marca)",
+    relleno: "color-mix(in srgb, var(--color-marca) 12%, transparent)",
   },
   faltante: {
-    chip: "bg-rose-500/10 text-rose-400 border-rose-500/40",
-    borde: "#f43f5e",
-    relleno: "rgba(244,63,94,0.14)",
+    chip: "bg-rechazo/10 text-rechazo border-rechazo/40",
+    borde: "var(--color-rechazo)",
+    relleno: "color-mix(in srgb, var(--color-rechazo) 14%, transparent)",
   },
   baja_confianza: {
-    chip: "bg-amber-500/10 text-amber-400 border-amber-500/40",
-    borde: "#f59e0b",
-    relleno: "rgba(245,158,11,0.14)",
+    chip: "bg-alerta/10 text-alerta border-alerta/40",
+    borde: "var(--color-alerta)",
+    relleno: "color-mix(in srgb, var(--color-alerta) 14%, transparent)",
   },
   sobrante: {
-    chip: "bg-orange-500/10 text-orange-400 border-orange-500/40",
-    borde: "#f97316",
-    relleno: "rgba(249,115,22,0.14)",
+    chip: "bg-alerta/10 text-alerta border-alerta/40",
+    borde: "var(--color-alerta)",
+    relleno: "color-mix(in srgb, var(--color-alerta) 14%, transparent)",
   },
 };
 
@@ -146,9 +147,9 @@ const MAX_CAJAS_OVERLAY = 20;
  * huella/sello/manuscrito) el color es BINARIO: verde=hay trazo (solo la caja,
  * sin rótulo), rojo=no hay trazo (caja + etiqueta «FALTA …» en el borde). */
 const TONO_CAMPO: Record<"ok" | "revision" | "faltante", string> = {
-  ok: "#10b981",
-  revision: "#f59e0b",
-  faltante: "#ef4444",
+  ok: "var(--color-marca)",
+  revision: "var(--color-alerta)",
+  faltante: "var(--color-rechazo)",
 };
 
 type CajaCampo = {
@@ -230,7 +231,7 @@ function CajasCampos({ cajas }: { cajas: CajaCampo[] }) {
             {rotulo && (
               <span
                 data-testid="campo-manuscrito-etiqueta"
-                className="absolute left-0 max-w-[240px] overflow-hidden text-ellipsis whitespace-nowrap rounded-[3px] px-1 py-[1px] font-mono text-[9px] font-bold leading-tight"
+                className="absolute left-0 max-w-[240px] overflow-hidden text-ellipsis whitespace-nowrap rounded-[3px] px-1 py-[1px] font-mono text-s1 font-bold leading-tight"
                 style={{
                   top: 0,
                   transform: etiquetaDentro ? undefined : "translateY(-50%)",
@@ -251,7 +252,7 @@ function CajasCampos({ cajas }: { cajas: CajaCampo[] }) {
         key={`campo-${i}`}
         aria-hidden
         data-testid="campo-palabra"
-        className="absolute max-w-[70%] overflow-hidden text-ellipsis whitespace-nowrap rounded-[3px] px-1 py-[1px] font-mono text-[9px] font-bold leading-tight"
+        className="absolute max-w-[70%] overflow-hidden text-ellipsis whitespace-nowrap rounded-[3px] px-1 py-[1px] font-mono text-s1 font-bold leading-tight"
         style={{
           left: `${c.x * 100}%`,
           top: `${c.y * 100}%`,
@@ -279,13 +280,13 @@ function TarjetaEstructura({ estructura }: { estructura: EstructuraActaVista }) 
   return (
     <section
       aria-label="Estructura del documento"
-      className="rounded-xl bg-[#10161f] border border-slate-800 p-3 flex flex-col gap-2"
+      className="rounded-xl bg-ink-2 border border-linea p-3 flex flex-col gap-2"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-300 shrink-0">
+        <span className="text-s2 font-bold uppercase tracking-widest text-tinta-1 shrink-0">
           Estructura del documento
         </span>
-        <span className="font-mono text-[10px] text-slate-400 tabular-nums text-right">
+        <span className="font-mono text-s2 text-tinta-2 tabular-nums text-right">
           Modelo {estructura.modelo} · {estructura.ms} ms · {nOk} reglas ok /{" "}
           {nProblemas} con problemas
         </span>
@@ -293,13 +294,13 @@ function TarjetaEstructura({ estructura }: { estructura: EstructuraActaVista }) 
       {!estructura.ok && primeraProblema && (
         <p
           role="status"
-          className="font-mono text-[10px] font-bold uppercase tracking-wider text-rose-400"
+          className="text-s2 font-bold uppercase tracking-wider text-rechazo"
         >
           Rechazada por: {primeraProblema.etiqueta}
         </p>
       )}
       {estructura.ok && estructura.requiere_revision && (
-        <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-400">
+        <p className="text-s2 font-bold uppercase tracking-wider text-alerta">
           Reglas opcionales con problemas — continúa a revisión
         </p>
       )}
@@ -310,7 +311,7 @@ function TarjetaEstructura({ estructura }: { estructura: EstructuraActaVista }) 
             <li key={r.reglaId}>
               <span
                 title={r.motivo ?? r.estado}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide ${tono.chip}`}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-s1 uppercase tracking-wide ${tono.chip}`}
               >
                 <span className="max-w-[180px] truncate">{r.etiqueta}</span>
                 <span className="opacity-80">
@@ -334,23 +335,23 @@ function ProgresoDocumento({ doc }: { doc: DocumentoEnCurso }) {
     <section
       aria-label="Progreso de digitalización"
       data-testid="progreso-documento"
-      className="shrink-0 rounded-lg border border-amber-500/60 bg-amber-500/10 px-2.5 py-2 flex flex-col gap-1.5"
+      className="shrink-0 rounded-lg border border-alerta/60 bg-alerta/10 px-2.5 py-2 flex flex-col gap-1.5"
     >
       <div className="flex items-center justify-between gap-2 min-w-0">
         <span className="flex items-center gap-1.5 min-w-0">
           <span
             aria-hidden
-            className="shrink-0 w-5 h-5 rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-400 flex items-center justify-center font-mono text-[10px] font-black"
+            className="shrink-0 w-5 h-5 rounded-full border border-alerta/40 bg-alerta/15 text-alerta flex items-center justify-center text-s2 font-black"
           >
             !
           </span>
           <span
-            className="font-mono text-[10px] font-bold tracking-widest text-amber-400 uppercase truncate"
+            className="text-s2 font-bold tracking-widest text-alerta uppercase truncate"
           >
             Progreso de digitalización ({capturadas}/{doc.esperadas})
           </span>
         </span>
-        <span className="shrink-0 font-mono text-[9px] font-bold text-slate-400">
+        <span className="shrink-0 font-mono text-s1 font-bold text-tinta-2">
           MOLDE: {doc.moldeNombre.toUpperCase()}
         </span>
       </div>
@@ -362,10 +363,10 @@ function ProgresoDocumento({ doc }: { doc: DocumentoEnCurso }) {
             <span
               key={n}
               data-testid={`progreso-pagina-${n}`}
-              className={`px-2 py-0.5 rounded-md border font-mono text-[9.5px] font-bold ${
+              className={`px-2 py-0.5 rounded-md border font-mono text-s1 font-bold ${
                 ok
-                  ? "border-[#10b981]/50 bg-[#10b981]/10 text-[#10b981]"
-                  : "border-slate-700 bg-[#090d12] text-slate-500"
+                  ? "border-marca/50 bg-marca/10 text-marca"
+                  : "border-linea-dim bg-ink-1 text-tinta-3"
               }`}
             >
               PÁG {n}
@@ -374,7 +375,7 @@ function ProgresoDocumento({ doc }: { doc: DocumentoEnCurso }) {
           );
         })}
       </div>
-      <p className="font-mono text-[9.5px] text-slate-400 truncate">
+      <p className="text-s1 text-tinta-2 truncate">
         Falta la página {capturadas + 1} de {doc.esperadas} — el veredicto llega al completar el documento
       </p>
     </section>
@@ -556,46 +557,15 @@ export function ReviewView() {
   // Mantenedor (2026-11-17): las etiquetas TRANSMISIÓN / MESA / PÁG se
   // RETIRARON de esta pantalla — esa info vive DENTRO del CHECK LIST
   // (grupo «Campos Obligatorios»: QR, cabecera, tipo, mesa, página) y
-  // duplicarla sobre la tarjeta robaba una fila al acta. Solo quedó el
-  // banner de ubicación (nombre del puesto).
+  // duplicarla sobre la tarjeta robaba una fila al acta. Del banner de
+  // ubicación queda solo el nombre, y ese se fue a la TopBar (ver abajo).
   const clasifAuto = acta.clasificacion?.nivel === "AUTO" ? acta.clasificacion : null;
   const status = acta.status;
-  // D2/D3 Rev. 2: UN solo predicado compartido por banner + fallbacks.
-  // AUTO (2026-11-27): ya no basta con «hay clasificación» — `pipeline` inyecta
-  // una SUGERIDA aunque el OCR no lea nada, y el título salía con huecos
-  // («— · DOC — — DOC»). `estaClasificado` exige un componente real.
-  const hayClasificacion = estaClasificado(acta.clasificacion);
-  // ETAPA B (enrutamiento universal) + AUTO (2026-11-27): la biblioteca reconoció
-  // el documento por sus anclas → el banner lleva el NOMBRE DEL DOCUMENTO
-  // (p. ej. «RECIBO DE PAGO») con el semáforo del veredicto. Identificado no es
-  // lo mismo que enrutado: un acta E-14 reconocida contra su molde queda
-  // aditiva pero SIGUE siendo un documento identificado.
-  const identificado = estaIdentificado(acta.evaluacionMolde);
-  // ── Banner de ubicación (mock del mantenedor): borde + glow del color del
-  // estado, dot a cada lado del nombre. Fix del mantenedor (14-oct) #1: el
-  // banner es el NOMBRE DEL PUESTO (acta.titulo) — nunca la ruta con «>».
-  const bordeBanner =
-    status === "RECHAZADA"
-      ? "border-red-500/60 shadow-[0_0_14px_rgba(239,68,68,0.12)]"
-      : status === "ADVERTENCIA" || status === "EN_REVISION_HUMANA"
-        ? "border-amber-500/70 shadow-[0_0_14px_rgba(245,158,11,0.14)]"
-        : "border-[#10b981]/40 shadow-[0_0_14px_rgba(16,185,129,0.10)]";
-  const dotUbicacion = identificado
-    ? status === "RECHAZADA"
-      ? "bg-red-500"
-      : status === "ADVERTENCIA"
-        ? "bg-amber-400"
-        : "bg-brand-green"
-    : hayClasificacion
-      ? "bg-brand-green"
-      : status === "EN_REVISION_HUMANA"
-        ? "bg-amber-400"
-        : "bg-red-500";
-  // AUTO (2026-11-27): el texto sale del helper puro (`ui/banner.ts`) — nombre
-  // del documento identificado por la biblioteca, puesto electoral SOLO si la
-  // clasificación trae datos reales, y «DOCUMENTO NO RECONOCIDO» en otro
-  // caso. Adentro estaba «CLASIFICACIÓN PENDIENTE», que ya no se muestra.
-  const textoBanner = textoDelBanner(acta);
+  // Dueño 2026-12-03: el BANNER DE UBICACIÓN salió de esta columna. El nombre
+  // del documento lo muestra ahora la píldora de la TopBar (la MISMA
+  // `textoDelBanner`, llevada allá) y esa fila se cedió a la foto. Con el
+  // banner se fueron `hayClasificacion`, `identificado`, `bordeBanner` y
+  // `dotUbicacion`, que no alimentaban otra cosa.
   const notaBanner = notaDelBanner(acta);
 
   // §D2 (SPEC-e14-score-ocr): lectura PARCIAL de MESA (display-only) —
@@ -655,10 +625,7 @@ export function ReviewView() {
     // la imagen (su fila arriba) y SOLO el panel desplegado se superpone
     // sobre la foto (portal al visor): abrir/cerrar no la re-escala.
     <div className="w-full flex-1 min-h-0 relative flex flex-col mt-2">
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <span className="font-mono text-[9px] font-bold tracking-[0.18em] uppercase text-slate-400 truncate">
-          {zonasVisibles ? "Zonas detectadas" : "Foto procesada"}
-        </span>
+      <div className="flex items-center justify-end gap-2 shrink-0">
         {puedeVerZonas && (
           <button
             type="button"
@@ -675,60 +642,39 @@ export function ReviewView() {
             onKeyDown={(e) => e.stopPropagation()}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 transition-colors ${
               zonasVisibles
-                ? "border-[#10b981]/60 bg-[#10b981]/15 text-[#10b981]"
-                : "border-slate-700 bg-[#090d12] text-slate-300 hover:text-white"
+                ? "border-marca/60 bg-marca/15 text-marca"
+                : "border-linea-dim bg-ink-1 text-tinta-1 hover:text-white"
             }`}
           >
             <StitchEyeIcon className="h-4 w-4" />
-            <span className="font-mono text-[9px] font-bold uppercase tracking-wide">
+            <span className="text-s1 font-bold uppercase tracking-wide">
               Zonas
             </span>
           </button>
         )}
-        {puedeVerCampos && (
-          <button
-            type="button"
-            aria-pressed={camposVisibles}
-            aria-label={camposVisibles ? "Ocultar campos" : "Mostrar campos"}
-            title="Palabras: reconocidos (verde) · por confirmar (ámbar) · no leídos (rojo)"
-            data-testid="toggle-campos"
-            onClick={(e) => {
-              e.stopPropagation();
-              setCamposVisibles((v) => !v);
-            }}
-            onKeyDown={(e) => e.stopPropagation()}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 transition-colors ${
-              camposVisibles
-                ? "border-sky-500/60 bg-sky-500/15 text-sky-300"
-                : "border-slate-700 bg-[#090d12] text-slate-300 hover:text-white"
-            }`}
-          >
-            <span aria-hidden className="inline-flex gap-0.5">
-              <span className="h-3 w-1 rounded-sm bg-[#10b981]" />
-              <span className="h-3 w-1 rounded-sm bg-[#f59e0b]" />
-              <span className="h-3 w-1 rounded-sm bg-[#ef4444]" />
-            </span>
-            <span className="font-mono text-[9px] font-bold uppercase tracking-wide">
-              Campos
-            </span>
-          </button>
-        )}
+        {/* El botón CAMPOS se fue de esta fila: ahora es el OJO que acompaña a
+            la píldora del score, en el borde superior de la tarjeta. */}
       </div>
       {/* Área del documento: foto ESCALADA (FitScale) + overlays de cajas.
-          El piso de altura es MEDIDO (banco real, 2026-12-02): con `min-h-0` la
-          tarjeta se quedaba en 107 px y FitScale entregaba la hoja a 70 px de
-          ancho — la foto que había que mirar para confirmar una revisión no se
-          veía. Un recibo (aspecto 0,8) solo llena los ~386 px de anchura si el
-          visor tiene altura suficiente; 56vh es lo que hace falta para que la
-          hoja se vea entera sin scroll en un teléfono corriente. El `flex-1`
-          sigue cediendo el resto y el scroll de la zona es la válvula. */}
-      <div className="relative flex-1 min-h-[56vh] w-full mt-1.5" data-purpose="visor-documento">
+          El piso era `min-h-[56vh]` (medido el 2026-12-02 para que la tarjeta
+          no colapsara a 107 px). En vh ese piso NO pregunta cuánto espacio queda
+          después del banner, la verificación y la barra fija: en el A56 pedía
+          530 px habiendo 522, así que la hoja se salía de la columna y se cortaba
+          por abajo («SUMA TOTAL»). Dueño 2026-12-03: sin scroll → el visor toma
+          `flex-1 min-h-0` (el resto real) y FitScale encaja la hoja entera. El
+          suelo que evita el colapso vuelve a estar en la tarjeta (`min-h-[120px]`,
+          línea ~1025), no en una fracción del alto de pantalla. */}
+      <div className="relative flex-1 min-h-0 w-full mt-1.5" data-purpose="visor-documento">
         <FitScale className="absolute inset-0">
-          <div className="relative w-fit max-w-full overflow-hidden rounded-lg border border-slate-800 bg-black/40">
+          <div className="relative w-fit max-w-full overflow-hidden rounded-lg border border-linea bg-black/40">
             <img
               src={fotoVisible}
               alt={altFoto}
-              className="block h-auto w-auto"
+              /* `max-w-none`: sin el tope de preflight el <img> mide su tamaño
+                 NATURAL y FitScale puede calcular el fit-contain de verdad. Con
+                 el tope puesto, el inner ya llega achicado al ancho y el `min`
+                 de FitScale sale siempre 1 → la hoja se recorta por abajo. */
+              className="block h-auto w-auto max-w-none"
               draggable={false}
             />
             {zonasVisibles &&
@@ -758,8 +704,8 @@ export function ReviewView() {
       </div>
     </div>
   ) : (
-    <div className="mt-2 rounded-xl border border-slate-800 bg-[#090d12] h-48 flex items-center justify-center">
-      <span className="font-mono text-[10px] tracking-widest text-slate-400 uppercase">
+    <div className="mt-2 rounded-xl border border-linea bg-ink-1 h-48 flex items-center justify-center">
+      <span className="text-s2 tracking-widest text-tinta-2 uppercase">
         FOTO NO DISPONIBLE
       </span>
     </div>
@@ -775,9 +721,9 @@ export function ReviewView() {
   // · ámbar (advertencia/EN_RH) — mismo predicado del tono de estado.
   const cornerColor =
     status === "RECHAZADA"
-      ? "#E52222"
+      ? "var(--color-rechazo)"
       : status === "ADVERTENCIA" || status === "EN_REVISION_HUMANA"
-        ? "#F59E0B"
+        ? "var(--color-alerta)"
         : undefined; // verde (default del CSS del ZIP)
 
   // ── PÍLDORA FLOTANTE de la tarjeta (mock §3.2.4/§3.3): el MOTIVO REAL
@@ -826,10 +772,11 @@ export function ReviewView() {
       return null;
     }
     // Fix del mantenedor (14-oct) #2: píldora verde para ÓPTIMA/ENVIADA.
-    // Score visual = bruto del scoreDeCalidad ANTES de los caps del sitio.
+    // Dueño 2026-12-03: acá solo `score/10 · ESTADO`. El `bruto` (scoreVisual,
+    // el valor ANTES de los caps del sitio) salió de la pantalla, y el nombre
+    // del documento se fue a la TopBar.
     if (status === "OPTIMA" || status === "ENVIADA") {
-      const sv = acta.scoreVisual != null ? acta.scoreVisual.toFixed(1) : "—";
-      return { texto: `✓ ${acta.score.toFixed(1)}/10 ÓPTIMA · bruto ${sv}/10`, tono: "ok" as const };
+      return { texto: `${acta.score.toFixed(1)}/10 ÓPTIMA`, tono: "ok" as const };
     }
     return null;
   })();
@@ -864,12 +811,12 @@ export function ReviewView() {
           <div
             role="status"
             data-testid={status === "RECHAZADA" ? "barra-rechazo" : "banner-revision"}
-            className={`font-mono font-bold text-[11px] px-3 py-1.5 rounded-lg uppercase tracking-wider text-center leading-snug break-words shadow-md ${
+            className={`font-bold text-s3 px-3 py-1.5 rounded-lg uppercase tracking-wider text-center leading-snug break-words shadow-md ${
               pillEnZonaFija.tono === "crit"
-                ? "bg-[#ef4444] text-white shadow-[0_4px_18px_rgba(239,68,68,0.45)]"
+                ? "bg-rechazo text-white shadow-[0_4px_18px_color-mix(in_srgb,_var(--color-rechazo)_45%,_transparent)]"
                 : pillEnZonaFija.tono === "ok"
-                  ? "bg-[#10b981] text-[#090d12]"
-                  : "bg-[#f59e0b] text-[#090d12] shadow-[0_4px_18px_rgba(245,158,11,0.4)]"
+                  ? "bg-marca text-ink-1"
+                  : "bg-alerta text-ink-1 shadow-[0_4px_18px_color-mix(in_srgb,_var(--color-alerta)_40%,_transparent)]"
             }`}
           >
             {pillEnZonaFija.texto}
@@ -901,15 +848,15 @@ export function ReviewView() {
     ) : (
       <div
         role="status"
-        className="bg-[#10b981]/15 border border-[#10b981]/40 rounded-xl px-4 py-2.5 flex items-center justify-between shadow-sm"
+        className="bg-marca/15 border border-marca/40 rounded-xl px-4 py-2.5 flex items-center justify-between shadow-sm"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[#10b981] font-bold text-sm shrink-0">✓</span>
-          <span className="text-[#10b981] font-bold text-[13px] uppercase tracking-wider font-mono truncate">
-            {acta.enviadoAutomaticamente ? "ENVIADO AUTOMÁTICAMENTE" : "ENVIADO CORRECTAMENTE"}
+          <span className="text-marca font-bold text-s5 shrink-0">✓</span>
+          <span className="text-marca font-bold text-s4 uppercase tracking-wider truncate">
+            {acta.enviadoAutomaticamente ? "GUARDADO AUTOMÁTICAMENTE" : "ENVIADO CORRECTAMENTE"}
           </span>
         </div>
-        <span className="font-mono text-xs text-white font-bold bg-[#090d12] px-2.5 py-1 rounded-md border border-slate-800 shrink-0">
+        <span className="font-mono text-s4 text-white font-bold bg-ink-1 px-2.5 py-1 rounded-md border border-linea shrink-0">
           {acta.enviadoAutomaticamente ?? "--:--:--"}
         </span>
       </div>
@@ -924,22 +871,15 @@ export function ReviewView() {
           foto es el único elemento flexible (FitScale) y la VERIFICACIÓN
           DOCUMENTAL ocupa su propia fila ARRIBA de la foto; solo su panel
           desplegado se superpone sobre la imagen (portal al visor), de modo
-          que abrir/cerrar no la re-escala. El contenido CABE por diseño; el
-          scroll queda como válvula de seguridad para casos de contingencia
-          (panel de clasificación RH, pantallas muy bajas).
+          que abrir/cerrar no la re-escala. SIN SCROLL por decisión del dueño
+          (2026-12-03): la revisión se mira completa de un vistazo; el alto que
+          sobra se lo lleva la foto y el detalle se ve en el visor a pantalla
+          completa (ZoomableVisor, hasta 6×).
           max-w-md centrado aquí y en la zona fija. */}
-      <div className="flex-1 min-h-0 overflow-y-auto thin-scroll max-w-md lg:max-w-2xl xl:max-w-3xl mx-auto w-full px-4 lg:px-6 py-3 space-y-3 lg:space-y-4 flex flex-col">
-        {/* Banner de ubicación (mock del mantenedor): borde + glow del estado,
-            dot a cada lado del nombre del documento/puesto. */}
-        <div
-          className={`flex items-center justify-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#10161f] text-xs font-mono border ${bordeBanner}`}
-        >
-          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotUbicacion}`} aria-hidden />
-          <span className="text-[11px] font-bold tracking-wider text-white uppercase truncate">
-            {textoBanner}
-          </span>
-          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotUbicacion}`} aria-hidden />
-        </div>
+      <div className="flex-1 min-h-0 overflow-hidden max-w-md lg:max-w-2xl xl:max-w-3xl mx-auto w-full px-4 lg:px-6 py-3 space-y-3 lg:space-y-4 flex flex-col">
+        {/* Banner de ubicación RETIRADO (dueño 2026-12-03): el nombre del
+            documento pasó a la píldora de la TopBar y estos ~48 px (fila 36 +
+            gap 12) se los llevó la foto. */}
 
         {/* Mantenedor (2026-11-17): los chips TRANSMISIÓN / MESA / PÁG y la
             línea «QR ✓ capa 0 qr» se RETIRARON — duplicaban datos que ahora
@@ -968,15 +908,15 @@ export function ReviewView() {
           <div
             role="status"
             data-testid="banner-revision"
-            className="rounded-xl bg-amber-950/60 border border-amber-500 px-3.5 py-2.5 flex items-center gap-2.5"
+            className="rounded-xl bg-alerta/60 border border-alerta px-3.5 py-2.5 flex items-center gap-2.5"
           >
-            <WarnTriangleIcon className="w-4 h-4 text-amber-400 shrink-0" />
+            <WarnTriangleIcon className="w-4 h-4 text-alerta shrink-0" />
             <div className="flex flex-col min-w-0">
-              <span className="font-mono text-[11px] font-bold tracking-wide uppercase text-white">
+              <span className="text-s3 font-bold tracking-wide uppercase text-white">
                 {tituloDelAviso(acta)}
               </span>
               {notaBanner && (
-                <span className="text-[10px] text-gray-400 font-mono">
+                <span className="text-s2 text-tinta-2">
                   {notaBanner}
                 </span>
               )}
@@ -1000,6 +940,11 @@ export function ReviewView() {
           acta={acta}
           modo={fotoVisible ? 'overlay' : 'flujo'}
           filtroPagina={documentoEnCurso && docIncompleto ? documentoEnCurso.paginas.length : null}
+          ojoCampos={
+            fotoVisible && puedeVerCampos
+              ? { visibles: camposVisibles, alternar: () => setCamposVisibles((v) => !v) }
+              : null
+          }
         />
 
         {/* PLAN-AGENTE-LAYOUT F4 (ADITIVO): diagnóstico del gate estructural
@@ -1025,15 +970,20 @@ export function ReviewView() {
                   }
                 : undefined
             }
-            className="relative bg-[#10161f] rounded-2xl p-3 border border-slate-800 shadow-2xl w-full text-left flex flex-col flex-1 min-h-[120px] lg:min-h-[180px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10b981]/60"
+            className="relative bg-ink-2 rounded-2xl p-3 border border-linea shadow-2xl w-full text-left flex flex-col flex-1 min-h-[120px] lg:min-h-[180px] focus:outline-none focus-visible:ring-2 focus-visible:ring-marca/60"
           >
+            {/* Banda del borde superior de la tarjeta: SOLO la PÍLDORA DEL
+                SCORE, centrada. El OJO se fue a la fila «Datos extraídos»
+                (dueño 2026-12-03), a la derecha del badge de %. */}
             {pillEnTarjeta && (
-              <span
-                data-testid="banner-revision"
-                className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 font-mono font-bold text-[11px] px-3.5 py-1.5 rounded-full uppercase tracking-wider whitespace-nowrap max-w-[92%] truncate shadow-md bg-[#10b981] text-[#090d12] shadow-[0_4px_18px_rgba(16,185,129,0.5)] font-extrabold"
-              >
-                {pillEnTarjeta.texto}
-              </span>
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 max-w-[96%]">
+                <span
+                  data-testid="banner-revision"
+                  className="font-bold text-s3 px-3.5 py-1.5 rounded-full uppercase tracking-wider whitespace-nowrap truncate min-w-0 shadow-md bg-marca text-ink-1 shadow-[0_4px_18px_color-mix(in_srgb,_var(--color-marca)_50%,_transparent)] font-extrabold"
+                >
+                  {pillEnTarjeta.texto}
+                </span>
+              </div>
             )}
             <div className="scanner-corner-tl" style={cornerColor ? { borderColor: cornerColor } : undefined} />
             <div className="scanner-corner-tr" style={cornerColor ? { borderColor: cornerColor } : undefined} />
@@ -1044,7 +994,7 @@ export function ReviewView() {
         </div>
 
         {mostrandoOriginal && (
-          <p className="text-center font-mono text-[9px] font-bold tracking-[0.18em] text-slate-400 uppercase">
+          <p className="text-center text-s1 font-bold tracking-[0.18em] text-tinta-2 uppercase">
             {acta.recorteManualSinTinta
               ? "TU RECORTE SE APLICÓ — LA FOTO SALIÓ SIN TINTA SUFICIENTE; SE MUESTRA LA ORIGINAL"
               : "SE MUESTRA LA FOTO ORIGINAL"}
@@ -1104,7 +1054,7 @@ export function ReviewView() {
         <div
           role="alert"
           data-testid="error-recorte"
-          className="fixed top-24 left-1/2 z-[60] -translate-x-1/2 animate-editor-enter font-mono font-extrabold text-[9px] uppercase tracking-wider px-2.5 py-1.5 rounded bg-[#E52222] text-white shadow-xl whitespace-nowrap max-w-[92%] truncate"
+          className="fixed top-24 left-1/2 z-[60] -translate-x-1/2 animate-editor-enter font-extrabold text-s1 uppercase tracking-wider px-2.5 py-1.5 rounded bg-rechazo text-white shadow-xl whitespace-nowrap max-w-[92%] truncate"
         >
           {errorRecorte}
         </div>
@@ -1118,35 +1068,87 @@ export function ReviewView() {
           Esc (efecto de arriba); el cierre por toque lo decide el
           ZoomableVisor (tap-fuera inmediato · tap sobre la imagen a 1×
           diferido 320 ms para no matar el doble toque). */}
-      {visorAbierto && fotoVisible ? (
-        <div
-          role="dialog"
-          aria-label="Foto del documento a pantalla completa"
-          className="fixed inset-0 z-50 bg-black/90 animate-editor-enter"
-        >
-          <ZoomableVisor
-            src={fotoVisible}
-            alt={altFoto}
-            compareSrc={
-              acta.fotoOriginal != null && acta.fotoOriginal !== fotoVisible
-                ? acta.fotoOriginal
-                : undefined
-            }
-            onClose={() => setVisorAbierto(false)}
-            /* Overlay por campo también en pantalla completa: la capa vive
-               dentro del wrapper de zoom (escala/panea con la foto) y se
-               oculta sola al comparar el original. */
-            overlay={
-              camposVisibles && puedeVerCampos ? (
-                <CajasCampos cajas={cajasCampos} />
-              ) : undefined
-            }
-          />
-          <span className="pointer-events-none absolute top-3 inset-x-0 text-center font-mono text-[9px] tracking-[0.2em] text-gray-400 uppercase">
-            Toca o ESC para cerrar
-          </span>
-        </div>
-      ) : null}
+      {/* PORTAL AL BODY: el envoltorio `animate-view-enter` de page.tsx se
+          queda con transform ≠ none, así que se convierte en bloque de
+          contención del fixed y `inset-0` solo tapaba el área de contenido —
+          CTAs y BottomNav seguían brillando debajo. Colgando del body, el
+          modal ocupa la ventana real. */}
+      {visorAbierto && fotoVisible
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-label="Foto del documento a pantalla completa"
+              className="fixed inset-0 z-50 bg-black/90 animate-editor-enter"
+            >
+              {/* SALIDA EXPLÍCITA (dueño 2026-12-03): la X arriba-izquierda — el
+                  mismo círculo de 40 px de la barra superior. Va en el modal, no
+                  dentro del ZoomableVisor: el visor cierra por toque en el stage y
+                  por su propio toque a 1×, y un botón interno tendría que pelear
+                  con esa lógica (`downOnBtnRef`). Acá es un hermano encima (z-40 >
+                  z-30 del chip de zoom) y el toque nunca llega al stage. */}
+              <button
+                type="button"
+                onClick={() => setVisorAbierto(false)}
+                aria-label="Cerrar la pantalla completa"
+                data-testid="cerrar-visor"
+                className="absolute left-3 top-3 z-40 flex w-10 h-10 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white text-s5 leading-none backdrop-blur-md tap-action transition-transform active:scale-95"
+              >
+                ✕
+              </button>
+              {/* OJO ESPEJO (dueño 2026-12-03): arriba-derecha, mismo círculo de
+                  40 px. Comparte el estado `camposVisibles` del ojo de la fila
+                  «Datos extraídos», así que ocultar acá también deja libre la
+                  foto en la tarjeta. z-40 > z-30 del chip de zoom. */}
+              {puedeVerCampos ? (
+                <button
+                  type="button"
+                  onClick={() => setCamposVisibles((v) => !v)}
+                  aria-pressed={camposVisibles}
+                  aria-label={
+                    camposVisibles
+                      ? "Ocultar los datos del documento"
+                      : "Mostrar los datos del documento"
+                  }
+                  title={
+                    camposVisibles
+                      ? "Ocultar los datos del documento"
+                      : "Mostrar los datos del documento"
+                  }
+                  data-testid="ojo-visor"
+                  className={`absolute right-3 top-3 z-40 flex w-10 h-10 items-center justify-center rounded-full border backdrop-blur-md tap-action transition-colors active:scale-95 ${
+                    camposVisibles
+                      ? "border-info/60 bg-info/20 text-info"
+                      : "border-white/25 bg-black/55 text-tinta-2"
+                  }`}
+                >
+                  <StitchEyeIcon className="h-5 w-5" />
+                </button>
+              ) : null}
+              <ZoomableVisor
+                src={fotoVisible}
+                alt={altFoto}
+                compareSrc={
+                  acta.fotoOriginal != null && acta.fotoOriginal !== fotoVisible
+                    ? acta.fotoOriginal
+                    : undefined
+                }
+                onClose={() => setVisorAbierto(false)}
+                /* Overlay por campo también en pantalla completa: la capa vive
+                   dentro del wrapper de zoom (escala/panea con la foto) y se
+                   oculta sola al comparar el original. */
+                overlay={
+                  camposVisibles && puedeVerCampos ? (
+                    <CajasCampos cajas={cajasCampos} />
+                  ) : undefined
+                }
+              />
+              <span className="pointer-events-none absolute top-3 inset-x-0 text-center text-s1 tracking-[0.2em] text-tinta-2 uppercase">
+                Toca o ESC para cerrar
+              </span>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
@@ -1176,14 +1178,14 @@ function BtnRevisionHumana({ onClick }: { onClick: () => void }) {
 }
 
 /** Badge azul de refresco de los CTAs de REPETIR (mock §3.2.6 — ZIP
- *  literal: w-5/6 h-5/6 rounded-md bg-blue-600/80 border-blue-400 + SVG
+ *  literal: w-5/6 h-5/6 rounded-md bg-info/80 border-info + SVG
  *  rotate animate-spin). */
 function BadgeRefresco({ size = 6 }: { size?: 5 | 6 }) {
   return (
     <span
       className={`${
         size === 6 ? "w-6 h-6" : "w-5 h-5"
-      } rounded-md bg-blue-600/80 border border-blue-400 flex items-center justify-center shrink-0`}
+      } rounded-md bg-info/80 border border-info flex items-center justify-center shrink-0`}
       aria-hidden
     >
       <StitchSpinIcon className={size === 6 ? "w-3.5 h-3.5" : "w-3 h-3"} />
@@ -1223,12 +1225,12 @@ function BtnGuardarCruda({ acta }: { acta: Acta }) {
         }
       }}
       aria-label="Guardar la foto original sin verificación"
-      className={`w-full py-2.5 px-2 rounded-xl border font-mono font-bold text-[10px] leading-tight uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm tap-action transition-all text-center min-h-[36px] ${
+      className={`w-full py-2.5 px-2 rounded-xl border font-bold text-s2 leading-tight uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm tap-action transition-all text-center min-h-[36px] ${
         guardada
-          ? "border-emerald-500/80 text-emerald-400 bg-emerald-500/10"
+          ? "border-marca/80 text-marca bg-marca/10"
           : disabled
-            ? "border-slate-700 bg-brand-surface text-slate-500 cursor-not-allowed"
-            : "border-amber-500/80 bg-brand-surface text-amber-400 hover:bg-brand-surfacelight"
+            ? "border-linea-dim bg-ink-2 text-tinta-3 cursor-not-allowed"
+            : "border-alerta/80 bg-ink-2 text-alerta hover:bg-ink-3"
       }`}
     >
       <span>
@@ -1273,9 +1275,9 @@ export function ReviewCtas() {
           type="button"
           data-testid="btn-escanear-siguiente-pagina"
           onClick={siguientePagina}
-          className="w-full bg-brand-green hover:bg-emerald-400 text-black font-extrabold text-[13px] py-3.5 px-6 rounded-2xl shadow-[0_2px_12px_rgba(0,230,118,0.25)] flex items-center justify-center gap-2 tap-action transition-all select-none"
+          className="w-full bg-marca hover:bg-marca text-black font-extrabold text-s4 py-3.5 px-6 rounded-2xl shadow-[0_2px_12px_color-mix(in srgb, var(--color-ok) 25%, transparent)] flex items-center justify-center gap-2 tap-action transition-all select-none"
         >
-          <span className="tracking-wide uppercase font-mono font-bold">
+          <span className="tracking-wide uppercase font-bold">
             ESCANEAR PÁGINA {capturadas + 1} (DE {documentoEnCurso.esperadas})
           </span>
         </button>
@@ -1283,7 +1285,7 @@ export function ReviewCtas() {
           <button
             type="button"
             onClick={repetirFoto}
-            className="flex-1 min-w-0 py-2.5 px-2 rounded-xl bg-brand-surface border border-amber-500/80 hover:bg-brand-surfacelight text-amber-400 font-mono font-bold text-[10px] leading-tight uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm tap-action transition-all text-center"
+            className="flex-1 min-w-0 py-2.5 px-2 rounded-xl bg-ink-2 border border-alerta/80 hover:bg-ink-3 text-alerta font-bold text-s2 leading-tight uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm tap-action transition-all text-center"
           >
             <StitchRotateIcon className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">REPETIR PÁGINA {capturadas}</span>
@@ -1291,7 +1293,7 @@ export function ReviewCtas() {
           <button
             type="button"
             onClick={cancelarDocumento}
-            className="flex-1 min-w-0 py-2.5 px-2 rounded-xl border border-slate-700 bg-[#090d12] font-mono font-bold text-[10px] leading-tight text-slate-300 hover:border-red-500/50 hover:text-[#E52222] uppercase tracking-wider flex items-center justify-center shadow-sm tap-action transition-colors text-center"
+            className="flex-1 min-w-0 py-2.5 px-2 rounded-xl border border-linea-dim bg-ink-1 font-bold text-s2 leading-tight text-tinta-1 hover:border-rechazo/50 hover:text-rechazo uppercase tracking-wider flex items-center justify-center shadow-sm tap-action transition-colors text-center"
           >
             <span className="truncate">DESCARTAR DOCUMENTO</span>
           </button>
@@ -1311,9 +1313,9 @@ export function ReviewCtas() {
       <button
         type="button"
         onClick={() => navegar("escanear")}
-        className="w-full bg-brand-green hover:bg-emerald-400 text-black font-extrabold text-[13px] py-3.5 px-6 rounded-2xl shadow-[0_2px_12px_rgba(0,230,118,0.25)] flex items-center justify-center gap-2 tap-action transition-all select-none"
+        className="w-full bg-marca hover:bg-marca text-black font-extrabold text-s4 py-3.5 px-6 rounded-2xl shadow-[0_2px_12px_color-mix(in srgb, var(--color-ok) 25%, transparent)] flex items-center justify-center gap-2 tap-action transition-all select-none"
       >
-        <span className="tracking-wide uppercase font-mono font-bold">
+        <span className="tracking-wide uppercase font-bold">
           SEGUIR ESCANEANDO
         </span>
       </button>
@@ -1321,7 +1323,7 @@ export function ReviewCtas() {
   }
 
   if (status === "ENVIADA") {
-    // Mock 6 §3.2.7: CTA verde «SEGUIR ESCANEANDO» (bg-brand-green,
+    // Mock 6 §3.2.7: CTA verde «SEGUIR ESCANEANDO» (bg-marca,
     // texto NEGRO, glow verde, mono bold uppercase). El flujo es el
     // mismo de siempre: navega a escanear. Task 2-b (crítica VLM #2):
     // el CTA se calma VISUALMENTE (glow/padding/texto menores) — la
@@ -1331,9 +1333,9 @@ export function ReviewCtas() {
       <button
         type="button"
         onClick={() => navegar("escanear")}
-        className="w-full bg-brand-green hover:bg-emerald-400 text-black font-extrabold text-[13px] py-3.5 px-6 rounded-2xl shadow-[0_2px_12px_rgba(0,230,118,0.25)] flex items-center justify-center gap-2 tap-action transition-all select-none"
+        className="w-full bg-marca hover:bg-marca text-black font-extrabold text-s4 py-3.5 px-6 rounded-2xl shadow-[0_2px_12px_color-mix(in srgb, var(--color-ok) 25%, transparent)] flex items-center justify-center gap-2 tap-action transition-all select-none"
       >
-        <span className="tracking-wide uppercase font-mono font-bold">
+        <span className="tracking-wide uppercase font-bold">
           SEGUIR ESCANEANDO
         </span>
       </button>
@@ -1348,7 +1350,7 @@ export function ReviewCtas() {
         <button
           type="button"
           onClick={repetirFoto}
-          className="flex-1 min-w-0 w-full py-2.5 px-2 rounded-xl bg-brand-surface border border-amber-500/80 hover:bg-brand-surfacelight text-amber-400 font-mono font-bold text-[10px] leading-tight uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm tap-action transition-all text-center"
+          className="flex-1 min-w-0 w-full py-2.5 px-2 rounded-xl bg-ink-2 border border-alerta/80 hover:bg-ink-3 text-alerta font-bold text-s2 leading-tight uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm tap-action transition-all text-center"
         >
           <StitchRotateIcon className="w-3.5 h-3.5 shrink-0" />
           <span className="truncate">REPETIR FOTO</span>
@@ -1360,7 +1362,7 @@ export function ReviewCtas() {
         <button
           type="button"
           onClick={repetirFoto}
-          className="w-full py-2.5 px-2 rounded-xl bg-brand-surface border border-amber-500/80 hover:bg-brand-surfacelight text-amber-400 font-mono font-bold text-[10px] leading-tight uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm tap-action transition-all text-center"
+          className="w-full py-2.5 px-2 rounded-xl bg-ink-2 border border-alerta/80 hover:bg-ink-3 text-alerta font-bold text-s2 leading-tight uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm tap-action transition-all text-center"
         >
           <StitchRotateIcon className="w-3.5 h-3.5 shrink-0" />
           <span>REPETIR FOTO</span>
@@ -1389,7 +1391,7 @@ export function ReviewCtas() {
             <button
               type="button"
               onClick={repetirFoto}
-              className="flex-1 min-w-0 bg-[#E52222] hover:bg-red-600 text-white font-black text-xs py-3.5 px-3 rounded-2xl shadow-[0_4px_20px_rgba(229,34,34,0.4)] flex items-center justify-center gap-2 tap-action transition-all uppercase tracking-wider leading-tight text-center"
+              className="flex-1 min-w-0 bg-rechazo hover:bg-rechazo text-white font-black text-s4 py-3.5 px-3 rounded-2xl shadow-[0_4px_20px_color-mix(in srgb, var(--color-rechazo) 40%, transparent)] flex items-center justify-center gap-2 tap-action transition-all uppercase tracking-wider leading-tight text-center"
             >
               <BadgeRefresco size={5} />
               <span>REPETIR</span>
@@ -1402,7 +1404,7 @@ export function ReviewCtas() {
               type="button"
               id="btn-repeat-scan"
               onClick={repetirFoto}
-              className="w-full bg-[#E52222] hover:bg-red-600 text-white font-black text-xs sm:text-sm py-4 px-4 rounded-2xl shadow-[0_4px_20px_rgba(229,34,34,0.4)] flex items-center justify-center gap-2.5 tap-action transition-all uppercase tracking-wider leading-tight text-center"
+              className="w-full bg-rechazo hover:bg-rechazo text-white font-black text-s4 sm:text-s5 py-4 px-4 rounded-2xl shadow-[0_4px_20px_color-mix(in srgb, var(--color-rechazo) 40%, transparent)] flex items-center justify-center gap-2.5 tap-action transition-all uppercase tracking-wider leading-tight text-center"
             >
               <BadgeRefresco size={6} />
               <span>
