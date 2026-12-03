@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Guarda de privacidad V6 (regla en AGENTS.md).
 //
-// El repo es público. Sobre los archivos RASTREADOS comprueba cuatro cosas y sale
+// El repo es público. Sobre los archivos RASTREADOS comprueba cinco cosas y sale
 // con código 1 si alguna falla:
 //   1. Rutas prohibidas: cualquier archivo que nazca del dataset real.
 //   2. Blobs prohibidos: el contenido exacto del material retirado (2026-11-29
@@ -10,6 +10,8 @@
 //      comparan por sha256, nunca por el número, así que esta lista no filtra.
 //   4. Memoria de documento: el anillo derogado de la ronda #37 y cualquier
 //      almacén nuevo que persista lecturas (regla 6 del criterio autónomo).
+//   5. Moldes del índice sin autoría de Studio (`paginasRef`/`votosRef`): el
+//      molde que viaja a un teléfono no puede llevar el papel dentro.
 //
 // Uso: bun run privacidad   ·   node scripts/verificar-dato-personal.mjs
 // Límite honesto: la lista de blobs y cédulas es la que se conozca; un documento
@@ -187,6 +189,33 @@ for (const ruta of tracked) {
   }
   if (ESCRITURA_LECTURAS.test(texto)) {
     fallos.push(`persistencia de lecturas del OCR (regla 6 — memoria que sustituye una lectura): ${ruta}`);
+  }
+}
+
+// --- 5. MOLDE DISTRIBUIDO, SIN PAPEL DENTRO (regla 6 del criterio) ---
+// `paginasRef` —y su `votosRef`— es autoría de Studio: punteros a imágenes del
+// documento, rutas a sidecars de OCR locales y palabras literales del papel.
+// No forma parte del contrato compartido, así que ningún `.molde.json` del
+// índice puede traerla. El criterio es ESTRUCTURAL (la clave presente), porque
+// ESCRITURA_LECTURAS casa solo contra identificadores `resumen|campos|lecturas?|ocr`
+// y un `JSON.stringify(molde)` genónico le pasa desapercibido. Mismo criterio que
+// `herramientas/validar_finales.ts` (`sinPaginasRef`) y `calibrar_finales.py`.
+// Límite: se itera `git ls-files`; los moldes de `apps/tamiz/public/dev-fixtures/`
+// están gitignoreados (.gitignore:104,114) y quedan fuera de esta pata.
+const CLAVE_AUTORIA = /"(paginasRef|votosRef)"\s*:/;
+for (const ruta of tracked) {
+  if (!/\.molde\.json$/.test(ruta)) continue;
+  let texto;
+  try {
+    texto = readFileSync(ruta, 'utf8');
+  } catch {
+    continue;
+  }
+  const m = CLAVE_AUTORIA.exec(texto);
+  if (m) {
+    fallos.push(
+      `molde distribuido con autoría de Studio ('${m[1]}' en ${ruta}): re-exporta el molde saneado desde Studio.`,
+    );
   }
 }
 

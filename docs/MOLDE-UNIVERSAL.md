@@ -255,8 +255,19 @@ Snippets opcionales (van dentro del objeto raíz):
 | `validaciones` | array | no | `regla` ∈ `igualdad` (sumas: `"a == b + c"`) o `rango` (fechas: `"fecha_pago >= fecha_emision"`). Parser seguro: IDs y números, no código. |
 | `huella` | objeto | no | `frasesClave` **3 a 5** frases de cabecera + `paginas?`, `franja?`, `minFrases?`. Identificación barata (1-2 s). |
 | `meta` | objeto | recomendada | `{ origen: "operador", orden?, etiquetas?, etiquetaCampos? }`. `origen: "operador"` evita que el catálogo pise el molde. |
-| `paginasRef` | array | no | Imágenes de referencia. **Prohibidas las URL http(s)**; usa dataURL o rutas locales. El archivo completo ≤ 2 MB. |
 | `grupos`, `layout`, `fixtures`, `schemaVersion` | — | no | Avanzados (voto, layout estructural, verdad de terreno). `schemaVersion` ≤ 1. Se documentan en `apps/molde-studio/docs/FORMATO-MOLDE.md`. |
+
+> **`paginasRef` ya NO es contrato** (limpieza LOTE 1, 2026-12-04). Era el bloque
+> `{ pagina, imagen, imagenHash?, ocrRef?, votosRef?[] }` con los escaneos de
+> referencia y las palabras del papel. Son **autoría de Studio** —punteros a
+> imágenes locales, sidecars `/api/ocr/<uuid>` y texto leído— y violan la regla 6
+> del criterio (un molde distribuido no memoriza dato del documento). Vive en
+> `apps/molde-studio/src/lib/molde/autoría.ts` (`PaginaRef`, `MoldeDeAutoria`) y se
+> **sanea antes del checksum** al exportar. Tamiz la rechaza con error duró, sea la
+> URL absoluta o relativa; `scripts/verificar-dato-personal.mjs` rompe el build si
+> un `.molde.json` del índice la trae. El canal legítimo para votar con el texto de
+> la hoja de referencia es `opts.refPaginas` del motor (inyectado por el host en
+> memoria), no el JSON.
 
 ### Campo (`campos[]`)
 

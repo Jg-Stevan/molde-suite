@@ -37,7 +37,7 @@ paquetes; layout-core depende de scanner-core (tipos de reglas). Ver
         │      ├─ verificarSobreMolde()           [scanner-core/contract]   │
         │      │     recalcula SHA-256 del cuerpo; rechaza si difiere       │
         │      ├─ guardas de contrato: esMoldeUniversal + erroresContrato   │
-        │      └─ paginasRef con URL remota → rechazo duro (offline)        │
+        │      └─ paginasRef (autoría de Studio) → rechazo duro             │
         │                                                                   │
         │  registry (localStorage) / almacen (IndexedDB): moldes instalados │
         │  enrutamiento.ts: elige el molde por ratio de anclas (score)      │
@@ -55,8 +55,10 @@ paquetes; layout-core depende de scanner-core (tipos de reglas). Ver
 ## 3. Contrato del molde (resumen)
 
 - Claves top-level: `tipo, version, nombre, descripcion?, documento?, idioma?,
-  paginasRef?, campos, validaciones?, layout?, meta?` — documentación viva en
+  campos, validaciones?, layout?, meta?` — documentación viva en
   `packages/scanner-core/src/contract/contrato.ts` (`CLAVES_TOP_LEVEL`).
+  `paginasRef` quedó FUERA del contrato: es autoría de Studio
+  (`apps/molde-studio/src/lib/molde/autoría.ts`) y se sanea antes del checksum.
 - `version` del motor: `MOLDE_UNIVERSAL_VERSION = '3.2.0'` (ancla_relacional
   con faro). Los moldes vivos van v3.0.0 (e14) y v1.3.x (genéricos): el
   validador es retrocompatible.

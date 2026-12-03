@@ -15,13 +15,11 @@
 
 import { votosDesdeOcrRef, type VotoReferencia } from '@/lib/molde/universal-engine';
 import { cargarOcr } from '@/lib/ocr/ocr-persistencia';
-import type { MoldeUniversal } from '@molde-suite/scanner-core/molde/universal-types';
-
-type EntradaRef = { pagina: number; imagen: string; ocrRef?: string };
+import type { MoldeDeAutoria, PaginaRef } from '@/lib/molde/autoría';
 
 /** Votos por página de la CORRIDA (índice 0-based ↔ `canvases` del motor). */
 export async function votosDeReferencia(
-  paginasRef: EntradaRef[] | undefined,
+  paginasRef: PaginaRef[] | undefined,
   nPaginas: number,
 ): Promise<(VotoReferencia[] | null)[]> {
   const out: (VotoReferencia[] | null)[] = [];
@@ -38,20 +36,19 @@ export async function votosDeReferencia(
 }
 
 /**
- * EMPAQUETAR los votos dentro del JSON del molde (#75, ronda #37). El puntero
- * `ocrRef` es una ruta LOCAL de Studio: Tamiz no puede abrirla, así que su
- * arnés votaba solo con las anclas declaradas (medido: `votosRef: 0` frente a
- * los 46-48 votos de la verificación del dueño). Al guardar se resuelve el
- * sidecar y quedan las palabras normalizadas dentro del molde, que es el único
- * artefacto que viaja al teléfono.
+ * EMPAQUETAR los votos dentro del JSON de autoría (#75, ronda #37). El puntero
+ * `ocrRef` es una ruta LOCAL de Studio, así que al guardar se resuelve el sidecar
+ * y las palabras normalizadas quedan junto a su página. Es dato DERIVADO: se
+ * recalcula en cada guardado y nunca se edita a mano. El molde que se exporta se
+ * sanea con `sinAutoria` — el otro host vota con lo que mide en la foto.
  *
  * Sin sidecar resuelto la entrada se deja SIN `votosRef` (no se escribe `[]`:
  * el motor distingue «ausente» = comportamiento histórico).
  */
-export async function empaquetarVotosRef(molde: MoldeUniversal): Promise<MoldeUniversal> {
+export async function empaquetarVotosRef(molde: MoldeDeAutoria): Promise<MoldeDeAutoria> {
   const entradas = molde.paginasRef;
   if (!entradas?.length) return molde;
-  const paginasRef: NonNullable<MoldeUniversal['paginasRef']> = [];
+  const paginasRef: PaginaRef[] = [];
   for (const e of entradas) {
     if (!e.ocrRef) {
       paginasRef.push(e);

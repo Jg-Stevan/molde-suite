@@ -5,7 +5,8 @@
 // El sidecar vive fuera del repo (`uploads/<uuid>.ocr.json`, servido por
 // /api/ocr) y guarda el sha256 de la imagen calculado por el servidor. El molde
 // solo lleva el puntero `paginasRef[].ocrRef` (+ `imagenHash`), así el texto de
-// un documento real nunca se commitea.
+// un documento real nunca se commitea — y ese bloque es de autoría: no sale en
+// el molde que se distribuye (`sinAutoria`).
 //
 // Best-effort por diseño: en modo estático (imagen `idb:`/dataURL) o sin
 // servidor no hay nada que persistir y devolvemos null — la capa OCR del

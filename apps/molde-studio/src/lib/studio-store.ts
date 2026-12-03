@@ -7,10 +7,10 @@ import { create } from 'zustand';
 import {
   MOLDE_UNIVERSAL_VERSION,
   erroresMolde,
-  type MoldeUniversal,
 } from '@/lib/molde/universal-types';
 import { repo } from '@/lib/repo';
 import { empaquetarVotosRef } from '@/lib/molde/votos-referencia';
+import type { MoldeDeAutoria } from '@/lib/molde/autoría';
 import type { MoldeDB, PruebaDB } from '@/lib/repo-types';
 import { toast } from '@/hooks/use-toast';
 
@@ -25,7 +25,7 @@ interface StudioState {
   moldes: MoldeDB[];
   cargandoMoldes: boolean;
   moldeId: string | null;
-  molde: MoldeUniversal | null;
+  molde: MoldeDeAutoria | null;
   pruebas: PruebaDB[];
   pruebaId: string | null;
   campoSeleccionadoId: string | null;
@@ -40,7 +40,7 @@ interface StudioState {
   setPestana: (p: Pestana) => void;
   cargarMoldes: () => Promise<void>;
   abrirMolde: (id: string) => void;
-  setMoldeActual: (m: MoldeUniversal | null) => void;
+  setMoldeActual: (m: MoldeDeAutoria | null) => void;
   guardarMoldeActual: () => Promise<boolean>;
   cargarPruebas: (moldeId?: string) => Promise<void>;
   setPruebaId: (id: string | null) => void;
@@ -87,9 +87,9 @@ export const useStudio = create<StudioState>((set, get) => ({
   abrirMolde: (id) => {
     const m = get().moldes.find((x) => x.id === id);
     if (!m) return;
-    let parsed: MoldeUniversal | null = null;
+    let parsed: MoldeDeAutoria | null = null;
     try {
-      parsed = JSON.parse(m.json) as MoldeUniversal;
+      parsed = JSON.parse(m.json) as MoldeDeAutoria;
     } catch {
       parsed = null;
     }

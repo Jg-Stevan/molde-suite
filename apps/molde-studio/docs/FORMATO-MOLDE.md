@@ -19,9 +19,6 @@ semántica exacta y siguen validando sin cambios.
   "nombre": "…",
   "documento": "acta_e14",           // informativo
   "idioma": "es",
-  "paginasRef": [                     // escaneos de referencia por página
-    { "pagina": 1, "imagen": "/uploads/…o idb:… o ruta pública" }
-  ],
   "campos": [ /* CampoUniversal[] */ ],
   "validaciones": [ /* ValidacionMolde[] — opcional, cierre aritmético */ ],
   "meta": {                           // SOLO presentación de la tarjeta
@@ -34,6 +31,23 @@ semántica exacta y siguen validando sin cambios.
   }
 }
 ```
+
+### `paginasRef`: autoría de Studio, no contrato (LOTE 1, 2026-12-04)
+
+El Editor guarda en el JSON del molde sus hojas de referencia —`pagina`, `imagen`
+(`/api/upload/…`, `idb:…` o ruta de `/public`), `imagenHash`, `ocrRef`
+(`/api/ocr/<uuid>`) y `votosRef` (las palabras del papel con su centro 0-1)— para
+pintar el lienzo, navegar páginas, resolver el sidecar y hacer GC de blobs. Eso es
+**dato derivado del documento** y sale del contrato: el tipo vive en
+`src/lib/molde/autoría.ts` (`PaginaRef`, `MoldeDeAutoria`), el paquete solo declara
+`MoldeUniversal` sin la clave.
+
+Consecuencia práctica: `sinAutoria()` se llama **antes** de `crearSobreMolde`, así el
+checksum cubre exactamente lo que viaja; y Tamiz rechaza cualquier `paginasRef`,
+absoluta o relativa. Los votos de la hoja de referencia siguen llegando al arnés por
+el canal legítimo —`opts.refPaginas` inyectado por el host en memoria—, que no toca
+el disco. La guarda `scripts/verificar-dato-personal.mjs` falla si un `.molde.json`
+rastreado trae `"paginasRef"` o `"votosRef"`.
 
 ## Campo
 

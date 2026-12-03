@@ -2693,10 +2693,9 @@ function distCentros(a: RectNorm, b: RectNorm): number {
 export type ResultadoArn = DiagnosticoArnes;
 
 /**
- * Voto geométrico tomado del TEXTO DE LA HOJA DE REFERENCIA: una palabra del
- * sidecar `paginasRef[].ocrRef` con su centro normalizado (0-1) medido sobre el
- * OCR de la propia referencia. Lo construye el host (Studio); Tamiz no lo
- * produce y el arnés vota entonces solo con las anclas declaradas —
+ * Voto geométrico tomado del TEXTO DE LA HOJA DE REFERENCIA: una palabra del OCR
+ * de esa hoja, con su centro normalizado (0-1). Lo construye el host (Studio);
+ * Tamiz no lo produce y el arnés vota entonces solo con las anclas declaradas —
  * comportamiento histórico, idéntico.
  *
  * Para qué: las anclas del molde son rects DIBUJADOS A MANO y, en el recibo
@@ -2744,7 +2743,7 @@ const ARNES_ESCALA_RECORTE = 1.8;
 /** Piso simétrico relajado con recorte declarado. */
 const ARNES_ESCALA_RECORTE_MIN = 0.5;
 
-/** OCR de la hoja de referencia (sidecar `paginasRef[].ocrRef`) → votos. El host
+/** OCR de la hoja de referencia → votos. El host
  *  solo tiene que pasar `lineas`, `dims` y las anotaciones del editor:
  *  `señaladas` (id `línea:palabra`) sube el peso y `excluidas` (índices de línea
  *  potados al mapear) saca la línea entera del conjunto. */
@@ -2776,30 +2775,6 @@ export function votosDesdeOcrRef(ref: {
     });
   });
   return votos;
-}
-
-/**
- * VOTOS DE REFERENCIA EMPAQUETADOS en el molde (#75). El host que NO produce el
- * sidecar de la hoja de referencia (Tamiz: `paginasRef[].ocrRef` es una ruta
- * local de Studio) recibe así los mismos votos que calibran la proyección en el
- * Studio, sin plumbing propio: el molde viaja con sus datos.
- * `null` = el molde no los declara ⇒ el arnés vota solo con sus anclas
- * (comportamiento histórico, idéntico).
- */
-export function votosRefDelMolde(
-  molde: MoldeUniversal,
-  pagina: number,
-): VotoReferencia[] | null {
-  const votos = molde.paginasRef?.find((e) => e.pagina === pagina)?.votosRef;
-  if (!votos?.length) return null;
-  const out: VotoReferencia[] = [];
-  for (const v of votos) {
-    if (typeof v?.texto !== 'string' || !v.texto) continue;
-    if (!Number.isFinite(v.x) || !Number.isFinite(v.y)) continue;
-    if (v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1) continue;
-    out.push({ texto: v.texto, x: v.x, y: v.y, ...(v.senalada ? { senalada: true } : {}) });
-  }
-  return out.length ? out : null;
 }
 
 /** Palabras de la referencia emparejadas con las de la foto (texto normalizado
@@ -2928,7 +2903,7 @@ export function proyectarPorArnes(
     cajasLayout?: CajaLayout[];
     herencia?: HerenciaMolde;
     previews?: boolean;
-    /** Votos del texto de la hoja de referencia (`paginasRef[].ocrRef`): el
+    /** Votos del texto de la hoja de referencia: el
      *  host los construye con `VotoReferencia`. Ausente ⇒ solo votan las anclas
      *  declaradas, como hasta ahora. Ver el tipo. */
     ref?: VotoReferencia[];
@@ -4156,7 +4131,7 @@ export async function evaluarDocumentoUniversal(
     canvasesBw?: (HTMLCanvasElement | null | undefined)[];
     /** VOTOS DE REFERENCIA del arnés geométrico, POR PÁGINA (mismo orden e
      *  índice que `canvases`): palabras del OCR de la hoja de referencia
-     *  (`paginasRef[].ocrRef`) con su centro normalizado. Se construyen con
+     *  con su centro normalizado. Se construyen con
      *  `votosDesdeOcrRef`. SE OMITEN en Tamiz (no produce sidecar de
      *  referencia) ⇒ el arnés vota solo con las anclas declaradas, igual que
      *  hoy. Con ref, la proyección de los huérfanos deja de extrapolar: decenas
@@ -4400,7 +4375,7 @@ export async function evaluarDocumentoUniversal(
           cajasLayout: opts?.cajasLayout,
           herencia: molde.herencia,
           previews,
-          ref: opts?.refPaginas?.[p] ?? votosRefDelMolde(molde, p + 1) ?? undefined,
+          ref: opts?.refPaginas?.[p] ?? undefined,
           recorte: recortePagina?.recortada === true,
           medicionBruta,
         }) ?? undefined;

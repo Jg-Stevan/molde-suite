@@ -3,7 +3,7 @@
 // (implementación IndexedDB) dependan de este archivo y NO entre sí
 // (rompe el ciclo de imports repo ↔ repo-idb detectado en la auditoría).
 
-import type { MoldeUniversal } from '@/lib/molde/universal-types';
+import type { MoldeDeAutoria } from '@/lib/molde/autoría';
 
 export type Resultado<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -39,14 +39,14 @@ export interface PruebaDB {
 }
 
 export interface MoldeInput {
-  json: MoldeUniversal;
+  json: MoldeDeAutoria;
   nombre?: string;
   descripcion?: string | null;
   documento?: string | null;
 }
 
 export interface MoldePatch {
-  json?: MoldeUniversal;
+  json?: MoldeDeAutoria;
   nombre?: string;
   descripcion?: string | null;
 }

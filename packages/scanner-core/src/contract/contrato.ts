@@ -6,9 +6,9 @@
 // Guardas MANUALES (decisión D4a): cero dependencias nuevas.
 //
 // Claves top-level del contrato:
-//   tipo, version, nombre, descripcion?, documento?, idioma?, paginasRef?,
+//   tipo, version, nombre, descripcion?, documento?, idioma?,
 //   campos, validaciones?, layout?, meta?
-// (paginasRef solo en Studio; layout es v3.1+ y opcional por retrocompat).
+// (layout es v3.1+ y opcional por retrocompat).
 
 import {
   esMoldeUniversal,
@@ -28,7 +28,6 @@ export const CLAVES_TOP_LEVEL = [
   'descripcion',
   'documento',
   'idioma',
-  'paginasRef',
   'campos',
   'validaciones',
   'layout',

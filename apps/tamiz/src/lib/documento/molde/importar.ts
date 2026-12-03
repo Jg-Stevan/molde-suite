@@ -13,10 +13,9 @@
 //  · Límite de entrada: 2 MB — lo que exceda se rechaza ANTES de parsear.
 //  · JAMÁS eval: validación puramente estructural (esMoldeUniversal/erroresMolde
 //    de scanner-core) + chequeos de campo.
-//  · paginasRef[].imagen con URL http(s) ABSOLUTA → rechazo duro ("El molde
-//    referencia URLs remotas arbitrarias"). Las imágenes válidas son dataURLs
-//    o claves de IndexedDB que TAMIZ resuelve localmente.
-//  · dataURLs de referencia que sumen > 500 KB → aviso (no error).
+//  · paginasRef (la referencia de autoría de Studio: imágenes, sidecars de OCR y
+//    palabras del papel) → rechazo DURO, absoluta o relativa. Tamiz no la lee
+//    y un molde distribuido no puede traer el documento dentro: re-exporta.
 
 import {
   esMoldeUniversal,
@@ -26,27 +25,16 @@ import {
 import { esSobreConMolde, verificarSobreMolde } from '@molde-suite/scanner-core/contract/sobre';
 
 const MAX_BYTES = 2 * 1024 * 1024; // 2 MB
-const AVISO_IMAGENES_BYTES = 500 * 1024; // 500 KB
 
 export type ResultadoImportacion =
   | { ok: true; molde: MoldeUniversal; avisos: string[]; checksum?: string }
   | { ok: false; errores: string[] };
 
-/** Suma del tamaño (caracteres) de las imágenes de referencia, y detección de
- *  URLs remotas http(s) — esas son rechazo DURO. */
-function revisarPaginasRef(molde: unknown): { bytes: number; urlRemota: boolean } {
-  let bytes = 0;
-  let urlRemota = false;
-  if (typeof molde !== 'object' || molde === null) return { bytes, urlRemota };
-  const refs = (molde as Record<string, unknown>).paginasRef;
-  if (!Array.isArray(refs)) return { bytes, urlRemota };
-  for (const r of refs) {
-    const imagen = (r as Record<string, unknown> | null)?.imagen;
-    if (typeof imagen !== 'string') continue;
-    bytes += imagen.length;
-    if (/^https?:\/\//i.test(imagen.trim())) urlRemota = true;
-  }
-  return { bytes, urlRemota };
+/** ¿El JSON trae la referencia de autoría de Studio? Con cualquier forma del
+ *  bloque (una página, ninguna, URL relativa) el molde no es distribuible. */
+function traeAutoria(molde: unknown): boolean {
+  if (typeof molde !== 'object' || molde === null) return false;
+  return 'paginasRef' in (molde as Record<string, unknown>);
 }
 
 /**
@@ -117,18 +105,15 @@ export async function importarMoldeDesdeTexto(texto: string): Promise<ResultadoI
     };
   }
 
-  // Rechazo duro: URLs remotas arbitrarias en paginasRef.
-  const refs = revisarPaginasRef(cuerpo);
-  if (refs.urlRemota) {
+  // Rechazo duro: la referencia de autoría de Studio nunca viaja en un molde, ni
+  // siquiera con rutas relativas — Tamiz no la lee y sería papel dentro del JSON.
+  if (traeAutoria(cuerpo)) {
     return {
       ok: false,
-      errores: ['El molde referencia URLs remotas arbitrarias (paginasRef[].imagen http/https). No se permite.'],
+      errores: [
+        'El molde trae referencias de Studio ("paginasRef": imágenes, OCR de la hoja y palabras del papel). Tamiz no las usa. Ábrelo en Molde Studio y re-exporta con «Descargar .molde.json (con checksum)».',
+      ],
     };
-  }
-  if (refs.bytes > AVISO_IMAGENES_BYTES) {
-    avisos.push(
-      `Las imágenes de referencia pesan ~${Math.round(refs.bytes / 1024)} KB en total: la importación funciona, pero considera moldes sin dataURL pesado.`,
-    );
   }
 
   // Validación estructural del contrato universal v3 (motor compartido).

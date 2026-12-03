@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { erroresMolde, esMoldeUniversal } from '@/lib/molde/universal-types';
+import { sinAutoria } from '@/lib/molde/autoría';
 import { useStudio } from '@/lib/studio-store';
 
 export default function TabJson() {
@@ -48,7 +49,7 @@ export default function TabJson() {
 
   function descargarJson() {
     if (!molde) return;
-    const blob = new Blob([JSON.stringify(molde, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(sinAutoria(molde), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${molde.nombre.replace(/\s+/g, '_')}.molde.json`;
@@ -60,11 +61,13 @@ export default function TabJson() {
   // exportando el MOLDE PLANO; este produce
   // { tipo, version, nombre, checksum: <sha256 hex del cuerpo>, molde } —
   // Tamiz recalcula el SHA-256 del cuerpo al importar (importarMoldeDesdeTexto)
-  // y rechaza si no coincide ("archivo corrompido o alterado").
+  // y rechaza si no coincide ("archivo corrompido o alterado"). El checksum se
+  // calcula sobre el molde SANO (`sinAutoria`), para que el sobre cubra justo lo
+  // que se distribuye.
   async function descargarJsonConChecksum() {
     if (!molde) return;
     try {
-      const sobre = await crearSobreMolde(molde);
+      const sobre = await crearSobreMolde(sinAutoria(molde));
       if (!sobre) throw new Error('contexto sin crypto.subtle');
       const blob = new Blob([JSON.stringify(sobre, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');

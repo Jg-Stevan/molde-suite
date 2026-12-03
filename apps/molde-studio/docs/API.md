@@ -67,10 +67,13 @@ lea el OCR real sin adivinar.
 | GET | `/api/ocr/<uuid>` | Devuelve el sidecar `uploads/<uuid>.ocr.json` (`Cache-Control: private, no-store`). 404 si no existe. |
 | PUT | `/api/ocr` | Body JSON `{ imagen, motor, idioma, conf, dims:{w,h}, lineas[] }`. `imagen` debe ser `/api/upload/<uuid>.<ext>` **existente**; el servidor hashea la imagen (sha256) y sobrescribe el sidecar de forma atómica. Devuelve `{ url: "/api/ocr/<uuid>", imagenHash }` (200). Errores: 400 body/forma inválida, 404 imagen inexistente, 413 > 4 MB. |
 
-El molde solo lleva el puntero: `paginasRef[].ocrRef = "/api/ocr/<uuid>"` y
-`paginasRef[].imagenHash`. El texto del OCR nunca se commitea (vive en
-`uploads/`, gitignored). El editor reutiliza el sidecar si `imagen` coincide
+El JSON de **autoría** de Studio solo lleva el puntero: `paginasRef[].ocrRef =
+"/api/ocr/<uuid>"` y `paginasRef[].imagenHash`. El texto del OCR nunca se commitea
+(vive en `uploads/`, gitignored). El editor reutiliza el sidecar si `imagen` coincide
 (las URLs de upload son UUID inmutables) y, si no, reconoce y lo sobrescribe.
+`paginasRef` es autoría, no contrato: `sinAutoria()` la quita antes de calcular el
+checksum, así que el `.molde.json` que se distribuye no trae ni el puntero ni las
+palabras del papel (ver `FORMATO-MOLDE.md`).
 
 **Formato de `bbox`**: cada `bbox` (de línea y de palabra) son **esquinas**
 `[x1, y1, x2, y2]` en píxeles del espacio `dims` del propio sidecar — no

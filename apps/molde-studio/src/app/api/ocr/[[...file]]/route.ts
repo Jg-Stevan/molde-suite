@@ -10,8 +10,8 @@ import { protegerEscritura } from '@/lib/api-guard';
 // El OCR de la capa del editor vivía solo en estado de React: cada visita a la
 // página volvía a pagar el Tesseract/LiteRT completo. Aquí se guarda como
 // SIDECAR junto a la imagen (`uploads/<uuid>.ocr.json`), fuera del repo
-// (uploads/ está gitignored) y con el sha256 de la imagen como sello: el molde
-// solo lleva el puntero `paginasRef[].ocrRef = "/api/ocr/<uuid>"`.
+// (uploads/ está gitignored) y con el sha256 de la imagen como sello: el JSON de
+// autoría lleva el puntero `paginasRef[].ocrRef = "/api/ocr/<uuid>"`.
 //
 //   GET /api/ocr/<uuid>  → el sidecar JSON (404 si no existe / no válido).
 //   PUT /api/ocr         → body { imagen, motor?, idioma?, conf?, dims?, lineas?,
