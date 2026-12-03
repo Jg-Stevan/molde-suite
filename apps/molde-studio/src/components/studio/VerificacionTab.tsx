@@ -771,7 +771,7 @@ export default function VerificacionTab() {
           // recorte de firmas/manuscritos (toggle `tinta bw`).
           const norm = await normalizarCorrida(doc.canvases);
           const canvasesNorm = norm.canvases;
-          const refPaginas = await votosDeReferencia(molde.paginasRef, canvasesNorm.length);
+          const refPaginas = await votosDeReferencia(molde, canvasesNorm.length);
           const nombreCorrida = `${ordenados[0].name} (+${ordenados.length - 1})`;
           const res = await evaluarDocumentoUniversal(
             canvasesNorm,
@@ -840,7 +840,7 @@ export default function VerificacionTab() {
             // firmas/manuscritos del motor (toggle `tinta bw`).
             const norm = await normalizarCorrida(doc.canvases);
             const canvasesNorm = norm.canvases;
-            const refPaginas = await votosDeReferencia(molde.paginasRef, canvasesNorm.length);
+            const refPaginas = await votosDeReferencia(molde, canvasesNorm.length);
             const res = await evaluarDocumentoUniversal(
               canvasesNorm,
               molde,
@@ -1009,7 +1009,7 @@ export default function VerificacionTab() {
         // firmas/manuscritos (toggle `tinta bw`), igual que en la corrida nueva.
         const norm = await normalizarCorrida(doc.canvases);
         const canvasesNorm = norm.canvases;
-        const refPaginas = await votosDeReferencia(molde.paginasRef, canvasesNorm.length);
+        const refPaginas = await votosDeReferencia(molde, canvasesNorm.length);
         const res = await evaluarDocumentoUniversal(
           canvasesNorm,
           molde,

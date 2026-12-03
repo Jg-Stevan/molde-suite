@@ -84,6 +84,20 @@ Tamiz (molde/importar) ──verificarSobreMolde──▶ esMoldeUniversal/error
    la física del filtro: `binarizeNoLines` abre con kernel `max(20, 0,083·ancho)` y XOR,
    así que borra corridas largas (una barra impresa sólida desaparece de `ratio`), y
    `inkRatio` es densidad, no suma.
+7. **Votos del arnés geométrico = rótulos declarados.** `proyectarPorArnes`
+   ajusta el afín contra `arnes.votosRef`, y esos votos los produce
+   `votosAnclasRef` desde `vocabDeRotulos(molde, pagina)`; `votosRefDelMolde`
+   readmite solo cadenas declaradas (`normTxt`). El OCR de la hoja de referencia
+   **nunca** es la fuente del conjunto de textos: la hoja es un papel ya impreso
+   con los datos de UN documento, y votar esas palabras endereza la geometría con
+   memoria (regla 6 del criterio de la raíz; medido 2026-12-03: 84 de 103 votos
+   eran contenido del papel y solo 26 casaban en otro recibo del mismo formato).
+   La posición sí sale del OCR de la referencia, buscándola **exacta palabra a
+   palabra** (`ocurrenciasDeFrase`), con **una sola aparición** en la hoja y **un
+   voto por línea física**: `buscarAncla` es difusa (umbral 0,72) y en la referencia
+   real anclaba tres votos fantasma al título, mientras «Firma» —impreso dos veces,
+   uno por firma— votaba desde una posición que la hoja no afirma. `votosDesdeOcrRef`
+   queda solo para tests y hojas en blanco — no es el empaquetador.
 
 ## Verificación
 
