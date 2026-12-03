@@ -10,7 +10,7 @@ import { getBridge } from '../get-bridge';
 import { rotarDataUrl90 } from '@molde-suite/scanner-core/core/canvas-imagen';
 import { rotarRect } from '@molde-suite/scanner-core/core/cuadre';
 import { IMAGENES_SIMULADAS, type ImagenSimuladaId } from '../simulacion-imagenes';
-import { TEXTO_MOTIVO, esFalloMemoriaMotor, type AvisoOperador, type MotivoOperador } from '../errores';
+import { esFalloMemoriaMotor, type AvisoOperador } from '../errores';
 import { logger } from '../../logger';
 import { crearNavegacion } from './navegacion';
 import { archivarCaptura, crearEnvio, registrarEnvio, tituloPaginaActual } from './envio';
@@ -412,7 +412,7 @@ function crearCaptura(
       //  · RECHAZADA / EN_REVISION_HUMANA / `relacion_ambigua` / sin tinta /
       //    flag apagado → NO auto-guarda (excepciones del plan).
       // Al enviar: status ENVIADA para que REVISIÓN muestre el banner
-      // «ENVIADO AUTOMÁTICAMENTE» + CTA SEGUIR ESCANEANDO.
+      // «GUARDADO AUTOMÁTICAMENTE» + CTA SEGUIR ESCANEANDO.
       const decision = decidirAutoGuardado(actaActual, leerFlags().autoGuardado);
       if (decision.autoEnviar) {
         try {
@@ -630,11 +630,24 @@ function crearCaptura(
               })),
             }
           : undefined;
+        // Las `cajas` del gate estructural están en el MISMO cuadro 0-1 y el
+        // overlay de ZONAS las pinta sobre la procesada: sin girarlas, tras
+        // «Rotar 90°» los recuadros de regla apuntan al cuadro viejo (regla 5).
+        const estructura = acta.estructura
+          ? {
+              ...acta.estructura,
+              reglas: acta.estructura.reglas.map((r) => ({
+                ...r,
+                cajas: r.cajas.map((c) => rotarRect(c, 90)),
+              })),
+            }
+          : undefined;
         set({
           actaActual: {
             ...acta,
             fotoProcesada: url,
             ...(evaluacion ? { evaluacionMolde: evaluacion } : {}),
+            ...(estructura ? { estructura } : {}),
             rotation: ((acta.rotation ?? 0) + 90) % 360,
           },
         });
@@ -814,6 +827,3 @@ if (typeof window !== 'undefined') {
     }).catch(() => undefined);
   });
 }
-
-export { TEXTO_MOTIVO };
-export type { AvisoOperador, MotivoOperador, ImagenSimuladaId };
