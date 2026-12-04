@@ -3094,3 +3094,71 @@ el `.html` leído) · V6 **652 rastreados / 617 de texto / 0 infracciones**. Se 
 `scripts/tipos-bun.d.ts` `Database.transaction` y `statSync().mtimeMs`, que el typecheck denunció al
 usarlos (misma regla de siempre: el shim se extiende, no se instalan `@types`). Commits locales, sin
 empujar.
+
+## Ronda #40 — el banco se ata a un `cliente` de la base: 20 hojas del MISMO papel con usuario propio
+
+El pedido corregido: «es lo mismo impreso pero con datos diferentes para probar que el molde funciona
+correctamente en tamiz reconociendo y clasificando el documento según el usuario de la base de datos»,
+y **los moldes los hace el dueño** ⇒ el alcance de esta ronda es el papel y su verdad, no el
+reconocimiento.
+
+**Lo que estaba roto no era la falta de hojas, era que el vínculo era declarativo.** La primera versión
+del plan hacía `UPDATE documento SET cliente_id = …`, y eso no prueba nada: medido sobre las 60 hojas
+del lote #39, **0 mencionaban a ninguno de los 5 clientes** sembrados en `base.ts`. Un `documento`
+etiquetado con un usuario cuyo papel no lo nombra es exactamente el defecto que hay que impedir,
+porque el arnés mediría «¿acierta el molde con el cliente A3?» sobre una hoja donde A3 no aparece. Así
+que el cliente entra **mutando el objeto `papel` antes de derivar valores y verdad** (`aplicarCliente`,
+en `generar.ts`), no escribiendo dos listas literales: `valoresDel*` (lo que se imprime) y `verdadDe`
+(lo que se siembra) salen del mismo objeto y por eso no pueden descuadrarse. `CLIENTES` se exporta desde
+`base.ts` porque el generador y sus tests tienen que atar las hojas a ESOS ids.
+
+**Es una columna, no una letra nueva.** Se consideró una variante `G` y se descartó: el eje usuario no
+es relleno del formulario, y una séptima letra rompería la matriz 3×2 de #39 (su test de las 6 celdas),
+los barridos por defecto y el emparejamiento gemelo. Las letras siguen siendo `A` (impreso sin tinta) y
+`F` (impreso con tinta); el usuario va en `documento.cliente_id` y rota por índice de hoja
+(`clientePara`: `(n−1) % índice`), de modo que `A-03` y `F-03` siguen siendo el mismo papel con el mismo
+cliente — que es lo que hace que restarlas siga midiendo solo tinta.
+
+**Banderas nuevas**: `--cliente auto|A2,A5|ninguno` (default `ninguno`, el lote anterior no cambia de
+comportamiento) y `--podar B,C,D,E` (borra FILAS de letras que ya no se publican sin generar hoja; la
+poda se niega si choca con `--variantes`, `barrer` NO la recibe y ningún PNG se toca). El sello de DEMO
+se comprueba **antes** de leer plantillas y rasterizar: estaba al final y una base sin sello tiraba el
+lote después de 20 Chromes.
+
+**El lote, con raster**: 20 hojas (2 papeles × `A`/`F` × 5 clientes), rotación `A1,A2,A3,A4,A5` en los
+dos formularios, 43 s en Chrome secuencial (nada paralelo, el compu del dueño va lento). Antes de
+regenerar, `03-GENERADOS` se **movió** a `BANCO-IMAGENES/_RETIRADO-2026-12-04-eje-mano` (60 PNG
+conservados, no borrados), y la base se respaldó en `Temp/wt40/empresa.db.pre-40`. Todo el procedimiento
+se probó primero sobre una copia en `Temp` (base + los dos `.html`), nunca en la viva.
+
+Sonda sobre la base viva y el banco, hoja por hoja (`documento ⋈ cliente ⋈ campo_esperado`):
+
+| medida | valor |
+|---|---|
+| documentos `generado-banco` | 20 |
+| GEN **sin** cliente | 0 |
+| descuadres cliente↔papel↔verdad (incluidos los 10 pares gemelos) | 0 |
+| `campo_esperado` huérfano | 0 |
+| corridas sobre `GEN-%` antes y después | 0 → 0 |
+| `png_mas_viejos_que_su_html` | 0 |
+| PNG / HTML en disco | 20 / 20 (solo carpetas `A` y `F`) |
+| documentos podados | 40 |
+
+Las cédulas que salen del papel son las de los clientes Demo (`9100000001`…), inventadas y aprobadas
+para versionar; las plantillas escaneadas siguen sin trasvasarse a ningún archivo del repo (V6).
+
+**Queda, dicho sin arreglar**: `no_sembrado` del manifiesto anota que **la dirección y el cargo del
+cliente no salen en el papel** — `cliente` guarda la dirección en una columna y el comprobante tiene
+cuatro huecos (calle/nro/piso/dpto), así que repartirla sería deducir (regla 7); `cliente` no tiene
+`cargo`. Del cliente se imprimen nombre, cédula, empresa, CIF y teléfono (este último solo donde el
+hueco existe). Y la métrica de clasificación por usuario está **aplazada a propósito**: necesita los
+ids de campo del molde que está creando el dueño; sin molde no hay lectura que asignar.
+
+Gates: `bunx tsc -p scripts/tsconfig.json --noEmit` **0** · `bun test scripts` **175/0 (1056 asserts,
+10 archivos)** — 8 tests nuevos en `scripts/empresa/generar-cliente.test.ts` (corre el generador como
+proceso hijo sobre una base de DEMO en `tmpdir()`: nombre y CIF **dentro** del `.html` escrito, rotación
+por índice, manifiesto↔base, gate anti-historia, `--podar`, banderas contradictorias, base sin sello) y
+8 en `verdad-hueco.test.ts` (segmento de cédula sin re-agrupar, aislamiento del resto del papel,
+verdad↔papel por cliente) · V6 **652 rastreados / 617 de texto / 0 infracciones**. Al shim
+`scripts/tipos-bun.d.ts` se añadieron `copyFileSync` y la sobrecarga `test(nombre, {timeout}, fn)`, que
+Bun 1.4.2 acepta y el typecheck no conocía. Commits locales, sin empujar.
