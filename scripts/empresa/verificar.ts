@@ -1,21 +1,33 @@
 // Contraste de la extracción contra la verdad de terreno (`empresa.db`).
 //
-//   bun scripts/empresa/verificar.ts --json <salida de verificar-impresos.ts --json>
+//   bun scripts/empresa/verificar.ts --json <salida de verificar-impresos.ts --json> \
+//       [--molde recibo_pago] [--version 1.5.0] [--motor <etiqueta>] [--lado 1600]
 //
 // Necesita el JSON generado CON `--texto`: sin él el arnés no vuelca valores y no hay
 // nada que comparar. Ese archivo vive solo en Temp (regla V6): contiene lo impreso.
 //
-// Tres números, no uno:
+// ESCRITURA: este script GUARDA la corrida (`corrida` + `lectura`) solo si se eligió
+// destino a mano (`--db <ruta>` o `EMPRESA_DB=<ruta>`) o si se fuerza con
+// `EMPRESA_ESCRIBIR=1`. Sin eso, la base del dueño (`scripts/empresa/empresa.db`) se abre
+// en SOLO LECTURA y el informe sale igual: lo que se escribe es el registro de la corrida,
+// nunca el cotejo. (Esto antes no era así y costó 10 corridas fantasma en la base del
+// dueño: restauradas, ver docs/CAMBIOS.md.)
+//
+// Cuatro números, no uno:
 //   clasificación  -> cuantos papeles reconoció su molde y con cuantas anclas
 //   detección      -> por campo: acierto / mal / vacio / no-declarado
 //   regla 7        -> `inventado`: dijo `ok` con un valor que no esta en la verdad.
+//   H2             -> `ok sin verdad`: dijo `ok` y NO habia nada con que comprobarlo.
 // Un campo INCERTIDO es admisible (REVISAR); un campo INVENTADO es un fallo de
-// producto, y por eso se cuenta aparte y sale con codigo 1.
+// producto, y por eso se cuenta aparte y sale con codigo 1. Lo «sin verdad» NO es
+// inventado (no sabemos), pero tampoco puede quedar invisible: se imprime con causa.
 
 import { Database } from 'bun:sqlite';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { RUTA_DB } from './base.ts';
+import { DESTINO_EXPLICITO, RUTA_DB } from './base.ts';
+import { coincide, numeroDentro } from './cotejo.ts';
+import { controlDeTipo, destinoDeCampo, obligatoriosDelMolde } from './molde.ts';
 
 type LecturaArn = {
   id: string;
@@ -40,66 +52,20 @@ type ImagenArn = {
 };
 type SalidaArn = { totales?: Record<string, number>; imagenes: ImagenArn[] };
 
-const norm = (s: string | null | undefined): string =>
-  (s ?? '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+/** Causa por la que una lectura `ok` no se pudo cotejar. Se nominaliza (H2) para que el
+ *  informe distinga «no lo declaré» de «lo declaré en blanco a propósito». */
+type CausaSinVeridad =
+  | 'no declarado en GT'
+  | 'valor esperado null (blanco a propósito)'
+  | 'match=firma (la verdad no afirma texto)'
+  | 'verdad no parseable para numero';
+const ES_CAUSA = new Set<CausaSinVeridad>([
+  'no declarado en GT', 'valor esperado null (blanco a propósito)',
+  'match=firma (la verdad no afirma texto)', 'verdad no parseable para numero',
+]);
 
 /** `documento.archivo` dice `.jpg` y el escaneo real es `.png`: se casa sin extensión. */
 const sinExt = (s: string): string => s.replace(/\.(jpe?g|png|webp)$/i, '');
-
-/** Solo los dígitos: «1.250,00 €» y «1250.00» son el mismo numero. */
-const soloDigitos = (s: string | null | undefined): string => (s ?? '').replace(/[^\d]/g, '');
-
-function coincide(match: string, esperado: string | null, obtenido: string | null | undefined): boolean | null {
-  if (esperado === null) return null; // nada que exigir (p. ej. firma en blanco)
-  const e = norm(esperado);
-  const o = norm(obtenido);
-  if (!o) return false;
-  switch (match) {
-    case 'exacto':
-      return e === o;
-    case 'contiene':
-      return e.split(' ').filter((t) => t.length > 2).every((t) => o.includes(t));
-    case 'numero': {
-      const en = soloDigitos(e);
-      const on = soloDigitos(o);
-      return !!en && !!on && (on.startsWith(en) || en.startsWith(on) || on === en);
-    }
-    case 'fecha': {
-      const dia = e.match(/\b(\d{1,2})\b/)?.[1];
-      const anio = e.match(/\b(20\d{2})\b/)?.[1];
-      const om = norm(o);
-      return !!dia && !!anio ? om.includes(dia) && om.includes(anio) : e === om;
-    }
-    case 'firma':
-      return false;
-    default:
-      return e === o;
-  }
-}
-
-/** El GT curado es más fino que el molde: `datos_emisor` lleva dentro nombre, DNI,
- *  cargo, empresa y CIF, que la verdad de terreno declara por separado. Sin este
- *  mapa el campo agrupado cae en «no-declarado» y la precisión que se informa es
- *  un vacío aparente, no un fallo real. Un grupo acierta si CADA valor fino
- *  declarado aparece en la lectura, cada uno con su propia regla de cotejo. */
-const GRUPO_FINO: Record<string, string[]> = {
-  datos_emisor: ['emisor_nombre', 'emisor_dni', 'emisor_cargo', 'emisor_empresa', 'emisor_cif'],
-  datos_pagador: ['pagador_nombre', 'pagador_dni', 'pagador_cargo', 'pagador_empresa', 'pagador_cif'],
-  importe_texto: ['importe_letras'],
-};
-
-/** Dentro de un campo agrupado el número está RODÉADO de texto: `numero` no puede
- *  exigir el arranque de la secuencia, tiene que encontrarla dentro. */
-function numeroDentro(esperado: string, obtenido: string): boolean {
-  const e = soloDigitos(esperado);
-  const o = soloDigitos(obtenido);
-  return !!e && !!o && o.includes(e);
-}
 
 function claveDe(r: ImagenArn): string {
   return `${r.carpeta_rel ?? r.carpeta}/${sinExt(r.archivo ?? '')}`;
@@ -117,7 +83,12 @@ if (!rutaJson) {
 }
 const datos = JSON.parse(readFileSync(resolve(rutaJson), 'utf8')) as SalidaArn;
 
-const db = new Database(RUTA_DB);
+// Solo se escribe si quien ejecuta ELIGIÓ destino (`--db`/`EMPRESA_DB`) o lo fuerza con
+// `EMPRESA_ESCRIBIR=1`. La base del dueño no es un cuaderno de pruebas: abrirla en
+// escritura por omisión fue el fallo que metió 10 corridas que nadie pidieron.
+const guardar = DESTINO_EXPLICITO || process.env.EMPRESA_ESCRIBIR === '1';
+console.log(`destino: ${RUTA_DB} · escritura: ${guardar ? 'sí' : 'NO (solo lectura: pasa --db <ruta> o EMPRESA_ESCRIBIR=1)'}`);
+const db = new Database(RUTA_DB, guardar ? {} : { readonly: true });
 db.exec('PRAGMA foreign_keys = ON;');
 const docPorClave = new Map<string, { id: string; tipo: string }>();
 // `--imagenes` no conoce la ruta del corpus: su `carpeta` es una etiqueta del arnés.
@@ -132,13 +103,27 @@ for (const d of db.query('SELECT id, tipo, archivo FROM documento').all() as { i
   const nombre = sinExt(d.archivo.split('/').pop()!);
   docPorNombre.set(nombre, docPorNombre.has(nombre) ? null : { id: d.id, tipo: d.tipo });
 }
-const esperadosDe = db.prepare('SELECT campo_id, valor, match FROM campo_esperado WHERE documento_id = ?');
+const esperadosDe = db.prepare('SELECT campo_id, valor, obligatorio, "match" FROM campo_esperado WHERE documento_id = ?');
+
+// Identidad del control que se anota en `corrida`: `ciclo.ts` filtra por ella (H5), así
+// que la etiqueta del molde y su versión tienen que salir de la misma fuente. Si quien
+// ejecuta no pasa `--molde`/`--version`, se toma del fixture del tipo (no se inventa).
+const motor = arg('--motor') ?? 'tesseract-fast-psm3';
+const lado = Number(arg('--lado') ?? 1600);
 
 let inventados = 0;
 let cotejados = 0;
 let aciertos = 0;
 const porCampo = new Map<string, { ok: number; mal: number; vacio: number }>();
 const sinDocumento: string[] = [];
+/** H2: lecturas `ok` sobre las que no había verdad operativa. Se guardan como pares
+ *  (documento, campo, causa) para imprimirlos, y se cuentan aparte de `inventados`. */
+const sinVeridad: { doc: string; campo: string; causa: CausaSinVeridad }[] = [];
+/** H4: filas de la verdad cuyo id no tiene destino en el molde (no las pregunta nadie). */
+const verdadesHuerfanas = new Set<string>();
+/** H3/H4: campos que el molde declara obligatorios sin fila en la verdad, por documento. */
+const obligatoriosSinVeridad = new Set<string>();
+const causasPorCampo = new Map<string, Map<CausaSinVeridad, number>>();
 
 for (const r of datos.imagenes) {
   const doc = docPorClave.get(claveDe(r)) ?? docPorNombre.get(sinExt(r.archivo ?? ''));
@@ -146,31 +131,59 @@ for (const r of datos.imagenes) {
     sinDocumento.push(claveDe(r));
     continue;
   }
-  const esperado = new Map<string, { valor: string | null; match: string }>();
-  for (const e of esperadosDe.all(doc.id) as { campo_id: string; valor: string | null; match: string }[]) {
-    esperado.set(e.campo_id, { valor: e.valor, match: e.match });
+  // La verdad habla en ids del GT; el motor, en ids del molde. El puente (H4) traduce y
+  // lo que no casa se cuenta: `huerfano` = fila de la verdad que ningún control pregunta.
+  const directo = new Map<string, { valor: string | null; match: string; obligatorio: number }>();
+  const finos = new Map<string, { valor: string | null; match: string }[]>();
+  for (const e of esperadosDe.all(doc.id) as { campo_id: string; valor: string | null; obligatorio: number; match: string }[]) {
+    const d = destinoDeCampo(e.campo_id, doc.tipo);
+    if (d.via === 'huerfano') {
+      verdadesHuerfanas.add(`${doc.id} · ${e.campo_id} — ${d.motivo}`);
+      continue;
+    }
+    if (d.via === 'grupo') finos.set(d.campo, [...(finos.get(d.campo) ?? []), { valor: e.valor, match: e.match }]);
+    else directo.set(d.campo, { valor: e.valor, match: e.match, obligatorio: e.obligatorio });
   }
-  db.prepare('INSERT INTO corrida (documento_id,molde_id,molde_version,motor,lado,score,requiere_revision,json) VALUES (?,?,?,?,?,?,?,?)').run(
-    doc.id, arg('--molde') ?? '?', arg('--version') ?? '?', 'tesseract-fast-psm3', Number(arg('--lado') ?? 1600), null,
+  for (const campo of obligatoriosDelMolde(doc.tipo)) {
+    if (!directo.has(campo) && !(finos.get(campo)?.length)) obligatoriosSinVeridad.add(`${doc.tipo} · ${campo}`);
+  }
+
+  const control = controlDeTipo(doc.tipo);
+  // En solo lectura no hay `corrida` donde colgar las lecturas: el cotejo se calcula y se
+  // imprime igual, simplemente no queda registro.
+  const insCorrida = guardar
+    ? db.prepare('INSERT INTO corrida (documento_id,molde_id,molde_version,motor,lado,score,requiere_revision,json) VALUES (?,?,?,?,?,?,?,?)')
+    : null;
+  insCorrida?.run(
+    doc.id, arg('--molde') ?? control.moldeId ?? '?', arg('--version') ?? control.version ?? '?', motor, lado, null,
     r.veredicto === 'EN_REVISION_HUMANA' ? 1 : 0, rutaJson,
   );
   const corridaId = Number((db.prepare('SELECT last_insert_rowid() id').get() as { id: number }).id);
-  const insLectura = db.prepare('INSERT INTO lectura (corrida_id,campo_id,valor,estado,conf,fuente,coincide,inventado) VALUES (?,?,?,?,?,?,?,?)');
+  const insLectura = guardar
+    ? db.prepare('INSERT INTO lectura (corrida_id,campo_id,valor,estado,conf,fuente,coincide,inventado) VALUES (?,?,?,?,?,?,?,?)')
+    : null;
 
   for (const c of r.campos ?? []) {
-    const exp = esperado.get(c.id);
+    const exp = directo.get(c.id);
     // `firma_*` no trae texto sino tinta (booleano): se serializa para poder
     // registrar la lectura, y nunca se coteja (su `match` es `firma` → null).
     const dijo = typeof c.valor === 'string' ? c.valor.trim() : c.valor === null || c.valor === undefined ? '' : String(c.valor);
-    const finos = exp === undefined ? (GRUPO_FINO[c.id] ?? []).map((f) => esperado.get(f)) : [];
-    const declarados = finos.filter((e): e is { valor: string | null; match: string } => e !== undefined);
+    const declarados = finos.get(c.id) ?? [];
     const declarado = exp !== undefined || declarados.length > 0;
     const esOk = c.estado === 'ok';
     let match: boolean | null = null;
     let inventado = 0;
+    let causa: CausaSinVeridad | null = null;
     if (declarado && esOk) {
       if (exp) {
-        match = exp.valor === null ? null : exp.match === 'firma' ? null : coincide(exp.match, exp.valor, dijo);
+        // `valor === null` es una decisión, no un olvido: el papel de muestra lleva las
+        // firmas EN BLANCO a propósito. Se nombra aparte de «no lo declaré» (H2).
+        if (exp.valor === null) causa = 'valor esperado null (blanco a propósito)';
+        else if (exp.match === 'firma') causa = 'match=firma (la verdad no afirma texto)';
+        else {
+          match = coincide(exp.match, exp.valor, dijo);
+          if (match === null) causa = 'verdad no parseable para numero';
+        }
       } else {
         // Cada valor fino tiene su propio veredicto; basta uno ausente para que el
         // campo agrupado no pueda dar `ok` con autoridad.
@@ -178,15 +191,24 @@ for (const r of datos.imagenes) {
           e.valor === null ? null : e.match === 'numero' ? numeroDentro(e.valor, dijo) : coincide(e.match, e.valor, dijo),
         );
         match = parcial.includes(false) ? false : parcial.includes(true) ? true : null;
+        if (match === null) causa = 'verdad no parseable para numero';
       }
       if (match === false) inventado = 1;
+    } else if (esOk) {
+      causa = 'no declarado en GT';
+    }
+    if (causa) {
+      sinVeridad.push({ doc: doc.id, campo: c.id, causa });
+      const porCausa = causasPorCampo.get(c.id) ?? new Map<CausaSinVeridad, number>();
+      porCausa.set(causa, (porCausa.get(causa) ?? 0) + 1);
+      causasPorCampo.set(c.id, porCausa);
     }
     const bucket = porCampo.get(c.id) ?? { ok: 0, mal: 0, vacio: 0 };
     if (!esOk) bucket.vacio += 1;
     else if (match === false) bucket.mal += 1;
     else bucket.ok += 1;
     porCampo.set(c.id, bucket);
-    if (esOk && declarado) {
+    if (esOk && declarado && match !== null) {
       cotejados += 1;
       if (match === true) aciertos += 1;
     }
@@ -199,12 +221,33 @@ for (const r of datos.imagenes) {
 }
 
 console.log('\n== deteccion contra la verdad de terreno ==');
+console.log(`control: molde=${arg('--molde') ?? 'por tipo'} motor=${motor} lado=${lado}`);
 console.log(`campos cotejados con valor: ${cotejados} · aciertos: ${aciertos} · precision: ${cotejados ? ((aciertos / cotejados) * 100).toFixed(1) : '—'}%`);
 console.log(`REGLA 7 — valores inventados (dijo ok y no esta en la verdad): ${inventados}`);
+const paresSinVeridad = new Set(sinVeridad.map((s) => `${s.doc} · ${s.campo}`));
+console.log(`OK SIN VERDAD (no cuenta como inventado, no cuenta como acierto): ${sinVeridad.length} lecturas · ${paresSinVeridad.size} pares (documento, campo)`);
 const tabla = [...porCampo.entries()].sort((a, b) => b[1].vacio + b[1].mal - (a[1].vacio + a[1].mal));
-console.log('\ncampo                  ok  mal  vacio');
+console.log('\ncampo                  ok  mal  vacio  sinVerdad');
 for (const [id, n] of tabla) {
-  console.log(`${id.padEnd(22)} ${String(n.ok).padStart(2)}  ${String(n.mal).padStart(3)}  ${String(n.vacio).padStart(4)}`);
+  const sv = sinVeridad.filter((s) => s.campo === id).length;
+  console.log(`${id.padEnd(22)} ${String(n.ok).padStart(2)}  ${String(n.mal).padStart(3)}  ${String(n.vacio).padStart(4)}  ${String(sv).padStart(8)}`);
+}
+if (sinVeridad.length) {
+  console.log('\n== ok sin verdad, por causa ==');
+  for (const causa of ES_CAUSA) {
+    const filas = sinVeridad.filter((s) => s.causa === causa);
+    if (!filas.length) continue;
+    console.log(`  ${causa}: ${filas.length} lecturas`);
+    for (const f of filas) console.log(`    ${f.doc} · ${f.campo}`);
+  }
+}
+if (verdadesHuerfanas.size) {
+  console.log(`\nverdad sin destino en el molde (H4, nunca preguntada por el motor): ${verdadesHuerfanas.size}`);
+  for (const v of verdadesHuerfanas) console.log(`  ${v}`);
+}
+if (obligatoriosSinVeridad.size) {
+  console.log(`\nobligatorio en el molde sin fila en la verdad (H3): ${obligatoriosSinVeridad.size}`);
+  for (const o of obligatoriosSinVeridad) console.log(`  ${o}`);
 }
 if (sinDocumento.length) {
   console.log(`\nsin documento en la base (falta GT): ${sinDocumento.join(', ')}`);
