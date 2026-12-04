@@ -2951,3 +2951,146 @@ Gates tras el arreglo: `bunx tsc -p scripts/tsconfig.json --noEmit` 0 · `bun te
 **144/0 (824 asserts, 9 archivos)** · V6 **652 rastreados / 617 de texto / 0 infracciones**. Commit
 local `c1e7d88` (sin empujar). **Errata del propio mensaje de commit**: anuncia «131/0 → 145/0» y lo
 medido es **144/0**; se corrige aquí y no en el historial, que ya está hecho.
+
+## Ronda #39 — las 6 celdas de la matriz: la firma resulta INERTE y lo que hunde la lectura es la letra a mano
+
+El pedido fue «crea nuevas variantes con los html para alimentar la base de datos». No era relleno de
+corpus: **la matriz `3 formas de diligenciar × 2 estados de firma` estaba a media llenar y por eso era
+ininterpretable**. La tinta solo aparecía en el papel manuscrito (`B` y `C` firmadas, `A` impresa sin
+firma), así que las dos variables venían **colineales**: cualquier resta que atribuyera algo a la firma
+restaba de paso letra a mano. Nacen **D** (todo a mano · sin tinta), **E** (mixta · sin tinta) y
+**F** (impreso · CON tinta), y `F` es la celda que corta el nudo.
+
+**Lo que hace medible el lote no es el volumen, es el emparejamiento.** La semilla se partió en dos:
+`GEMELO_POR_VARIANTE = {F:A, D:B, E:C}` + `semillaDeContenido()`, de modo que `F-01` imprime
+**exactamente los mismos nombres e importes** que `A-01` y cambia solo si la casilla lleva trazo. Se
+verificó en la base y no en el código (`ver-gemelos`: `REC A↔F`, `B↔D`, `C↔E` idénticos hoja por hoja).
+Sin esto la resta `F − A` habría restado también contenido, que es justo el defecto que tenía la
+primera corrida de D/E/F: 5 de 20 campos coincidentes entre `A-01` y `D-01`.
+
+**Cifras NUEVAS, cada una al lado de su gemela.** Mismo papel, mismas 4 hojas comparables (las hojas
+`05`/`06` son contenido sin gemelo, ver más abajo), mismo arnés ya arreglado de #38:
+
+| papel | variante | hechos cotejados | aciertos | precisión | inventados (regla 7) |
+|---|---|---|---|---|---|
+| recibo | A impreso · sin firma | 22 | 22 | 100,0 % | 0 |
+| recibo | **F impreso · CON firma** | **22** | **22** | **100,0 %** | **0** |
+| recibo | B a mano · firmado | 8 | 2 | 25,0 % | 6 |
+| recibo | **D a mano · sin firma** | **8** | **2** | **25,0 %** | **6** |
+| recibo | C mixta · firmado | 16 | 13 | 81,3 % | 3 |
+| recibo | **E mixta · sin firma** | **16** | **13** | **81,3 %** | **3** |
+| comprobante | A impreso · sin firma | 33 | 32 | 97,0 % | 1 |
+| comprobante | **F impreso · CON firma** | **33** | **32** | **97,0 %** | **1** |
+| comprobante | B a mano · firmado | 32 | 20 | 62,5 % | 12 |
+| comprobante | **D a mano · sin firma** | **32** | **20** | **62,5 %** | **12** |
+| comprobante | C mixta · firmado | 32 | 28 | 87,5 % | 4 |
+| comprobante | **E mixta · sin firma** | **32** | **28** | **87,5 %** | **4** |
+
+**Las seis parejas coinciden a la unidad**, y eso permite dos afirmaciones que con A/B/C eran
+imposibles:
+
+1. **La rúbrica no cuesta nada de lo que el cotejo mide.** `F − A = 0` hechos, `0` aciertos, `0`
+   inventados en los dos papeles. No es que moleste poco: sobre papel impreso la firma no mueve el
+   texto leído.
+2. **Lo que hunde la lectura es la letra a mano, no la tinta.** Sobre contenido idéntico: 100,0 %
+   impreso contra 25,0 % a mano en el recibo, 97,0 % contra 62,5 % en el comprobante. Esa resta estaba
+   contaminada por la colinealidad; ahora está sola.
+
+**La confianza de la página dice lo mismo.** `confOcr` media por pareja (recibo): A 0,932 / F 0,913
+(−0,019), B 0,835 / D 0,840 (+0,005), C 0,885 / E 0,885 (0,000); comprobante: A 0,928 / F 0,923,
+B 0,888 / D 0,898, C 0,885 / E 0,902. El efecto de la tinta cabe en ±0,02 y **cambia de signo** según
+la hoja: no hay señal. Lo que gobierna la confianza es cuánto texto está impreso, no si hay firma.
+
+**El lote completo (6 hojas por letra), para no mezclar denominadores**: recibo D `6/15` (40,0 %) con
+9 inventados, E `20/24` (83,3 %) con 4, F `32/32` (100,0 %) con 0; comprobante D `34/49` (69,4 %) con
+15, E `45/49` (91,8 %) con 4, F `49/50` (98,0 %) con 1. Las hojas `05`/`06` no tienen gemelo en A/B/C
+(su contenido no existe), por eso el total no es comparable con la tabla recortada de arriba y sí lo es
+la tabla recortada. Arnés sobre las 36 hojas: **36/36 identificadas, todas a 0°**, anclas 7/3 en recibo
+y 5/2 en comprobante, 0 rechazos, **0 falsos ok**, 0 errores, 20-29 s por carpeta.
+
+**Lo que la tinta sí dejó medir, casilla por casilla** (`firmas[]` del arnés contra
+`FIRMA_POR_VARIANTE`, sonda en `Temp/medir-tintas-banco.ts`): de **48 casillas que el generador dejó
+en blanco, 0 afirman tinta** — especificidad perfecta, y D/E son las primeras hojas manuscritas y mixtas
+SIN tinta del banco, el control que no existía. De **42 casillas con trazo dibujado, solo 17 se
+afirman (sensibilidad 40,5 %): 25 falsos negativos** con `ratio` medio 0,006-0,020 contra
+`umbral = 0,02`. Como `F` (papel impreso) falla igual que las firmadas a mano —8 de 12 en `F`, 6 de 8
+en `B`, 5 de 8 en `C`, recibo—, **no es la letra a mano: es que el trazo sintético es más fino que el
+umbral**. Nace la tarea de calibrar `trazoDeFirma` contra `UMBRAL_TINTA` y contra el `ratio` real de las
+21 fotos (#67).
+
+**Límite del cotejo con las firmas, dicho en claro**: `coincide('firma', …)` devuelve `false` si la
+verdad trae texto y `null` si está en blanco —la firma no es cotejable por texto a propósito—, así que
+un `ok` de firma cae en «ok sin verdad» (4 lecturas en REC F, 1 en CMP F: `valor esperado null (blanco
+a propósito)`). No suma acierto ni inventado, pero hoy tampoco suma información; si se quiere que el
+banco puntúe presencia de tinta, hay que decidir la representación antes de interpretar cualquier
+número de firmas.
+
+**Dos bugs del generador que salieron al medir, no del papel.** (1) `sembrar` borraba con
+`variante LIKE 'D —%'`, pero la etiqueta empieza con «REC »/«VAR » ⇒ **nunca casaba** y un re-lote más
+chico dejaba documentos sin PNG en disco; ahora borra por prefijo de id `GEN-{REC,CMP}-{V}-%`. (2) El
+manifiesto fusionaba las filas conservadas filtrando solo por variante, así que el lote del comprobante
+**se comía las filas D/E/F del recibo** (medido: base en 792 filas con manifiesto anunciando 36 hojas);
+la clave de fusión es ahora `(tipo, variante)`.
+
+**Crecido del banco**: 24 → **60 documentos** `generado-banco` y 396 → **990 filas** `campo_esperado`,
+con simetría comprobada (132 filas por letra en el lote viejo, 198 en el nuevo, siempre 3 verdades en
+blanco por hoja = las firmas). Cierra **#65**: el `MANIFIESTO.json` re-corrido dice
+`huecos 990 · rellenos 942 · filas_campo_esperado 990 · documentos_banco 60` y concuerda con la base.
+
+**Qué NO ejercita todavía**: sigue sin entrar una foto real —el papel generado es limpio—, y en `F`
+`titulo`, `datos_emisor` y `concepto` del recibo salen `0 ok` sobre las 6 hojas aunque el texto está
+impreso y la página va en su orientación natural. Eso no es letra ni tinta: es recorte, y apunta a
+#61/#59.
+
+**Auditoría delegada (agente fuera de sesión, leyendo el diff y la base, sin editarlo todo).** Sin
+bloqueantes, seis hallazgos accionables y **cinco aterrizados en esta ronda**:
+
+1. **`sembrar` no era atómico** —y este script afirmaba lo contrario—. Con `PRAGMA foreign_keys = ON`
+   (`base.ts:162`) y `corrida.documento_id` en `NO ACTION` (medido con `PRAGMA foreign_key_list`), si
+   un `GEN` llegara a tener corridas el `INSERT OR REPLACE` de `documento` revienta **a mitad del
+   barrido**: los documentos ya procesados quedan sin `campo_esperado` y con la fila viva, los demás
+   conservan la verdad vieja, el manifiesto no se escribe y los PNG ya están rerasterizados. Y basta un
+   `verificar.ts --db` sobre esta base para crear la condición. **Arreglado**: se consultan las corridas
+   ANTES de tocar nada, se aborta nombrando los ids y el borrado más la inserción van dentro de
+   `db.transaction()`. Verificado sobre una copia en `Temp` (la base real no se tocó): con 1 corrida
+   sembrada el generador se niega y la copia sigue en 57 documentos / 930 filas — nada borrado; sin la
+   corrida, comete.
+2. **`--sin-png` dejaba imagen vieja con verdad nueva**: el barrido metía el PNG en `vigentes` sin
+   mira si se había rasterizado, así que `documento.archivo` apuntaba al raster del lote anterior
+   mientras la fila sembrada era de otra semilla. Los PNG **no se borran** (son el activo publicado);
+   ahora se detectan por mtime contra su `.html`, se publican en `totales.png_mas_viejos_que_su_html` y
+   el script saca un `AVISO` explícito.
+3. **El suite gemelo mordía el mapa, no el papel** (`verdad-hueco.test.ts` solo contrastaba contra
+   `valoresDel*`, que es la misma lista derivada del mapa): si el `.html` del banco perdiera un hueco,
+   `rellenar` lo ignora en silencio y se sembraría verdad sin hoja, todo en verde. Nuevo bloque
+   *«la verdad concuerda con el .html del banco»* — cada id con valor tiene dónde escribirse y cada hueco
+   del papel o tiene valor o es una casilla de firma/fecha declarada. Se apoya en
+   `huecosDePlantilla()`, que devuelve **ids y ningún valor** (V6) y salta sola si el corpus no está en
+   esta máquina (§9). Medido: recibo 21 huecos en el papel / 19 con valor, comprobante 12 / 10.
+4. **Un test mío era tautológico.** El de «la hoja gemela comparte la fuente» llamaba a `rngDe` dos
+   veces con la MISMA cadena: el `===` era verdad por construcción y cambiar la semilla de contenido por
+   la de estilo en `nuevaHoja` lo dejaba verde. Se extrajo `semillasDeHoja()` — ahora el único sitio
+   donde se calculan las dos semillas— y el test lo prueba a él. **Prueba de mutación**: al sustituir
+   `contenido` por la semilla de estilo el suite pasa a **1 fail**; con el test viejo, seguía verde.
+5. Un comentario de `plantilla.ts` prometía que «la rotación y el cuerpo varían con la semilla» cuando
+   `estiloManuscrito` recibe dos giros fijos (−0,8 y −1,4). Corregido: varía la familia y el cuerpo, no
+   el giro.
+
+**Confirmado por el auditor, no por mí**: el par `A`/`F` no difiere en nada más que el `<div><svg>` del
+trazo (el `td` es de alto fijo y `vertical-align: bottom`, así que no refluye), el fix de la fusión del
+manifiesto aguanta el intento de refutación, y **aguas abajo ninguna lista hardcodea A/B/C** —
+`verificar.ts`, `cotejo.ts`, `papel.ts`, `scripts/gestor/ciclo.ts` y `packages/scanner-core` aceptan las
+6 letras, y `papelPorHoja` no fusiona gemelos porque los `GEN` no son `foto-repetida`.
+
+**Quedan, anotados sin arreglar**: el SVG de la firma del comprobante (62 px) entra en una
+`.firma-linea` de 0,55 in (52,8 px) sin `overflow:hidden` ⇒ la tinta desborda la línea (cosmético, no
+mueve contenido), y `filasConservadas` no comprueba que los archivos de las filas conservadas sigan en
+disco (aparecería si se cambia `--banco` a mano).
+
+Gates: `bunx tsc -p scripts/tsconfig.json --noEmit` **0** · `bun test scripts` **159/0 (892 asserts, 9
+archivos)** con 15 tests nuevos en `scripts/empresa/verdad-hueco.test.ts` (matriz 3×2 completa y
+separada, gemelos idempotentes, verdad idéntica entre gemelos, semillas del generador y verdad contra
+el `.html` leído) · V6 **652 rastreados / 617 de texto / 0 infracciones**. Se añadieron al shim
+`scripts/tipos-bun.d.ts` `Database.transaction` y `statSync().mtimeMs`, que el typecheck denunció al
+usarlos (misma regla de siempre: el shim se extiende, no se instalan `@types`). Commits locales, sin
+empujar.
