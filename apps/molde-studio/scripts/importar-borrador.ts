@@ -67,7 +67,7 @@ function clasificarTipo(texto: string): { tipo: CampoUniversal['tipo']; clave: b
 }
 
 /** Mapeo puro: JSON Chandra → borrador MoldeUniversal (validado v3). */
-export function mapearBorrador(entrada: EntradaChandra, nombre = 'Borrador Chandra'): { molde: MoldeUniversal | null; errores: string[]; resumen: Record<string, number> } {
+ function mapearBorrador(entrada: EntradaChandra, nombre = 'Borrador Chandra'): { molde: MoldeUniversal | null; errores: string[]; resumen: Record<string, number> } {
   const w = entrada.ancho ?? entrada.width ?? 1000;
   const h = entrada.alto ?? entrada.height ?? Math.round(w * 1.414);
   const bloques = entrada.bloques ?? entrada.blocks ?? [];

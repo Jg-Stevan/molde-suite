@@ -53,7 +53,7 @@ Total: 5104 aristas.
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: probarPlantilla** → `cargarPruebas`, `guardarMoldeActual`, `setPestana`, `setProbando`, `setPruebaId`, `solicitarReejecucion`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: restaurarLineasOcr** → `setOcrExcluidas`, `toast`
 - **apps/molde-studio/src/components/studio/EditorTab.tsx :: usarLineaComoAncla** → `actualizarCampo`, `cerrarMenuOcr`, `rectDeLineaOcr`, `setPestanaDerecha`, `toast`
-- **apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts :: onPointerMoveZona** → `CLAMP`, `setMoldeActual`
+- **apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts :: onPointerMoveZona** → `CLAMP`, `clampZona`, `setMoldeActual`
 - **apps/molde-studio/src/components/studio/hooks/useArrastreZonas.ts :: useArrastreZonas** → `seleccionarCampo`
 - **apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts :: alternarPalabra** → `setPalabrasMarcadas`
 - **apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts :: reconocerTexto** → `setMapearOcr`, `setOcrIntento`, `setSenalarTexto`, `setVerOcr`, `toast`
@@ -73,29 +73,27 @@ Total: 5104 aristas.
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: BloqueOverlay** → `cn`, `onClick`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: BotonIcono** → `cn`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: confirmarNuevoCampo** → `mutarRegla`, `nuevoIdCampo`, `setCamposNuevos`, `setNuevoCampoEtiqueta`, `setNuevoCampoPara`
-- **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: contencionZona** → `interseccionZona`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: correrDeteccion** → `clamp01`, `crearDetectorLayout`, `detectar`, `esCanonica`, `normalizarClase`, `toast`, `urlACanvas`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: crearDesdeCampos** → `setBorrador`, `toast`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: descartar** → `setAbierto`, `setBorrador`, `setFusionFuente`
-- **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: detectarEstructura** → `clamp01`, `contencionZona`, `correrDeteccion`, `esCanonica`, `iouZona`, `normalizarClase`, `nuevoIdRegla`, `setBorrador`, `setDet`, `setDetectando`
+- **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: detectarEstructura** → `clamp01`, `comoXYXY`, `contenidoEn`, `correrDeteccion`, `esCanonica`, `iou`, `normalizarClase`, `nuevoIdRegla`, `setBorrador`, `setDet`, `setDetectando`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: estadoChip** → `cn`
-- **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: fusionar** → `nuevoIdRegla`, `setAbierto`, `setBorrador`, `setFusionFuente`, `unionRect`
+- **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: fusionar** → `nuevoIdRegla`, `setAbierto`, `setBorrador`, `setFusionFuente`, `unirRect`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: guardar** → `onCamposNuevos`, `onGuardarLayout`, `setCamposNuevos`
-- **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: iouZona** → `interseccionZona`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: LayoutAssistant** → `aplicarDividir`, `clonarLayout`, `cn`, `configuracionLista`, `confirmarNuevoCampo`, `cortesValidos`, `descartar`, `estadoChip`, `f3`, `fusionar`, `mutarRegla`, `normalizarClase`, `onCampoChange`, `parseDecimales`, `setBorrador`, `setDivCortes`, `setDivEtiquetas`, `setFusionFuente`, `setImgErrorPara`, `setNuevoCampoEtiqueta`, `setNuevoCampoPara`, `toggleAbrir`, `toggleDividir`, `useToast`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: mutarRegla** → `setBorrador`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: onCampoChange** → `mutarRegla`, `setNuevoCampoPara`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: probarMolde** → `conModelo`, `correrDeteccion`, `evaluarEstructura`, `setDet`, `setDetectando`, `setResultado`, `toast`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: toggleAbrir** → `abrirRegla`, `setAbierto`
 - **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: toggleDividir** → `abrirRegla`, `setAbierto`
-- **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: urlACanvas** → `resolverUrl`
+- **apps/molde-studio/src/components/studio/LayoutAssistant.tsx :: urlACanvas** → `canvasDesdeDataUrl`, `resolverUrl`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: abrirDialogoImportar** → `setChandraPagina`, `setChandraParse`, `setDialogImportar`, `setModoImport`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: abrirEditor** → `abrirMolde`, `setPestana`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: abrirPruebas** → `abrirMolde`, `setPestana`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: analizarImport** → `importarChandra`, `pareceChandra`, `setChandraIncluir`, `setChandraNombre`, `setChandraOblig`, `setChandraParse`, `setChandraTotalPaginas`, `toast`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: crearDesdeChandra** → `cargarMoldes`, `crearMolde`, `setChandraNombre`, `setChandraParse`, `setDialogImportar`, `setImportando`, `setJsonImport`, `toast`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: crearNuevo** → `cargarMoldes`, `crearMolde`, `setCreando`, `setDialogNuevo`, `setDocumentoNuevo`, `setJsonMoldeNuevo`, `setNombreNuevo`, `setRefNuevo`, `toast`
-- **apps/molde-studio/src/components/studio/MoldesTab.tsx :: descargarJson** → `slugMolde`, `toast`
+- **apps/molde-studio/src/components/studio/MoldesTab.tsx :: descargarJson** → `descargarArchivo`, `slugMolde`, `toast`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: duplicar** → `cargarMoldes`, `crearMolde`, `nuevoIdCampo`, `toast`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: importar** → `analizarImport`, `cargarMoldes`, `crearMolde`, `esMoldeUniversal`, `importarMoldeE14`, `pareceMoldeE14`, `setDialogImportar`, `setImportando`, `setJsonImport`, `toast`
 - **apps/molde-studio/src/components/studio/MoldesTab.tsx :: leerArchivoJson** → `setJsonImport`
@@ -113,7 +111,8 @@ Total: 5104 aristas.
 - **apps/molde-studio/src/components/studio/ResumenCorridaPanel.tsx :: toggleOculto** → `setBorrador`
 - **apps/molde-studio/src/components/studio/TabDiag.tsx :: TabDiag** → `onFortalecerRespaldo`
 - **apps/molde-studio/src/components/studio/TabJson.tsx :: aplicarJson** → `erroresMolde`, `esMoldeUniversal`, `setJsonAplicar`, `setMoldeActual`, `toast`
-- **apps/molde-studio/src/components/studio/TabJson.tsx :: descargarJsonConChecksum** → `crearSobreMolde`, `toast`
+- **apps/molde-studio/src/components/studio/TabJson.tsx :: descargarJson** → `descargarArchivo`
+- **apps/molde-studio/src/components/studio/TabJson.tsx :: descargarJsonConChecksum** → `crearSobreMolde`, `descargarArchivo`, `toast`
 - **apps/molde-studio/src/components/studio/TabJson.tsx :: TabJson** → `setJsonAplicar`, `toast`, `useStudio`, `useToast`
 - **apps/molde-studio/src/components/studio/TabLayout.tsx :: TabLayout** → `setMoldeActual`, `toast`, `useStudio`, `useToast`
 - **apps/molde-studio/src/components/studio/TabOcr.tsx :: TabOcr** → `onAjustarZona`, `onBusqueda`, `onCrearCampo`, `onDestacar`, `onUsarComoAncla`
@@ -189,8 +188,9 @@ Total: 5104 aristas.
 - **apps/molde-studio/src/hooks/use-toast.ts :: update** → `dispatch`
 - **apps/molde-studio/src/hooks/use-toast.ts :: useToast** → `dispatch`
 - **apps/molde-studio/src/lib/api-guard.ts :: protegerEscritura** → `ipDe`, `sobreLimite`
+- **apps/molde-studio/src/lib/descarga.ts :: descargarArchivo** → `descargarBlob`
 - **apps/molde-studio/src/lib/molde/auditoria.ts :: auditarCamposPagina** → `confEnRect`, `lineasQueMatchean`, `mejorDe`, `quitarLineasDe`, `resolverRectCampo`, `sugerirRespaldo`
-- **apps/molde-studio/src/lib/molde/auditoria.ts :: lineasQueMatchean** → `editDistancePonderada`, `normTxt`
+- **apps/molde-studio/src/lib/molde/auditoria.ts :: lineasQueMatchean** → `clampZona`, `editDistancePonderada`, `normTxt`
 - **apps/molde-studio/src/lib/molde/auditoria.ts :: quitarLineasDe** → `lineasQueMatchean`
 - **apps/molde-studio/src/lib/molde/auditoria.ts :: sugerirRespaldo** → `lineasQueMatchean`, `normTxt`, `resolverRectCampo`
 - **apps/molde-studio/src/lib/molde/canvas-url.ts :: canvasDe** → `imagenACanvas`
@@ -210,12 +210,12 @@ Total: 5104 aristas.
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: camposDeParrafoMultiValor** → `anclaDesdePrefijo`, `campoBase`, `limpiarEtiqueta`, `nombreCampoDesdePrefijo`, `nuevoIdChandra`, `sugerirObligatorio`, `textoPlano`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: campoSobreEtiqueta** → `campoBase`, `nuevoIdChandra`, `sugerirObligatorio`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: campoTextoLinea** → `campoBase`, `nuevoIdChandra`, `sugerirObligatorio`
-- **apps/molde-studio/src/lib/molde/importar-chandra.ts :: expandirRect** → `clamp01`
+- **apps/molde-studio/src/lib/molde/importar-chandra.ts :: expandirRect** → `clampHasta`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: importarChandra** → `campoBase`, `camposDeParrafoMultiValor`, `campoSobreEtiqueta`, `campoTextoLinea`, `detectarTipoDoc`, `expandirRect`, `limpiarEtiqueta`, `nuevoIdChandra`, `parsearTablaHtml`, `rectDeCelda`, `rectDesdeBbox`, `reiniciarIdsChandra`, `sugerirObligatorio`, `textoPlano`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: nombreCampoDesdePrefijo** → `anclaDesdePrefijo`, `sinAcentos`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: parsearTablaHtml** → `textoPlano`
-- **apps/molde-studio/src/lib/molde/importar-chandra.ts :: rectDeCelda** → `clamp01`
-- **apps/molde-studio/src/lib/molde/importar-chandra.ts :: rectDesdeBbox** → `clamp01`
+- **apps/molde-studio/src/lib/molde/importar-chandra.ts :: rectDeCelda** → `clampHasta`
+- **apps/molde-studio/src/lib/molde/importar-chandra.ts :: rectDesdeBbox** → `clampHasta`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: sinAcentos** → `plegarDiacriticos`
 - **apps/molde-studio/src/lib/molde/importar-chandra.ts :: sugerirObligatorio** → `sinAcentos`
 - **apps/molde-studio/src/lib/molde/importar-e14.ts :: anclaDePatron** → `limpiarRegex`
@@ -248,7 +248,7 @@ Total: 5104 aristas.
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: getWorker** → `crearWorker`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: loggerOcr** → `emitirProgresoOcr`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: ocrLines** → `conRecuperacion`, `lineasDesdeBlocksTesseract`
-- **apps/molde-studio/src/lib/ocr/ocr-client.ts :: ocrLinesMotor** → `canvasMotor1600`, `escala`, `ocrLines`
+- **apps/molde-studio/src/lib/ocr/ocr-client.ts :: ocrLinesMotor** → `canvasMotor`, `escala`, `ocrLines`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: ocrTextoUnico** → `conRecuperacion`
 - **apps/molde-studio/src/lib/ocr/ocr-client.ts :: relecturaId** → `canvasGrayscale`, `conRecuperacion`, `otsuThreshold`
 - **apps/molde-studio/src/lib/ocr/ocr-geometria.ts :: reescalar** → `escala`
@@ -271,8 +271,9 @@ Total: 5104 aristas.
 - **apps/molde-studio/src/lib/ocr/ocr-tesseract.ts :: reconocerBloques** → `lineasDesdeBlocksTesseract`
 - **apps/molde-studio/src/lib/ocr/ocr-tesseract.ts :: terminarOcrTesseract** → `reiniciarWorker`
 - **apps/molde-studio/src/lib/ocr/pdf-client.ts :: escalarCanvas** → `drawScaled`
+- **apps/molde-studio/src/lib/ocr/pdf-client.ts :: reducirALado** → `dibujarEn`, `dimsSinAgrandar`
 - **apps/molde-studio/src/lib/ocr/pdf-client.ts :: renderArchivos** → `renderDocumento`
-- **apps/molde-studio/src/lib/ocr/pdf-client.ts :: renderDocumento** → `drawScaled`, `loadPdfjs`
+- **apps/molde-studio/src/lib/ocr/pdf-client.ts :: renderDocumento** → `drawScaled`, `loadPdfjs`, `reducirALado`
 - **apps/molde-studio/src/lib/repo-idb.ts :: (módulo)** → `ahora`, `pedir`, `revocarArchivo`, `seguro`
 - **apps/molde-studio/src/lib/repo-idb.ts :: abrir** → `reject`, `resolve`
 - **apps/molde-studio/src/lib/repo-idb.ts :: pedir** → `abrir`, `fn`, `reject`, `resolve`
@@ -387,7 +388,7 @@ Total: 5104 aristas.
 - **apps/tamiz/src/lib/documento/bridge/ocr-worker.ts :: ASSET** → `urlAbsoluta`
 - **apps/tamiz/src/lib/documento/bridge/ocr-worker.ts :: getWorker** → `ASSET`, `createWorker`
 - **apps/tamiz/src/lib/documento/bridge/ocr-worker.ts :: reiniciarWorkerTesseractSiInactivo** → `terminate`
-- **apps/tamiz/src/lib/documento/bridge/ocr.ts :: reconocerTesseractPagina** → `canvasCon`, `getWorker`, `info`, `lineasDesdeBlocksTesseract`, `loadImageMemo`, `marcarReconocimientoTesseract`, `onProgress`, `recognize`
+- **apps/tamiz/src/lib/documento/bridge/ocr.ts :: reconocerTesseractPagina** → `canvasCon`, `dimsSinAgrandar`, `getWorker`, `info`, `lineasDesdeBlocksTesseract`, `loadImageMemo`, `marcarReconocimientoTesseract`, `onProgress`, `recognize`
 - **apps/tamiz/src/lib/documento/bridge/pipeline-recorte.ts :: correrPipelineRecorte** → `aplicarPoliticaUniversal`, `calidadDeActa`, `clasificarDesdeOcr`, `conRampa`, `contrasteEfectivoDe`, `emitir`, `esquinasDeActa`, `evaluarGate`, `processImage`, `reconocerTesseractPagina`, `scoreDeCalidad`, `senalDeContenido`, `senalDeLectura`
 - **apps/tamiz/src/lib/documento/bridge/progreso.ts :: conRampa** → `baseDe`
 - **apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts :: construirActa** → `tituloYUbicacionDe`
@@ -583,12 +584,18 @@ Total: 5104 aristas.
 - **packages/layout-core/src/evaluar.ts :: evaluarRegla** → `area`, `cumpleTamano`, `dentroZona`, `nmsClaseAgnostico`, `normalizarClase`, `partirContenedor`
 - **packages/layout-core/src/evaluar.ts :: partirContenedor** → `clamp01`
 - **packages/layout-core/src/geom.ts :: contencion** → `area`, `inter`
+- **packages/layout-core/src/geom.ts :: contenidoEn** → `area`, `inter`
 - **packages/layout-core/src/geom.ts :: iou** → `area`, `inter`
 - **packages/layout-core/src/matcher.ts :: matchVsGt** → `contencion`, `iou`
 - **packages/layout-core/src/matcher.ts :: metricas** → `matchVsGt`
 - **packages/layout-core/src/nms.ts :: nmsClaseAgnostico** → `iou`
 - **packages/layout-core/tests/evaluar.test.ts :: (módulo)** → `cajas`, `conModelo`, `evaluarEstructura`, `metricas`, `nmsClaseAgnostico`, `normalizarClase`
 - **packages/layout-core/tests/evaluar.test.ts :: cajas** → `normalizarClase`
+- **packages/layout-core/tests/geom.test.ts :: (módulo)** → `area`, `clamp01`, `comoXYXY`, `contencion`, `contencionZona`, `contenidoEn`, `inter`, `interseccionZona`, `iou`, `iouZona`, `predFuso`, `predLocal`
+- **packages/layout-core/tests/geom.test.ts :: contencionZona** → `interseccionZona`
+- **packages/layout-core/tests/geom.test.ts :: iouZona** → `interseccionZona`
+- **packages/layout-core/tests/geom.test.ts :: predFuso** → `comoXYXY`, `contenidoEn`, `iou`
+- **packages/layout-core/tests/geom.test.ts :: predLocal** → `contencionZona`, `iouZona`
 - **packages/scanner-core/conversion/exportHtml.ts :: exportarHtml** → `renderBloque`
 - **packages/scanner-core/conversion/exportHtml.ts :: inlinearImagenes** → `dataUri`
 - **packages/scanner-core/conversion/exportHtml.ts :: renderBloque** → `inlinearImagenes`, `renderTabla`
@@ -653,7 +660,7 @@ Total: 5104 aristas.
 - **packages/scanner-core/core/image-processor.ts :: blobToDataURL** → `reject`, `resolve`
 - **packages/scanner-core/core/image-processor.ts :: detectDocumentEdgesDetail** → `detectSobel`, `detectWithWorker`
 - **packages/scanner-core/core/image-processor.ts :: detectDocumentEdgesSobel** → `detectSobel`
-- **packages/scanner-core/core/image-processor.ts :: detectSobel** → `clamp01`, `decodificar`, `findEdgeX`, `findEdgeY`, `findEdgeYBottom`, `gray`
+- **packages/scanner-core/core/image-processor.ts :: detectSobel** → `clampMargen`, `decodificar`, `findEdgeX`, `findEdgeY`, `findEdgeYBottom`, `gray`
 - **packages/scanner-core/core/image-processor.ts :: detectWithWorker** → `decodificar`, `detect`, `floatsToQuad`, `getScannerWorker`, `isValidQuadFloats`, `quadArea`, `waitReady`
 - **packages/scanner-core/core/image-processor.ts :: fileToCaptureDataUrl** → `reject`, `resolve`
 - **packages/scanner-core/core/image-processor.ts :: findEdgeYBottom** → `colPeak`, `lateralVivo`
@@ -853,6 +860,12 @@ Total: 5104 aristas.
 - **packages/scanner-core/molde/valor-relacional.ts :: lineaDelAncla** → `solape`
 - **packages/scanner-core/molde/valor-relacional.ts :: lineaSiguiente** → `solape`
 - **packages/scanner-core/molde/valor-relacional.ts :: valorRelacionalDe** → `bboxDe`, `confMedia`, `lineaDelAncla`, `lineaSiguiente`, `palabrasEnBanda`, `palabrasResto`, `textoDe`
+- **packages/scanner-core/molde/valores-leidos.test.ts :: (módulo)** → `dniDe`, `nombreDe`, `valorTexto`
+- **packages/scanner-core/molde/veredicto-campo.test.ts :: (módulo)** → `banderasDelCodigo`, `corregidoPorOperador`, `dictaminarCampo`, `lecturaVerificada`, `motivosContraOk`, `nuncaOk`, `sinConfianza`
+- **packages/scanner-core/molde/veredicto-campo.test.ts :: banderasDelCodigo** → `esComentario`
+- **packages/scanner-core/molde/veredicto-campo.ts :: lecturaVerificada** → `nuncaOk`
+- **packages/scanner-core/molde/veredicto-campo.ts :: motivosContraOk** → `presentes`
+- **packages/scanner-core/molde/veredicto-campo.ts :: nuncaOk** → `corregidoPorOperador`, `motivosContraOk`
 - **packages/scanner-core/obs-base/breadcrumbs.ts :: breadcrumb** → `registrarBreadcrumb`
 - **packages/scanner-core/obs-base/breadcrumbs.ts :: detalleDeTarget** → `closest`, `getAttribute`
 - **packages/scanner-core/obs-base/breadcrumbs.ts :: onClic** → `detalleDeTarget`, `registrarBreadcrumb`
@@ -1055,11 +1068,11 @@ Total: 309 elementos con manejador.
 | `apps/molde-studio/src/components/studio/TabDiag.tsx` | 48 | Button | (sin texto) | `onClick=onAnalizar` | `onAnalizar` |
 | `apps/molde-studio/src/components/studio/TabDiag.tsx` | 103 | Button | Fortalecer campo sin respaldo | `onClick=onFortalecerTodo` | `onFortalecerTodo` |
 | `apps/molde-studio/src/components/studio/TabDiag.tsx` | 211 | Button | Usar | `onClick=() => onFortalecerRespaldo(inf.id, sug.texto)` | `onFortalecerRespaldo` |
-| `apps/molde-studio/src/components/studio/TabJson.tsx` | 89 | Button | Copiar | `onClick=() => navigator.clipboard.writeText(jsonVivo).then(() => toast({ title: 'JSON copiado' }))` | `toast` |
-| `apps/molde-studio/src/components/studio/TabJson.tsx` | 97 | Button | Descargar | `onClick=descargarJson` | `descargarJson` |
-| `apps/molde-studio/src/components/studio/TabJson.tsx` | 106 | Button | Descargar .molde.json (con checksum) | `onClick=descargarJsonConChecksum` | `descargarJsonConChecksum` |
-| `apps/molde-studio/src/components/studio/TabJson.tsx` | 121 | Textarea | (sin texto) | `onChange=(e) => setJsonAplicar(e.target.value)` | `setJsonAplicar` |
-| `apps/molde-studio/src/components/studio/TabJson.tsx` | 128 | Button | Aplicar al editor | `onClick=aplicarJson` | `aplicarJson` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 81 | Button | Copiar | `onClick=() => navigator.clipboard.writeText(jsonVivo).then(() => toast({ title: 'JSON copiado' }))` | `toast` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 89 | Button | Descargar | `onClick=descargarJson` | `descargarJson` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 98 | Button | Descargar .molde.json (con checksum) | `onClick=descargarJsonConChecksum` | `descargarJsonConChecksum` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 113 | Textarea | (sin texto) | `onChange=(e) => setJsonAplicar(e.target.value)` | `setJsonAplicar` |
+| `apps/molde-studio/src/components/studio/TabJson.tsx` | 120 | Button | Aplicar al editor | `onClick=aplicarJson` | `aplicarJson` |
 | `apps/molde-studio/src/components/studio/TabOcr.tsx` | 68 | Button | (sin texto) | `onClick=onAnalizar` | `onAnalizar` |
 | `apps/molde-studio/src/components/studio/TabOcr.tsx` | 88 | Input | Filtrar líneas OCR | `onChange=(e) => onBusqueda(e.target.value)` | `onBusqueda` |
 | `apps/molde-studio/src/components/studio/TabOcr.tsx` | 105 | button | Devuelve todas las líneas eliminadas a la capa OCR | `onClick=onRestaurar` | `onRestaurar` |

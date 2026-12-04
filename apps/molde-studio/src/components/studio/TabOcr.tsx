@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { LineaOcr } from '@/lib/molde/types';
 
-export interface TabOcrProps {
+ interface TabOcrProps {
   pagina: number;
   /** Capa OCR vigente (clave imagen@página): null si aún no hay resultado. */
   capa: { lines: LineaOcr[]; conf: number | null } | null;

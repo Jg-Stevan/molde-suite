@@ -11,12 +11,13 @@ import { describe, expect, test } from 'bun:test';
 
 import type { MoldeUniversal, ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import type { MoldeUniversal as MoldeDef } from '@molde-suite/scanner-core/molde/universal-types';
-import { MOLDE_DEMO_RECIBO } from '../src/lib/documento/molde/enrutamiento';
 import {
   BANDERA_EDICION,
-  campoEditable,
-  reevaluarResumenConEdiciones,
-} from '../src/lib/documento/molde/edicion';
+  BANDERAS_DE_VALOR,
+  nuncaOk,
+} from '@molde-suite/scanner-core/molde/veredicto-campo';
+import { MOLDE_DEMO_RECIBO } from '../src/lib/documento/molde/enrutamiento';
+import { campoEditable, reevaluarResumenConEdiciones } from '../src/lib/documento/molde/edicion';
 import { decidirAutoGuardado } from '../src/lib/documento/politica/auto-guardado';
 
 function fila(parciales: Partial<ResumenMoldeCampo> & { id: string; etiqueta: string }): ResumenMoldeCampo {
@@ -167,6 +168,116 @@ describe('§5 edición de datos capturados — re-evaluación con override', () 
     const r = reevaluarResumenConEdiciones(previo, MOLDE_DEMO_RECIBO, { valor: '45000' });
     expect(r.veredicto).toBeNull(); // el gate electoral manda
     expect(r.resumen.campos!.find((c) => c.id === 'valor')!.estado).toBe('ok');
+  });
+});
+
+/* ── C3 (plan ref/logica-3) — qué banderas anula una edición ───────────────── */
+
+describe('C3 edición y banderas: cambia el valor, queda la evidencia del papel', () => {
+  test('retira las BANDERAS_DE_VALOR y conserva las de EVIDENCIA (regla 4)', () => {
+    const previo = resumenConFaltante();
+    previo.campos = [
+      fila({
+        id: 'valor',
+        etiqueta: 'VALOR A PAGAR',
+        obligatorio: true,
+        estado: 'no_encontrado',
+        valor: null,
+        conf: null,
+        banderas: [
+          'conf_baja',
+          'ocr_vacio',
+          'lectura_degenerada',
+          'fallback_no_verificado',
+          'ancla_no_encontrada',
+          'zona_vacia',
+          'ancla_sin_geometria',
+          'pagina_faltante',
+        ],
+      }),
+    ];
+    const r = reevaluarResumenConEdiciones(previo, MOLDE_DEMO_RECIBO, { valor: '45000' });
+    const b = r.resumen.campos!.find((c) => c.id === 'valor')!.banderas!;
+    // Antes sobreviven las cinco: el acta editada quedaba atrapada en revisión
+    // por banderas que hablaban de una lectura que ya no existe.
+    for (const deValor of ['conf_baja', 'ocr_vacio', 'lectura_degenerada', 'fallback_no_verificado']) {
+      expect(b).not.toContain(deValor);
+    }
+    // Estas siguen siendo verdad SOBRE EL PAPEL aunque el operador teclee.
+    for (const deEvidencia of ['ancla_no_encontrada', 'zona_vacia', 'ancla_sin_geometria', 'pagina_faltante']) {
+      expect(b).toContain(deEvidencia);
+    }
+    expect(b.filter((x) => BANDERAS_DE_VALOR.includes(x))).toEqual([]);
+    expect(b).toContain(BANDERA_EDICION);
+  });
+
+  test('bandera que no está en ninguna lista se CONSERVA (el filtro quita valor, no niega lo desconocido)', () => {
+    const previo = resumenConFaltante();
+    previo.campos = [
+      fila({
+        id: 'valor',
+        etiqueta: 'VALOR A PAGAR',
+        obligatorio: true,
+        estado: 'no_encontrado',
+        valor: null,
+        conf: null,
+        banderas: ['bandera_que_el_motor_agregue_manana'],
+      }),
+    ];
+    const r = reevaluarResumenConEdiciones(previo, MOLDE_DEMO_RECIBO, { valor: '45000' });
+    expect(r.resumen.campos!.find((c) => c.id === 'valor')!.banderas).toContain(
+      'bandera_que_el_motor_agregue_manana',
+    );
+  });
+
+  test('editar DOS VECES la misma fila no duplica la banda de trazabilidad', () => {
+    const previo = resumenConFaltante();
+    const una = reevaluarResumenConEdiciones(previo, MOLDE_DEMO_RECIBO, { valor: '45000' });
+    const dos = reevaluarResumenConEdiciones(una.resumen, MOLDE_DEMO_RECIBO, { valor: '46000' });
+    const b = dos.resumen.campos!.find((c) => c.id === 'valor')!.banderas!;
+    expect(b.filter((x) => x === BANDERA_EDICION)).toEqual([BANDERA_EDICION]);
+  });
+
+  test('la edición de un `ok` dudoso lo saca de la contradicción (regla 5b)', () => {
+    const previo = resumenConFaltante();
+    previo.campos = [
+      fila({
+        id: 'valor',
+        etiqueta: 'VALOR A PAGAR',
+        obligatorio: true,
+        estado: 'ok',
+        valor: '44',
+        conf: 0.2,
+        banderas: ['conf_baja'],
+      }),
+    ];
+    // Tal como venía: `ok` con bandera de no-lectura → nuncaOk (desenlaces C2).
+    expect(nuncaOk(previo.campos[0]!)).toBe(true);
+    const r = reevaluarResumenConEdiciones(previo, MOLDE_DEMO_RECIBO, { valor: '45000' });
+    const editada = r.resumen.campos!.find((c) => c.id === 'valor')!;
+    expect(nuncaOk(editada)).toBe(false);
+    expect(r.veredicto!.status).toBe('OPTIMA');
+  });
+
+  test('las filas NO editadas conservan sus banderas (el filtro es por fila)', () => {
+    const previo = resumenConFaltante();
+    previo.campos = [
+      fila({
+        id: 'periodo',
+        etiqueta: 'PERIODO FACTURADO',
+        obligatorio: true,
+        estado: 'ok',
+        valor: '2026-11',
+        conf: 0.3,
+        banderas: ['conf_baja'],
+      }),
+      fila({ id: 'valor', etiqueta: 'VALOR A PAGAR', obligatorio: true, estado: 'no_encontrado', valor: null, conf: null }),
+    ];
+    const r = reevaluarResumenConEdiciones(previo, MOLDE_DEMO_RECIBO, { valor: '45000' });
+    const intocada = r.resumen.campos!.find((c) => c.id === 'periodo')!;
+    expect(intocada.banderas).toContain('conf_baja');
+    // Corregir OTRA fila no blanquea esta: sigue siendo lectura no verificada.
+    expect(nuncaOk(intocada)).toBe(true);
   });
 });
 

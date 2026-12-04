@@ -42,7 +42,7 @@ type MotivoNoAutoGuardado =
   | 'SIN_TINTA'
   | 'SIN_EVIDENCIA_DE_CAMPOS';
 
-export interface EntradaAutoGuardado {
+ interface EntradaAutoGuardado {
   status: ActaStatus;
   /** Foto procesada sin tinta (warp degenerado) — acta «sin tinta». */
   procesadaVacia?: boolean;

@@ -12,6 +12,20 @@ import type {
   ResultadoCampoUniversal,
   ResultadoUniversal,
 } from '@/lib/molde/universal-types';
+// Fase F (dedupe): `valorTexto`, `dniDe`, `nombreDe` y la guarda del data URL de
+// firma son UNA sola vez en el monorepo — Tamiz exporta el acta con los mismos
+// criterios. Aquí se pide `quitarRotulo` (la cabeza «Recibí de:», «recibe» o
+// «entrega»); el acta de Tamiz conserva el rótulo porque forma parte del HTML que
+// el operador ve hoy. El corte de cola que usa esa función es el ancho que vivía
+// en esta copia (DNI/NIF/NIE/CIF + «, en calidad de») y subió al paquete con la
+// salida de Tamiz intacta — ver `valores-leidos.ts`. Lo que NO subió es
+// `limpiarRuido`: solo lo consume el resumen del laboratorio.
+import {
+  dniDe,
+  nombreDe,
+  RE_DATA_JPEG,
+  valorTexto,
+} from '@molde-suite/scanner-core/molde/valores-leidos';
 
 export interface FilaResumenCorrida {
   /** id del campo (clave React). */
@@ -31,26 +45,6 @@ export interface ResumenCorrida {
   totalCampos: number;
 }
 
-const RE_DATA_JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
-
-export function valorTexto(v: string | boolean | null | undefined): string {
-  if (v === true) return 'sí';
-  if (v === false) return 'no';
-  const t = (v ?? '').toString().trim();
-  return t || '—';
-}
-
-/** DNI/NIF extraído del texto de la parte, normalizado (sin puntos ni comas).
- *  Estricto: 8 cifras con separadores opcionales y letra final solo si va
- *  pegada (en «48.221.907, en calidad…» la «e» de «en» no es la letra del DNI). */
-export function dniDe(texto: string): string | null {
-  const m = /(?:DNI|NIF|NIE)\s*[:.]?\s*((?:\d[.,:\s-]?){7}\d)\s*([A-Za-z])?/.exec(texto);
-  if (!m) return null;
-  const cifras = (m[1] ?? '').replace(/\D/g, '');
-  if (cifras.length !== 8) return null;
-  return cifras + (m[2] ? m[2].toUpperCase() : '');
-}
-
 /** Quita los restos de línea/trazo que el OCR arrastra en los bordes
  *  («_—Tramsferencia…», «…1332 o _») sin tocar el interior del texto. */
 export function limpiarRuido(t: string): string {
@@ -59,19 +53,6 @@ export function limpiarRuido(t: string): string {
     .replace(/[^\p{L}\p{N}\p{Sc})]+$/u, '')
     .replace(/\s+/g, ' ')
     .trim();
-}
-
-/** Nombre de la parte sin el tratamiento, sin el rótulo («Recibí de: …»), sin
- *  su DNI/CIF y sin la cola de cargo («, en calidad de …»). */
-export function nombreDe(texto: string): string {
-  const corte =
-    texto.split(/[,;]\s*(?:con\s+)?(?:DNI|NIF|NIE|CIF)\b|,\s*en\s+calidad\b/i)[0]?.trim() ?? '';
-  const sinRotulo = corte
-    .replace(/^.*?\brecib[ií]\s+de\b\s*:?\s*/i, '')
-    .replace(/^.*?\b(?:recibe|entrega)\b\s*:?\s+/i, '')
-    .trim();
-  const limpio = limpiarRuido(sinRotulo.replace(/^(D\.|Dña\.|Don|Doña)\s+/i, ''));
-  return limpio || corte || texto;
 }
 
 /** Presentación de una fecha: el OCR a veces pega «de» + mes («defebrero»). */
@@ -156,7 +137,7 @@ function filaParte(c: ResultadoCampoUniversal, etiqueta: string): FilaResumenCor
   return {
     clave: c.id,
     etiqueta,
-    valor: nombreDe(valorTexto(c.valor)),
+    valor: nombreDe(valorTexto(c.valor), { quitarRotulo: true }),
     imagen: null,
     estado: estadoDe(c),
   };

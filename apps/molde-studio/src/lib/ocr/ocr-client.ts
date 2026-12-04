@@ -9,10 +9,11 @@
 // elegido por el dueño para Molde Studio (2026-11-29). Un solo modelo lee
 // latin/griego/CJK; 'spa' solo valida el codigo — el modelo es el mismo.
 //
-// RESOLUCION: el canvas que ve el motor tiene lado mayor EXACTAMENTE 1600 px
-// (ancho ~1240 en papel vertical; agranda si el original es menor). El editor
-// decodifica el ORIGINAL y lo escala con canvasMotor1600; la evaluacion del
-// Studio escala su render y reescala las bboxes a sus dims (ocrLinesMotor).
+// RESOLUCION: el canvas que ve el motor tiene lado mayor COMO MAXIMO 1600 px
+// (Fase E-1: la regla es UNA y vive en @molde-suite/scanner-core/molde/escala-ocr;
+// una foto menor se usa INTACTA, igual que en Tamiz). El editor decodifica el
+// ORIGINAL y lo escala con canvasMotor; la evaluacion del Studio escala su
+// render y reescala las bboxes a sus dims (ocrLinesMotor).
 //
 // PRIVACIDAD: la imagen se lee dentro de la pestaña (Web Worker). Solo se
 // descargan una vez ~34 MB de pesos/runtime (CDN/HuggingFace, cacheados por
@@ -30,7 +31,8 @@ import type { Worker as OcrWorker } from 'litert-ocr';
 import { canvasGrayscale, otsuThreshold } from '@/lib/molde/imageproc';
 // Fase 3 (migración scanner-core): mapeo OCR compartido con Tamiz (D3).
 import { lineasDesdeBlocksTesseract } from '@molde-suite/scanner-core/molde/ocr-mapeo';
-import { canvasLadoMotor } from '@molde-suite/scanner-core/molde/ocr-pagina';
+import { LADO_OCR_MOTOR } from '@molde-suite/scanner-core/molde/escala-ocr';
+import { reducirALado } from '@/lib/ocr/pdf-client';
 import type { LineaOcr, PalabraOcr } from '@/lib/molde/types';
 
 // Estados del ciclo de vida de litert-ocr que la UI muestra con barra de
@@ -126,10 +128,17 @@ async function conRecuperacion<T>(op: (worker: OcrWorker) => Promise<T>): Promis
   }
 }
 
-/** Escala un canvas a lado mayor EXACTAMENTE 1600 px (agranda si es menor). La
- *  cadena vive en scanner-core porque Tamiz prepara la página igual (#71). */
-export function canvasMotor1600(canvas: HTMLCanvasElement): HTMLCanvasElement {
-  return canvasLadoMotor(canvas);
+/** Render del motor para Studio: lado mayor COMO MAXIMO 1600, nunca objetivo
+ *  (Fase E-1). Una foto menor se devuelve INTACTA — antes se agrandaba a 1600
+ *  exactos y los `umbral`/`conf` calibrados aquí describían un interpolado que la
+ *  cámara del operador no produce. La regla es una sola y vive en el paquete.
+ *
+ *  OJO con el lado del campo: `prepararPaginaOcr` (Tamiz, #71) sigue usando
+ *  `canvasLadoMotor`, que LLEVA el lado mayor a 1600 exactos agrandando, porque esa
+ *  cadena es la que se calibró y midió sobre el teléfono. Las dos reglas conviven
+ *  declaradas en COORDINACION.md hasta decidir una — no es un descuido de merge. */
+export function canvasMotor(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  return reducirALado(canvas, LADO_OCR_MOTOR);
 }
 
 /** OCR de una pagina -> lineas con palabras y bbox (misma estructura que ocr_lines en Python). */
@@ -150,13 +159,14 @@ export async function ocrLines(
   });
 }
 
-/** OCR a 1600 px para el MOTOR UNIVERSAL (Studio): escala el canvas recibido
- *  al lado 1600 y devuelve las bboxes en las dims del canvas ORIGINAL — el
- *  motor recorta tinta sobre ese mismo canvas y las coordenadas deben coincidir. */
+/** OCR con la regla del motor (≤1600, sin agrandar) para el MOTOR UNIVERSAL de
+ *  Studio: escala el canvas recibido SOLO si pasa el techo y devuelve las bboxes
+ *  en las dims del canvas ORIGINAL — el motor recorta tinta sobre ese mismo
+ *  canvas y las coordenadas deben coincidir. */
 export async function ocrLinesMotor(
   canvas: HTMLCanvasElement,
 ): Promise<{ lines: LineaOcr[]; conf: number | null }> {
-  const prep = canvasMotor1600(canvas);
+  const prep = canvasMotor(canvas);
   const res = await ocrLines(prep);
   if (prep === canvas) return res;
   const fx = canvas.width / prep.width;
