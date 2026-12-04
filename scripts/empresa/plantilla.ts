@@ -23,10 +23,49 @@ export type Tipo = 'recibo_pago' | 'comprobante_entrega';
 
 /** Variante de diligenciamiento de las especificaciones del banco (§3 de
  *  `comprobante entrega.md`, y su equivalente en el recibo): qué va IMPRESO y qué va
- *  A MANO. `A` = todo impreso y firmas vacías (el papel que hoy fotografía el banco);
- *  `B` = todo a mano; `C` = mixta (las partes/impresos van en tipografía, la operación y
- *  el cierre a mano). */
-export type Variante = 'A' | 'B' | 'C';
+ *  A MANO, y si las casillas llevan TINTA.
+ *
+ *  Son las dos cosas que distinguen un papel de otro, y hasta aquí el banco solo tenía
+ *  tres de las seis combinaciones: A (impreso, sin firmar), B (todo a mano, firmado) y C
+ *  (mixta, firmado). Faltaban las otras tres, y la que duele es **F**: como la tinta solo
+ *  aparecía en papel manuscrito, ninguna medición del banco puede separar «hay firma» de
+ *  «está escrito a mano» — los dos efectos vienen juntos en B y C. D y E sueltan la tinta
+ *  del manuscrito por el otro lado. */
+export type Variante = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+
+/** Cómo está escrito el CONTENIDO de los huecos. */
+export type Estilo = 'impreso' | 'mano' | 'mixta';
+
+/** Las letras del banco, dichas como lo que son. `A`/`B`/`C` son las históricas. */
+export const ESTILO_POR_VARIANTE: Record<Variante, Estilo> = {
+  A: 'impreso', F: 'impreso',
+  B: 'mano', D: 'mano',
+  C: 'mixta', E: 'mixta',
+};
+
+/** Si las casillas de firma llevan trazo. `A` es la hoja que fotografía el banco hoy. */
+export const FIRMA_POR_VARIANTE: Record<Variante, boolean> = {
+  A: false, B: true, C: true, D: false, E: false, F: true,
+};
+
+/** Las seis celdas de la matriz, en el orden en que se generan. */
+export const VARIANTES: readonly Variante[] = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+/** Qué letra aporta los DATOS de cada variante: las hojas gemelas reimprimen EL MISMO papel
+ *  cambiando un solo eje. `D` es `B` sin tinta, `E` es `C` sin tinta, `F` es `A` con ella. Sin
+ *  esto, restar dos variantes para atribuirle un efecto a la firma restaba también nombres,
+ *  importes y fechas distintos (medido 2026-12-04: A-01 y D-01 solo coincidían en 5 de sus 20
+ *  campos). `A`, `B` y `C` son su propio contenido: el lote publicado en #38 no se mueve. */
+export const GEMELO_POR_VARIANTE: Record<Variante, Variante> = {
+  A: 'A', B: 'B', C: 'C', D: 'B', E: 'C', F: 'A',
+};
+
+/** La semilla de los DATOS de una hoja. Vive aquí, y no escrita dentro de `generar.ts`, para
+ *  que el test pueda exigir que dos letras gemelas salen del mismo papel: si la fórmula se
+ *  duplica, se desincroniza. */
+export const semillaDeContenido = (base: string, tipo: Tipo, variante: Variante, sufijo: string): string =>
+  `${base}|${tipo}|${GEMELO_POR_VARIANTE[variante]}|${sufijo}`;
+
 
 export type Slot = {
   /** Rol del hueco: `nombre` | `documento` | `cargo` | `empresa` | `cif` (con el prefijo
@@ -224,8 +263,9 @@ export type OpcionesRelleno = {
   fuente?: string;
 };
 
-/** Tamaños distintos para que el banco no tenga 12 hojas con la misma letra: la
- *  rotación y el cuerpo varían con la semilla, como varían entre personas reales. */
+/** Cuerpo según lo largo del valor y familia según la semilla, para que el banco no tenga 12 hojas
+ *  con la misma letra. El giro NO varía con la semilla: son dos valores fijos en los sitios de
+ *  llamada (−0,8 y −1,4), y decirlo aquí era prometer una variabilidad que no existe. */
 function estiloManuscrito(valor: string, fuente: string, giro: number): string {
   const largo = valor.length > 60;
   return [
@@ -360,46 +400,49 @@ export function valoresDelComprobante(x: ComprobanteFicticio): Record<string, st
   };
 }
 
-/** Qué huecos van A MANO en cada variante (especificaciones del banco §3). Son ids de
- *  HUECO, no ids de la verdad: `fecha_entrega` y `firma_comprador` del comprobante siempre
- *  se diligencian en el sitio, incluso en la VAR A. */
-const MANUSCRITO_RECIBO: Record<Variante, string[]> = {
-  A: [],
-  B: [
+/** Qué huecos van A MANO en cada forma de diligenciar (especificaciones del banco §3). Son
+ *  ids de HUECO, no ids de la verdad: `fecha_entrega` y `firma_comprador` del comprobante
+ *  siempre se diligencian en el sitio, incluso con el relleno impreso. */
+const MANUSCRITO_RECIBO: Record<Estilo, string[]> = {
+  impreso: [],
+  mano: [
     'fecha_dia', 'fecha_mes', 'fecha_anio', 'numero_recibo',
     'emisor_nombre', 'emisor_documento', 'emisor_cargo', 'emisor_empresa', 'emisor_cif',
     'pagador_nombre', 'pagador_documento', 'pagador_cargo', 'pagador_empresa', 'pagador_cif',
     'importe', 'importe_letras', 'concepto', 'forma_pago', 'fecha_pago',
   ],
-  C: ['importe', 'importe_letras', 'concepto', 'forma_pago', 'fecha_pago'],
+  mixta: ['importe', 'importe_letras', 'concepto', 'forma_pago', 'fecha_pago'],
 };
 
-const MANUSCRITO_COMPROBANTE: Record<Variante, string[]> = {
-  A: [],
-  B: [
+const MANUSCRITO_COMPROBANTE: Record<Estilo, string[]> = {
+  impreso: [],
+  mano: [
     'nombre_comprador', 'documento_comprador', 'telefono', 'calle', 'nro', 'piso', 'dpto',
     'articulo', 'numero_operacion', 'descripcion',
   ],
-  C: ['numero_operacion', 'articulo', 'descripcion'],
+  mixta: ['numero_operacion', 'articulo', 'descripcion'],
 };
 
 export function manuscritoDe(tipo: Tipo, variante: Variante): Set<string> {
-  return new Set(tipo === 'recibo_pago' ? MANUSCRITO_RECIBO[variante] : MANUSCRITO_COMPROBANTE[variante]);
+  const estilo = ESTILO_POR_VARIANTE[variante];
+  return new Set(tipo === 'recibo_pago' ? MANUSCRITO_RECIBO[estilo] : MANUSCRITO_COMPROBANTE[estilo]);
 }
 
-/** Las casillas que llevan TINTA por variante. VAR A = firmas vacías (es el papel que hoy
- *  fotografía el banco); B y C firmadas. `fecha_entrega` del comprobante no es tinta: es la
- *  fecha manuscrita de la segunda línea. */
+/** Las casillas que llevan TINTA por variante. `fecha_entrega` del comprobante no es tinta:
+ *  es la fecha manuscrita de la segunda línea, y se escribe en todas las variantes. */
 export function firmasDe(variante: Variante): string[] {
-  return variante === 'A' ? [] : ['firma_emisor', 'firma_pagador', 'firma_comprador'];
+  return FIRMA_POR_VARIANTE[variante] ? ['firma_emisor', 'firma_pagador', 'firma_comprador'] : [];
 }
 
 /** La fila `documento.variante` que se guarda en la base: dice QUÉ es el papel, no solo la
- *  letra, para que el cotejo pueda agrupar por hoja sin adivinar. */
+ *  letra, para que el cotejo pueda agrupar por hoja sin adivinar. Se compone de las dos
+ *  tablas de arriba — no hay texto por variante que se pueda quedar desincronizado. */
 export function rotuloVariante(tipo: Tipo, variante: Variante, fecha: Fecha): string {
   const relleno =
-    variante === 'A' ? 'datos impresos · firmas vacías'
-      : variante === 'B' ? 'todo a mano · firmado'
-        : 'mixta: partes impresas, operación y cierre a mano · firmado';
-  return `${tipo === 'recibo_pago' ? 'REC' : 'VAR'} ${variante} — ${relleno} (${fecha.largo})`;
+    ESTILO_POR_VARIANTE[variante] === 'impreso' ? 'datos impresos'
+      : ESTILO_POR_VARIANTE[variante] === 'mano' ? 'todo a mano'
+        : 'mixta: partes impresas, operación y cierre a mano';
+  return `${tipo === 'recibo_pago' ? 'REC' : 'VAR'} ${variante} — ${relleno} · ${
+    FIRMA_POR_VARIANTE[variante] ? 'firmado' : 'firmas vacías'
+  } (${fecha.largo})`;
 }

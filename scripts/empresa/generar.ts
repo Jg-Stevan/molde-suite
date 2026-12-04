@@ -1,6 +1,6 @@
 // Banco de papel GENERADO desde las plantillas del banco (tarea #60).
 //
-//   bun scripts/empresa/generar.ts                          2 tipos × 3 variantes × 4 hojas
+//   bun scripts/empresa/generar.ts                          2 tipos × 6 variantes × 4 hojas
 //   bun scripts/empresa/generar.ts --n 2 --variantes A,C    lote pequeño
 //   bun scripts/empresa/generar.ts --sin-png                solo HTML + base (Chrome no entra)
 //   bun scripts/empresa/generar.ts --tipos comprobante --firmas vacias --semilla lote2
@@ -37,8 +37,10 @@ import {
   type ComprobanteFicticio, type ReciboFicticio,
 } from './ficcion.ts';
 import {
-  firmasDe, manuscritoDe, rellenar, rotuloVariante, slotsDeHoja, sobrevivientesDePlantilla,
-  valoresDelComprobante, valoresDelRecibo, type Slot, type Tipo, type Variante,
+  ESTILO_POR_VARIANTE, FIRMA_POR_VARIANTE, GEMELO_POR_VARIANTE, VARIANTES,
+  firmasDe, manuscritoDe, rellenar, rotuloVariante, semillaDeContenido, slotsDeHoja,
+  sobrevivientesDePlantilla, valoresDelComprobante, valoresDelRecibo,
+  type Slot, type Tipo, type Variante,
 } from './plantilla.ts';
 
 const RAIZ = resolve(import.meta.dir, '../..');
@@ -55,6 +57,16 @@ const PLANTILLA: Record<Tipo, string> = {
   comprobante_entrega: join(BANCO, '02-RECIBO-DE-ENTREGA/escaneado/comprobante entrega/Comprobante de entrega molde.html'),
 };
 const ID_DOC: Record<Tipo, string> = { recibo_pago: 'REC', comprobante_entrega: 'CMP' };
+/** Los ids de hueco que REALMENTE tiene el `.html` del banco, o `null` si el corpus no está en esta
+ *  máquina (vive fuera del repo, §9). Exportado para el test de la ronda #39: mientras la verdad se
+ *  contraste solo contra `valoresDel*`, borrar un hueco del `.html` deja sembrando verdad sin papel y
+ *  todo verde — `rellenar` itera los slots y un id que no está en el papel se ignora en silencio.
+ *  Se devuelven IDS, nunca valores ni el texto de la plantilla (V6). */
+export function huecosDePlantilla(tipo: Tipo): string[] | null {
+  const ruta = PLANTILLA[tipo];
+  if (!existsSync(ruta)) return null;
+  return [...new Set(slotsDeHoja(tipo, readFileSync(ruta, 'utf8')).map((s) => s.id))];
+}
 /** Formas cortas de `--tipos` (`recibo`, `comprobante`) además del id canónico. */
 const ALIAS_TIPO: Record<string, Tipo> = {
   recibo: 'recibo_pago', recibo_pago: 'recibo_pago',
@@ -194,6 +206,10 @@ type FilaManifiesto = {
   variante: Variante;
   rotulo: string;
   semilla: string;
+  /** Letra de la que se reimprimen los DATOS (`GEMELO_POR_VARIANTE` en `plantilla.ts`). Es
+   *  opcional porque las filas de los lotes anteriores a #66 no eran hojas gemelas. */
+  contenido_de?: Variante;
+  semilla_contenido?: string;
   fuente: string;
   html: string;
   png: string;
@@ -207,6 +223,21 @@ type FilaManifiesto = {
   verdad: Record<string, string | null>;
 };
 
+/** Las dos semillas de una hoja, en un solo sitio a propósito: la de **estilo** (trazo de la
+ *  rúbrica) y la de **contenido** (papel, valores y letra manuscrita, que es la de la letra gemela).
+ *  Si cada hoja calculara sus semillas por su cuenta, el test de las gemelas solo comprobaría la
+ *  tabla de `plantilla.ts` y seguiría verde aunque `nuevaHoja` empezara a sortear el contenido con la
+ *  semilla de estilo — que es exactamente el defecto que rompe el experimento. */
+export function semillasDeHoja(semillaBase: string, tipo: Tipo, variante: Variante, n: number | string) {
+  const sufijo = String(n).padStart(2, '0');
+  return {
+    id: `GEN-${ID_DOC[tipo]}-${variante}-${sufijo}`,
+    estilo: `${semillaBase}|${tipo}|${variante}|${sufijo}`,
+    contenido: semillaDeContenido(semillaBase, tipo, variante, sufijo),
+    contenidoDe: GEMELO_POR_VARIANTE[variante],
+  };
+}
+
 function nuevaHoja(
   tipo: Tipo,
   variante: Variante,
@@ -216,13 +247,13 @@ function nuevaHoja(
   semillaBase: string,
   tinta: boolean,
 ): { fila: FilaManifiesto } {
-  const sufijo = String(n).padStart(2, '0');
-  const semilla = `${semillaBase}|${tipo}|${variante}|${sufijo}`;
-  const id = `GEN-${ID_DOC[tipo]}-${variante}-${sufijo}`;
-  const fuente = FUENTES[Math.floor(rngDe(`${semilla}|fuente`)() * FUENTES.length) % FUENTES.length];
+  const { id, estilo: semilla, contenido: semillaContenido, contenidoDe } = semillasDeHoja(semillaBase, tipo, variante, n);
+  /** Las dos hojas de un par llevan los MISMOS datos y la MISMA letra manuscrita y solo difieren en
+   *  el eje que se quiere medir. El trazo de firma NO: cada hoja firma distinto, como dos personas. */
+  const fuente = FUENTES[Math.floor(rngDe(`${semillaContenido}|fuente`)() * FUENTES.length) % FUENTES.length];
 
   const papel: ReciboFicticio | ComprobanteFicticio =
-    tipo === 'recibo_pago' ? reciboFicticio(semilla) : comprobanteFicticio(semilla);
+    tipo === 'recibo_pago' ? reciboFicticio(semillaContenido) : comprobanteFicticio(semillaContenido);
   const fecha = papel.tipo === 'recibo_pago' ? papel.fecha : papel.fecha_entrega;
   const valores = papel.tipo === 'recibo_pago' ? valoresDelRecibo(papel) : valoresDelComprobante(papel);
   const manuscrito = manuscritoDe(tipo, variante);
@@ -259,6 +290,8 @@ function nuevaHoja(
       variante,
       rotulo: rotuloVariante(tipo, variante, fecha),
       semilla,
+      contenido_de: contenidoDe,
+      semilla_contenido: semillaContenido,
       fuente,
       html: rutaHtml,
       png: join(carpeta, `${id}.png`),
@@ -278,33 +311,61 @@ function nuevaHoja(
 function sembrar(db: Database, filas: FilaManifiesto[], tipos: Tipo[], variantes: Variante[]): void {
   const insDoc = db.prepare('INSERT OR REPLACE INTO documento (id,tipo,cliente_id,archivo,variante,origen) VALUES (?,?,?,?,?,?)');
   const insCampo = db.prepare('INSERT OR REPLACE INTO campo_esperado VALUES (?,?,?,?,?)');
-  // Se barren solo las hojas de los (tipo, variante) que se acaban de generar: un lote
-  // parcial no borra lo que generó otro.
-  for (const t of tipos) {
-    for (const v of variantes) {
-      const viejas = db
-        .prepare("SELECT id FROM documento WHERE origen = ? AND tipo = ? AND variante LIKE ?")
-        .all(ORIGEN_BANCO, t, `${v} —%`) as { id: string }[];
-      for (const vieja of viejas) {
-        db.prepare('DELETE FROM campo_esperado WHERE documento_id = ?').run(vieja.id);
-        db.prepare('DELETE FROM documento WHERE id = ?').run(vieja.id);
+  // Se barren solo las hojas de los (tipo, variante) que se acaban de generar: un lote parcial no
+  // borra lo que generó otro. Por PREFIJO DE ID, no por la etiqueta de `documento.variante`: la
+  // etiqueta empieza por «REC »/«VAR » (`rotuloVariante`), así que el `LIKE 'D —%'` anterior no
+  // casaba NUNCA y un re-lote más pequeño (`--n 2`) dejaba en la base documentos cuya hoja ya no
+  // estaba en disco. Borrar por id no puede fallar el casamiento.
+  const idsViejas = tipos.flatMap((t) =>
+    variantes.flatMap((v) =>
+      (db
+        .prepare('SELECT id FROM documento WHERE origen = ? AND id LIKE ?')
+        .all(ORIGEN_BANCO, `GEN-${ID_DOC[t]}-${v}-%`) as { id: string }[]).map((r) => r.id)));
+  // `INSERT OR REPLACE INTO documento` es DELETE + INSERT, y `corrida.documento_id` es
+  // `ON DELETE NO ACTION` con `PRAGMA foreign_keys = ON` (`base.ts`). Dejarlo correr al medio del
+  // barrido no «corta el borrado en seco» como decía este comentario: revienta DEJA la base a
+  // medias — los documentos ya procesados sin verdad y con la fila viva, los demás con la verdad
+  // vieja, el manifiesto sin escribir y los PNG nuevos en disco. Se comprueba antes de tocar nada y
+  // todo el cambio va en una transacción: o se re-siembra entero, o no se toca la base.
+  const conCorridas = db.prepare('SELECT COUNT(*) n FROM corrida WHERE documento_id = ?');
+  const ocupadas = idsViejas.filter((id) => (conCorridas.get(id) as { n: number }).n > 0);
+  if (ocupadas.length) {
+    throw new Error(
+      `${ocupadas.length} documentos del banco tienen corridas medidas (${ocupadas.slice(0, 6).join(', ')}` +
+      `${ocupadas.length > 6 ? ' …' : ''}): no se re-siembra encima de historia. ` +
+      ' Para experimentar, créate una copia con `bun scripts/empresa/base.ts --crear --db <ruta>`. ' +
+      'Las hojas de este lote ya están en disco; la base no se tocó.',
+    );
+  }
+  db.transaction(() => {
+    for (const id of idsViejas) {
+      db.prepare('DELETE FROM campo_esperado WHERE documento_id = ?').run(id);
+      db.prepare('DELETE FROM documento WHERE id = ?').run(id);
+    }
+    for (const f of filas) {
+      const archivo = `03-GENERADOS/${f.tipo}/${f.variante}/${f.documento_id}.png`;
+      insDoc.run(f.documento_id, f.tipo, null, archivo, f.rotulo, ORIGEN_BANCO);
+      for (const [campo, valor] of Object.entries(f.verdad)) {
+        insCampo.run(f.documento_id, campo, valor, esObligatorio(campo, f.tipo) ? 1 : 0, matchDe(f.tipo, campo));
       }
     }
-  }
-  for (const f of filas) {
-    const archivo = `03-GENERADOS/${f.tipo}/${f.variante}/${f.documento_id}.png`;
-    insDoc.run(f.documento_id, f.tipo, null, archivo, f.rotulo, ORIGEN_BANCO);
-    for (const [campo, valor] of Object.entries(f.verdad)) {
-      insCampo.run(f.documento_id, campo, valor, esObligatorio(campo, f.tipo) ? 1 : 0, matchDe(f.tipo, campo));
-    }
-  }
+  })();
 }
 
 /** Barrido de huérfanos en disco: si el lote anterior era más grande, no quedan hojas
- *  sin fila en la base. Solo toca las carpetas de este lote. */
-function barrer(filas: FilaManifiesto[], tipos: Tipo[], variantes: Variante[]): string[] {
+ *  sin fila en la base. Solo toca las carpetas de este lote. Con `--sin-png` NO borra los
+ *  PNG (son del lote publicado y borrarlos sería perder el activo) pero los cuenta: si son más
+ *  viejos que su `.html`, `documento.archivo` apunta a una hoja cuya verdad ya no es la sembrada,
+ *  y el arnés mediría imagen vieja contra verdad nueva. Eso hay que decirlo, no taparlo. */
+function barrer(
+  filas: FilaManifiesto[],
+  tipos: Tipo[],
+  variantes: Variante[],
+  sinPng: boolean,
+): { borrados: string[]; pngViejos: string[] } {
   const vigentes = new Set(filas.flatMap((f) => [f.html, f.png]));
   const borrados: string[] = [];
+  const pngViejos: string[] = [];
   for (const t of tipos) {
     for (const v of variantes) {
       const carpeta = join(SALIDA, t, v);
@@ -312,18 +373,41 @@ function barrer(filas: FilaManifiesto[], tipos: Tipo[], variantes: Variante[]): 
       for (const f of readdirSync(carpeta)) {
         const abs = join(carpeta, f);
         if (/\.(html|png)$/.test(f) && !vigentes.has(abs)) {
+          if (sinPng && f.endsWith('.png')) continue;
           rmSync(abs);
           borrados.push(abs);
+        } else if (sinPng && f.endsWith('.png') && existsSync(abs.replace(/\.png$/, '.html'))) {
+          const html = abs.replace(/\.png$/, '.html');
+          if (statSync(html).mtimeMs > statSync(abs).mtimeMs) pngViejos.push(abs);
         }
       }
     }
   }
-  return borrados;
+  return { borrados, pngViejos };
+}
+
+/** El manifiesto describe el BANCO, no el último lote. Se leen las filas de las hojas que este
+ *  lote NO toca y se vuelven a escribir: sin esto, correr `--variantes D,E,F` reescribía el
+ *  archivo con las 12 filas del lote y borraba el registro del papel que sigue en disco.
+ *
+ *  La clave es (tipo, variante): medido 2026-12-04, filtrar SOLO por variante hizo que el lote
+ *  del comprobante se comiera las filas D/E/F del recibo que había escrito la corrida anterior
+ *  — la base tenía 792 filas y el manifiesto contaba 36 hojas. */
+function filasConservadas(ruta: string, tipos: Tipo[], variantes: Variante[]): FilaManifiesto[] {
+  if (!existsSync(ruta)) return [];
+  let leido: { filas?: FilaManifiesto[] };
+  try {
+    leido = JSON.parse(readFileSync(ruta, 'utf8'));
+  } catch {
+    return []; // manifiesto ilegible: no se inventa, se reescribe con lo de este lote
+  }
+  const enElLote = (f: FilaManifiesto): boolean => variantes.includes(f.variante) && tipos.includes(f.tipo);
+  return (leido.filas ?? []).filter((f) => f?.documento_id && f?.tipo && !enElLote(f));
 }
 
 function principal(): void {
   const tipos = listar<Tipo>(bandera('tipos'), ['recibo_pago', 'comprobante_entrega'], ALIAS_TIPO);
-  const variantes = listar<Variante>(bandera('variantes'), ['A', 'B', 'C'], {});
+  const variantes = listar<Variante>(bandera('variantes'), VARIANTES, {});
   const n = Number(bandera('n') ?? '4');
   if (!Number.isInteger(n) || n < 1 || n > 99) throw new Error(`--n tiene que ser 1..99 (llegó «${bandera('n')}»)`);
   const semillaBase = bandera('semilla') ?? 'banco-2026-12';
@@ -388,13 +472,23 @@ function principal(): void {
   const docs = (db.prepare("SELECT COUNT(*) n FROM documento WHERE origen = ?").get(ORIGEN_BANCO) as { n: number }).n;
   db.close();
 
-  const borrados = barrer(filas, tipos, variantes);
+  const { borrados, pngViejos } = barrer(filas, tipos, variantes, sinPng);
+  const rutaManifiesto = join(SALIDA, 'MANIFIESTO.json');
+  const guardadas = filasConservadas(rutaManifiesto, tipos, variantes);
+  const todas = [...guardadas, ...filas].sort((a, b) => (a.documento_id < b.documento_id ? -1 : 1));
   const manifiesto = {
     generado: new Date().toISOString(),
     banco: BANCO,
     origen: ORIGEN_BANCO,
-    semilla_base: semillaBase,
+    /** Lo que este lote generó. El resto del banco queda intacto: la misma `--semilla`
+     *  reproduce A/B/C byte a byte, así que re-correr todo no mueve lo publicado. */
+    lote: { tipos, variantes, n, semilla_base: semillaBase },
     hoja_por: { tipos, variantes, n },
+    semilla_base: semillaBase,
+    matriz: Object.fromEntries(VARIANTES.map((v) => [
+      v,
+      { relleno: ESTILO_POR_VARIANTE[v], firma: FIRMA_POR_VARIANTE[v] ? 'tinta en las casillas' : 'casillas en blanco' },
+    ])),
     raster: sinPng ? 'no (solo HTML)' : `Chrome headless ${ANCHO}x${ALTO} css × ${ESCALA}`,
     depurado_de_la_plantilla: ['comentario <!-- saved from url -->', '.aviso y fondo de mesa (solo para el raster)'],
     no_sembrado: {
@@ -402,20 +496,25 @@ function principal(): void {
       firma: 'la tinta no es un valor: `match: firma` nunca afirma; se mide por estado de la lectura',
     },
     totales: {
-      hojas: filas.length,
-      huecos: filas.reduce((a, f) => a + f.huecos, 0),
-      rellenos: filas.reduce((a, f) => a + f.rellenos, 0),
-      png: filas.filter((f) => f.bytes).length,
+      hojas: todas.length,
+      huecos: todas.reduce((a, f) => a + f.huecos, 0),
+      rellenos: todas.reduce((a, f) => a + f.rellenos, 0),
+      png: todas.filter((f) => f.bytes).length,
       filas_campo_esperado: sembradas,
       documentos_banco: docs,
       huerfanos_borrados: borrados.length,
+      png_mas_viejos_que_su_html: pngViejos.length,
+      hojas_de_este_lote: filas.length,
+      hojas_conservadas: guardadas.length,
     },
-    filas,
+    filas: todas,
   };
-  const rutaManifiesto = join(SALIDA, 'MANIFIESTO.json');
   writeFileSync(rutaManifiesto, `${JSON.stringify(manifiesto, null, 2)}\n`, 'utf8');
-  console.log(`\n${filas.length} hojas · ${manifiesto.totales.rellenos} huecos rellenados · V6: cero valor de plantilla sobreviviente`);
+  console.log(`\n${filas.length} hojas de este lote (${guardadas.length} conservadas de otros lotes, ${todas.length} en el banco) · ${manifiesto.totales.rellenos} huecos rellenados · V6: cero valor de plantilla sobreviviente`);
   console.log(`base: ${RUTA_DB} (${sembradas} filas campo_esperado del banco, ${despues - antes} nuevas en esta corrida, ${docs} documentos «${ORIGEN_BANCO}»)${borrados.length ? ` · ${borrados.length} hojas huérfanas borradas` : ''}`);
+  if (pngViejos.length) {
+    console.warn(`AVISO: ${pngViejos.length} PNG son más viejos que su .html (lote con --sin-png): la base describe datos nuevos sobre imagen del lote anterior, y el arnés mediría eso. Rerasteriza sin --sin-png.`);
+  }
   console.log(`manifiesto: ${rutaManifiesto}`);
   if (!sinPng) {
     try { rmSync(PERFIL, { recursive: true, force: true }); } catch { /* Chrome aún lo tiene: no es un fallo del papel */ }

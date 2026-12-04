@@ -87,7 +87,7 @@ declare module 'node:fs' {
   export function readdirSync(path: string): string[];
   export function readdirSync(path: string, options: { withFileTypes: true }): Dirent[];
   export function rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void;
-  export function statSync(path: string): { isDirectory(): boolean; isFile(): boolean; size: number };
+  export function statSync(path: string): { isDirectory(): boolean; isFile(): boolean; size: number; mtimeMs: number; mtime: Date };
 }
 declare module 'node:zlib' {
   export function inflateSync(data: Uint8Array): Buffer;
@@ -163,6 +163,9 @@ declare module 'bun:sqlite' {
       sql: string,
     ): { all(...params: Params): Row[]; get(...params: Params): Row | null };
     prepare<Row = any>(sql: string): Statement<Row>;
+    /** `empresa/generar.ts` la necesita: re-siembra es borrar N documentos e insertar N, y a mitad
+     *  de camino no puede quedar una base sin verdad. Bun devuelve la misma función envuelta. */
+    transaction<R, A extends unknown[]>(fn: (...args: A) => R): (...args: A) => R;
     close(): void;
   }
 }
