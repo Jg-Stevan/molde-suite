@@ -133,7 +133,10 @@ describe('auditor de recetas: el molde autorado pasa las ocho trampas', () => {
   test('T6 exclusividad contra el recibo del repo (solo la dirección que ese molde permite probar)', () => {
     const sidecarRecibo = sidecarDe(recibo);
     const c = ok(base, { refOtro: sidecarRecibo, contra: recibo });
-    expect(c.T6.estado, c.T6.detalle.join(' · ')).toBe('PASS');
+    // PARCIAL, no PASS: solo se midió una de las dos direcciones que define la exclusividad.
+    // Antes esta aserción pedía PASS y el auditor lo daba —la trampa #31: una guarda a medias
+    // que se reportaba como entera. La vuelta se prueba en el test siguiente.
+    expect(c.T6.estado, c.T6.detalle.join(' · ')).toBe('PARCIAL');
     // Asimetría MEDIDA, no olvido: `recibo_pago.molde.json` no declara `identificacion.anclas`
     // (es anterior a esa clave), así que la VUELTA —que el recibo no se identifique en ESTE
     // papel— no se puede ejecutar contra él. T6 aprueba por la dirección avanzada (el
@@ -418,7 +421,11 @@ describe('R11 — la cota de banda: un `ok` que es rótulo declarado jamás es l
   });
 
   test('caza la banda pasada: el valor TERMINA en el rótulo de otro campo', () => {
-    const t = detectarTrampas(rot, [ok('articulo', 'Producto 320 L, modelo X-320 Descripción:', ['Artículo:'])]);
+    // Valor deliberadamente sin relación con el papel (refutado 2026-12-03): la versión
+    // anterior era un modelo comercial verosímil que quedaba a UN CARÁCTER del artículo
+    // impreso en 3 de las 10 hojas del lote. Lo que prueba el test es la TERMINACIÓN en
+    // rótulo vecino, no la forma del cuerpo.
+    const t = detectarTrampas(rot, [ok('articulo', 'relleno-sintico-alpha bravo Descripción:', ['Artículo:'])]);
     expect(t[0]).toContain('banda pasada');
   });
 

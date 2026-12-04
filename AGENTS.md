@@ -361,12 +361,25 @@ Para reabrir cualquiera hace falta una medición en contra, no una opinión.
   comentario; se reemplazó por valores inventados antes del commit y no lo detectó
   ninguna guarda — eso es criterio humano, no automatizable. (Calibración honesta:
   los identificadores impresos del lote de pruebas SON de muestra —documento
-  correlativo, teléfono 555, nombre genérico—, así que aquello no fue filtrar a un
+  correlativo, teléfono de prefijo reserva, nombre genérico—, así que aquello no fue filtrar a un
   particular; la regla sigue siendo no transcribir el papel, verificado por hash, ni
   poner esos valores en la lista negra: castigarlos ponía el CI en rojo sobre fixtures
   sintéticos por diseño.)
-  Los moldes tampoco se siembran: la Biblioteca de Studio (IndexedDB) y el
-  catálogo de Tamiz arrancan VACÍOS, y documentar el `e14` exige un acta
+  **El límite que no estaba escrito: la guarda sólo mira archivos RASTREADOS.** Itera
+  `git ls-files` (`scripts/verificar-dato-personal.mjs`), así que un dato plantado en un
+  archivo sin `git add` es invisible para ella — y eso incluye todo lo que vive en
+  `apps/molde-studio/uploads/` y en `prisma/db/*.db` (los dos ignorados por `.gitignore`,
+  comprobado con `git check-ignore` el 2026-12-03). Es decir: **V6 protege la historia de
+  git, no la máquina.** La app puede tener papel con datos y el CI puede estar verde: pasó
+  de verdad, el PNG de referencia del molde `Recibo de pago` (`uploads/a438696c…png`) trae
+  datos impresos y ninguna guarda lo dijo. Por eso el barrido de contenido transcrito se
+  hace aparte, sobre el árbol de trabajo y sobre la BD (`/api/moldes`, `/api/pruebas`), no
+  solo sobre lo commiteado.
+  Lo que sí se corrigió ese día en la app: los moldes tampoco se siembran —la Biblioteca se
+  sirve de Prisma+SQLite (`apps/molde-studio/prisma/db/custom.db`, NO de IndexedDB como decía
+  esta regla) y arranca VACÍA, y además cada perfil de navegador guarda borradores locales
+  propios: medido con dos perfiles contra el MISMO servidor, cada uno listaba moldes
+  distintos—; el catálogo de Tamiz arranca igual de vacío, y documentar el `e14` exige un acta
   sintética que todavía no está hecha (tarea abierta).
 - **Corpus de verificación: SOLO fotos reales del dueño, nunca sintéticas.** Las
   pruebas de extremo a extremo que deciden si un cambio quedó bien se corren contra

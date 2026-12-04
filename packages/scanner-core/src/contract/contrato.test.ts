@@ -42,6 +42,17 @@ describe('contrato del molde .json (golden fixtures)', () => {
     expect(v.ok).toBe(true);
   });
 
+  // El checksum canónico es LA identidad del artefacto: lo citan docs/RECETA-MOLDE.md,
+  // el front-matter del lesson (`version_motor`) y la comparación Studio↔repo que se hizo
+  // el 2026-12-03 sobre la app viva. Sin esta aserción, cualquiera puede mover una cota y
+  // dejar los documentos afirmando un checksum que ya no existe (refutado por el auditor
+  // externo: el test del sobre probaba el round-trip, pero no el VALOR publicado).
+  test('fixture comprobante_entrega_v2: el checksum publicado es el que viaja en el sobre', async () => {
+    const molde = fixture('comprobante_entrega_v2.molde.json') as MoldeUniversal;
+    const sobre = await crearSobreMolde(molde);
+    expect(sobre?.checksum).toBe('aa2e3346596581438d3da4de320f829ce1c95deb8f2c5088554144c2c6e38718');
+  });
+
   test('fixture comprobante_entrega_v2: cero memoria de documento (regla 6)', () => {
     const molde = fixture('comprobante_entrega_v2.molde.json') as MoldeUniversal;
     const vocab = vocabDeRotulos(molde, 1);

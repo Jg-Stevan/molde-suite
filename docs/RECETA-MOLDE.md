@@ -34,10 +34,28 @@ campo sale **sin rect** y en campo caerá a revisión — nunca se inventa posic
 **Dónde viven las entradas (reproducibilidad).** Ningún sidecar de hoja real se versiona
 (regla V6 de `AGENTS.md`), así que `spec.referencia.sidecar` apunta al directorio temporal
 de la máquina que autoró. En otra máquina los mismos gates corren pasando las rutas por
-flag o por variable, con precedencia **FLAG > ENV > SPEC**: `--sidecar`/`MOLDE_REF`,
-`--lote`/`MOLDE_LOTE`, `--ref-otro`/`MOLDE_REF_OTRO` (`nuevo-molde.ts` y `validar-molde.ts`
-leen las tres; `puntaje-fotos.ts` y `cota-bandas.ts` toman el lote por `--sidecars` o
-`MOLDE_LOTE`). Lo que sí es portable y publicado es el RESULTADO de esas mediciones: las
+flag o por variable, con precedencia **FLAG > ENV > SPEC**. Lo que lee cada script, **leído
+en el código** (refutado 2026-12-03: este párrafo atribuía las tres variables a los dos
+scripts, y no es así):
+
+| script | entradas de medición |
+|---|---|
+| `nuevo-molde.ts` | `--sidecar` / `MOLDE_REF` / `spec.referencia.sidecar` (`:257`) · `--dom` / `MOLDE_DOM` (`:270`, **sin** respaldo en el spec) · `--salida` **obligatorio** (`:478`, sin él sale con código 2 en vez de escribir en el directorio actual) · `--informe` |
+| `validar-molde.ts` | `--ref` / `MOLDE_REF` · `--lote` / `MOLDE_LOTE` · `--ref-otro` / `MOLDE_REF_OTRO` · `--contra` (solo flag, `:538`). **No lee el spec**: sin `--ref` los checks que dependen de hoja salen `N/A` y el auditor lo dice en vez de aprobarlos (`:556`) |
+| `cota-bandas.ts` · `puntaje-fotos.ts` | `--sidecars` o `MOLDE_LOTE` (`cota-bandas.ts:39`, `puntaje-fotos.ts:111`) |
+
+`spec.referencia.sidecar_otro` **ya no existe**: no lo lee ningún script y hacía creer que
+había una segunda hoja cableada en la receta.
+
+**Identidad de la hoja de referencia.** Como el sidecar no se versiona, lo que sí se
+publica es su hash: la hoja medida `a-04` (la que produce las cotas de este documento) es
+`sha256 = fc7766e84971f4362a34d5484cbf588e09f20304d4da6339554a4ff5b9da2606`, 6.669 B. En
+otra máquina, el primer paso es `sha256sum <sidecar>`. **Si no casa, la autoría NO es
+reproducible ahí**: hay que re-medir la referencia con `scripts/recetas/entrada-referencia.ts`
+sobre una foto propia (R10/R11) antes de tocar ninguna cota, porque las cotas son
+numeros de ESE escaneo, no del formato.
+
+Lo que sí es portable y publicado es el RESULTADO de esas mediciones: las
 cotas, los conteos por hoja y las formas de los valores están escritos en las `nota` del
 spec y en las tablas de este documento.
 

@@ -304,8 +304,10 @@ papel del dueño escritos como si fueran inventados. Qué se comprobó y qué NO
 2. **Lo que sí es dato de muestra, y conviene escribirlo para no volver a asustarse:** los
    identificadores impresos del lote VAR A/B/C **no son de un particular**. Comprobado con hash
    contra lo que el motor leyó en las 10 hojas: son el nombre genérico de siempre, un documento
-   correlativo (`1.023.456.789`) y un teléfono de prefijo 555 — inventados para el papel de
+   correlativo de 10 dígitos y un teléfono de prefijo reserva — inventados para el papel de
    ensayo, y así viven en `scripts/entrega/estructura/src/gt-campos.mjs` y en los tests del arnés.
+   No se transcriben aquí: el punto 3 de esta misma lista es la regla que lo prohíbe, y un lesson
+   que se autoexime con «es de muestra» es exactamente como se filtró lo del punto 1.
    Por eso **se revirtió** la lista negra que les había añadido: castigarlos ponía el CI en rojo
    sobre fixtures que son sintéticos por diseño. Lo que sí se quedó en la guarda es lo que esa
    comprobación destapó (punto 4).
@@ -315,16 +317,29 @@ papel del dueño escritos como si fueran inventados. Qué se comprobó y qué NO
 4. **Mejora real de la guarda, con prueba.** Su patrón de cédulas era
    `(?<![\d.])\d{8,10}(?![\d.])`: una cédula escrita con puntos de miles (`1.098.234.567`) **nunca**
    lo pasa, porque el lookbehind/lookahead descartan la racha. Ahora se hashean también los grupos
-   punteados/espaciados reducidos a dígitos (`candidatosDe`). Probado con número plantado: archivo
-   temporal con `CC 1.234.567.890` + su hash metido en la lista → `✗ 1 infracción`; revertido el
-   experimento, `✓ 0 infracciones`. La alternativa por ventanas de 3–6 tokens sobre los 563
-   archivos de texto NO se publicó: **20 s y 840 falsos golpes**, porque la semilla son líneas OCR
+   punteados/espaciados reducidos a dígitos (`candidatosDe`). Probado con número plantado: un
+   archivo temporal con una cédula **inventada** escrita con puntos de miles (10 dígitos, prefijo
+   imposible), + su hash metido en la lista → `✗ 1 infracción`; revertido el experimento,
+   `✓ 0 infracciones`. No se copia el literal aquí: es justo la forma que la guarda debe cazar,
+   y un documento verosímil en un markdown rastreado sería un falso positivo permanente de la
+   misma guarda. La alternativa por ventanas de 3–6 tokens sobre los 563 archivos de texto
+   NO se publicó: **20 s y 840 falsos golpes**, porque la semilla son líneas OCR
    con palabras comunes. Una guarda que grita 840 veces deja de ser señal.
 5. **El primer barrido de verificación dijo «0 restos» y era mentira.** Llamaba a una función que no
    había importado y el `try/catch` que envolvía el `git show` se comió el `ReferenceError`: cero
    cadenas construidas, cero golpes, verde vacío. Mismo error que los tests que no probaban nada de
    la ronda #38: **un gate que no ejecuta nada aprueba todo**. Corregido con aserción explícita
    («si no leyó ninguna revisión, salgo 2») y bandera `--trace` que enseña qué archivo falló.
+6. **Y la guarda tiene un alcance que no estaba escrito: solo ve lo rastreado.** Itera
+   `git ls-files`, así que el papel con datos que vive fuera del índice le es invisible. Medido el
+   mismo día al montar la vista de OCR crudo del editor: el PNG de referencia del molde
+   `Recibo de pago` (`apps/molde-studio/uploads/a438696c….png`) está **relleno** —nombres, dos
+   documentos de 8 dígitos, CIF, importe— y el CI estaba verde. No hay filtro a un tercero (el
+   corpus del recibo es el lote de muestra del dueño) pero sí hay una lección de método: **V6
+   protege la historia de git, no la máquina**, y la única comparación honesta de «Studio = repo»
+   es por checksum del artefacto, no por buena voluntad. De paso quedó la deuda real del recibo:
+   su molde en el repo no declara `identificacion` ni `paginasRef` (se dibujó sobre un render con
+   datos, no se midió en papel) — es el siguiente documento que pasa por la receta.
 
 Prueba de que borrar las cadenas no movió el molde: el fixture regenerado contra el verificado en
 Studio difiere en **solo texto** (`campos[3].nota` y `campos[4].nota`); `zona`, `ancla.rect`,

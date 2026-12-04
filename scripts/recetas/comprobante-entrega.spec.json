@@ -1,5 +1,5 @@
 {
-  "_comentario": "Spec del molde «Comprobante de entrega del producto». Los rects de `faro` y `valor_rect` son GEOMETRÍA IMPRESA del formato, medida sobre la plantilla imprimible (getBoundingClientRect de la hoja 8,5x11 in). Los `rect` del ancla NO están aquí: los mide `scripts/nuevo-molde.ts` sobre el sidecar OCR de la hoja de referencia (cero coordenadas dibujadas a mano). Ningún valor de documento aparece en este archivo.",
+  "_comentario": "Spec del molde «Comprobante de entrega del producto». Los rects de `faro` son GEOMETRÍA IMPRESA del formato, medida sobre la plantilla imprimible (getBoundingClientRect de la hoja 8,5x11 in → comprobante-blanco.dom.json). Los `valor_rect` NO: son caja medida sobre la HOJA FOTOGRAFIADA normalizada (a-04), que es el marco en el que vota el motor (R10). Ejemplo con `firma_comprador`: DOM-celda [0.09411, 0.46412, 0.40589, 0.06718] vs papel [0.115, 0.445, 0.4, 0.055] → Δx +0,021, Δy −0,019, que es el corrimiento impreso-vs-render documentado en R9 (~0,02) y lo que el generador convierte en offset contra el rótulo medido (`nuevo-molde.ts:410`). Los `rect` del ancla NO están aquí: los mide `scripts/nuevo-molde.ts` sobre el sidecar OCR de la hoja de referencia (cero coordenadas dibujadas a mano). Ningún valor de documento aparece en este archivo.",
   "_reglas": [
     "REFERENCIA = papel impreso FOTOGRAFIADO, jamás un render CSS: el Δ vertical medido entre la hoja impresa y el navegador es ~0,02 y con un render la autoría calibra contra una geometría que ninguna foto va a reproducir.",
     "`faro` = celda impresa medida. `holgura` = tolerancia de corrimiento del papel fotografiado (medida en V1: el pliego cayó ~0,019 más abajo que la referencia); `nuevo-molde.ts` la añade al faro en el sentido de lectura, así que el rótulo sigue dentro aunque el papel se corra.",
@@ -18,7 +18,7 @@
   },
   "referencia": {
     "sidecar": "C:/Users/JG/AppData/Local/Temp/qoder-molde-comprobante/campo-comprobante-a-impreso-firmas-vacias-04.jpg.ocr.json",
-    "sidecar_otro": "C:/Users/JG/AppData/Local/Temp/qoder-molde-comprobante/campo-recibo-a-impreso-firmas-vacias-01.jpg.ocr.json",
+    "sidecar_sha256": "fc7766e84971f4362a34d5484cbf588e09f20304d4da6339554a4ff5b9da2606",
     "imagen": "/api/upload/fa191593-f404-4262-9eed-6cdf9e64986e.png",
     "ocrRef": "/api/ocr/fa191593-f404-4262-9eed-6cdf9e64986e"
   },
