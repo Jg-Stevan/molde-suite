@@ -139,7 +139,7 @@ html,body{background:#fff!important}
 /** El hueco se llama `emisor_documento`; la verdad, `emisor_dni` (como `gt-campos.mjs`).
  *  Son nombres distintos a propósito y `molde.ts` es el puente: si aquí se pusieran los
  *  ids del hueco, el cotejo del banco no diría nada del cotejo del papel real. */
-function verdadDe(x: ReciboFicticio | ComprobanteFicticio): Record<string, string | null> {
+export function verdadDe(x: ReciboFicticio | ComprobanteFicticio): Record<string, string | null> {
   if (x.tipo === 'recibo_pago') {
     const parte = (p: ReciboFicticio['emisor'], k: 'emisor' | 'pagador'): Record<string, string> => ({
       [`${k}_nombre`]: p.nombre,
@@ -380,6 +380,11 @@ function principal(): void {
   const antes = (db.prepare('SELECT COUNT(*) n FROM campo_esperado').get() as { n: number }).n;
   sembrar(db, filas, tipos, variantes);
   const despues = (db.prepare('SELECT COUNT(*) n FROM campo_esperado').get() as { n: number }).n;
+  /** No `despues - antes`: sobre `INSERT OR REPLACE` el delta es 0 en toda re-siembra, y el
+   *  manifiesto del lote publicado decía «0 filas sembradas» teniendo 396 en la base. */
+  const sembradas = (db.prepare(
+    'SELECT COUNT(*) n FROM campo_esperado WHERE documento_id IN (SELECT id FROM documento WHERE origen = ?)',
+  ).get(ORIGEN_BANCO) as { n: number }).n;
   const docs = (db.prepare("SELECT COUNT(*) n FROM documento WHERE origen = ?").get(ORIGEN_BANCO) as { n: number }).n;
   db.close();
 
@@ -401,7 +406,7 @@ function principal(): void {
       huecos: filas.reduce((a, f) => a + f.huecos, 0),
       rellenos: filas.reduce((a, f) => a + f.rellenos, 0),
       png: filas.filter((f) => f.bytes).length,
-      filas_campo_esperado: despues - antes,
+      filas_campo_esperado: sembradas,
       documentos_banco: docs,
       huerfanos_borrados: borrados.length,
     },
@@ -410,7 +415,7 @@ function principal(): void {
   const rutaManifiesto = join(SALIDA, 'MANIFIESTO.json');
   writeFileSync(rutaManifiesto, `${JSON.stringify(manifiesto, null, 2)}\n`, 'utf8');
   console.log(`\n${filas.length} hojas · ${manifiesto.totales.rellenos} huecos rellenados · V6: cero valor de plantilla sobreviviente`);
-  console.log(`base: ${RUTA_DB} (+${despues - antes} filas campo_esperado, ${docs} documentos «${ORIGEN_BANCO}»)${borrados.length ? ` · ${borrados.length} hojas huérfanas borradas` : ''}`);
+  console.log(`base: ${RUTA_DB} (${sembradas} filas campo_esperado del banco, ${despues - antes} nuevas en esta corrida, ${docs} documentos «${ORIGEN_BANCO}»)${borrados.length ? ` · ${borrados.length} hojas huérfanas borradas` : ''}`);
   console.log(`manifiesto: ${rutaManifiesto}`);
   if (!sinPng) {
     try { rmSync(PERFIL, { recursive: true, force: true }); } catch { /* Chrome aún lo tiene: no es un fallo del papel */ }

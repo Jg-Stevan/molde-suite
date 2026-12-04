@@ -103,10 +103,66 @@ const RAIZ = path.resolve(AQUI, '..');
 const LADO_PEDIDO = Number(arg('--lado'));
 const LADO_OCR = Number.isFinite(LADO_PEDIDO) && LADO_PEDIDO > 0 ? LADO_PEDIDO : 1600; // §N.7; `--lado 1000` replica el canvas actual de la app
 const PSM = '3';
-const ORIENTACIONES: Grados[] = [90, 270, 0, 180];
-const CONF_MIN_OK = 0.7; // solo diagnóstico; el umbral real lo aplica dictaminarCampo
+/** 0° PRIMERO, y el corte temprano exige texto legible, no solo anclas. Medido 2026-12-04
+ *  sobre el banco generado (24 hojas verticales, papel a pié): con `[90,270,0,180]` y el
+ *  corte por `hits ≥ 3`, el arnés se quedaba en una orientación GIRADA — las anclas son
+ *  rótulos preimpuestos y sobreviven al giro, los VALORES no — y el cotejo salía `0/12 ok`
+ *  sobre hojas perfectamente impresas (la misma hoja, devuelta a pié, dio `4 ok` a 91-97 %).
+ *  Probar 0° antes no le quita nada al papel apaisado: si a 0° no identifica, se sigue
+ *  girando; lo que cambia es que la primera orientación que cruza el umbral de anclas ya no
+ *  puede sentenciar sin confianza. */
+const ORIENTACIONES: Grados[] = [0, 90, 270, 180];
+/** Corte del giro, no del dictamen: producción dictamina con `CONF_MIN = 0,5`
+ *  (`packages/scanner-core/molde/veredicto-campo.ts:31`); este 0,7 es la barra de LEGIBILIDAD de
+ *  página del arnés (igual a `ARNES_TEXTO_CONF_MIN`) y decide cuándo dejar de girar, nada más. */
+const CONF_MIN_OK = 0.7;
 
 type Grados = 0 | 90 | 180 | 270;
+
+/** Cuándo se puede DEJAR DE girar: identificación exclusiva, ≥2… ≥3 anclas y texto
+ *  legible. La confianza es obligatoria precisamente porque el umbral de anclas no
+ *  distingue el papel a pié del girado — con solo anclas, la primera orientación que
+ *  cruzaba `hits ≥ 3` sentenciaba y las 24 hojas del banco generado salieron `0/12 ok`. */
+export function bastaParaCortar(
+  c: { hits: number; conf: number | null; exclusivo: boolean },
+  confMin = CONF_MIN_OK,
+): boolean {
+  return c.exclusivo && c.hits >= 3 && (c.conf ?? 0) >= confMin;
+}
+
+interface Sen {
+  i: number;
+  hits: number;
+  conf: number | null;
+  exclusivo: boolean;
+  /** Si esa orientación encontró el molde (aunque no fuera exclusiva). */
+  reconocido: boolean;
+}
+
+/** Plan B, cuando NINGUNA orientación pasa el corte: primero la que reconoce el formulario, y entre
+ *  iguales la más LEGIBLE. Por anclas solas, una 90° girada le ganaba a una 0° sí legible (las anclas
+ *  son rótulos preimpuestos y sobreviven al giro); por confianza sola se pierde una hoja que sí
+ *  reconoce el molde por 0,03 de confianza de página (medido en el corpus real: 21/21 → 20/21).
+ *  `conf = null` (regla N-9: Tesseract no reportó confianza) vale 0, nunca 0,5 inventado. */
+export function ganaLectura(
+  a: { hits: number; conf: number | null; reconocido?: boolean },
+  b: { hits: number; conf: number | null; reconocido?: boolean },
+): boolean {
+  if (!!a.reconocido !== !!b.reconocido) return !!a.reconocido;
+  const [ca, cb] = [a.conf ?? 0, b.conf ?? 0];
+  if (ca !== cb) return ca > cb;
+  return a.hits > b.hits;
+}
+
+/** Decide con las orientaciones MEDIDAS hasta ahora, en orden de prueba. `corta` = hay candidato
+ *  que basta y no hace falta seguir girando; si no, se elige el plan B pero se sigue probando. */
+export function decidirOrientacion(vistas: Sen[], confMin = CONF_MIN_OK): { i: number; corta: boolean } {
+  const k = vistas.findIndex((c) => bastaParaCortar(c, confMin));
+  if (k >= 0) return { i: vistas[k].i, corta: true };
+  let mejor = 0;
+  for (let k = 1; k < vistas.length; k += 1) if (ganaLectura(vistas[k], vistas[mejor])) mejor = k;
+  return { i: vistas[mejor].i, corta: false };
+}
 
 interface RGBA {
   w: number;
@@ -845,8 +901,9 @@ async function verificarImagen(
   };
   try {
     const base = escalarLadoMayor(decodificar(path.join(carpetaAbs, archivo), deps), LADO_OCR);
-    let mejor: Candidato | null = null;
-    let mejorParcial: Candidato | null = null;
+    const vistas: Sen[] = [];
+    const candidatos: Candidato[] = [];
+    let elegido: Candidato | null = null;
     for (const g of ORIENTACIONES) {
       salida.orientacionesProbadas.push(g);
       const img = rotar(base, g);
@@ -867,11 +924,21 @@ async function verificarImagen(
       }
       const exclusivo = !!hit?.identificado && otroHit?.identificado !== true;
       const cand: Candidato = { orientacion: g, img, ocr: o, hit, otro: otroHit, exclusivo };
-      if (!mejorParcial || (cand.hit?.hits ?? 0) > (mejorParcial.hit?.hits ?? 0)) mejorParcial = cand;
-      if (exclusivo && (!mejor || (cand.hit?.hits ?? 0) > (mejor.hit?.hits ?? 0))) mejor = cand;
-      if (exclusivo && (cand.hit?.hits ?? 0) >= 3) break; // suficiente para identificar
+      candidatos.push(cand);
+      vistas.push({
+        i: candidatos.length - 1,
+        hits: hit?.hits ?? 0,
+        conf: o.conf,
+        exclusivo,
+        reconocido: !!hit?.identificado,
+      });
+      const d = decidirOrientacion(vistas);
+      if (d.corta) {
+        elegido = candidatos[d.i];
+        break;
+      }
+      elegido = candidatos[d.i];
     }
-    const elegido = mejor ?? mejorParcial;
     if (!elegido) throw new Error('sin lecturas OCR utilizables');
     salida.orientacion = elegido.orientacion;
     salida.ocrMs = elegido.ocr.ms;
@@ -1326,6 +1393,9 @@ async function principal(): Promise<void> {
       carpeta_rel: r.carpetaRel,
       archivo: r.archivo,
       orientacion: r.orientacion,
+      /** Cuántas orientaciones llegó a probar la hoja: con el corte temprano por `hits ≥ 3`
+       *  bastaba una para sentenciar, y así fue como el giro incorrecto pasó desapercibido. */
+      orientaciones_probadas: r.orientacionesProbadas,
       ocrMs: Math.round(r.ocrMs),
       confOcr: r.confOcr,
       lineas: r.lineas,
@@ -1359,7 +1429,12 @@ async function principal(): Promise<void> {
   process.exit(fallidos > 0 ? 1 : 0);
 }
 
-principal().catch((e) => {
-  console.error(e);
-  process.exit(2);
-});
+// Con `import.meta.main` para que el archivo se pueda IMPORTAR desde un test: las dos reglas
+// de orientación (`ganaOrientacion`, `bastaParaCortar`) se fijan ahí, y sin el guard importar
+// el arnés ejecutaba `principal()` y salía con código 2 por falta de flags.
+if (import.meta.main) {
+  principal().catch((e) => {
+    console.error(e);
+    process.exit(2);
+  });
+}
