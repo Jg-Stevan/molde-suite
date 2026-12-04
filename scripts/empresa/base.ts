@@ -109,8 +109,11 @@ CREATE TABLE IF NOT EXISTS ticket (
 
 /** Semilla sintética: 5 clientes y sus recibos, con la verdad declarada ANTES de
  *  que el OCR opine. Generar el papel desde estos datos es lo que hace la
- *  verificación automática (no hay que adivinar qué decía la hoja). */
-const CLIENTES: {
+ *  verificación automática (no hay que adivinar qué decía la hoja).
+ *  Exportado desde #40 porque `generar.ts` y sus tests tienen que atar las hojas del
+ *  banco a ESTOS ids: si cada uno mantiene su lista de clientes, el vínculo deja de ser
+ *  comprobable. Son datos inventados con el token « Demo » obligatorio (`sellar` lo exige). */
+export const CLIENTES: {
   id: string; nombre: string; documento: string; empresa: string; cif: string;
   telefono: string; direccion: string;
 }[] = [

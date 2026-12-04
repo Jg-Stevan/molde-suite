@@ -72,6 +72,7 @@ declare module 'node:fs' {
   export function readFileSync(path: string): Buffer;
   export function writeFileSync(path: string, data: string | Uint8Array, options?: string | { encoding?: string }): void;
   export function appendFileSync(path: string, data: string | Uint8Array, options?: string | { encoding?: string }): void;
+  export function copyFileSync(de: string, a: string): void;
   export function existsSync(path: string): boolean;
   export function mkdirSync(path: string, options?: { recursive?: boolean }): void;
   /** Lo que usa `scripts/gestor/ciclo.test.ts` para sacar las bases de prueba fuera
@@ -196,7 +197,13 @@ declare module 'bun:test' {
   function describe(nombre: string, fn: () => void): void;
   // `timeout` (ms) es lo que separa un test de script-hijo — cada pasada de `ciclo.ts`
   // arranca Bun + shim + REST, ~3 s por pasada — del corte por defecto de `bun test`.
-  function test(nombre: string, fn: () => void | Promise<void>, timeout?: number): void;
+  // Las dos posiciones del timeout (después de `fn` o en medio) son válidas: medido en Bun
+  // 1.4.2, `test(n, fn, 3000)`, `test(n, {timeout}, fn)` y `test(n, fn, {timeout})` corren.
+  interface OpcionesTest {
+    timeout?: number;
+  }
+  function test(nombre: string, fn: () => void | Promise<void>, opciones?: number | OpcionesTest): void;
+  function test(nombre: string, opciones: OpcionesTest, fn: () => void | Promise<void>): void;
   const it: typeof test;
   function beforeAll(fn: () => void | Promise<void>): void;
   function afterAll(fn: () => void | Promise<void>, timeout?: number): void;

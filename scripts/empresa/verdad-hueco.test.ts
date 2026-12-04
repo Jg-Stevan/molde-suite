@@ -8,7 +8,8 @@
 import { describe, expect, test } from 'bun:test';
 
 import { comprobanteFicticio, reciboFicticio, rngDe } from './ficcion.ts';
-import { huecosDePlantilla, semillasDeHoja, verdadDe } from './generar.ts';
+import { CLIENTES } from './base.ts';
+import { aplicarCliente, clientePara, documentoDelCliente, huecosDePlantilla, semillasDeHoja, verdadDe } from './generar.ts';
 import {
   ESTILO_POR_VARIANTE, FIRMA_POR_VARIANTE, GEMELO_POR_VARIANTE, VARIANTES,
   firmasDe, manuscritoDe, rotuloVariante, semillaDeContenido,
@@ -218,4 +219,89 @@ describe('la verdad concuerda con el .html del banco (no solo con el mapa de hue
       expect([...new Set(sinPapel)]).toEqual([]);
     });
   }
+});
+
+// Tarea #40: el banco se ata a un `cliente` de la base. Que la fila `documento.cliente_id` exista no
+// prueba nada si el papel no lo nombra (medido: las 60 hojas del lote #39 no mencionaban a ninguno de
+// los 5), así que lo que se exige aquí es que el nombre del cliente esté IMPRESO y SEMBRADO a la vez,
+// derivado del mismo objeto. Un `aplicarCliente` que tocara `verdadDe` y no el papel volvería rojo.
+describe('hoja atada a un cliente de la base', () => {
+  test('la cédula se separa de su etiqueta y NO se re-agrupa con puntos', () => {
+    // Re-agrupar («9100000001» → «910.000.001») sería escribir la verdad a medida de lo que se
+    // cree que va a leer el OCR, que es exactamente lo que prohíbe la regla 7.
+    for (const c of CLIENTES) {
+      const { etiqueta, numero } = documentoDelCliente(c.documento);
+      expect(etiqueta).toBe('CC');
+      expect(numero).toBe(c.documento.replace(/^CC /, ''));
+      expect(numero).not.toContain('.');
+      expect(numero).not.toContain(' ');
+    }
+    // Formas que también llegan: sin etiqueta, vacía y nula.
+    expect(documentoDelCliente('98.442.107')).toEqual({ etiqueta: null, numero: '98.442.107' });
+    expect(documentoDelCliente('')).toEqual({ etiqueta: null, numero: '' });
+    expect(documentoDelCliente(null)).toEqual({ etiqueta: null, numero: '' });
+  });
+
+  for (const c of CLIENTES) {
+    test(`${c.id}: su nombre sale del papel Y de la verdad, del mismo objeto`, () => {
+      for (const tipo of ['recibo_pago', 'comprobante_entrega'] as Tipo[]) {
+        const doc = (tipo === 'recibo_pago' ? reciboFicticio : comprobanteFicticio)(`cli|${c.id}|1`) as never;
+        aplicarCliente(doc, c);
+        const imprime = (tipo === 'recibo_pago' ? valoresDelRecibo : valoresDelComprobante)(doc);
+        const verdad = verdadDe(doc);
+        const campo = tipo === 'recibo_pago' ? 'pagador_nombre' : 'nombre_comprador';
+        expect(verdad[campo]).toBe(c.nombre);
+        // El hueco que lo imprime lleva el MISMO string: si `valoresDel*` y `verdadDe` derivaran de
+        // listas separadas, aquí aparecería la diferencia.
+        expect(imprime[campo]).toBe(verdad[campo]);
+        // Y la cédula, en la forma que imprime cada papel (el recibo pone solo el número porque el
+        // rótulo «DNI» va preimpreso; el comprobante compone etiqueta + número en un hueco).
+        const { numero } = documentoDelCliente(c.documento);
+        if (tipo === 'recibo_pago') {
+          expect(imprime.pagador_documento).toBe(numero);
+          expect(verdad.pagador_dni).toBe(numero);
+        } else {
+          expect(imprime.documento_comprador).toBe(`CC ${numero}`);
+          expect(verdad.documento_comprador).toBe(`CC ${numero}`);
+        }
+      }
+    });
+  }
+
+  test('el cliente no se disfaza de otras partes del papel: emisor, importe y artículo intactos', () => {
+    const antes = reciboFicticio('iso|recibo|1');
+    const despues = reciboFicticio('iso|recibo|1');
+    aplicarCliente(despues, CLIENTES[2]!);
+    expect(despues.emisor).toEqual(antes.emisor);
+    expect(despues.importe).toEqual(antes.importe);
+    expect(despues.numero_recibo).toBe(antes.numero_recibo);
+    expect(despues.concepto).toBe(antes.concepto);
+    expect(despues.fecha).toEqual(antes.fecha);
+    expect(despues.pagador.nombre).toBe(CLIENTES[2]!.nombre);
+    // `cliente` no tiene columna `cargo`, y `direccion` está en una sola columna mientras el
+    // comprobante tiene cuatro huecos: forcejearlos sería deducir (regla 7).
+    expect(despues.pagador.cargo).toBe(antes.pagador.cargo);
+    expect(despues.pagador.empresa).toBe(CLIENTES[2]!.empresa);
+    expect(despues.pagador.cif).toBe(CLIENTES[2]!.cif);
+
+    const compAntes = comprobanteFicticio('iso|comp|1');
+    const comp = comprobanteFicticio('iso|comp|1');
+    const direccion = { ...comp.direccion };
+    aplicarCliente(comp, CLIENTES[0]!);
+    expect(comp.direccion).toEqual(direccion);
+    expect(comp.articulo).toBe(compAntes.articulo);
+    expect(comp.numero_operacion).toBe(compAntes.numero_operacion);
+    expect(comp.comprador.nombre).toBe(CLIENTES[0]!.nombre);
+    expect(comp.comprador.telefono).toBe(CLIENTES[0]!.telefono);
+  });
+
+  test('la rotación cubre a todos los clientes y solo depende del índice de la hoja', () => {
+    const ids = [1, 2, 3, 4, 5].map((n) => clientePara(CLIENTES, n)!.id);
+    expect([...ids].sort()).toEqual(['A1', 'A2', 'A3', 'A4', 'A5']);
+    expect(clientePara(CLIENTES, 6)!.id).toBe('A1');
+    expect(clientePara([], 1)).toBeNull();
+    // Una posición distinta cambia de cliente; la misma posición, no (es lo que hace que `A-03` y
+    // `F-03` sigan siendo el mismo papel con y sin tinta, el par que mide #39).
+    expect(clientePara(CLIENTES, 3)!.id).not.toBe(clientePara(CLIENTES, 4)!.id);
+  });
 });

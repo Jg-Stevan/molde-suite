@@ -5,6 +5,13 @@
 //   bun scripts/empresa/generar.ts --sin-png                solo HTML + base (Chrome no entra)
 //   bun scripts/empresa/generar.ts --tipos comprobante --firmas vacias --semilla lote2
 //   bun scripts/empresa/generar.ts --db <ruta>              sembrar en otra base
+//   bun scripts/empresa/generar.ts --variantes A,F --n 5 --cliente auto
+//        una hoja por cliente de la tabla `cliente`: el MISMO formulario impreso, datos
+//        distintos, y el nombre/cédula del cliente salen DENTRO del papel (no solo la FK),
+//        para que un molde pueda leerlos y el vínculo sea comprobable (tarea #40)
+//   bun scripts/empresa/generar.ts --podar B,C,D,E --variantes A,F --n 5
+//        además quita de la base las filas de esas letras sin generarles hoja (solo toca
+//        filas: los PNG los decide el dueño del banco, `barrer` no recibe la poda)
 //
 // Qué se hace con la plantilla del banco y qué NO: se leen sus huecos (`plantilla.ts`),
 // se rellenan con datos ficticios (`ficcion.ts`) y se rasteriza con Chrome headless. El
@@ -199,6 +206,74 @@ export function verdadDe(x: ReciboFicticio | ComprobanteFicticio): Record<string
 const matchDe = (tipo: Tipo, campo: string): string =>
   MATCH_POR_CAMPO[campo] ?? (tipo === 'recibo_pago' ? 'contiene' : campo === 'fecha_entrega' ? 'fecha' : 'contiene');
 
+// ── cliente de la base (tarea #40) ────────────────────────────────────────────────
+export type FilaCliente = {
+  id: string; nombre: string; documento: string | null;
+  empresa: string | null; cif: string | null; telefono: string | null;
+};
+
+/** `cliente.documento` llega rotulado («CC 9100000001»). El recibo lleva el rótulo PREIMPRESO
+ *  antes del hueco («con DNI …»), así que ahí va solo el número; el comprobante compone
+ *  etiqueta + número dentro del hueco (`valoresDelComprobante`). No se re-agrupa con puntos:
+ *  lo impreso tiene que ser exactamente lo que dice la fila, si no la verdad se escribe a
+ *  medida de lo que se quiere leer (regla 7 al revés). */
+export function documentoDelCliente(v: string | null): { etiqueta: string | null; numero: string } {
+  const t = (v ?? '').trim();
+  const m = /^([A-Za-z.]{1,5})[ ./:_-]*(.+)$/.exec(t);
+  return m ? { etiqueta: m[1], numero: m[2].trim() } : { etiqueta: null, numero: t };
+}
+
+/** Escribe al cliente en la parte del papel que lo representa: `pagador` en el recibo y
+ *  `comprador` en el comprobante — la misma convención de `base.ts` con los `DEMO-*`
+ *  (`datos_pagador` lleva el nombre del cliente), que es la que da sentido a
+ *  `ticket.cliente_id`. Se MUTA el objeto y no las dos listas de valores: `valoresDel*` y
+ *  `verdadDe` derivan de aquí, así que lo impreso y lo sembrado salen del mismo dato (si se
+ *  tocaran las dos por separado, el test de huérfanos dejaría de mirar el papel). `cargo` no
+ *  existe en la tabla `cliente` y se queda sortado; `direccion` NO se fuerza: repartir
+ *  «Calle Falsa 123» en calle/nro/piso/dpto sería inventar. */
+export function aplicarCliente(papel: ReciboFicticio | ComprobanteFicticio, c: FilaCliente): void {
+  const { etiqueta, numero } = documentoDelCliente(c.documento);
+  const parte = papel.tipo === 'recibo_pago' ? papel.pagador : papel.comprador;
+  parte.nombre = c.nombre;
+  if (numero) parte.documento = numero;
+  if (c.empresa) parte.empresa = c.empresa;
+  if (c.cif) parte.cif = c.cif;
+  if (papel.tipo === 'comprobante_entrega') {
+    // Por `papel.comprador` y no por `parte`: el hueco de teléfono solo existe en el
+    // comprobante, y `parte` viene tipado en la unión `Parte | Persona`.
+    if (etiqueta) papel.docEtiqueta = etiqueta;
+    if (c.telefono) papel.comprador.telefono = c.telefono;
+  }
+}
+
+/** Los clientes de la rotación. `auto` = toda la tabla; `A1,A3` = esas filas; `ninguno` = NULL,
+ *  que es lo que hacía este generador antes de #40 (y lo que reproduce el lote publicado en #39).
+ *  El `ORDER BY id` no es cosmético: sin él SQLite no garantiza orden y la rotación `(n-1) % k`
+ *  pasaría a depender del plan de ejecución del query. */
+export function leerClientes(db: Database, opcion: string): FilaCliente[] {
+  if (opcion === 'ninguno') return [];
+  const filas = db.prepare('SELECT id, nombre, documento, empresa, cif, telefono FROM cliente ORDER BY id').all() as FilaCliente[];
+  if (opcion === 'auto') {
+    if (!filas.length) throw new Error('--cliente auto: la tabla cliente está vacía (siémbrala con `bun scripts/empresa/base.ts --crear`)');
+    return filas;
+  }
+  const ids = opcion.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+  if (!ids.length) throw new Error(`--cliente: «${opcion}» no dice ningún cliente`);
+  const faltan = ids.filter((i) => !filas.some((f) => f.id === i));
+  if (faltan.length) {
+    throw new Error(`--cliente: no existe «${faltan.join('», «')}» en la tabla cliente (los sembrados: ${filas.map((f) => f.id).join(', ') || 'ninguno'})`);
+  }
+  return filas.filter((f) => ids.includes(f.id));
+}
+
+/** Rotación fija: la hoja `nn`-ésima se lleva el cliente `(nn-1) % k`. No depende del tamaño del
+ *  lote ni del orden de `tipos`/`variantes` a propósito: si dependiera, re-correr solo
+ *  `--variantes F` cambiaría el nombre impreso de `GEN-*-F-01` y su gemela `A-01` dejaría de ser el
+ *  mismo papel, que es justo el par que mide la ronda #39. */
+export function clientePara(indices: readonly FilaCliente[], n: number): FilaCliente | null {
+  return indices.length ? indices[(n - 1) % indices.length] ?? null : null;
+}
+
 // ── una hoja ────────────────────────────────────────────────────────────────────
 type FilaManifiesto = {
   documento_id: string;
@@ -211,6 +286,11 @@ type FilaManifiesto = {
   contenido_de?: Variante;
   semilla_contenido?: string;
   fuente: string;
+  /** Usuario de la base al que se ata esta hoja (`documento.cliente_id`). Opcional en el tipo
+   *  porque `filasConservadas` reescribe las filas de los manifiestos anteriores a #40, que no
+   *  lo tienen: sin `?` el manifiesto del lote publicaría 40 hojas con `cliente_id: undefined`. */
+  cliente_id?: string | null;
+  cliente_nombre?: string | null;
   html: string;
   png: string;
   px: string;
@@ -246,6 +326,7 @@ function nuevaHoja(
   slots: readonly Slot[],
   semillaBase: string,
   tinta: boolean,
+  cliente: FilaCliente | null,
 ): { fila: FilaManifiesto } {
   const { id, estilo: semilla, contenido: semillaContenido, contenidoDe } = semillasDeHoja(semillaBase, tipo, variante, n);
   /** Las dos hojas de un par llevan los MISMOS datos y la MISMA letra manuscrita y solo difieren en
@@ -254,6 +335,10 @@ function nuevaHoja(
 
   const papel: ReciboFicticio | ComprobanteFicticio =
     tipo === 'recibo_pago' ? reciboFicticio(semillaContenido) : comprobanteFicticio(semillaContenido);
+  // El cliente entra ANTES de derivar valores y verdad: es lo que hace que el nombre impreso en el
+  // papel y la fila `campo_esperado` sean el mismo dato, y no una FK declarada sobre un papel que
+  // no lo menciona (medido en #40: las 60 hojas del banco no nombraban a ningún cliente).
+  if (cliente) aplicarCliente(papel, cliente);
   const fecha = papel.tipo === 'recibo_pago' ? papel.fecha : papel.fecha_entrega;
   const valores = papel.tipo === 'recibo_pago' ? valoresDelRecibo(papel) : valoresDelComprobante(papel);
   const manuscrito = manuscritoDe(tipo, variante);
@@ -293,6 +378,8 @@ function nuevaHoja(
       contenido_de: contenidoDe,
       semilla_contenido: semillaContenido,
       fuente,
+      cliente_id: cliente?.id ?? null,
+      cliente_nombre: cliente?.nombre ?? null,
       html: rutaHtml,
       png: join(carpeta, `${id}.png`),
       px: '—',
@@ -308,7 +395,13 @@ function nuevaHoja(
 }
 
 // ── base de datos ───────────────────────────────────────────────────────────────
-function sembrar(db: Database, filas: FilaManifiesto[], tipos: Tipo[], variantes: Variante[]): void {
+function sembrar(
+  db: Database,
+  filas: FilaManifiesto[],
+  tipos: Tipo[],
+  variantes: Variante[],
+  podar: Variante[],
+): { borradas: number; podadas: number } {
   const insDoc = db.prepare('INSERT OR REPLACE INTO documento (id,tipo,cliente_id,archivo,variante,origen) VALUES (?,?,?,?,?,?)');
   const insCampo = db.prepare('INSERT OR REPLACE INTO campo_esperado VALUES (?,?,?,?,?)');
   // Se barren solo las hojas de los (tipo, variante) que se acaban de generar: un lote parcial no
@@ -316,11 +409,16 @@ function sembrar(db: Database, filas: FilaManifiesto[], tipos: Tipo[], variantes
   // etiqueta empieza por «REC »/«VAR » (`rotuloVariante`), así que el `LIKE 'D —%'` anterior no
   // casaba NUNCA y un re-lote más pequeño (`--n 2`) dejaba en la base documentos cuya hoja ya no
   // estaba en disco. Borrar por id no puede fallar el casamiento.
-  const idsViejas = tipos.flatMap((t) =>
-    variantes.flatMap((v) =>
+  const idsConPrefijo = (vs: Variante[]): string[] => tipos.flatMap((t) =>
+    vs.flatMap((v) =>
       (db
         .prepare('SELECT id FROM documento WHERE origen = ? AND id LIKE ?')
         .all(ORIGEN_BANCO, `GEN-${ID_DOC[t]}-${v}-%`) as { id: string }[]).map((r) => r.id)));
+  // `--podar` entra por la MISMA lista, la misma guarda y la misma transacción que el re-sembrado:
+  // un `DELETE` suelto fuera de aquí recupera el defecto que cerró el auditor de #39 (base a medias
+  // y manifiesto sin escribir). Las podadas no generan hoja, así que su efecto es DELETE puro.
+  const idsViejas = idsConPrefijo(variantes.concat(podar));
+  const podadas = new Set(idsConPrefijo(podar));
   // `INSERT OR REPLACE INTO documento` es DELETE + INSERT, y `corrida.documento_id` es
   // `ON DELETE NO ACTION` con `PRAGMA foreign_keys = ON` (`base.ts`). Dejarlo correr al medio del
   // barrido no «corta el borrado en seco» como decía este comentario: revienta DEJA la base a
@@ -344,12 +442,13 @@ function sembrar(db: Database, filas: FilaManifiesto[], tipos: Tipo[], variantes
     }
     for (const f of filas) {
       const archivo = `03-GENERADOS/${f.tipo}/${f.variante}/${f.documento_id}.png`;
-      insDoc.run(f.documento_id, f.tipo, null, archivo, f.rotulo, ORIGEN_BANCO);
+      insDoc.run(f.documento_id, f.tipo, f.cliente_id ?? null, archivo, f.rotulo, ORIGEN_BANCO);
       for (const [campo, valor] of Object.entries(f.verdad)) {
         insCampo.run(f.documento_id, campo, valor, esObligatorio(campo, f.tipo) ? 1 : 0, matchDe(f.tipo, campo));
       }
     }
   })();
+  return { borradas: idsViejas.length, podadas: [...podadas].filter((id) => idsViejas.includes(id)).length };
 }
 
 /** Barrido de huérfanos en disco: si el lote anterior era más grande, no quedan hojas
@@ -413,6 +512,25 @@ function principal(): void {
   const semillaBase = bandera('semilla') ?? 'banco-2026-12';
   const sinPng = tiene('sin-png') || tiene('solo-html');
   const tinta = !tiene('firmas') || bandera('firmas') !== 'vacias';
+  const podarCrudo = bandera('podar');
+  const podar = podarCrudo === null ? [] : listar<Variante>(podarCrudo, VARIANTES, {});
+  const chocan = podar.filter((v) => variantes.includes(v));
+  if (chocan.length) {
+    throw new Error(`--podar y --variantes se contradicen en ${chocan.join(', ')}: una letra no se puede generar y podar en la misma corrida`);
+  }
+  /** `--cliente` ausente = `ninguno` (lo que hacía el generador hasta #40 y lo que reproduce el
+   *  lote publicado); `--cliente` sin valor = `auto` (los 5 clientes sembrados por `--crear`). */
+  const opcionCliente = bandera('cliente') === null ? 'ninguno' : bandera('cliente') || 'auto';
+
+  // La base se abre y se comprueba ANTES de leer plantillas y rasterizar. Estaba al final del todo,
+  // y una base sin sello tiraba el lote después de 20 Chromes y 20 `.html` ya escritos en disco.
+  const db = abrir();
+  if (!esBaseDemo(db)) {
+    db.close();
+    throw new Error(`${RUTA_DB} no lleva el sello de DEMO: no se siembra el banco aquí (usa --db con una base de demo)`);
+  }
+  const indices = leerClientes(db, opcionCliente);
+  console.log(`cliente: ${opcionCliente}${indices.length ? ` → ${indices.map((c) => `${c.id} ${c.nombre}`).join(' · ')}` : ' → hojas sin usuario'}`);
 
   const leidas = new Map<Tipo, { plantilla: string; slots: Slot[] }>();
   for (const t of tipos) {
@@ -435,7 +553,7 @@ function principal(): void {
     const { plantilla, slots } = leidas.get(t)!;
     for (const v of variantes) {
       for (let i = 1; i <= n; i += 1) {
-        const { fila } = nuevaHoja(t, v, i, plantilla, slots, semillaBase, tinta);
+        const { fila } = nuevaHoja(t, v, i, plantilla, slots, semillaBase, tinta, clientePara(indices, i));
         if (!sinPng) {
           if (existsSync(fila.png)) rmSync(fila.png);
           const r = rasterizar(fila.html, fila.png);
@@ -451,18 +569,13 @@ function principal(): void {
           fila.bytes = statSync(fila.png).size;
         }
         filas.push(fila);
-        console.log(`  ${fila.documento_id} · ${fila.rotulo} · ${fila.rellenos}/${fila.huecos} huecos · ${fila.px}${fila.bytes ? ` · ${(fila.bytes / 1024).toFixed(0)} KB` : ''}`);
+        console.log(`  ${fila.documento_id} · ${fila.rotulo} · cliente ${fila.cliente_id ?? '—'} · ${fila.rellenos}/${fila.huecos} huecos · ${fila.px}${fila.bytes ? ` · ${(fila.bytes / 1024).toFixed(0)} KB` : ''}`);
       }
     }
   }
 
-  const db = abrir();
-  if (!esBaseDemo(db)) {
-    db.close();
-    throw new Error(`${RUTA_DB} no lleva el sello de DEMO: no se siembra el banco aquí (usa --db con una base de demo)`);
-  }
   const antes = (db.prepare('SELECT COUNT(*) n FROM campo_esperado').get() as { n: number }).n;
-  sembrar(db, filas, tipos, variantes);
+  const { borradas, podadas } = sembrar(db, filas, tipos, variantes, podar);
   const despues = (db.prepare('SELECT COUNT(*) n FROM campo_esperado').get() as { n: number }).n;
   /** No `despues - antes`: sobre `INSERT OR REPLACE` el delta es 0 en toda re-siembra, y el
    *  manifiesto del lote publicado decía «0 filas sembradas» teniendo 396 en la base. */
@@ -470,11 +583,17 @@ function principal(): void {
     'SELECT COUNT(*) n FROM campo_esperado WHERE documento_id IN (SELECT id FROM documento WHERE origen = ?)',
   ).get(ORIGEN_BANCO) as { n: number }).n;
   const docs = (db.prepare("SELECT COUNT(*) n FROM documento WHERE origen = ?").get(ORIGEN_BANCO) as { n: number }).n;
+  const conCliente = (db.prepare(
+    'SELECT COUNT(*) n FROM documento WHERE origen = ? AND cliente_id IS NOT NULL',
+  ).get(ORIGEN_BANCO) as { n: number }).n;
   db.close();
 
   const { borrados, pngViejos } = barrer(filas, tipos, variantes, sinPng);
   const rutaManifiesto = join(SALIDA, 'MANIFIESTO.json');
-  const guardadas = filasConservadas(rutaManifiesto, tipos, variantes);
+  // Las variantes podadas salen del manifiesto junto con sus filas: si no, el archivo seguiría
+  // anunciando las hojas B/C/D/E con su `verdad` mientras la base ya no las tiene — el mismo
+  // defecto de #39 («la base tenía 792 filas y el manifiesto contaba 36 hojas») por otra causa.
+  const guardadas = filasConservadas(rutaManifiesto, tipos, variantes.concat(podar));
   const todas = [...guardadas, ...filas].sort((a, b) => (a.documento_id < b.documento_id ? -1 : 1));
   const manifiesto = {
     generado: new Date().toISOString(),
@@ -482,7 +601,14 @@ function principal(): void {
     origen: ORIGEN_BANCO,
     /** Lo que este lote generó. El resto del banco queda intacto: la misma `--semilla`
      *  reproduce A/B/C byte a byte, así que re-correr todo no mueve lo publicado. */
-    lote: { tipos, variantes, n, semilla_base: semillaBase },
+    lote: {
+      tipos, variantes, n, semilla_base: semillaBase,
+      /** `ninguno` = las hojas quedan sin usuario (como hasta #40). Con `auto` o una lista, la
+       *  hoja `nn`-ésima se ata al cliente `(nn-1) % k` y SUS datos salen impresos en el papel. */
+      cliente: opcionCliente,
+      cliente_rotacion: indices.map((c) => `${c.id} ${c.nombre}`),
+      podar,
+    },
     hoja_por: { tipos, variantes, n },
     semilla_base: semillaBase,
     matriz: Object.fromEntries(VARIANTES.map((v) => [
@@ -494,6 +620,8 @@ function principal(): void {
     no_sembrado: {
       iban: 'la plantilla del recibo no tiene hueco de IBAN: el respaldo cruzado (regla 4 de la especificación) no se ejercita en el papel generado',
       firma: 'la tinta no es un valor: `match: firma` nunca afirma; se mide por estado de la lectura',
+      direccion_cliente: 'la tabla `cliente` guarda la dirección en una columna y el comprobante tiene cuatro huecos (calle/nro/piso/dpto): repartirla sería deducir, así que el papel sigue con la dirección sortada. Del cliente se imprimen nombre, cédula, empresa y CIF (y el teléfono SOLO en el comprobante, que es el papel que tiene ese hueco)',
+      cargo_cliente: '`cliente` no tiene cargo: el del pagador/comprador sigue sortado de `ficcion.ts`',
     },
     totales: {
       hojas: todas.length,
@@ -506,12 +634,15 @@ function principal(): void {
       png_mas_viejos_que_su_html: pngViejos.length,
       hojas_de_este_lote: filas.length,
       hojas_conservadas: guardadas.length,
+      hojas_con_usuario: conCliente,
+      documentos_borrados: borradas,
+      documentos_podados: podadas,
     },
     filas: todas,
   };
   writeFileSync(rutaManifiesto, `${JSON.stringify(manifiesto, null, 2)}\n`, 'utf8');
   console.log(`\n${filas.length} hojas de este lote (${guardadas.length} conservadas de otros lotes, ${todas.length} en el banco) · ${manifiesto.totales.rellenos} huecos rellenados · V6: cero valor de plantilla sobreviviente`);
-  console.log(`base: ${RUTA_DB} (${sembradas} filas campo_esperado del banco, ${despues - antes} nuevas en esta corrida, ${docs} documentos «${ORIGEN_BANCO}»)${borrados.length ? ` · ${borrados.length} hojas huérfanas borradas` : ''}`);
+  console.log(`base: ${RUTA_DB} (${sembradas} filas campo_esperado del banco, ${despues - antes} nuevas en esta corrida, ${docs} documentos «${ORIGEN_BANCO}», ${conCliente} con usuario${podadas ? ` · ${podadas} podados (--podar)` : ''})${borrados.length ? ` · ${borrados.length} hojas huérfanas borradas` : ''}`);
   if (pngViejos.length) {
     console.warn(`AVISO: ${pngViejos.length} PNG son más viejos que su .html (lote con --sin-png): la base describe datos nuevos sobre imagen del lote anterior, y el arnés mediría eso. Rerasteriza sin --sin-png.`);
   }
