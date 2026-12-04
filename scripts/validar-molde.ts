@@ -20,7 +20,9 @@
  * el mismo OCR LiteRT con el que se generó el molde. Sin `--ref`, esos checks dicen
  * `N/A` (no «ok»): una guarda que no se ejecutó no puede aprobar nada.
  *
- * Salida: tabla PASS/FALLO/N/A por check + salida ≠ 0 si algo falla.
+ * Salida: tabla PASS/FALLO/PARCIAL/N/A por check + salida ≠ 0 si algo falla.
+ * `PARCIAL` = la guarda corrió pero no en todas sus direcciones: cuenta como probado a
+ * medias y se lista aparte (no aprueba ni rompe el build).
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { erroresContrato, esMoldeUniversal } from '../packages/scanner-core/src/contract/contrato';
@@ -108,7 +110,7 @@ export interface Sidecar {
 export interface Chequeo {
   id: string;
   titulo: string;
-  estado: 'PASS' | 'FALLO' | 'N/A';
+  estado: 'PASS' | 'FALLO' | 'PARCIAL' | 'N/A';
   detalle: string[];
 }
 
@@ -381,6 +383,7 @@ export function trampas(
         detalle.push(`en su propia referencia: ${propio.hits}/${propio.minimo} anclas → ${propio.identificado ? 'identificado' : 'NO'}`);
         if (!propio.identificado) ok = false;
         let probadas = 0;
+        let sinProbar = 0;
         if (opts.refOtro) {
           const ajeno = evaluarIdentificacion(molde, lineasDe(opts.refOtro));
           probadas++;
@@ -391,8 +394,10 @@ export function trampas(
           const vuelta = evaluarIdentificacion(opts.contra, lineas);
           // `null` = el otro molde es legacy y no opina: esa dirección queda SIN probar;
           // contarla como «no colisiona» aprobaría la exclusividad por ignorancia.
-          if (!vuelta) detalle.push('el molde contra no declara identificacion.anclas: la vuelta NO se probó');
-          else {
+          if (!vuelta) {
+            sinProbar++;
+            detalle.push('el molde contra no declara identificacion.anclas: la vuelta NO se probó');
+          } else {
             probadas++;
             detalle.push(`el molde contra (--contra) en ESTA referencia: ${vuelta.hits}/${vuelta.minimo} → ${vuelta.identificado ? 'COLISIONA' : 'no se identifica'}`);
             if (vuelta.identificado) ok = false;
@@ -404,7 +409,15 @@ export function trampas(
           detalle.push('sin --ref-otro ni --contra: no se probó que este papel no sea el otro');
           ok = false;
         }
-        push('T6', 'exclusividad entre formatos', probadas ? (ok ? 'PASS' : 'FALLO') : 'N/A', detalle);
+        // Y si se probó UNA dirección pero la otra no, tampoco es PASS: es PARCIAL
+        // (refutación externa 2026-12-03: con solo `--ref-otro`, y `--contra` mudo, la tabla
+        // decía PASS con media guarda ejecutada).
+        push(
+          'T6',
+          'exclusividad entre formatos',
+          !probadas ? 'N/A' : !ok ? 'FALLO' : sinProbar ? 'PARCIAL' : 'PASS',
+          detalle,
+        );
       }
     }
   }
@@ -541,6 +554,8 @@ if (process.argv.includes('--trampas')) {
   }
   const na = chequeos.filter((c) => c.estado === 'N/A').map((c) => c.id);
   if (na.length) console.log(`\nchecks sin ejecutar (falta opción): ${na.join(', ')}`);
+  const par = chequeos.filter((c) => c.estado === 'PARCIAL').map((c) => c.id);
+  if (par.length) console.log(`checks a medias (una dirección sin medir): ${par.join(', ')}`);
 }
 process.exit(fallan ? 1 : 0);
 }

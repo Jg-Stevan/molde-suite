@@ -8,9 +8,13 @@
  * El spec aporta rótulos, faros de celda, relaciones y exigencia por campo.
  *
  * Uso:
- *   bun run scripts/nuevo-molde.ts --spec <receta.json> [--salida <molde.json>]
+ *   bun run scripts/nuevo-molde.ts --spec <receta.json> --salida <molde.json>
  *        [--informe <informe.md>] [--dom <geometría-dom.json>]
  *        [--sidecar <sidecar-referencia.ocr.json>]
+ *
+ * `--salida` es obligatorio (refutado 2026-12-03): sin él el generador escribía en el
+ * directorio actual con el nombre del spec, que en la práctica borraba el molde
+ * versionado del fixture o dejaba basura sin rastrear según desde dónde se corriera.
  *
  * Variables de entorno (precedencia FLAG > ENV > SPEC):
  *   MOLDE_REF — sidecar OCR de la hoja de referencia (equivale a --sidecar; si no
@@ -472,7 +476,14 @@ const errores = erroresContrato(molde);
 const vocab = vocabDeRotulos(molde, 1);
 const queNoVotan = vocab.filter((t) => !votosRef.some((v) => v.texto === t));
 
-const rutaSalida = argv('--salida') ?? `${spec.molde.documento.split('/').pop()}.molde.json`;
+// Sin `--salida` explícita el generador NO escribe: el default de antes caía en el CWD y
+// dejaba un `.molde.json` suelto en la raíz del repo, sin cubrir por .gitignore (refutación
+// externa 2026-12-03). Un artefacto de documento no se genera donde pueda commitearse solo.
+const rutaSalida = argv('--salida');
+if (!rutaSalida) {
+  console.error('falta --salida <ruta>: el generador no escribe en el directorio actual. Ejemplo: --salida packages/scanner-core/src/contract/__fixtures__/<x>.molde.json');
+  process.exit(2);
+}
 writeFileSync(rutaSalida, JSON.stringify(molde, null, 2) + '\n');
 
 const filas = [

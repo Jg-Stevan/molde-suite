@@ -94,10 +94,11 @@ const CEDULAS_PROHIBIDAS = new Set([
 // LO QUE A PROPOSITO NO SE BLACKLISTEA: los valores del LOTE DE PRUEBAS del dueño
 // (nombre, documento, teléfono impresos en las hojas VAR A/B/C). Comprobado el 2026-12-03
 // contra los valores leídos por el motor: son datos DE MUESTRA inventados para el papel de
-// ensayo (prefijo 555, correlativo 1.023.456.789, nombre genérico), no datos de un
-// particular. Meterlos en la lista roja rompería el CI con los `gt-campos.mjs` y los tests
-// del arnés, que son precisamente sintéticos. La regla sigue siendo no transcribir lo que
-// dice el papel; la guarda solo castiga lo que se sabe real.
+// ensayo (documento correlativo de 10 dígitos, teléfono de prefijo reserva, nombre
+// genérico), no datos de un particular. Meterlos en la lista roja rompería el CI con los
+// `gt-campos.mjs` y los tests del arnés, que son precisamente sintéticos. La regla sigue
+// siendo no transcribir lo que dice el papel —por eso este comentario describe la FORMA y no
+// copia los números—; la guarda solo castiga lo que se sabe real.
 function candidatosDe(texto) {
   const out = new Set();
   for (const m of texto.matchAll(/(?<![\d.])\d{8,10}(?![\d.])/g)) out.add(m[0]);
