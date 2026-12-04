@@ -78,8 +78,11 @@ export function BottomNav({
 
   return (
     <footer className="relative z-30 shrink-0 pb-safe">
-      {/* Slot de CTAs (REVISIÓN): sobre la barra, como siempre */}
-      {children && <div className="max-w-lg mx-auto px-4 pt-1 pb-2">{children}</div>}
+      {/* Slot de CTAs (REVISIÓN): sobre la barra, como siempre. Mismo ancho
+          de columna que la zona de revisión y la propia barra (`max-w-md`);
+          con `max-w-lg` el botón desbordaba ~21 px por lado al banner y a la
+          foto que tiene encima (medido 459 vs 416 en el A56). */}
+      {children && <div className="max-w-md mx-auto px-4 pt-1 pb-2">{children}</div>}
       <nav
         className="relative bg-ink-0/92 backdrop-blur-xl"
         aria-label="Navegación principal"

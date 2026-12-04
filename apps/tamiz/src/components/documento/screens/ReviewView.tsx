@@ -847,20 +847,24 @@ export function ReviewView() {
         </div>
         {/* EN_REVISION_HUMANA: el motivo del aviso, último bulto de la zona
             fija — queda pegado encima del CTA que lo resuelve (REPETIR CAPTURA /
-            VOLVER AL ESCÁNER), no arriba del todo peleando con «Datos extraídos». */}
+            VOLVER AL ESCÁNER), no arriba del todo peleando con «Datos extraídos».
+            Dueño (2026-12-04): con `bg-alerta/60` + tinta clara las palabras
+            desaparecían (1.9:1). Ahora es superficie oscura con el texto en
+            `alerta`, igual que el aviso verde de ENVIADA; el CTA de abajo queda
+            sólido, así los dos se distinguen en vez de fundirse en un bloque. */}
         {status === "EN_REVISION_HUMANA" && (
           <div
             role="status"
             data-testid="banner-revision"
-            className="rounded-xl bg-alerta/60 border border-alerta px-3.5 py-2.5 flex items-center gap-2.5"
+            className="rounded-xl bg-alerta/12 border border-alerta/45 px-3.5 py-2.5 flex items-center gap-2.5"
           >
             <WarnTriangleIcon className="w-4 h-4 text-alerta shrink-0" />
             <div className="flex flex-col min-w-0">
-              <span className="text-s3 font-bold tracking-wide uppercase text-white">
+              <span className="text-s3 font-black tracking-wide uppercase text-alerta">
                 {tituloDelAviso(acta)}
               </span>
               {notaBanner && (
-                <span className="text-s2 text-tinta-2">{notaBanner}</span>
+                <span className="text-s2 text-tinta-1">{notaBanner}</span>
               )}
             </div>
           </div>
@@ -1426,27 +1430,22 @@ export function ReviewCtas() {
 
   if (status === "EN_REVISION_HUMANA") {
     // §7.3: «repetir-primero» (intento < max): REPETIR CAPTURA;
-    // contingencia (intento ≥ max): VOLVER AL ESCÁNER. Re-vestidos
-    // (surface/border — mismo orden/ancho, §2 última fila).
-    if (acta.intento < acta.maxIntentos) {
-      return (
-        <div className="flex w-full">
-          <PrimaryBtn
-            variant="outline"
-            onClick={repetirFoto}
-            icon={<StitchRotateIcon className="w-3.5 h-3.5" />}
-          >
-            <span>REPETIR CAPTURA (FOTO MÁS NÍTIDA)</span>
-          </PrimaryBtn>
-        </div>
-      );
-    }
+    // contingencia (intento ≥ max): VOLVER AL ESCÁNER.
+    // Dueño (2026-12-04): los dos son el MISMO bulto de la zona fija y se
+    // visten igual que el banner ámbar que tienen encima — naranja sólido,
+    // ancho completo, texto centrado y un punto más grande. El `outline` de
+    // `PrimaryBtn` los dejaba flotando a la izquierda, con el aspecto de una
+    // opción más y no del remedio del aviso.
+    const repetir = acta.intento < acta.maxIntentos;
     return (
-      <div className="flex w-full">
-        <PrimaryBtn variant="outline" onClick={() => navegar("escanear")}>
-          <span>VOLVER AL ESCÁNER</span>
-        </PrimaryBtn>
-      </div>
+      <button
+        type="button"
+        onClick={repetir ? repetirFoto : () => navegar("escanear")}
+        className="w-full bg-alerta text-ink-1 hover:brightness-110 font-black text-s5 py-3.5 px-4 rounded-2xl shadow-[0_4px_20px_color-mix(in_srgb,var(--color-alerta)_40%,_transparent)] flex items-center justify-center gap-2.5 tap-action transition active:scale-[0.98] uppercase tracking-wider leading-tight text-center"
+      >
+        <StitchRotateIcon className="w-4 h-4" />
+        <span>{repetir ? "REPETIR CAPTURA (FOTO MÁS NÍTIDA)" : "VOLVER AL ESCÁNER"}</span>
+      </button>
     );
   }
 
