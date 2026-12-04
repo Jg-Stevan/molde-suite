@@ -473,6 +473,41 @@ en los sidecars de la app. Para no calibrar una cota contra geometría que el ga
 `verificar-impresos.ts` acepta `--volcar <dir>` y vuelca SUS líneas. Regla práctica: cota ajustada
 contra sidecar de la app = cota a re-medir con `--volcar` antes de publicarla.
 
+**R14 — Una primitiva nueva se paga con medición neta antes de escribirse: «valor DEBAJO»
+dio 0 lecturas y no se implementa (receta v2.4 del recibo, 2026-12-04).** Quedaron hojas
+declaradas vacías porque su valor impreso va DEBAJO del rótulo y `linea_del_rotulo` no lo
+alcanza. La candidata era `que:'valor_debajo'`: banda = primera línea inferior al rótulo, con
+guardia de solape (la línea válida no arranca antes del borde derecho de la etiqueta). Medida con
+las primitivas existentes, sin tocar el motor, sobre los dos mundos:
+
+| mundo | líneas bajo el rótulo | pasan la guardia | **netas** (no leídas ya) |
+|---|---|---|---|
+| sidecars de la app (4 hojas) | 85 | 25 | **2** |
+| arnés (3 fotos) | 44 | 14 | **1** |
+
+Las 3 netas caen a **0** con exigir una sola de las condiciones mínimas de cualquier banda: que la
+línea esté a una fila del rótulo (dy ≤ 0,04 ≈ 1–3 alturas de línea) o que caiga dentro del
+`zona_busqueda` declarado. Son además las tres el mismo campo (`forma_pago`), con x0 0,69–0,74 y
+dy 0,16–0,50 — **9 a 45 alturas de línea** bajo la etiqueta —, y recaen justo en las hojas donde
+`linea_del_rotulo` **sí lee**: no rescatarían nada, abrirían una **segunda banda competidora** sobre
+un campo ya resuelto, que es la clase de `ok` que R13 acaba de cazar.
+
+La guardia tiene **zona muerta real**: todo solape mide ≤ −0,064 (sidecars) o ≤ −0,086 (arnés) y
+todo pase ≥ +0,037 / +0,039, así que el barrido de tolerancia 0 / 0,01 / 0,02 / 0,05 devuelve
+**39 pasantes en los cuatro valores** (0,1 → 54; 0,15 → 72). No hay corte intermedio que afinar: se
+cae la versión barata de «subir la tolerancia y listo».
+
+Regla: **medir el delta neto contra el lote antes de escribir la primitiva**, y si alguien la
+implementa igual, no puede nominalizarse como lectura — el motor debe emitir
+`valor_debajo_fuera_de_faro`, `valor_debajo_distancia_de_fila`, `valor_debajo_linea_de_rotulo` y
+`valor_debajo_segunda_banda` con `requiere_revision` obligatorio (regla 7 del dueño: jamás `ok`).
+
+Lo que se queda en la receta es el límite del papel, no una cota: **en este impreso el hueco bajo la
+etiqueta de la forma de pago lo ocupa la fila de la fecha, no un valor.** La prueba es simétrica —
+las hojas honestamente vacías (A-01, A-03, a-01, a-03) dan **0** líneas pasantes: su única línea
+inferior arranca con gap −0,105…−0,135 y abre en otro rótulo declarado. Un campo que se declara
+vacío porque el papel no tiene dato ahí es la salida correcta, no un fallo a reparar.
+
 **T5 no cae por tinta leída como texto (consecuencia de R8/R9).** Con el faro ancho de
 R8, la caja de una firma puede cubrir una línea que el OCR de campo reporta con
 confianza — medido en la referencia de campo: «AS Fecha de entrega» llega con conf de
