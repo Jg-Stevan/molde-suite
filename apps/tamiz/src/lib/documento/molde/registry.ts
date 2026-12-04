@@ -72,7 +72,7 @@ function sinAutoria(molde: MoldeUniversal): MoldeUniversal {
     .map(({ imagen: _i, imagenHash: _h, ocrRef: _o, ...portable }) => portable)
     .filter((e) => (e.votosRef as unknown[] | undefined)?.length);
   if (!limpias.length) {
-    const { paginasRef: fuera, ...contrato } = molde as { paginasRef?: unknown };
+    const { paginasRef: fuera, ...contrato } = molde as MoldeUniversal & { paginasRef?: unknown };
     void fuera;
     return contrato;
   }
