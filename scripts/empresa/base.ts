@@ -3,8 +3,15 @@
 // no admite dependencias nuevas (AGENTS.md:398) y aquí no hay Docker/PHP/MySQL.
 //
 // Uso:
-//   bun scripts/empresa/base.ts --crear          (re)crea scripts/empresa/empresa.db
-//   bun scripts/empresa/base.ts --info           resume el contenido
+//   bun scripts/empresa/base.ts --crear          (re)crea la base de DEMO
+//   bun scripts/empresa/base.ts --info           resume el contenido (SIN escribir)
+//   bun scripts/empresa/base.ts --mapa           puente verdad↔molde (H3/H4)
+//   bun scripts/empresa/base.ts --info --db <ruta>
+//
+// La ruta es `scripts/empresa/empresa.db` SALVO que se ponga `EMPRESA_DB=<ruta>` o
+// `--db <ruta>`. Existen porque medir contra la base del dueño es tocarle el archivo:
+// el shim ALTER-a tablas y `--crear` BORRA filas, y correrlos por defecto sobre
+// `empresa.db` era un permiso que nadie pidió (hallazgo H5).
 //
 // El archivo queda fuera del índice: `.gitignore:38` cubre `*.db`. Los datos de los
 // documentos impresos NO se retranscriben: se importan de `gt-campos.mjs`, que es el
@@ -13,15 +20,32 @@
 // prefijo 9100, para que nadie confunda esta semilla con un particular.
 
 import { Database } from 'bun:sqlite';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { GT_CAMPOS } from '../entrega/estructura/src/gt-campos.mjs';
+import {
+  GRUPO_FINO, MAPA_ID_GT_A_MOLDE, MOLDE_POR_TIPO, controlDeTipo, destinoDeCampo,
+  esObligatorio, leerMolde, moldeDeTipo, obligatoriosDelMolde, resumenMapa,
+} from './molde.ts';
+import type { Match } from './cotejo.ts';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-export const RUTA_DB = join(AQUI, 'empresa.db');
+// Ruta alternativa: `--db <ruta>` (para no tener que exportar nada al medir) o `EMPRESA_DB`.
+// El flag se lee aquí y no en cada script: así `verificar.ts --db` y `ciclo.ts --db` apuntan
+// a lo mismo, y ninguna llamada distraída acaba escribiendo en la base del dueño.
+const iDb = process.argv.indexOf('--db');
+const alternativa = (iDb >= 0 && process.argv[iDb + 1] ? process.argv[iDb + 1].trim() : '') || process.env.EMPRESA_DB?.trim();
+/** Si la ruta viene del todo a mano (`--db`/`EMPRESA_DB`), alguien eligió destino. */
+export const DESTINO_EXPLICITO = Boolean(alternativa);
+// `isAbsolute` no está en el shim de tipos de Node del repo (`tipos-bun.d.ts`): la
+// prueba de ruta absoluta se hace a mano, con las dos formas que admite Windows.
+const absoluta = alternativa ? /^([a-z]:[\\/]|[\\/])/i.test(alternativa) : false;
+export const RUTA_DB = alternativa ? (absoluta ? alternativa : resolve(AQUI, alternativa)) : join(AQUI, 'empresa.db');
 
-/** Los 12 campos que declara el molde vivo del recibo (`recibo_pago.molde.json`). */
+/** Lista de los campos del molde del recibo, SOLO para documentación del script: la
+ *  fuente canónica es `moldeDeTipo('recibo_pago')` (H3 — no duplicar la verdad). Ningún
+ *  consumidor lee esta constante; si alguien la usa, que use el molde. */
 export const CAMPOS_RECIBO = [
   'titulo', 'fecha_emision', 'numero_recibo', 'datos_emisor', 'datos_pagador',
   'importe', 'importe_texto', 'concepto', 'forma_pago', 'fecha_pago',
@@ -31,7 +55,6 @@ export const CAMPOS_RECIBO = [
 /** Cómo se compara cada campo esperado contra lo que devuelve el motor.
  *  `contiene` porque el molde agrupa (un solo `datos_emisor` lleva nombre, DNI,
  *  cargo, empresa y CIF): el GT es más fino que el molde a propósito. */
-type Match = 'exacto' | 'contiene' | 'numero' | 'fecha' | 'firma';
 const MATCH_POR_CAMPO: Record<string, Match> = {
   titulo: 'exacto',
   importe: 'numero',
@@ -107,7 +130,30 @@ const LETRAS = [
   'cuatrocientos setenta y cinco euros con sesenta céntimos',
 ];
 
-export function abrir(): Database {
+/** Tabla SELLO: la única prueba de que esta base es la DEMO que sembró `--crear`.
+ *  No está en `ESQUEMA` a propósito: si estuviera, cualquier `abrir()` (por ejemplo un
+ *  `--info`) la crearía en una base ajena y el sello se volvería meaningless. La escribe
+ *  SOLO `crear()`. Quien levanta `scripts/gestor/ciclo.ts` la lee antes de sembrar nada
+ *  (H5): sobre una base sin sello, el ciclo se niega y no toca el archivo. */
+const SELLO = `CREATE TABLE sello_demo (
+  origen TEXT PRIMARY KEY, nota TEXT, creado_en TEXT DEFAULT (datetime('now'))
+);`;
+
+export function esBaseDemo(db: Database): boolean {
+  const tabla = db
+    .prepare("SELECT 1 t FROM sqlite_master WHERE type='table' AND name='sello_demo'")
+    .get();
+  if (!tabla) return false;
+  return !!db.prepare("SELECT 1 t FROM sello_demo WHERE origen = 'demo'").get();
+}
+
+export function abrir(opts: { soloLectura?: boolean } = {}): Database {
+  if (opts.soloLectura) {
+    if (!existsSync(RUTA_DB)) throw new Error(`no existe la base ${RUTA_DB} (crea una de demo con \`bun scripts/empresa/base.ts --crear\`)`);
+    const solo = new Database(RUTA_DB, { readonly: true });
+    solo.exec('PRAGMA foreign_keys = ON;');
+    return solo;
+  }
   mkdirSync(dirname(RUTA_DB), { recursive: true });
   const db = new Database(RUTA_DB);
   db.exec('PRAGMA foreign_keys = ON;');
@@ -133,7 +179,11 @@ export function crear(): Database {
     'INSERT INTO documento (id,tipo,cliente_id,archivo,variante,origen) VALUES (?,?,?,?,?,?)',
   );
   const insCampo = db.prepare('INSERT INTO campo_esperado VALUES (?,?,?,?,?)');
-  const oblig = new Set(['titulo', 'fecha_emision', 'numero_recibo', 'datos_emisor', 'datos_pagador', 'importe', 'concepto', 'forma_pago', 'fecha_pago', 'firma_emisor', 'firma_pagador']);
+  // H3 — la obligatoriedad sale del MOLDE (`campos[].obligatorio`), no de una lista a
+  // mano. Para el recibo el conjunto derivado es idéntico al que estaba escrito (11 de
+  // 12: solo `importe_texto` es opcional), así que los sintéticos no mueven números; lo
+  // que sí cambia son las filas del GT real, que entraban todas con `obligatorio = 1`.
+  const obligRecibo = obligatoriosDelMolde('recibo_pago');
 
   // -- los sintéticos: la verdad la conocemos porque nosotros la escribimos --
   CLIENTES.forEach((c, i) => {
@@ -155,7 +205,7 @@ export function crear(): Database {
       ['firma_pagador', null],
     ];
     for (const [campo, valor] of filas) {
-      insCampo.run(id, campo, valor, oblig.has(campo) ? 1 : 0, MATCH_POR_CAMPO[campo] ?? 'exacto');
+      insCampo.run(id, campo, valor, obligRecibo.has(campo) ? 1 : 0, MATCH_POR_CAMPO[campo] ?? 'exacto');
     }
   });
 
@@ -173,9 +223,20 @@ export function crear(): Database {
     insDoc.run(id, tipo, null, `${clave}.jpg`, esperado.variante ?? null, origen);
     for (const [campo, valor] of Object.entries(esperado)) {
       if (campo === 'variante') continue;
-      insCampo.run(id, campo, valor, 1, tipo === 'recibo_pago' ? (MATCH_POR_CAMPO[campo] ?? 'contiene') : (campo === 'fecha_entrega' ? 'fecha' : 'contiene'));
+      // H3 otra vez: antes esta fila entraba con `obligatorio = 1` fijo, que es una
+      // afirmación sobre el papel que el molde no respalda (medido: `telefono`, `piso`,
+      // `dpto` y `descripcion` son OPCIONALES en el molde del comprobante, y `iban` no
+      // lo declara el molde del recibo → no es exigible, es un extra de la verdad).
+      insCampo.run(id, campo, valor, esObligatorio(campo, tipo) ? 1 : 0, tipo === 'recibo_pago' ? (MATCH_POR_CAMPO[campo] ?? 'contiene') : (campo === 'fecha_entrega' ? 'fecha' : 'contiene'));
     }
   }
+
+  // Sello de demo: se escribe al FINAL, cuando la base ya es la nuestra. Es lo único
+  // que autoriza a `scripts/gestor/ciclo.ts` a sembrar lecturas fabricadas aquí dentro.
+  db.exec(SELLO);
+  db.prepare('INSERT OR REPLACE INTO sello_demo (origen,nota) VALUES (?,?)').run(
+    'demo', 'base sembrada por scripts/empresa/base.ts --crear (clientes A1..A5, documentos 9100)',
+  );
   return db;
 }
 
@@ -185,17 +246,59 @@ function info(db: Database): void {
   console.log(`clientes: ${JSON.stringify(uno('SELECT COUNT(*) n FROM cliente'))}`);
   console.log(`documentos: ${JSON.stringify(uno('SELECT origen, COUNT(*) n FROM documento GROUP BY origen'))}`);
   console.log(`campos esperados: ${JSON.stringify(uno('SELECT COUNT(*) n FROM campo_esperado'))}`);
+  // Las DOS filas del GROUP BY: con `uno()` solo salía la última y el número se leía mal.
+  const oblig = db.prepare('SELECT obligatorio, COUNT(*) n FROM campo_esperado GROUP BY obligatorio ORDER BY obligatorio DESC').all() as { obligatorio: number; n: number }[];
+  console.log(`  obligatorio en la verdad: ${oblig.map((r) => `${r.obligatorio ? 'sí' : 'no'} ${r.n}`).join(' · ')}`);
+  for (const tipo of Object.keys(MOLDE_POR_TIPO)) {
+    console.log(`  ${tipo}: el molde declara ${obligatoriosDelMolde(tipo).size} campos obligatorios de ${moldeDeTipo(tipo)!.campos.length}`);
+  }
   console.log(`corridas: ${JSON.stringify(uno('SELECT COUNT(*) n FROM corrida'))}`);
+  console.log(`  corridas por (molde, versión, motor): ${JSON.stringify(db.prepare('SELECT molde_id, molde_version, motor, COUNT(*) n FROM corrida GROUP BY 1,2,3 ORDER BY 4 DESC').all())}`);
   console.log(`tickets: ${JSON.stringify(uno('SELECT COUNT(*) n FROM ticket'))}`);
+  console.log(`base de DEMO (sello): ${esBaseDemo(db) ? 'sí' : 'NO (nadie debe sembrar aquí)'}`);
+}
+
+/** H3 + H4: qué casa con el molde, qué no, y qué exige el molde sin tener fila en la
+ *  verdad. Se imprime para que el número esté en el informe y no en la cabeza de nadie. */
+function mapa(db: Database): void {
+  for (const tipo of Object.keys(MOLDE_POR_TIPO)) {
+    const control = controlDeTipo(tipo);
+    const m = moldeDeTipo(tipo)!;
+    const ids = (db.prepare('SELECT DISTINCT campo_id FROM campo_esperado WHERE documento_id IN (SELECT id FROM documento WHERE tipo = ?) ORDER BY campo_id')
+      .all(tipo) as { campo_id: string }[]).map((r) => r.campo_id);
+    const r = resumenMapa(ids, tipo);
+    console.log(`\n== ${tipo} · control ${control.moldeId} v${control.version} (${m.campos.length} campos declarados) ==`);
+    console.log(`  ids de la verdad: ${r.total} → directo ${r.porVia.directo} · renombrado ${r.porVia.renombrado} · dentro de grupo ${r.porVia.grupo} · HUÉRFANOS ${r.porVia.huerfano}`);
+    for (const h of r.huerfanos) console.log(`    huérfano: ${h.campo} — ${h.motivo}`);
+    // Lo inverso: el molde pide, la verdad no tiene con qué comprobarlo.
+    const oblig = [...obligatoriosDelMolde(tipo)];
+    const cubiertos = new Set<string>();
+    for (const id of ids) {
+      const d = destinoDeCampo(id, tipo);
+      if (d.via !== 'huerfano') cubiertos.add(d.campo);
+    }
+    const huecos = oblig.filter((c) => !cubiertos.has(c));
+    console.log(`  obligatorio en el molde SIN fila en la verdad: ${huecos.length}${huecos.length ? ' → ' + huecos.join(', ') : ''}`);
+    console.log(`  (esos campos no pueden dar ACIERTO ni INVENTADO: quedan como «ok sin verdad» en scripts/empresa/verificar.ts)`);
+  }
+  const grupos = Object.entries(GRUPO_FINO).map(([g, f]) => `${g}←${f.length}`).join(' ');
+  console.log(`\ncampos agrupados cotejados por valores finos: ${grupos}`);
+  console.log(`renombres declarados: ${Object.entries(MAPA_ID_GT_A_MOLDE).map(([k, v]) => `${k}→${v}`).join(' ')}`);
+  console.log(`molde del comprobante usado como control: ${MOLDE_POR_TIPO.comprobante_entrega.archivo} — ${MOLDE_POR_TIPO.comprobante_entrega.porQue}`);
 }
 
 if (import.meta.main) {
-  const db = abrir();
-  if (process.argv.includes('--crear')) {
+  // `--info`/`--mapa` NO abren en escritura: leer la base del dueño no debe crear
+  // tablas ni columnas (era un efecto lateral del `abrir()` sin opciones).
+  const crearPrimero = process.argv.includes('--crear');
+  const db = crearPrimero ? abrir() : abrir({ soloLectura: existsSync(RUTA_DB) });
+  if (crearPrimero) {
     const nuevo = crear();
     info(nuevo);
+    mapa(nuevo);
     console.log(`DB escrita en ${RUTA_DB}`);
   } else {
     info(db);
+    if (process.argv.includes('--mapa')) mapa(db);
   }
 }
