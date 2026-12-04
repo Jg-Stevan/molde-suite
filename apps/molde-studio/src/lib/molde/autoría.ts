@@ -26,12 +26,23 @@ export interface PaginaRef {
 export type MoldeDeAutoria = MoldeUniversal & { paginasRef?: PaginaRef[] };
 
 /** El molde que se distribuye. Se llama ANTES de calcular el checksum, para que
- *  el sobre cubra exactamente lo que viaja. */
+ *  el sobre cubra exactamente lo que viaja. No se BORRA el bloque: se degrada a su
+ *  forma portable (`pagina` + `votosRef`), que es el prior geométrico del teléfono.
+ *  El orden de claves se conserva tal cual, así `JSON.stringify` del sobre sale
+ *  idéntico al que Tamiz va a recalcular. */
 export function sinAutoria(molde: MoldeDeAutoria): MoldeUniversal {
-  if (!('paginasRef' in molde)) return molde;
-  // Rest a props sueltas: conserva el orden de claves, así `JSON.stringify` del
-  // sobre sale idéntico al que Tamiz va a recalcular.
-  const { paginasRef: fuera, ...contrato } = molde;
-  void fuera;
-  return contrato;
+  const entradas = molde.paginasRef;
+  if (!entradas) return molde;
+  const limpias = entradas
+    .map(({ imagen: _i, imagenHash: _h, ocrRef: _o, ...portable }) => portable)
+    .filter((e) => e.votosRef?.length);
+  const salida: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(molde)) {
+    if (k === 'paginasRef') {
+      if (limpias.length) salida.paginasRef = limpias;
+      continue;
+    }
+    salida[k] = v;
+  }
+  return salida as MoldeUniversal;
 }

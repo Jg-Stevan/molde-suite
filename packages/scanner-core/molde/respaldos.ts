@@ -120,16 +120,24 @@ function transformarFechaMesAnio(textos: string[]): string | null {
   return null;
 }
 
-/** Número de la calle: «CALLE MAYOR Nº 15, 2ºB» → «15». */
+/**
+ * Número de la calle: «CALLE MAYOR Nº 15, 2ºB» → «15»; «Carrera 99 # 40-51» → «40-51».
+ *
+ * El par hifado es UN número, no dos. Medido en el lote del comprobante de entrega
+ * (2026-12-03, auditoría externa): la versión anterior barría `\b(\d{1,4})\b` y tomaba
+ * el último, así que «40-51» salía como «51» — la mitad del dato, presentada como
+ * valor completo en `ok`. Cortar un número por la mitad es inventarlo.
+ */
 function transformarNroDesdeCalle(textos: string[]): string | null {
   for (const t of textos) {
-    const conRotulo = t.match(/\b(?:n[ºo°.]*|numero|nro\.?)\s*(\d{1,4})\b/i);
-    if (conRotulo) return conRotulo[1];
-    // Sin rótulo: último número de 1-4 cifras que no sea un año.
-    const numeros = [...t.matchAll(/\b(\d{1,4})\b/g)].map((x) => x[1]);
+    const conRotulo = t.match(/\b(?:n[ºo°.]*|numero|nro\.?)\s*(\d{1,4}(?:\s*-\s*\d{1,4})?)\b/i);
+    if (conRotulo) return conRotulo[1].replace(/\s+/g, '');
+    // Sin rótulo: último número de 1-4 cifras (o par hifado) que no sea un año.
+    const numeros = [...t.matchAll(/\b(\d{1,4}(?:-\d{1,4})?)\b/g)].map((x) => x[1]);
     for (let i = numeros.length - 1; i >= 0; i--) {
-      const n = Number(numeros[i]);
-      if (!(n >= 1900 && n <= 2200)) return numeros[i];
+      const cabeza = Number(numeros[i].split('-')[0]);
+      if (cabeza >= 1900 && cabeza <= 2200) continue; // «2026-01» es fecha, no nº de casa
+      return numeros[i];
     }
   }
   return null;
@@ -229,8 +237,23 @@ export function aplicarRespaldos(
         destino.estado === 'firma_pendiente' ||
         textoValor(destino) === null;
       if (destino && falta) {
+        const origenFiable = fuentes.every((f) => f.estado === 'ok');
+        // El otro extremo, que la nota de abajo no cubría: si el DESTINO perdió su
+        // ancla, no hay lectura de ESTE campo — lo que llega es un valor derivado de
+        // otro rótulo, y afirmarlo sería inventar la posición en el papel. Medido en
+        // el corpus 2026-12-04: `numero_direccion` cerraba `ok` (conf 0,74) con
+        // `ancla_no_encontrada` + `respaldo_sustituye`. La lectura se conserva intacta;
+        // lo que no se concede es el `ok` (regla 7 del dueño: sin lectura fiable, revisión).
+        const sinAnclaPropia = destino.banderas.includes('ancla_no_encontrada');
         destino.valor = valor;
-        destino.estado = 'ok';
+        // Un respaldo NO lava una lectura que el motor ya rechazó: si el origen
+        // está en revisión (o ausente), el valor derivado es una inferencia y se
+        // marca como tal. Medido en el lote del comprobante de entrega (2026-12-03):
+        // `calle` en `requiere_revision` conf 0,21 dejaba `numero_direccion` en `ok`.
+        // (`endurecerLecturaInferida` corre en :4645, ANTES de `aplicarRespaldos`
+        // en :4718, así que el barrido de durezas ya no alcanza a este campo.)
+        destino.estado = origenFiable && !sinAnclaPropia ? 'ok' : 'requiere_revision';
+        if (sinAnclaPropia) destino.banderas.push('respaldo_sin_ancla_propia');
         destino.origen = 'respaldo';
         destino.respaldo_de = [...rb.origen];
         const confs = fuentes
@@ -238,6 +261,7 @@ export function aplicarRespaldos(
           .filter((c): c is number => typeof c === 'number' && c >= 0);
         if (destino.conf === null && confs.length > 0) destino.conf = Math.min(...confs);
         destino.banderas.push('respaldo_sustituye');
+        if (!origenFiable) destino.banderas.push('valor_de_respaldos');
         traza.push({ ...base, valor, aplicado: true, corroborado: null });
       } else {
         traza.push({

@@ -208,7 +208,7 @@ Pasos que automatiza (referencia manual):
     const totalAbrir = await pagina.getByRole('button', { name: /Abrir en Editor Visual/i }).count();
     let idx = 0;
     if (totalAbrir > 1) {
-      idx = await pagina.evaluate((nombre) => {
+      idx = await pagina.evaluate((nombre: string) => {
         const btns = Array.from(document.querySelectorAll('button')).filter((b) =>
           /Abrir en Editor Visual/i.test(b.textContent || ''),
         );
@@ -258,7 +258,7 @@ Pasos que automatiza (referencia manual):
     //    re-ejecuta en sitio). Se promete ANTES de subir para no perderla.
     const persistida = pagina
       .waitForResponse(
-        (r) =>
+        (r: { url: () => string; request: () => { method: () => string }; status: () => number }) =>
           r.url().includes('/api/pruebas') &&
           ['POST', 'PUT'].includes(r.request().method()) &&
           r.status() < 400,
@@ -280,7 +280,7 @@ Pasos que automatiza (referencia manual):
       .catch(() => {});
     const fin = Date.now() + 8 * 60_000; // OCR de página completa: hasta 8 min
     const ocupado = () =>
-      pagina.locator('p', { hasText: /^(Procesando\.\.\.|OCR|Página)/ }).count().then((c) => c > 0);
+      pagina.locator('p', { hasText: /^(Procesando\.\.\.|OCR|Página)/ }).count().then((c: number) => c > 0);
     const respuesta = await persistida;
     if (respuesta) console.log(`[arnés] Corrida persistida (${respuesta.request().method()} ${respuesta.status()})`);
     else console.warn('[arnés] Sin señal de persistencia: me guío solo por el overlay.');

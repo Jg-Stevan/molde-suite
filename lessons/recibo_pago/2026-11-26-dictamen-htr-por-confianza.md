@@ -15,8 +15,8 @@ metrica: { veredictos_ok: "A: 8/12 ok · RECHAZADA con motivo; C: 4-5/12 · EN_R
 El molde unificado `recibo_real.molde.json` marca `htr: true` en los 10 campos de
 datos y el motor trataba `htr && obligatorio` como `requiere_revision` SIEMPRE
 (Fase 2.5 opción C). En el A56, el recibo impreso REC-2026-0157 leía fecha
-(«02 de febrero de 2026»), número («REC-2026-0157»), emisor, pagador e importe
-(«1.250,00») con conf 0.87–0.93, pero los 9 obligatorios quedaban a revisión por
+(«DD de febrero de 202X»), número («REC-2026-0157»), emisor, pagador e importe
+(«X.XXX,XX») con conf 0.87–0.93, pero los 9 obligatorios quedaban a revisión por
 ESTADO: score 25/100, 3/12 ok, sin enrutar → EN_REVISION_HUMANA. Un documento
 completo y legible jamás llegaba a aceptarse, y el auto-envío (solo OPTIMA)
 nunca se activaba.
@@ -45,7 +45,7 @@ CALIDAD de la lectura.
 - ✅ `firma_emisor = ok` con `forma_sin_caja` NO es ok falso: la rúbrica existe en
   la imagen (la caja impresa queda tapada por el trazo; la bandera es informativa).
 - ❌ Ninguna foto del banco da OPTIMA con `recibo_real`: la variante A no tiene la
-  firma del pagador y su `fecha_pago` se lee sucia («_05/02/2026 A»); las tomas C
+  firma del pagador y su `fecha_pago` se lee sucia («_05/02/20XX A»); las tomas C
   (mixtas) dejan importe y fecha_pago en `ocr_vacio` (22–24s, 4-5/12). La demo de
   ENVIADA automática exige un recibo COMPLETO (ambas firmas) que hoy no está en fixtures.
 - ❌ `pag-01.png` (el recibo «limpio» de bancos A13, 10/10 con `recibo_pago`) NO

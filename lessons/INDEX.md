@@ -307,3 +307,103 @@ importar; (4) `Network.clearBrowserCache()` y **nunca** `setCacheDisabled(true)`
 — re-baja ~48 MB de ONNX y el escaneo pasa de 26 s a 669 s.
 
 **Lecciones:** app_tamiz/2026-11-27-cdp-constante-node-in-page.md
+
+## P16 — Un arnés que vota las palabras del papel se endereza con memoria
+
+**Patrón:** el paquete de votos de referencia se construyó con *todas* las
+palabras del OCR de la hoja de referencia. Esa hoja es un documento ya impreso
+con sus datos, así que nombres, importes, números de identidad e IBAN entraron
+como votos —y con peso doble, porque una hoja legible los marcaba `senalada`— y
+el afín de mínimos cuadrados se ajustó a ellos. `confProyeccion` subió y la
+métrica no denunció nada.
+
+**Síntomas:** confianza alta en la verificación de Studio y degradación al correr
+otro papel del mismo formato; `votosRef` contiene cadenas que no están en
+`vocabDeRotulos`; al emparejar contra otra foto casa una fracción pequeña de los
+votos (medido 2026-12-03: de los 103 empaquetados, 97 no son ningún rótulo declarado;
+que solo casaban 26 en otro recibo es cifra de la pantalla de verificación, no del repo).
+
+**Mitigación (orden del dueño, 2026-12-03):** los votos se **construyen** desde
+las anclas declaradas (`votosAnclasRef` sobre `vocabDeRotulos`; la posición la
+mide `ocurrenciasDeFrase` en el OCR de la referencia, exacta y con aparición única)
+y el motor **readmite** solo
+cadenas declaradas (`votosDeArnés`, que cubre el JSON del molde y también el
+paquete que el host pase por `opts.refPaginas`). La prueba queda fijada como
+test: dos fotos del mismo formato con datos distintos tienen que dar **los mismos
+pares de votos**.
+
+**Lecciones:** recibo_pago/2026-12-03-votos-arnes-memoria-papel.md
+
+## P17 — La tinta se mide fuera del papel y el `ok` afirma una firma que no existe
+
+**Patrón:** el veredicto de firma vivía solo en el arnés y se apoyaba en una
+densidad de trazo. `binarizeNoLines` umbraliza **contra la propia zona recortada**
+(deSauvo/local), así que una caja a mitad de papel y mitad de sombra tiene dos
+modos oscuros, el corte cae en medio y todo lo más oscuro que el papel sale como
+«trazo». La densidad pasa a ser propiedad del fondo, no de la tinta: el instrumento
+con el que se aprueba declaraba `firma_con_tinta` sobre una hoja sin rúbrica.
+
+**Síntomas:** densidades «imposibles» (medido 2026-12-04: 0,0632 y 0,0474 contra
+umbral 0,020) acompañadas de negro crudo de banda 0,553–1,000; el falso ok aparece
+en la foto cuyo archivo se autodenomina `firmas-vacias`; y las hojas hermanas del
+mismo papel tenían el mismo fondo pero `no_encontrado` — por casualidad, no por
+guarda. Un gate que filtra `falsosOk()` por `tipo === 'texto'` no lo ve.
+
+**Mitigación (regla 7, sin re-bajar el umbral de tinta):** medir el **negro crudo
+de la banda descontando el rótulo** (`fraccionNegro` sobre `rectTintaEfectivo`) y,
+si pasa el corte, mandar la caja a `requiere_revision` con bandera nominal
+`firma_fuera_de_papel` en vez de ajustar `umbral`: bajar el umbral convierte las
+hojas en `no_encontrado` por otro motivo y no nombra la causa. El corte se publica
+con su margen medido (6,8× por debajo, 0,053 por encima ⇒ umbral defensivo sobre 2
+cajas, no constante del documento). Dos guardas acompañantes: el gate por banderas
+recorre **todos los tipos de campo**, y lo que NO sirve queda escrito — la caja de
+papel por Otsu (`fuera` 1,00 en una hoja y −0,00 en las que fallaban) y descontar el
+rótulo impreso (cero efecto, el rótulo cae debajo del rect).
+
+Desde `MOLDE_UNIVERSAL_VERSION 3.6.0` la guarda **no es del instrumento**: `PISO_NO_PAPEL`
+vive en `molde/imageproc.ts`, `medirFondoZona` la aplica en los tres caminos que cierran una
+firma en `ok` (presencia, posición proyectada y escalón de tinta) y `negro_banda` viaja motor →
+acta → tarjeta. Un veredicto corregido solo en el arnés deja el producto exactamente como estaba.
+
+**Lecciones:** recibo_pago/2026-12-04-tinta-fuera-de-papel-niega-ok.md
+
+## P18 — El instrumento de guarda existía; el comando del gate no lo corría
+
+**Patrón:** se escribe una guarda cuya única red es una prueba que vive en un paquete
+que el comando del gate no incluye. El fallo queda vivo y verde: la métrica publicada
+(«415 pass · 0 fail») es cierta para el subset ejecutado y vacía como afirmación sobre
+el repo. `AGENTS.md:187-191` documenta el gate como la UNIÓN de los comandos de cada
+paquete y app; el atajo con paths de `scripts/` + `packages/` deja fuera 365 tests.
+
+**Síntomas:** una suite que estaba verde en la última entrega y ahora tiene 1 fallo que
+no se menciona en ningún lado; banderas que salen en `snake_case` a la pantalla (el
+escáner de `forense-fila.test.ts` las caza y nadie lo ejecutó); y una cifra llevada al
+producto (#54: `negro_banda`) cuyo viaje motor → acta → tarjeta no tiene aserción, o sea
+puede volver a perderse como `fuente:'tinta'` en la ronda #36.
+
+**Mitigación:** publicable = **el comando, no el número**. Cada fila de `docs/CAMBIOS.md`
+que dice «suites» lista los tres comandos con sus conteos (415 · 269 · 96). Cuando una
+señal se lleva al producto se ancla en el test del puente (`proyeccion-forense.test.ts`:
+viaja, no se inventa, y la tarjeta la nombra), no solo en el test del motor. Y antes de
+cerrar una auditoría externa, se re-corre su verificación con el JSON del día: el caso C9
+se cerró midiendo (15 · 4 sin-verdad → **0 · 0**), y la hipótesis del auditor —«las 11
+casan columnas de la base, son actas»— cayó con `select count(*)`: 9 documentos de 2 tipos,
+cero actas, ninguna tabla `acta`.
+
+## P19 — Un faro medido en la página normalizada no existe en la foto sin warp
+
+**Patrón:** la `identificacion` de una hoja encuentra 7/7 anclas y, en la MISMA imagen, ningún
+campo lee (`ancla_no_encontrada` en los 42). No falta texto: falta ventana. Las cotas de
+`ancla.rect` se midieron en el marco de la app (quad + margen recortado) y el arnés mira la foto
+entera, así que el centro real cae 0,10–0,35 fuera de un faro de 0,007 de alto.
+
+**Síntomas:** pendiente ≠ 1 al ajustar `y_arnés` contra `y_molde` hoja a hoja (medido 0,03–0,94
+con cortes +0,12..+0,44); y el contraste de que un ancla sin `rect` sí case en el mismo OCR.
+
+**Mitigación:** la cota del faro se declara **en el marco donde se va a leer**
+(`docs/RECETA-MOLDE.md` R18). Quitar los faros NO es arreglo: medido, el mismo molde sin ventanas
+pasa de 0/21 a 5/21 lecturas pero las cuatro hojas caen en `RECHAZADA` con `falso_rechazo` — sin
+ventana el matcher toma otra aparición de la palabra y el campo obligatorio sale `sin_lectura`.
+Antes de acusar a un molde, comprobar si la identificación de esa hoja ve esas palabras: si sí, el
+problema es geométrico, no de ancla. Ficha: `acta_e14/2026-12-04-saneado-sin-nombres-y-la-cota-del-faro.md`.
+

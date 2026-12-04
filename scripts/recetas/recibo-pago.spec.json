@@ -1,0 +1,255 @@
+{
+  "_comentario": "Spec del molde «Recibo de pago» (recalibración de DETECCIÓN). Los rects de `faro` y `valor_rect` NO están dibujados: están MEDIDOS sobre el sidecar OCR de la hoja de referencia con `scripts/recetas/medir-anclas.ts` (`aparicionesDeAncla`, `bandaDeLectura`) — cero coordenadas a ojo y cero memoria de documento: ningún nombre, DNI, importe o fecha aparece aquí. Ningún valor de documento aparece en este archivo.",
+  "_reglas": [
+    "REFERENCIA = HOJA FOTOGRAFIADA, no el escaneo limpio. MEDIDO: `pag-01` (el escaneo) está en OTRO fotograma que las tres fotos del lote. El mismo rótulo cae en: «RECIBO DE PAGO» y 0,061 (pag-01) vs 0,153/0,159 (a-03/a-02); «Forma de pago» y 0,462 vs 0,743/0,756/0,742; «La suma de» y 0,329 vs 0,374/0,376. El alto de la hoja tampoco coincide (pag-01 1700×2200, fotos 1478..1506 × 1971..2008). El arnés `scripts/verificar-impresos.ts` solo evalúa `01-RECIBO-DE-PAGO/real` (las fotos): autorar sobre el escaneo calibra contra un marco que ninguna foto del corpus reproduce. Por eso la referencia es `recibo-a-impreso-firmas-vacias-03` (la hoja con más rótulos legibles: 13 de las 14 apariciones del formato) y el lote son las tres fotos.",
+    "DERIVA DEL LOTE MEDIDA (a-01/a-02/a-03, mismo rótulo): ≤ 0,015 en y y ≤ 0,02 en x. Por eso `holgura` = 0,02 en todos los campos: es la tolerancia de corrimiento medida entre las tres fotos, no un número estético.",
+    "LA BANDA VIAJA CON EL RÓTULO: con `que:'linea'` el `finura` se aplica sobre el rect de la LÍNEA elegida (`aplicarFinura`, universal-engine.ts:740), así que x/y son offset desde esa línea y w/h tamaño FINAL. Con `que:'zona'` el borde `y` de la banda sale ABSOLUTO del faro (`bandaAdyacente`:651), así que la altura del faro es la que absorbe el corrimiento: se dimensiona con la deriva medida (0,022..0,030).",
+    "EL FARO ES PISTA, NO LUPA: `medirRotulo` desambúa con el CENTRO del faro y el motor penaliza la posición 1/(1+3·(dx+dy)) con corte en 0,72. Medido: un centro de faro a más de ~0,13 (dx+dy) del rótulo deja de resolver, y las apariciones del MISMO rótulo compiten: con el faro de cabecera centrado en x 0,44 la segunda «con DNI» (pagador, centro 0,428/0,320) ganaba a la primera (emisor, 0,344/0,270) porque caía a 0,067 frente a 0,101 — el generador lo avisó y se corrigió CENTRANDO el faro en la aparición debida (0,365/0,215 → q 0,82 la buena, 0,66 la mala). Los faros de «con DNI» y «con CIF» (dos apariciones cada uno) están centrados sobre su aparición y solo se ensanchan hacia la línea que hay que leer.",
+    "UN RÓTULO, UN CAMPO (T2): las 14 apariciones legibles del lote se reparten 12 campos. «Firma» solo se lee UNA vez en las tres fotos (la segunda etiqueta está impresa — se ve en la hoja — pero la firma manuscrita la cubre: medido con `aparicionesDeAncla('Firma')` → a-01 0 apariciones, a-02 0, a-03 1; en `pag-01` las dos caen en la MISMA línea OCR y `aparicionesDeAncla` deduplica por línea). `firma_pagador` declara su caja sobre el cuadro DERECHO proyectada desde esa única etiqueta: T2 va a decir «firma_emisor y firma_pagador anclan a la MISMA etiqueta física» y es verdad en la hoja medible; la caja de tinta, no.",
+    "TRUNCADO ≠ LEÍDO: en `a-01` la foto recorta la hoja por x≈0,47 y ninguna línea del bloque central termina. El `patron` de forma (el bloque de datos exige «…, en calidad de …, de la empresa …, con CIF …»; el importe en letras tiene que cerrar en «euros/céntimos»; el concepto cierra en punto) rechaza la lectura a medias y el campo va a REVISIÓN. Sin esas guardas el motor devolvía `ok` con dato incompleto: eso es exactamente el «inventado» que mide `scripts/empresa/verificar.ts`.",
+    "SENTIDOS MEDIDOS (no supuestos): el valor de «Fecha:» y «N.º Recibo» está a la DERECHA del rótulo, en la MISMA línea (rótulo x 0,631..0,668 / fecha x 0,679..0,805; rótulo x 0,636..0,702 / número x 0,720..0,805) → arranca la banda en el borde derecho del rótulo, así que por construcción no puede leer la etiqueta como valor. El título NO tiene rótulo: se ancla en la primera «con DNI» y mira ARRIBA, con el faro cortando en x 0,53 para dejar fuera los centros de las líneas derechas (0,717 y 0,720). El bloque del emisor está en las DOS líneas ANTES de «Recibí de:»; el del pagador en la línea de su «con DNI» y la de ABAJO; el importe en letras vive en la MISMA línea que «La suma de» pero a la derecha del paréntesis, así que se ancla en «con CIF» del pagador y lee la línea de abajo recortada por finura (con `que:'linea'` la banda no contiene la línea entera →  T4 no puede denunciar que se traga el rótulo vecino).",
+    "LA BANDA LA COTA EL RÓTULO, NO EL FARO (F3a, v2.3): los cuatro campos cuyo valor está IMPRESO en la MISMA línea que su rótulo (`fecha_emision`, `numero_recibo`, `importe`, `fecha_pago`) declaran `que:'linea_del_rotulo'` — la banda nace en el borde derecho del rótulo y cierra en el siguiente rótulo DECLARADO de esa línea (o en el borde de la línea si no hay ninguno). Medido sobre los 4 sidecars del lote (#47/#50): recorta 10 de 16 pares entre −20 y −141 px, 0 bandas se tragan un rótulo vecino y ningún `ok` se pierde; lo que el faro leía de más era AIRE. Es además la guarda estructural del C9: con la cota puesta en la fila, la banda no puede bajar a la fila del vecino ni escalando el rescate. `concepto` mantiene `que:'zona'` porque su valor puede caer una línea abajo (medido: 6 de los 40 pares), caso que la relación de fila no cubre. **NO añadir la relación «valor DEBAJO con guardia de solape»: está medida y da 0 lecturas netas** (sidecars 85 debajo / 25 guardia / 2 netas; arnés 44 / 14 / 1; las 3 netas son todas `forma_pago` a 9–45 alturas de línea del rótulo y caen en las hojas donde la relación de fila YA lee, o sea serían una segunda banda competidora; con exigir fila o `zona_busqueda` quedan 0, y el barrido de tolerancia 0/0,01/0,02/0,05 es plano: 39 pasantes). Es el límite del papel, no un hueco de la receta: bajo la etiqueta de la forma de pago vive la fila de la fecha. Ver R14 de docs/RECETA-MOLDE.md y la lesson `2026-12-04-valor-debajo-medicion-neta-cero`."
+  ],
+  "molde": {
+    "nombre": "Recibo de pago",
+    "documento": "generico/recibo_pago",
+    "version": "2.4.0",
+    "idioma": "es",
+    "descripcion": "Recalibrado midiendo la hoja FOTOGRAFIADA (a-03) con las apariciones reales del motor: 12 campos, 14 apariciones legibles, un rótulo por campo salvo la pareja de firmas. Faros y bandas con la deriva del lote medida (±0,015 y, ±0,02 x) y guardas de forma que mandan a revisión lo que la foto recorta. v2.2: rescate de ancla declarado (F2d) porque el paso de línea del escaneo plano no es el de la foto. v2.3: los cuatro campos cuyo valor está IMPRESO en la misma línea del rótulo (`fecha_emision`, `numero_recibo`, `importe`, `fecha_pago`) cotan su banda contra la LÍNEA del rótulo (`que:'linea_del_rotulo'`, F3a) en vez del borde del faro: la cota que sobrevive entre instancias del mismo papel es la fila, no el rect dibujado sobre un fotograma. v2.4: `forma_pago` pasa también a `linea_del_rotulo` porque con banda por zona devolvía LA FECHA como forma de pago en `ok` (falso ok contra la verdad de terreno), y los faros de `concepto`/`forma_pago` se abren en X hasta cubrir el centro de SU línea — `lineasEnFaro` filtra por ese centro y con el faro angosto el rótulo existía pero la línea no entraba. Clasificación intacta: las 7 anclas exclusivas y el mínimo 3 son los cerrados en la ronda anterior."
+  },
+  "referencia": { "sin_punteros": true },
+  "rescate": {
+    "causa": "El paso de línea y el hueco impreso entre bloques difieren entre el escaneo plano y la foto del MISMO papel (181 px frente a 660 px medidos, docs/CAMBIOS.md #45): el faro no es cota absoluta, solo desambigua cuál de las apariciones del rótulo es la debida.",
+    "veredicto": "ok_si_corroborado"
+  },
+  "identificacion": {
+    "minimo": 3,
+    "anclas": [
+      { "texto": "En concepto de:" },
+      { "texto": "Forma de pago:" },
+      { "texto": "Fecha de pago:" },
+      { "texto": "N.º Recibo:", "variantes": ["N.* Recibo", "N.? Recibo", "N.9 Recibo"] },
+      { "texto": "Recibí de:", "variantes": ["Recibi de"] },
+      { "texto": "La suma de:" },
+      { "texto": "RECIBO DE PAGO" }
+    ]
+  },
+  "huella": {
+    "frasesClave": ["RECIBO DE PAGO", "La suma de", "En concepto de", "Forma de pago"],
+    "paginas": 1,
+    "franja": { "x": 0, "y": 0, "w": 1, "h": 0.5 },
+    "minFrases": 2
+  },
+  "herencia": {
+    "texto": { "umbral": 0.03 },
+    "firma": { "umbral": 0.02 }
+  },
+  "validaciones": [
+    {
+      "id": "fechas_coherentes",
+      "regla": "rango",
+      "expresion": "fecha_pago >= fecha_emision",
+      "descripcion": "La fecha de pago no puede ser anterior a la fecha de emisión"
+    }
+  ],
+  "campos": [
+    {
+      "id": "titulo",
+      "etiqueta": "Título del documento",
+      "rotulo": "con DNI",
+      "tipo": "texto",
+      "direccion": "arriba",
+      "que": "linea",
+      "faro": { "x": 0.2, "y": 0.145, "w": 0.33, "h": 0.14 },
+      "holgura": 0.02,
+      "finura": { "x": -0.02, "y": -0.005, "w": 0.2, "h": 0.014 },
+      "patron": "[A-Za-zÁÉÍÓÚáéíóúñ ]{6,}",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Cabecera",
+      "nota": "El título no tiene rótulo propio: él MISMO es el texto, y una banda que se lee a sí misma es la trampa que T4 caza. Se ancla en la PRIMERA «con DNI» (la del emisor, medida en a-03: y 0,270; la del pagador está en y 0,320 y queda fuera del faro → T3 ve una sola aparición) y lee la línea de arriba. El faro corta en x 0,53: los centros de las dos líneas derechas de cabecera (0,717 y 0,720) quedan FUERA, así que la única candidata es el título y no hay empate. La `finura` da tamaño absoluto (0,20×0,014): sin w/h la banda heredaba el rect de la línea y T4 exigía >0,01×0,008 — en las hojas donde el ancla no resuelve, el fallback es el rect del rótulo (0,05×0,004) y la trampa del tamaño salta. En a-01 la foto recorta la cabecera → sin candidata → vacío honesto, no un título inventado."
+    },
+    {
+      "id": "fecha_emision",
+      "etiqueta": "Fecha de emisión",
+      "rotulo": "Fecha:",
+      "tipo": "texto",
+      "direccion": "derecha",
+      "que": "linea_del_rotulo",
+      "faro": { "x": 0.6, "y": 0.195, "w": 0.25, "h": 0.028 },
+      "holgura": 0.02,
+      "finura": { "x": 0, "y": 0, "w": 0.15, "h": 0.024 },
+      "limpiar_valor": "(\\d{1,2}\\s+de\\s+[A-Za-zÁÉÍÓÚáéíóúñ]+\\s+de\\s+\\d{4}|\\d{1,2}\\s*[/.-]\\s*\\d{1,2}\\s*[/.-]\\s*\\d{2,4})",
+      "patron": "\\d{1,2}\\s+de\\s+[A-Za-zÁÉÍÓÚáéíóúñ]+\\s+de\\s+\\d{4}|\\d{1,2}\\s*[/.-]\\s*\\d{1,2}\\s*[/.-]\\s*\\d{2,4}",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Cabecera",
+      "nota": "Impresa a la DERECHA de su rótulo, en la misma línea (medido en a-03: rótulo x 0,631..0,668; fecha x 0,679..0,805). La banda arranca en el borde derecho del rótulo, así que el rótulo no entra en la lectura y el OCR pegado no engaña. El ancho 0,15 deja fuera la sangría del margen y el alto 0,024 cubre la deriva medida del lote en esta fila (a-02 y 0,216 vs a-03 y 0,205) sin alcanzar la línea del número (y 0,225)."
+    },
+    {
+      "id": "numero_recibo",
+      "etiqueta": "N.º de recibo",
+      "rotulo": "N.º Recibo",
+      "tipo": "texto",
+      "direccion": "derecha",
+      "que": "linea_del_rotulo",
+      "faro": { "x": 0.6, "y": 0.218, "w": 0.25, "h": 0.028 },
+      "holgura": 0.02,
+      "finura": { "x": 0, "y": 0, "w": 0.13, "h": 0.028 },
+      "limpiar_valor": "(REC[ ._-]?\\d{4}[ ._-]?\\d{4})",
+      "patron": "REC[-\\s]?\\d{4}[-\\s]?\\d{4}",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Cabecera",
+      "nota": "Su propio rótulo, valor a la derecha en la misma línea (medido: rótulo x 0,636..0,702; número x 0,720..0,805). El prefijo sale degradado por el OCR («N.? Recibo» conf 0,72 en a-03, «N.*» en el escaneo): `normTxt` casa las grafías y `limpiar_valor`+`patron` se quedan con el código, nunca con la etiqueta — el molde publicado declaraba la grafía «N.9 Recibo», que ESTE lote no produce, y por eso T2 decía que no aparece donde el molde lo sitúa. La banda arranca tras el borde del rótulo: el rótulo no puede leerse como valor. En a-01 la cabecera está recortada → ancla no encontrada → vacío honesto."
+    },
+    {
+      "id": "datos_emisor",
+      "etiqueta": "Datos del receptor/emisor (nombre, DNI, cargo, empresa, CIF)",
+      "rotulo": "Recibí de",
+      "tipo": "texto",
+      "direccion": "arriba",
+      "que": "linea",
+      "faro": { "x": 0.1, "y": 0.25, "w": 0.4, "h": 0.085 },
+      "holgura": 0.02,
+      "finura": { "x": -0.01, "y": -0.035, "w": 0.68, "h": 0.048 },
+      "patron": ".*DNI ?\\d{1,3}(\\.\\d{3}){1,3}.*, en calidad de [\\s\\S]{3,60}, de la empresa [\\s\\S]{3,60}con CIF [A-Za-z]-?\\d{7,9}[\\s\\S]*",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Partes",
+      "nota": "El bloque impreso del que emite el recibo ocupa las DOS líneas anteriores a «Recibí de:» (medido: fila 3 y 0,258..0,275, fila 4 y 0,288..0,297; la ancla en 0,309..0,326). La banda nace de la línea elegida (la 4, la más cercana: hueco 0,022 frente a 0,045 → sin empate) y sube 0,035 con altura 0,048: cubre las dos y se corta 0,008 antes de la línea del pagador. ANCHO DEL FARO MEDIDO, no estético: `lineasEnFaro` filtra por el CENTRO de la línea y la línea donde vive «Recibí de:» tiene el centro en x 0,465 — con el faro cerrando en 0,32 el motor NO veía la línea, marcaba `ancla_fuera_de_zona` y caía al rect de referencia (eso es exactamente el `datos_emisor: ok` INVENTADO que denunciaba el arnés). Con el faro en x 0,10..0,50 la línea entra y el campo se resuelve leyendo. El `patron` es guarda de FORMA (las frases fijas del formato «en calidad de / de la empresa / con CIF» + máscara de DNI y CIF), no memoria: en a-01 la foto recorta el bloque y el molde viejo devolvía el trozo como `ok` perdiendo cargo y empresa; ahora va a revisión."
+    },
+    {
+      "id": "datos_pagador",
+      "etiqueta": "Datos del pagador (nombre, DNI, cargo, empresa, CIF)",
+      "rotulo": "con DNI",
+      "tipo": "texto",
+      "direccion": "abajo",
+      "que": "linea",
+      "faro": { "x": 0.13, "y": 0.3, "w": 0.6, "h": 0.06 },
+      "holgura": 0.02,
+      "finura": { "x": -0.01, "y": -0.035, "w": 0.66, "h": 0.048 },
+      "limpiar_valor": "^Recib[ií] de:?\\s*([\\s\\S]{10,})",
+      "patron": ".*DNI ?\\d{1,3}(\\.\\d{3}){1,3}.*, en calidad de [\\s\\S]{3,60}, de la (?:empresa|compa[ñn]ia) [\\s\\S]{3,60}con CIF [A-Za-z]-?\\d{7,9}[\\s\\S]*",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Partes",
+      "nota": "Mismo bloqueo de dos líneas, sentido contrario: ancla en la «con DNI» del pagador (medida en y 0,320, desambiguada por el centro del faro a 0,02 del rótulo) y lee la línea de ABAJO (y 0,337..0,351) con la finura subiendo 0,035 para recuperar la línea del rótulo, que lleva el nombre y el DNI. El OCR de a-02 recorta el prefijo («je: D. <pagador_nombre>…»): `limpiar_valor` solo actúa cuando el prefijo está, si no deja la lectura intacta."
+    },
+    {
+      "id": "importe",
+      "etiqueta": "Importe numérico",
+      "rotulo": "La suma de",
+      "tipo": "texto",
+      "direccion": "derecha",
+      "que": "linea_del_rotulo",
+      "faro": { "x": 0.13, "y": 0.365, "w": 0.25, "h": 0.022 },
+      "holgura": 0.02,
+      "finura": { "x": 0, "y": -0.006, "w": 0.1, "h": 0.022 },
+      "limpiar_valor": "([0-9][0-9.]{1,12},[0-9]{2})",
+      "patron": "[0-9][0-9.]{1,12},[0-9]{2}",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Importe",
+      "nota": "El número va a la derecha del rótulo, en la MISMA línea (medido: rótulo x 0,161..0,230 · y 0,373..0,379; cifras x 0,245..0,315 · centros en y 0,3735). La banda nace en el borde derecho del rótulo, así que la etiqueta no puede leerse como valor, y cierra en 0,10 de ancho: se queda con la cifra y su símbolo de moneda y deja FUERA el paréntesis de las letras, que empieza 0,015 más allá. El offset y −0,006 está MEDIDO: el rect del rótulo arranca 0,004 POR DEBAJO del centro de las cifras (la línea OCR del valor cubre y 0,368..0,379), de modo que sin subir la banda las palabras caían fuera y el campo salía vacío. El alto 0,022 cubre la deriva del lote en esta fila (a-01 0,369..0,378 · a-02 0,378..0,388 · a-03 0,368..0,380). HUECO DICHO EN VOZ ALTA: en el arnés (PSM 3, sin warp ni OCR por recorte) la fila de «La suma de» no es legible en NINGUNA de las tres fotos — `candidatosDeAncla` devuelve 0 candidatos fuzzy en la hoja completa y la identificación la lista entre las anclas faltantes. En los sidecars de la app (que sí rectifican) la misma fila casa con score 1,000 en a-01/a-03. No hay cota que arreglar aquí: es lectura, no mapa."
+    },
+    {
+      "id": "importe_texto",
+      "etiqueta": "Importe en letras",
+      "rotulo": "con CIF",
+      "tipo": "texto",
+      "direccion": "abajo",
+      "que": "linea",
+      "faro": { "x": 0.13, "y": 0.33, "w": 0.55, "h": 0.055 },
+      "holgura": 0.02,
+      "finura": { "x": 0.145, "y": -0.004, "w": 0.22, "h": 0.02 },
+      "limpiar_valor": "\\(([^)]{5,})\\)",
+      "patron": "[A-Za-zÁÉÍÓÚáéíóúñ][A-Za-zÁÉÍÓÚáéíóúñ .,]{8,}(euros|céntimos|centavos)",
+      "obligatorio": false,
+      "grupo": "Importe",
+      "nota": "«La suma de» lo ocupa `importe` (el molde publicado anclaba los DOS ahí: es una de las trampas que trajo T2). Las letras viven en la misma línea impresa que el número, a la derecha del paréntesis (medido: abre en x 0,315, la primera palabra en 0,330), así que el campo ancla en la segunda «con CIF» (la del pagador, y 0,343) y lee la línea de abajo con la finura empezando en +0,145 desde el borde izquierdo de esa línea. Con `que:'linea'` y finura, la línea completa no cae dentro de la banda → T4 no denuncia el rótulo «La suma de» que vive en ella. El `patron` exige que la cantidad en letras CIERRE en «euros/céntimos»: en a-01 la foto corta «(mil doscientos cincuent» y el campo va a revisión en vez de un `ok` a medias."
+    },
+    {
+      "id": "concepto",
+      "etiqueta": "Concepto del pago",
+      "rotulo": "En concepto de",
+      "tipo": "texto",
+      "direccion": "derecha",
+      "que": "zona",
+      "faro": { "x": 0.10, "y": 0.395, "w": 0.50, "h": 0.028 },
+      "holgura": 0.02,
+      "finura": { "x": 0, "y": 0.003, "w": 0.5, "h": 0.022 },
+      "patron": "[\\s\\S]{15,}\\.",
+      "obligatorio": true,
+      "grupo": "Importe",
+      "nota": "El rótulo y el valor están en líneas distintas pero SOLAPADAS (medido en a-03: valor y 0,391..0,411, rótulo y 0,403..0,412 — el OCR de campo los entrega como dos líneas porque el valor empieza 0,015 a la derecha del rótulo; en a-01/a-02 salen FUSIONADOS en una sola línea). La banda arranca en el borde derecho del rótulo medido, así que en ambos casos toma solo el valor. Guarda de forma: el concepto impreso cierra con punto; la lectura recortada de a-01 («…por suministro dl») no lo tiene y va a revisión. FARO ABIERTO EN X (v2.4): `lineasEnFaro` filtra por el CENTRO DE LA LÍNEA y la línea fused del concepto mide cx 0,469 (a-03) y 0,483 (a-02) en el arnés — con el faro cerrando en 0,29 el rótulo existía (candidato fuzzy 0,857) pero la línea no entraba, y el campo salía `ancla_no_encontrada` sin que hubiera nada que leer. Es el mismo defecto ya documentado en `datos_emisor`, ahora aplicado al concepto."
+    },
+    {
+      "id": "forma_pago",
+      "etiqueta": "Forma de pago",
+      "rotulo": "Forma de pago",
+      "tipo": "texto",
+      "direccion": "derecha",
+      "que": "linea_del_rotulo",
+      "faro": { "x": 0.10, "y": 0.73, "w": 0.45, "h": 0.028 },
+      "holgura": 0.02,
+      "finura": { "x": 0, "y": 0, "w": 0.45, "h": 0.016 },
+      "limpiar_valor": "([A-Za-zÁÉÍÓÚáéíóúñ].+)",
+      "patron": "[A-Za-zÁÉÍÓÚáéíóúñ][\\s\\S]{5,}",
+      "obligatorio": true,
+      "grupo": "Cierre",
+      "nota": "«Forma» y «Fecha» de pago se confunden al OCR (medido: la grafía casa TAMBIÉN la línea de la fecha con score 0,769, y esa línea cae a 0,025 de la propia). CON `que:'zona'` ESTO DEVOLVÍA UN FALSO OK: la banda (y 0,744..0,766) rozaba la fila de la fecha (0,761..0,773) y las dos hojas del lote que tenían la fila leída (a-02 y a-03) devolvían `forma_pago = «_<fecha_pago>»` (la raya de firmar fusionada con la fecha) con `ok` y conf 90% / 89%: la FECHA vestida de forma de pago. El cotejo contra la verdad de terreno lo cuenta como valor inventado (medido con el GT compartido de las tres fotos: la v2.3 cierra 11 campos cotejados, 9 aciertos, 81,8 % y **2 inventados**; la v2.4 cierra 10, 10 aciertos, 100 % y **0 inventados**). Con `linea_del_rotulo` la banda ES la fila del rótulo y en v2.4: a-02 (9 tokens tras la etiqueta) lee su frase seguida de `<iban>` y pasa el cotejo; a-01/a-03 (0 tokens: el valor va impreso debajo del rótulo, no a la derecha) se declaran vacíos y van a revisión. Cambiar dos `ok` sucios por dos vacíos honestos es la ganancia, no una pérdida. El `patron` exige que el valor EMPIECE en letra: una fecha a secas no es una forma de pago, y así el guardón no depende de que la geometría acierte. FARO ABIERTO EN X: la línea propia mide cx 0,192/0,435/0,217 en las tres fotos, y con el faro cerrando en 0,29 la de a-02 se quedaba fuera. El impreso antecede el valor con la raya que el OCR saca como «_ »: `limpiar_valor` toma desde la primera letra, que es donde empieza el dato."
+    },
+    {
+      "id": "fecha_pago",
+      "etiqueta": "Fecha de pago",
+      "rotulo": "Fecha de pago",
+      "tipo": "texto",
+      "direccion": "derecha",
+      "que": "linea_del_rotulo",
+      "faro": { "x": 0.13, "y": 0.758, "w": 0.14, "h": 0.03 },
+      "holgura": 0.02,
+      "finura": { "x": 0, "y": 0, "w": 0.12, "h": 0.03 },
+      "limpiar_valor": "(\\d{1,2}\\s*[/.-]\\s*\\d{1,2}\\s*[/.-]\\s*\\d{2,4})",
+      "patron": "\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4}",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Cierre",
+      "nota": "El valor va impreso sobre la raya, pegado a la derecha del rótulo (medido: rótulo x 0,164..0,238, fecha x 0,290..0,355). La banda baja 0,030 porque en esta fila la deriva del lote es la mayor medida (a-02 y 0,781 vs a-01/a-03 y 0,767). `limpiar_valor` quita la raya «_» que el OCR pega al dato."
+    },
+    {
+      "id": "firma_emisor",
+      "etiqueta": "Firma emisor (receptor)",
+      "rotulo": "Firma",
+      "tipo": "firma",
+      "valor_rect": { "x": 0.1453, "y": 0.7796, "w": 0.34, "h": 0.05 },
+      "faro": { "x": 0.28, "y": 0.825, "w": 0.1, "h": 0.03 },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "grupo": "Cierre",
+      "nota": "Caja de tinta SOBRE la etiqueta «Firma» (el formato imprime el rótulo al pie del cuadro). Medido en a-03: rótulo en y 0,835; la caja sube a 0,780 con alto 0,05, de modo que su TECHO queda 0,007 por debajo de la línea impresa «Fecha de pago: …» (y 0,761..0,773). El molde publicado usaba offset −0,074: su caja se comía esa línea impresa (la trampa que T5 denuncia como «texto impreso medido como firma»). La x de la caja viaja con el rótulo (offset −0,168, ancho 0,34)."
+    },
+    {
+      "id": "firma_pagador",
+      "etiqueta": "Firma pagador",
+      "rotulo": "Firma",
+      "tipo": "firma",
+      "valor_rect": { "x": 0.528, "y": 0.7796, "w": 0.34, "h": 0.05 },
+      "faro": { "x": 0.28, "y": 0.825, "w": 0.1, "h": 0.03 },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "grupo": "Cierre",
+      "nota": "El papel tiene DOS etiquetas «Firma» (una por cuadro; en el escaneo limpio las dos caben en la misma línea OCR) pero en las tres fotos del lote solo se lee la del cuadro izquierdo: medido con `aparicionesDeAncla('Firma')` → a-01 0, a-02 0, a-03 1 (la derecha la tapa el trazo). Por eso T2 va a decir que ambos campos anclan a la MISMA etiqueta física: es un hueco de LEGIBILIDAD de la hoja, no una coordenada dibujada. La caja de tinta SÍ es la del cuadro derecho (x 0,528..0,868, medida en el mismo fotograma) y viaja como offset +0,215 desde el rótulo, así que el dato que se evalúa es la firma del pagador, no la del emisor. No se retira el campo ni se le pone un rect inventado: se reporta."
+    }
+  ],
+  "meta": {
+    "origen": "operador",
+    "estado": "validando",
+    "orden": 10,
+    "etiquetaCampos": "Campos",
+    "etiquetas": { "texto": "Texto", "presencia": "Presencia", "firma": "Firma", "checkbox": "Casilla" },
+    "resumen": {
+      "campos": ["titulo", "numero_recibo", "datos_emisor", "datos_pagador", "importe", "concepto", "forma_pago", "fecha_pago"]
+    }
+  }
+}

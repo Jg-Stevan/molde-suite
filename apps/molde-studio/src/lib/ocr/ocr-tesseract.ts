@@ -182,6 +182,42 @@ export function ocrLinesTesseract(
   });
 }
 
+/** OCR CRUDO de página completa con el motor del verificador: `4.0.0_fast` spa
+ *  en PSM 3, la misma cadena de `ocrLinesTesseract` (binariza + margen + DPI +
+ *  escala a 1600 y reescala las cajas al marco del canvas recibido). La única
+ *  diferencia es que AQUÍ también se devuelve `data.text` sin tocar.
+ *
+ *  Para qué: las trampas de la receta (R8) son del OCR, no del molde — el motor
+ *  fusiona la fila impresa en una línea, parte palabras o se come tildes. Ver la
+ *  salida cruda es lo que permite declarar `fila`/`limpiar_valor` con evidencia
+ *  en vez de adivinar. Las bboxes vienen en el marco del canvas del motor. */
+export function ocrCrudoPaginaTesseract(
+  canvas: HTMLCanvasElement,
+): Promise<{ texto: string; lines: LineaOcr[]; conf: number | null }> {
+  return enCola(async () => {
+    const { canvas: prep, margen, fx, fy } = prepararPaginaOcr(canvas);
+    const res = await conRecuperacion(async (w) =>
+      conParametrosRecorte(
+        w,
+        { user_defined_dpi: DPI_PAGINA, tessedit_pageseg_mode: '3' },
+        async () => {
+          const ret = await w.recognize(prep, {}, { text: true, blocks: true, hocr: false, tsv: false });
+          const data = ret.data as unknown as SalidaBloques & { text?: string; confidence?: number };
+          const mapeo = lineasDesdeBlocksTesseract(data);
+          const conf = data.confidence;
+          return {
+            texto: (data.text ?? '').replace(/\s+$/, ''),
+            ...mapeo,
+            conf: typeof conf === 'number' && conf >= 0 ? conf / 100 : mapeo.conf,
+          };
+        },
+      ),
+    );
+    const re = reescalar({ conf: res.conf, lines: res.lines }, fx, fy, margen);
+    return { texto: res.texto, lines: re.lines, conf: re.conf };
+  });
+}
+
 /** OCR de un RECORTE con PSM explícito (segundo pase de banda fina del motor).
  *  El recorte ya viene ampliado por el motor: NO se reescala a 1600 (mismo
  *  comportamiento que el proveedor de Tamiz). */

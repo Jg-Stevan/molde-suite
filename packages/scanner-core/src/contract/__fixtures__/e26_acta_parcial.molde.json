@@ -1,0 +1,1103 @@
+{
+  "tipo": "universal",
+  "version": "2.0.0",
+  "nombre": "Acta de escrutinio parcial (formulario electoral)",
+  "descripcion": "Molde saneado del acta de escrutinio parcial de 6 páginas: las anclas son rótulos impresos del formulario y las cajas de las firmas cuelgan del rótulo de ROL (R16). No declara nombres de firmantes ni de partidos: esos datos son variables del papel (regla 6) y quedarían escritos en la historia del repo (regla V6).",
+  "documento": "acta/e26_parcial",
+  "idioma": "es",
+  "identificacion": {
+    "anclas": [
+      {
+        "texto": "ACTA PARCIAL",
+        "variantes": [
+          "ACTA PARCIAL DEL"
+        ]
+      },
+      {
+        "texto": "ESCRUTINIO"
+      },
+      {
+        "texto": "REPUBLICA DE",
+        "variantes": [
+          "REPÚBLICA DE"
+        ]
+      },
+      {
+        "texto": "ELECCIONES"
+      },
+      {
+        "texto": "DEPARTAMENTO"
+      },
+      {
+        "texto": "MUNICIPIO"
+      },
+      {
+        "texto": "SECRETARIO(S) DE LA COMISION",
+        "variantes": [
+          "SECRETARIO S DE LA COMISION"
+        ]
+      }
+    ],
+    "minimo": 3,
+    "pagina": 1
+  },
+  "validaciones": [],
+  "campos": [
+    {
+      "id": "pagina_1",
+      "etiqueta": "Pagina 1",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.0037,
+        "y": -0.0034,
+        "w": 0.067,
+        "h": 0.017
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "Pág 1 de 6",
+        "rect": {
+          "x": 0.8887,
+          "y": 0.0814,
+          "w": 0.0606,
+          "h": 0.0106
+        }
+      },
+      "realce": true,
+      "destacado": true
+    },
+    {
+      "id": "pagina_2",
+      "etiqueta": "Pagina 2",
+      "pagina": 2,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.0037,
+        "y": -0.0034,
+        "w": 0.067,
+        "h": 0.017
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "Pág 2 de 6",
+        "rect": {
+          "x": 0.8887,
+          "y": 0.0814,
+          "w": 0.0606,
+          "h": 0.0106
+        }
+      },
+      "realce": true,
+      "destacado": true
+    },
+    {
+      "id": "pagina_3",
+      "etiqueta": "Pagina 3",
+      "pagina": 3,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.0037,
+        "y": -0.0034,
+        "w": 0.067,
+        "h": 0.017
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "Pág 3 de 6",
+        "rect": {
+          "x": 0.8887,
+          "y": 0.0814,
+          "w": 0.0606,
+          "h": 0.0106
+        }
+      },
+      "realce": true,
+      "destacado": true
+    },
+    {
+      "id": "pagina_4",
+      "etiqueta": "Pagina 4",
+      "pagina": 4,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.0037,
+        "y": -0.0034,
+        "w": 0.067,
+        "h": 0.017
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "Pág 4 de 6",
+        "rect": {
+          "x": 0.8887,
+          "y": 0.0814,
+          "w": 0.0606,
+          "h": 0.0106
+        }
+      },
+      "realce": true,
+      "destacado": true
+    },
+    {
+      "id": "pagina_5",
+      "etiqueta": "Pagina 5",
+      "pagina": 5,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.0037,
+        "y": -0.0034,
+        "w": 0.067,
+        "h": 0.017
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "Pág 5 de 6",
+        "rect": {
+          "x": 0.8887,
+          "y": 0.0814,
+          "w": 0.0606,
+          "h": 0.0106
+        }
+      },
+      "realce": true,
+      "destacado": true
+    },
+    {
+      "id": "pagina_6",
+      "etiqueta": "Pagina 6",
+      "pagina": 6,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.0037,
+        "y": -0.0034,
+        "w": 0.067,
+        "h": 0.017
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "Pág 6 de 6",
+        "rect": {
+          "x": 0.8887,
+          "y": 0.0814,
+          "w": 0.0606,
+          "h": 0.0106
+        }
+      },
+      "realce": true,
+      "destacado": true
+    },
+    {
+      "id": "departamento",
+      "etiqueta": "Departamento",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.1162,
+        "y": -0.0021,
+        "w": 0.278,
+        "h": 0.017
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "DEPARTAMENTO",
+        "rect": {
+          "x": 0.0558,
+          "y": 0.1351,
+          "w": 0.1162,
+          "h": 0.0121
+        }
+      },
+      "realce": true
+    },
+    {
+      "id": "municipio",
+      "etiqueta": "Municipio",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.0741,
+        "y": -0.0021,
+        "w": 0.263,
+        "h": 0.017
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MUNICIPIO",
+        "rect": {
+          "x": 0.4629,
+          "y": 0.1351,
+          "w": 0.0741,
+          "h": 0.0121
+        }
+      },
+      "realce": true
+    },
+    {
+      "id": "partido_0028",
+      "etiqueta": "Partido 0028",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "zona_fija",
+      "zona": {
+        "x": 0.039,
+        "y": 0.185,
+        "w": 0.411,
+        "h": 0.015
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "realce": true,
+      "nota": "ancla del corpus declarada sobre contenido variable del papel: la caja queda fija (regla 6 · sanear-molde)"
+    },
+    {
+      "id": "total_0028",
+      "etiqueta": "Total 0028",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "zona_fija",
+      "zona": {
+        "x": 0.6,
+        "y": 0.362,
+        "w": 0.15,
+        "h": 0.018
+      },
+      "umbral": 0.02,
+      "obligatorio": false,
+      "patron": "\\d{1,3}",
+      "realce": true,
+      "whitelist": "0123456789"
+    },
+    {
+      "id": "partido_0011",
+      "etiqueta": "Partido 0011",
+      "pagina": 2,
+      "tipo": "texto",
+      "estrategia": "zona_fija",
+      "zona": {
+        "x": 0.039,
+        "y": 0.156,
+        "w": 0.361,
+        "h": 0.016
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "realce": true,
+      "nota": "ancla del corpus declarada sobre contenido variable del papel: la caja queda fija (regla 6 · sanear-molde)"
+    },
+    {
+      "id": "resumen_votacion",
+      "etiqueta": "Resumen Votacion",
+      "pagina": 2,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.0058,
+        "y": -0.0046,
+        "w": 0.191,
+        "h": 0.015
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "RESUMEN DE LA VOTACIÓN",
+        "rect": {
+          "x": 0.4148,
+          "y": 0.2356,
+          "w": 0.1703,
+          "h": 0.0108
+        }
+      },
+      "realce": true
+    },
+    {
+      "id": "total_validos_2",
+      "etiqueta": "Total Validos 2",
+      "pagina": 2,
+      "tipo": "texto",
+      "estrategia": "zona_fija",
+      "zona": {
+        "x": 0.6,
+        "y": 0.35,
+        "w": 0.15,
+        "h": 0.018
+      },
+      "umbral": 0.02,
+      "obligatorio": false,
+      "patron": "\\d{1,4}",
+      "realce": true,
+      "whitelist": "1234567890."
+    },
+    {
+      "id": "totales_votacion",
+      "etiqueta": "Totales Votacion",
+      "pagina": 3,
+      "tipo": "texto",
+      "estrategia": "zona_fija",
+      "zona": {
+        "x": 0.369,
+        "y": 0.19,
+        "w": 0.253,
+        "h": 0.015
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "realce": true,
+      "nota": "ancla del corpus declarada sobre contenido variable del papel: la caja queda fija (regla 6 · sanear-molde)"
+    },
+    {
+      "id": "votos_nulos",
+      "etiqueta": "Votos Nulos",
+      "pagina": 3,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.0129,
+        "y": -0.0117,
+        "w": 0.561,
+        "h": 0.021
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "TOTAL VOTOS NULOS",
+        "rect": {
+          "x": 0.0519,
+          "y": 0.2157,
+          "w": 0.1336,
+          "h": 0.0108
+        }
+      },
+      "patron": ".*NULOS.*",
+      "realce": true
+    },
+    {
+      "id": "votos_no_marcados",
+      "etiqueta": "Votos No Marcados",
+      "pagina": 3,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.0129,
+        "y": -0.0087,
+        "w": 0.561,
+        "h": 0.021
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "TOTAL VOTOS NO MARCADOS",
+        "rect": {
+          "x": 0.0519,
+          "y": 0.2337,
+          "w": 0.1853,
+          "h": 0.0108
+        }
+      },
+      "patron": ".*NO\\s+MARCADOS.*",
+      "realce": true
+    },
+    {
+      "id": "calculo_umbral",
+      "etiqueta": "Calculo Umbral",
+      "pagina": 4,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.008,
+        "y": -0.0046,
+        "w": 0.361,
+        "h": 0.016
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "CÁLCULO DEL UMBRAL",
+        "rect": {
+          "x": 0.047,
+          "y": 0.1606,
+          "w": 0.1698,
+          "h": 0.0122
+        }
+      },
+      "realce": true
+    },
+    {
+      "id": "umbral",
+      "etiqueta": "Umbral",
+      "pagina": 4,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.5287,
+        "y": 0.1014,
+        "w": 0.05,
+        "h": 0.018
+      },
+      "umbral": 0.02,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "UMBRAL",
+        "rect": {
+          "x": 0.1513,
+          "y": 0.1606,
+          "w": 0.0655,
+          "h": 0.0122
+        }
+      },
+      "patron": "\\d{1,4}",
+      "realce": true,
+      "whitelist": "0123456789"
+    },
+    {
+      "id": "partidos_superan",
+      "etiqueta": "Partidos Superan",
+      "pagina": 4,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.008,
+        "y": -0.0044,
+        "w": 0.361,
+        "h": 0.016
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "PARTIDOS QUE SUPERAN EL UMBRAL",
+        "rect": {
+          "x": 0.047,
+          "y": 0.2894,
+          "w": 0.2693,
+          "h": 0.0121
+        }
+      },
+      "patron": ".*PARTIDOS\\s+QUE\\s+SUPERAN.*",
+      "realce": true
+    },
+    {
+      "id": "cifra_repartidora",
+      "etiqueta": "Cifra Repartidora",
+      "pagina": 5,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.008,
+        "y": -0.0046,
+        "w": 0.261,
+        "h": 0.016
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "CIFRA REPARTIDORA",
+        "rect": {
+          "x": 0.047,
+          "y": 0.1606,
+          "w": 0.1482,
+          "h": 0.0122
+        }
+      },
+      "patron": "CIFRA\\s+REPARTIDORA.*",
+      "realce": true
+    },
+    {
+      "id": "cifra",
+      "etiqueta": "Cifra",
+      "pagina": 5,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.494,
+        "y": -0.0078,
+        "w": 0.1,
+        "h": 0.021
+      },
+      "umbral": 0.02,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "LA CIFRA REPARTIDORA ES",
+        "rect": {
+          "x": 0.206,
+          "y": 0.2508,
+          "w": 0.1741,
+          "h": 0.0107
+        }
+      },
+      "patron": "\\d{1,4}",
+      "realce": true,
+      "whitelist": "1234567890.,"
+    },
+    {
+      "id": "tabla_curules",
+      "etiqueta": "Tabla Curules",
+      "pagina": 5,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.008,
+        "y": -0.0044,
+        "w": 0.561,
+        "h": 0.016
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "CALCULO DE CURULES",
+        "rect": {
+          "x": 0.047,
+          "y": 0.2724,
+          "w": 0.1638,
+          "h": 0.0121
+        }
+      },
+      "patron": ".*CURULES.*",
+      "realce": true
+    },
+    {
+      "id": "declaratoria",
+      "etiqueta": "Declaratoria",
+      "pagina": 6,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.007,
+        "y": -0.0037,
+        "w": 0.2,
+        "h": 0.014
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "DECLARATORIA DE ELECCIÓN",
+        "rect": {
+          "x": 0.407,
+          "y": 0.1637,
+          "w": 0.1859,
+          "h": 0.0107
+        }
+      },
+      "realce": true
+    },
+    {
+      "id": "tabla_electos",
+      "etiqueta": "Tabla Electos",
+      "pagina": 6,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.0863,
+        "y": -0.0053,
+        "w": 0.561,
+        "h": 0.016
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "PARTIDO Y/O MOVIMIENTO POLÍTICO",
+        "rect": {
+          "x": 0.1253,
+          "y": 0.2053,
+          "w": 0.2247,
+          "h": 0.0107
+        }
+      },
+      "patron": ".*PARTIDO\\s+Y/O\\s+MOVIMIENTO.*",
+      "realce": true
+    },
+    {
+      "id": "firma_1_pag_1",
+      "etiqueta": "Firma 1 · pág 1",
+      "pagina": 1,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.195,
+        "y": -0.04054,
+        "w": 0.014,
+        "h": 0.032
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MIEMBROS DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.28647,
+          "h": 0.00909
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_2_pag_1",
+      "etiqueta": "Firma 2 · pág 1",
+      "pagina": 1,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.33,
+        "y": -0.04664,
+        "w": 0.22,
+        "h": 0.024
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MIEMBROS DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.28647,
+          "h": 0.00909
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_3_pag_1",
+      "etiqueta": "Firma 3 · pág 1",
+      "pagina": 1,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.68,
+        "y": -0.04664,
+        "w": 0.22,
+        "h": 0.024
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "SECRETARIO(S) DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.62471,
+          "y": 0.95864,
+          "w": 0.31765,
+          "h": 0.01136
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_1_pag_2",
+      "etiqueta": "Firma 1 · pág 2",
+      "pagina": 2,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.195,
+        "y": -0.04054,
+        "w": 0.014,
+        "h": 0.032
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MIEMBROS DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.28647,
+          "h": 0.00909
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_2_pag_2",
+      "etiqueta": "Firma 2 · pág 2",
+      "pagina": 2,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.33,
+        "y": -0.04664,
+        "w": 0.22,
+        "h": 0.024
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MIEMBROS DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.28647,
+          "h": 0.00909
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_3_pag_2",
+      "etiqueta": "Firma 3 · pág 2",
+      "pagina": 2,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.68,
+        "y": -0.04664,
+        "w": 0.22,
+        "h": 0.024
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "SECRETARIO(S) DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.62471,
+          "y": 0.95864,
+          "w": 0.31765,
+          "h": 0.01136
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_1_pag_3",
+      "etiqueta": "Firma 1 · pág 3",
+      "pagina": 3,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.195,
+        "y": -0.04054,
+        "w": 0.014,
+        "h": 0.032
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MIEMBROS DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.77941,
+          "h": 0.01136
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_2_pag_3",
+      "etiqueta": "Firma 2 · pág 3",
+      "pagina": 3,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.33,
+        "y": -0.04664,
+        "w": 0.22,
+        "h": 0.024
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MIEMBROS DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.77941,
+          "h": 0.01136
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_3_pag_3",
+      "etiqueta": "Firma 3 · pág 3",
+      "pagina": 3,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.68,
+        "y": -0.04664,
+        "w": 0.22,
+        "h": 0.024
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "SECRETARIO(S) DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.77941,
+          "h": 0.01136
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_1_pag_4",
+      "etiqueta": "Firma 1 · pág 4",
+      "pagina": 4,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.195,
+        "y": -0.04054,
+        "w": 0.014,
+        "h": 0.032
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MIEMBROS DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.77941,
+          "h": 0.01136
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_2_pag_4",
+      "etiqueta": "Firma 2 · pág 4",
+      "pagina": 4,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.33,
+        "y": -0.04664,
+        "w": 0.22,
+        "h": 0.024
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MIEMBROS DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.77941,
+          "h": 0.01136
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_3_pag_4",
+      "etiqueta": "Firma 3 · pág 4",
+      "pagina": 4,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.68,
+        "y": -0.04664,
+        "w": 0.22,
+        "h": 0.024
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "SECRETARIO(S) DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.77941,
+          "h": 0.01136
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_1_pag_5",
+      "etiqueta": "Firma 1 · pág 5",
+      "pagina": 5,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.195,
+        "y": -0.04054,
+        "w": 0.014,
+        "h": 0.032
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MIEMBROS DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.28647,
+          "h": 0.00909
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_2_pag_5",
+      "etiqueta": "Firma 2 · pág 5",
+      "pagina": 5,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.33,
+        "y": -0.04664,
+        "w": 0.22,
+        "h": 0.024
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MIEMBROS DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.28647,
+          "h": 0.00909
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_3_pag_5",
+      "etiqueta": "Firma 3 · pág 5",
+      "pagina": 5,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.68,
+        "y": -0.04664,
+        "w": 0.22,
+        "h": 0.024
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "SECRETARIO(S) DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.62471,
+          "y": 0.95864,
+          "w": 0.31765,
+          "h": 0.01136
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_1_pag_6",
+      "etiqueta": "Firma 1 · pág 6",
+      "pagina": 6,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.195,
+        "y": -0.04054,
+        "w": 0.014,
+        "h": 0.032
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MIEMBROS DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.28647,
+          "h": 0.00909
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_2_pag_6",
+      "etiqueta": "Firma 2 · pág 6",
+      "pagina": 6,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.33,
+        "y": -0.04664,
+        "w": 0.22,
+        "h": 0.024
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "MIEMBROS DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.16294,
+          "y": 0.95864,
+          "w": 0.28647,
+          "h": 0.00909
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    },
+    {
+      "id": "firma_3_pag_6",
+      "etiqueta": "Firma 3 · pág 6",
+      "pagina": 6,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.68,
+        "y": -0.04664,
+        "w": 0.22,
+        "h": 0.024
+      },
+      "umbral": 0.012,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "SECRETARIO(S) DE LA COMISION ESCRUTADORA",
+        "rect": {
+          "x": 0.62471,
+          "y": 0.95864,
+          "w": 0.31765,
+          "h": 0.01136
+        }
+      },
+      "x_absoluto": true,
+      "nota": "ancla re-ubicada al rótulo de rol del formulario: columna absoluta y altura colgando del rol (R16 · sanear-molde)"
+    }
+  ],
+  "meta": {
+    "etiquetas": {
+      "texto": "Texto",
+      "presencia": "Presencia",
+      "firma": "Firma",
+      "checkbox": "Casilla"
+    },
+    "estado": "validando",
+    "orden": "10"
+  }
+}

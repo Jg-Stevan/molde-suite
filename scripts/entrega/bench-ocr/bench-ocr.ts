@@ -39,7 +39,7 @@ const CHROME_CANDIDATOS = [
 // 1. Servidor estático con COOP/COEP (WASM multihilo)
 // ─────────────────────────────────────────────────────────────────────────────
 
-const MIME = {
+const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8",
@@ -63,7 +63,7 @@ function servir(): typeof Bun.serve extends never ? never : ReturnType<typeof Bu
   return Bun.serve({
     port: PUERTO_HTTP,
     hostname: "127.0.0.1",
-    async fetch(req) {
+    async fetch(req: { url: string }) {
       const url = new URL(req.url);
       let ruta = decodeURIComponent(url.pathname);
       let base: string;
@@ -117,7 +117,7 @@ class Cdp {
     });
     return new Cdp(ws);
   }
-  enviar(method, params = {}) {
+  enviar(method: string, params: Record<string, unknown> = {}) {
     const id = ++this.id;
     return new Promise((res, rej) => {
       const t = setTimeout(() => {
@@ -131,11 +131,11 @@ class Cdp {
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
-  async evaluar(expresion) {
+  async evaluar(expresion: string) {
     const r = (await this.enviar(
       "Runtime.evaluate",
       { expression: expresion, awaitPromise: true, returnByValue: true },
-    ));
+    )) as { result?: { subtype?: string; description?: string; value?: unknown } };
     if (r.result?.subtype === "error") throw new Error(r.result.description ?? "eval error");
     return r.result?.value;
   }
@@ -158,8 +158,12 @@ function esperar(url: string, intentos = 120, pausaMs = 500): Promise<unknown> {
 // 3. Main — corrida del arnés
 // ─────────────────────────────────────────────────────────────────────────────
 
-let chromeProc: ReturnType<typeof spawn> | null = null;
-let servidor: ReturnType<typeof Bun.serve> | null = null;
+// `null as` (en vez de `= null`) a propósito: son variables que se asignan DENTRO
+// de funciones y se leen en el `finally` de arriba; con el initializer literal TS
+// las angosta a `null` y el `?.kill()`/`?.stop()` quedaría sobre `never`. El
+// runtime no cambia: arrancan nulas igual.
+let chromeProc = null as ReturnType<typeof spawn> | null;
+let servidor = null as ReturnType<typeof Bun.serve> | null;
 let chromePath: string | null = null;
 
 function cdpArgs(): string[] {
@@ -188,7 +192,7 @@ function arrancarChrome(): void {
   if (!chromePath) throw new Error("no hay Chrome instalado");
   try { rmSync("/tmp/bench-ocr-chrome-profile", { recursive: true, force: true }); } catch {}
   chromeProc = spawn(chromePath, cdpArgs(), { stdio: ["ignore", "pipe", "pipe"] });
-  chromeProc.stderr.on("data", (d) => { try { appendFileSync("/tmp/chrome-stderr.log", String(d)); } catch {} });
+  chromeProc.stderr?.on("data", (d) => { try { appendFileSync("/tmp/chrome-stderr.log", String(d)); } catch {} });
 }
 
 async function conectarArnés(): Promise<{ pagina: Cdp; t0: number }> {
@@ -534,7 +538,9 @@ async function analizar(rutaResultados: string): Promise<void> {
   }
 
   // ── M1/M3 — resolución por campo, patrón, falsos rechazos, fuente de ancla ──
-  const pruebaM: Record<string, unknown> = {};
+  // Cada valor es un `detalle` (mapa clave→métrica), que es lo que lee
+  // `agregarPruebaM`; `unknown` era el annotation perezoso.
+  const pruebaM: Record<string, Record<string, unknown>> = {};
   for (const estrategia of ["m1", "m3"]) {
     const runsM = runs.filter((r) => r.tipo === estrategia && !r.error);
     const detalle: Record<string, unknown> = {};

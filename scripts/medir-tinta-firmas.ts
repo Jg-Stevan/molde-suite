@@ -1,189 +1,170 @@
-// Ronda #34 — CAMPAÑA DE CONSTANTES DE TINTA EN FIRMAS.
+// Ronda #53 — MEDICIÓN DE TINTA DE FIRMAS sobre el informe del arnés.
 //
-// Pregunta del dueño (2026-12-02): «cuál es EN PROMEDIO la constante de cuánto mide
-// este sistema solo con la palabra FIRMA, y cuánto cambia cuando de verdad hay una
-// firma». El motor ya lo mide por campo y por corrida (`ratio_rect` = la caja COMPLETA
-// con los mismos filtros, `negro_rect` = el negro crudo); este script agrega las
-// corridas persistidas y responde con números.
+// Pregunta del dueño (2026-12-02): «cuál es EN PROMEDIO la constante de cuánto mide este
+// sistema solo con la palabra FIRMA, y cuánto cambia cuando de verdad hay una firma».
+// Ronda #34 respondió desde la BD de Studio; esa BD ya no existe (y leer corridas
+// persistidas no calibra nada: lo que hay que mirar es lo que mide el papel de hoy).
+// Este script lee el `--json` de `scripts/verificar-impresos.ts`, que es el que ejecuta el
+// motor sobre las fotos del corpus y volcó la sonda de tinta por caja de firma.
 //
 // Uso (desde la raíz del repo):
-//   bun run medir:tintas                          # todas las corridas con las claves
-//   bun run medir:tintas --molde=recibo           # filtra por id o nombre de molde
-//   bun run medir:tintas --campo=firma_izq        # fija un solo campo
-//   bun run medir:tintas --sin=firmas-vacias --con=-02,-03   # grupos POR NOMBRE DE
-//                                                 # ARCHIVO (el classificador por estado
-//                                                 # se equivoca; el dueño nombra las fotos)
+//   bun scripts/verificar-impresos.ts --corpus "<ruta>" --json "<temp>/s.json"   # medir
+//   bun scripts/medir-tinta-firmas.ts --informe "<temp>/s.json"                  # agregar
+//   bun scripts/medir-tinta-firmas.ts                          # informe del Temp por defecto
+//   … [--campo=firma_pagador] [--sin=<patrones>] [--con=<patrones>] [--salida <json>]
 //
-// Salidas: tabla por campo+archivo, constantes por grupo (media, σ, p50, p95), el delta
-// con-firma menos sin-firma, DOS cortes sugeridos (`min(p95, media+3σ)` y el clustering
-// del motor) y `scripts/resultados/medicion-tinta-firmas/resumen.json`.
+// Los grupos salen PRIMERO de la geometría medida (`fuera_de_papel`), no del veredicto del
+// motor: agrupar por estado sería circular (el umbral decide el estado y el estado sugeriría
+// el umbral — el aviso que ya estaba en la ronda #34). `--sin`/`--con` añaden el grupo por
+// NOMBRE DE ARCHIVO, que es lo que el dueño controla.
 //
-// NADA de esto cambia un veredicto: el script LEE la BD, no ejecuta el motor.
+// NADA de esto cambia un veredicto: el script LEE un informe, no ejecuta el motor. Ni el
+// informe ni su agregado van al repo por defecto (V6): se escriben solo con `--salida`.
 
-import { Database } from 'bun:sqlite';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sugerirUmbralClustering } from '../packages/scanner-core/molde/universal-engine';
-import type { ResultadoUniversal } from '../packages/scanner-core/molde/universal-types';
+import { PISO_NO_PAPEL } from '@molde-suite/scanner-core/molde/imageproc';
+import type { ResultadoCampoUniversal } from '@molde-suite/scanner-core/molde/universal-types';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
-const DB = join(RAIZ, 'apps', 'molde-studio', 'prisma', 'db', 'custom.db');
-const SALIDA = join(RAIZ, 'scripts', 'resultados', 'medicion-tinta-firmas', 'resumen.json');
 
 // ---------------- argumentos ----------------
 
-const arg = (nombre: string): string | null => {
+const argOpt = (nombre: string): string | null => {
+  const i = process.argv.indexOf(`--${nombre}`);
+  if (i >= 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--')) return process.argv[i + 1];
   const prefijo = `--${nombre}=`;
   const hit = process.argv.find((a) => a.startsWith(prefijo));
   return hit ? hit.slice(prefijo.length) : null;
 };
-const FILTRO_MOLDE = arg('molde');
-const FILTRO_CAMPO = arg('campo');
-const SIN = (arg('sin') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-const CON = (arg('con') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+const LISTA = (nombre: string): string[] =>
+  (argOpt(nombre) ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 
-// ---------------- lectura de la BD ----------------
+const INFORME = argOpt('informe') ?? join(process.env.TEMP ?? RAIZ, 'arnes-impresos.json');
+const FILTRO_CAMPO = argOpt('campo');
+const SIN = LISTA('sin');
+const CON = LISTA('con');
+const SALIDA = argOpt('salida');
 
-interface Fila {
-  pruebaId: string;
+// ---------------- lo que volcó el arnés ----------------
+
+/** Espejo de `SondaFirma` (una caja de firma medida sobre el papel decodificado). */
+interface Sonda {
+  id: string;
+  estado: ResultadoCampoUniversal['estado'];
+  banderas: string[];
+  ratio: number | null;
+  umbral: number | null;
+  fuente: string | null;
+  /** Luminancia MEDIANA del rect: el FONDO sobre el que se midió la tinta. */
+  fondo: number | null;
+  /** Luminancia del PAPEL de la hoja (p90). */
+  papel: number | null;
+  /** Fracción de área del rect fuera de la caja de papel detectada. */
+  fuera: number | null;
+  /** Densidad de trazo descontando el rótulo impreso de su propia banda. */
+  ratio_sin_rotulo: number | null;
+  /** Negro CRUDO de esa banda: lo que dice si el fondo es papel o sombra. */
+  negro: number | null;
+}
+
+interface Hoja {
+  carpeta: string;
+  carpeta_rel?: string;
   archivo: string;
-  moldeId: string;
-  molde: string;
-  moldeJson: string;
-  actualizado: string;
-  res: ResultadoUniversal;
+  firmas?: Sonda[];
 }
 
-const db = new Database(DB, { readonly: true });
-db.exec('PRAGMA busy_timeout = 4000;');
-const crudos = db
-  .query<Record<string, unknown>, unknown[]>(
-    `SELECT p.id AS pruebaId, p.archivo AS archivo, p.moldeId AS moldeId,
-            m.nombre AS molde, m.json AS moldeJson, p.updatedAt AS actualizado, p.resultados AS resultados
-       FROM Prueba p JOIN Molde m ON m.id = p.moldeId
-      ORDER BY p.updatedAt DESC`,
-  )
-  .all();
-
-const filas: Fila[] = [];
-let rotas = 0;
-for (const r of crudos) {
-  const molde = String(r.molde ?? '');
-  const moldeId = String(r.moldeId ?? '');
-  if (
-    FILTRO_MOLDE &&
-    !molde.toLowerCase().includes(FILTRO_MOLDE.toLowerCase()) &&
-    moldeId !== FILTRO_MOLDE
-  ) {
-    continue;
-  }
-  try {
-    const res = JSON.parse(String(r.resultados)) as ResultadoUniversal;
-    if (res?.paginas?.length) {
-      filas.push({
-        pruebaId: String(r.pruebaId),
-        archivo: String(r.archivo ?? '—'),
-        moldeId,
-        molde,
-        moldeJson: String(r.moldeJson ?? ''),
-        actualizado: String(r.actualizado ?? ''),
-        res,
-      });
-    } else rotas++;
-  } catch {
-    rotas++; // `resultados` de una corrida incompleta o de otro formato
-  }
+let hojas: Hoja[];
+try {
+  const j = JSON.parse(readFileSync(INFORME, 'utf8')) as { imagenes?: Hoja[] };
+  hojas = j.imagenes ?? [];
+} catch (e) {
+  console.error(`no pude leer el informe del arnés en ${INFORME}`);
+  console.error(`genéralo con: bun scripts/verificar-impresos.ts --corpus "<ruta>" --json "<ruta>"`);
+  console.error(String((e as Error).message));
+  process.exit(2);
 }
-db.close();
+if (!hojas.length) {
+  console.error(`el informe ${INFORME} no tiene hojas`);
+  process.exit(2);
+}
 
 // ---------------- mediciones ----------------
 
-type Grupo = 'sin' | 'con' | 'indeterminado';
+type Grupo = 'sobre-papel' | 'fuera-de-papel' | 'sin-firma' | 'con-firma' | 'indeterminado';
 
-/** Classificador por nombre de archivo (el dueño nombra sus fotos) y, si no hay
- *  patrón, por lo que dijo el motor: `firma_pendiente`/`valor:false` = sin firma. */
-function grupoDe(archivo: string, estado: string, valor: unknown, trazos: number | null): Grupo {
+/** Clasificador PRIMERO por geometría medida y luego por nombre de archivo (el dueño nombra
+ *  sus fotos). `fuera_de_papel` es la bandera que el arnés pone cuando el fondo de la caja no
+ *  es papel: no depende del umbral de tinta, así que agrupar por ella no es circular. */
+function grupoDe(archivo: string, s: Sonda): Grupo {
   const a = archivo.toLowerCase();
-  if (CON.some((p) => a.includes(p.toLowerCase()))) return 'con';
-  if (SIN.some((p) => a.includes(p.toLowerCase()))) return 'sin';
-  if (valor === true || estado === 'ok') return 'con';
-  if (estado === 'firma_pendiente' || valor === false) return 'sin';
-  if (trazos !== null && trazos >= 2) return 'con';
+  if (CON.some((p) => a.includes(p.toLowerCase()))) return 'con-firma';
+  if (SIN.some((p) => a.includes(p.toLowerCase()))) return 'sin-firma';
+  if ((s.banderas ?? []).includes('firma_fuera_de_papel')) return 'fuera-de-papel';
+  if (s.negro !== null && s.negro <= PISO_NO_PAPEL) return 'sobre-papel';
+  // Caja sin veredicto y con el fondo oscuro (sombra de hoja o escritorio): no es papel ni
+  // tampoco una firma — queda fuera del cálculo del corte, que se decide con las medidas.
   return 'indeterminado';
 }
 
+/** El corte que ejecuta el producto: se IMPORTA de `imageproc` (misma fuente que usa el motor
+ *  y el arnés) para que este informe mida contra el número vigente y no contra una copia. Si
+ *  mañana el corte sube o baja, lo que cambia aquí es la etiqueta «vigente», no la medición. */
+
 interface Medicion {
   campo: string;
-  etiqueta: string;
-  pagina: number;
   archivo: string;
-  molde: string;
+  papel: string;
   estado: string;
   grupo: Grupo;
   ratio: number | null;
-  ratio_rect: number | null;
-  negro_rect: number | null;
-  trazos: number | null;
+  ratio_sin_rotulo: number | null;
+  negro: number | null;
+  fondo: number | null;
+  luz_papel: number | null;
+  fuera: number | null;
   umbral: number | null;
+  banderas: string[];
 }
 
 const mediciones: Medicion[] = [];
-let camposFirma = 0;
-let sinClaves = 0;
-const umbralesPorCampo = new Map<string, number>();
-
-/** El umbral DECLARADO por el molde, leído de `Molde.json` (con sobre o sin él). La
- *  corrida persistida NO lo guarda: hay que ir a la definición, porque es justamente el
- *  número contra el que se compara lo que miden las fotos. */
-function umbralesDelMolde(moldeJson: string): Map<string, number> {
-  const out = new Map<string, number>();
-  let j: unknown;
-  try {
-    j = JSON.parse(moldeJson);
-  } catch {
-    return out;
+let cajas = 0;
+for (const h of hojas) {
+  for (const s of h.firmas ?? []) {
+    cajas++;
+    if (FILTRO_CAMPO && s.id !== FILTRO_CAMPO) continue;
+    const papel = h.carpeta_rel ?? h.carpeta;
+    mediciones.push({
+      campo: s.id,
+      archivo: `${papel}/${h.archivo}`,
+      papel,
+      estado: s.estado,
+      grupo: grupoDe(h.archivo, s),
+      ratio: s.ratio,
+      ratio_sin_rotulo: s.ratio_sin_rotulo,
+      negro: s.negro,
+      fondo: s.fondo,
+      luz_papel: s.papel,
+      fuera: s.fuera,
+      umbral: s.umbral,
+      banderas: s.banderas ?? [],
+    });
   }
-  const raiz = j as { molde?: { campos?: unknown[] }; campos?: unknown[] };
-  const campos = (raiz.molde?.campos ?? raiz.campos ?? []) as { id?: string; umbral?: number }[];
-  for (const c of campos) if (typeof c?.id === 'string' && typeof c.umbral === 'number') out.set(c.id, c.umbral);
-  return out;
 }
-
-for (const f of filas) {
-  // Umbral DECLARADO por el molde (no el heredado): es el que la tarjeta muestra.
-  for (const [id, u] of umbralesDelMolde(f.moldeJson)) if (!umbralesPorCampo.has(id)) umbralesPorCampo.set(id, u);
-  for (const pg of f.res.paginas) {
-    for (const c of pg.campos) {
-      if (c.tipo !== 'firma') continue;
-      camposFirma++;
-      const tiene = typeof c.ratio_rect === 'number';
-      if (!tiene) sinClaves++;
-      const trazos = typeof c.firma?.trazos === 'number' ? c.firma.trazos : null;
-      if (FILTRO_CAMPO && c.id !== FILTRO_CAMPO) continue;
-      mediciones.push({
-        campo: c.id,
-        etiqueta: c.etiqueta ?? c.id,
-        pagina: pg.pagina ?? f.res.paginas.indexOf(pg) + 1,
-        archivo: f.archivo,
-        molde: f.molde,
-        estado: c.estado,
-        grupo: grupoDe(f.archivo, c.estado, c.valor, trazos),
-        ratio: typeof c.ratio === 'number' ? c.ratio : null,
-        ratio_rect: typeof c.ratio_rect === 'number' ? c.ratio_rect : null,
-        negro_rect: typeof c.negro_rect === 'number' ? c.negro_rect : null,
-        trazos,
-        umbral: umbralesPorCampo.get(c.id) ?? null,
-      });
-    }
-  }
+console.log(`\nMEDICIÓN DE TINTA EN FIRMAS — ronda #53 (fuente: informe del arnés)`);
+console.log(`informe: ${INFORME}`);
+console.log(`hojas ${hojas.length} · cajas de firma ${cajas} · con sonda aprovechable ${mediciones.length}`);
+if (!mediciones.length) {
+  console.log('\nEl informe no trae `firmas[]`: correr el arnés de esta ronda (la sonda se añadió ahora).');
+  process.exit(0);
 }
 
 // ---------------- estadísticos ----------------
 
 const nums = (v: (number | null)[]): number[] => v.filter((x): x is number => typeof x === 'number');
-const media = (v: number[]): number | null =>
-  v.length ? v.reduce((s, x) => s + x, 0) / v.length : null;
+const media = (v: number[]): number | null => (v.length ? v.reduce((s, x) => s + x, 0) / v.length : null);
 const desv = (v: number[]): number | null => {
   if (v.length < 2) return null;
   const m = media(v)!;
@@ -197,10 +178,13 @@ const percentil = (v: number[], q: number): number | null => {
   const hi = Math.ceil(i);
   return s[lo] + (s[hi] - s[lo]) * (i - lo);
 };
-const f3 = (v: number | null): string => (v === null ? '  —  ' : v.toFixed(3).padStart(6));
+const f3 = (v: number | null): string => (v === null || Number.isNaN(v) ? '   —  ' : v.toFixed(3).padStart(7));
 const fmt = (x: number): string => x.toFixed(3);
+/** Luminancias (0–255) y fracciones geométricas: no son ratios de tinta, se leen enteros. */
+const f0 = (v: number | null | undefined): string => (v === null || v === undefined || Number.isNaN(v) ? '  —' : String(Math.round(v)).padStart(3));
+const f2 = (v: number | null): string => (v === null || Number.isNaN(v) ? '   —' : v.toFixed(2).padStart(5));
 
-const resumen = (m: Medicion[], clave: 'ratio' | 'ratio_rect' | 'negro_rect') => {
+const resumen = (m: Medicion[], clave: 'ratio' | 'ratio_sin_rotulo' | 'negro'): Record<string, number | null> => {
   const v = nums(m.map((x) => x[clave]));
   return {
     n: v.length,
@@ -216,119 +200,89 @@ const resumen = (m: Medicion[], clave: 'ratio' | 'ratio_rect' | 'negro_rect') =>
 // ---------------- informe ----------------
 
 const porCampo = [...new Set(mediciones.map((m) => m.campo))].sort();
+const GRUPOS: Grupo[] = ['sobre-papel', 'fuera-de-papel', 'sin-firma', 'con-firma', 'indeterminado'];
 
-console.log(`\nMEDICIÓN DE TINTA EN FIRMAS — ronda #34`);
-console.log(`BD: apps/molde-studio/prisma/db/custom.db`);
-console.log(
-  `corridas leídas ${filas.length}${rotas ? ` (${rotas} sin resultados utilizables)` : ''} · ` +
-    `campos de firma ${camposFirma} · mediciones sin ratio_rect ${sinClaves} ` +
-    `(corridas ANTERIORES a la ronda: hay que re-correrlas)`,
-);
-if (!mediciones.length) {
-  console.log('\nNo hay ninguna medición con las claves de la ronda #34. Re-ejecuta las fotos en Verificación.');
-  process.exit(0);
-}
-if (!SIN.length && !CON.length) {
-  console.log(
-    '\nAVISO: los grupos salen del ESTADO que dictaminó el motor (circularidad: el umbral decide ' +
-      'el grupo y el grupo sugiere el umbral). Para medir en limpio, nombra los grupos tú: ' +
-      '--sin=<patron> --con=<patron>',
-  );
-} else {
-  const grupos = new Set(mediciones.map((m) => m.grupo));
-  if (grupos.size === 1) {
-    console.log(
-      `\nAVISO: el patrón de nombre dejó TODAS las cajas en el mismo grupo (${[...grupos][0]}). ` +
-        'El nombre clasifica el ARCHIVO, pero una hoja puede tener una firma trazada y la otra ' +
-        'vacía — es el caso de las fotos "firmas-vacias" del 2026-12-02, donde 3 de 6 cajas sí ' +
-        'tienen rúbrica. Mira los recortes (o usa --campo=) antes de creerle a una constante ' +
-        'de grupo único.',
-    );
-  }
-}
-
-console.log('\n── tabla por campo y archivo ──');
+console.log('\n── tabla por campo y hoja ──');
 for (const campoId of porCampo) {
   const ms = mediciones.filter((m) => m.campo === campoId);
-  const u = ms[0].umbral;
+  const u = nums(ms.map((m) => m.umbral))[0] ?? null;
+  console.log(`\n${campoId}${u !== null ? ` · umbral del molde ${fmt(u)}` : ''}`);
   console.log(
-    `\n${campoId} · ${ms[0].etiqueta} · página ${ms[0].pagina}${u !== null ? ` · umbral del molde ${fmt(u)}` : ''}`,
+    `  ${'hoja'.padEnd(52)} ${'grupo'.padEnd(14)} ${'estado'.padEnd(17)}` +
+      ` ${'banda'.padStart(7)} ${'negro'.padStart(7)} ${'fondo'.padStart(6)} ${'papel'.padStart(6)} ${'fuera'.padStart(6)}  banderas`,
   );
-  console.log(`  ${'archivo'.padEnd(34)} ${'grupo'.padEnd(14)} ${'ratio'.padStart(7)} ${'ratio_rect'.padStart(11)} ${'negro_rect'.padStart(11)}  trazos`);
   for (const m of ms) {
     console.log(
-      `  ${m.archivo.slice(0, 34).padEnd(34)} ${m.grupo.padEnd(14)} ${f3(m.ratio)} ${f3(m.ratio_rect)} ${f3(m.negro_rect)}` +
-        `  ${m.trazos ?? '—'}`,
-    );
+    `  ${m.archivo.slice(0, 52).padEnd(52)} ${m.grupo.padEnd(14)} ${m.estado.padEnd(17)}` +
+        ` ${f3(m.ratio)} ${f3(m.negro)} ${f0(m.fondo).padStart(6)} ${f0(m.luz_papel).padStart(6)}` +
+        ` ${f2(m.fuera)}  ${m.banderas.join(',') || '—'}`,
+  );
   }
 }
 
 console.log('\n── constantes por grupo ──');
-const informe: Record<string, unknown> = {
-  ruidos: { corridas: filas.length, camposFirma, sinClaves, ilegibles: rotas },
-  grupos: {},
-  cortes: {},
-};
+const informe: Record<string, unknown> = { fuente: INFORME, ruido: { hojas: hojas.length, cajas, filtradas: cajas - mediciones.length }, grupos: {}, cortes: {} };
 console.log(
-  `  ${'campo'.padEnd(22)} ${'grupo'.padEnd(14)} ${'n'.padStart(3)}  ${'media'.padStart(6)} ${'σ'.padStart(7)} ${'p50'.padStart(6)} ${'p95'.padStart(6)} ${'max'.padStart(6)}`,
+  `  ${'campo'.padEnd(18)} ${'grupo'.padEnd(15)} ${'n'.padStart(3)}  ${'media'.padStart(7)} ${'σ'.padStart(7)} ${'p50'.padStart(7)} ${'p95'.padStart(7)} ${'max'.padStart(7)}`,
 );
 for (const campoId of porCampo) {
   const ms = mediciones.filter((m) => m.campo === campoId);
   const grupos: Record<string, unknown> = {};
-  for (const g of ['sin', 'con', 'indeterminado'] as Grupo[]) {
+  for (const g of GRUPOS) {
     const sub = ms.filter((m) => m.grupo === g);
     if (!sub.length) continue;
-    const r = resumen(sub, 'ratio_rect');
-    const n = resumen(sub, 'negro_rect');
-    grupos[g] = { ratio_rect: r, negro_rect: n, n: sub.length };
+    const banda = resumen(sub, 'ratio');
+    const negro = resumen(sub, 'negro');
+    grupos[g] = { ratio_banda: banda, negro_fondo: negro };
     console.log(
-      `  ${campoId.padEnd(22)} ${(g + ' · caja').padEnd(14)} ${String(r.n).padStart(3)}  ` +
-        `${f3(r.media)}${f3(r.desviacion).padStart(8)}${f3(r.p50)}${f3(r.p95)}${f3(r.max)}`,
+      `  ${campoId.padEnd(18)} ${(g + ' · banda').padEnd(15)} ${String(banda.n).padStart(3)}  ` +
+        `${f3(banda.media)}${f3(banda.desviacion).padStart(8)}${f3(banda.p50)}${f3(banda.p95)}${f3(banda.max)}`,
     );
     console.log(
-      `  ${''.padEnd(22)} ${''.padEnd(14)} ${''.padEnd(3)}  ${'negro:'.padStart(6)} ` +
-        `${f3(n.media)}${f3(n.desviacion).padStart(8)}${f3(n.p50)}${f3(n.p95)}${f3(n.max)}`,
-    );
-  }
-  const sinG = ms.filter((m) => m.grupo === 'sin');
-  const conG = ms.filter((m) => m.grupo === 'con');
-  const cajaSin = media(nums(sinG.map((m) => m.ratio_rect)));
-  const cajaCon = media(nums(conG.map((m) => m.ratio_rect)));
-  const negroSin = media(nums(sinG.map((m) => m.negro_rect)));
-  const negroCon = media(nums(conG.map((m) => m.negro_rect)));
-  if (cajaSin !== null && cajaCon !== null) {
-    console.log(
-      `  → DELTA caja completa: ${fmt(cajaCon - cajaSin)} (+${((cajaCon / Math.max(cajaSin, 1e-9)) - 1) * 100 > 999 ? '>999' : (((cajaCon / Math.max(cajaSin, 1e-9)) - 1) * 100).toFixed(0)} %) · negro crudo: ${fmt((negroCon ?? 0) - (negroSin ?? 0))}`,
+      `  ${''.padEnd(18)} ${''.padEnd(15)} ${''.padStart(3)}  ${'negro:'.padStart(7)} ` +
+        `${f3(negro.media)}${f3(negro.desviacion).padStart(8)}${f3(negro.p50)}${f3(negro.p95)}${f3(negro.max)}`,
     );
   }
-  (informe.grupos as Record<string, unknown>)[campoId] = { ...grupos, delta: { caja: cajaSin !== null && cajaCon !== null ? cajaCon - cajaSin : null, negro: negroSin !== null && negroCon !== null ? negroCon - negroSin : null } };
 
-  // DOS cortes sugeridos, uno al lado del otro (no se promedian: son metodologías).
-  const p95 = percentil(nums(sinG.map((m) => m.ratio_rect)), 0.95);
-  const mu = media(nums(sinG.map((m) => m.ratio_rect)));
-  const sd = desv(nums(sinG.map((m) => m.ratio_rect)));
-  const corteSigma = mu !== null && sd !== null && p95 !== null ? Math.min(p95, mu + 3 * sd) : null;
-  const cluster = sugerirUmbralClustering(
-    filas.filter((f) => f.res.paginas.some((p) => p.campos.some((c) => c.id === campoId))).map((f) => f.res),
-    campoId,
-  );
-  const actual = umbralesPorCampo.get(campoId) ?? null;
+  // CORTE del fondo: el número que puede justificar `PISO_NO_PAPEL`. Se publican los dos
+  // extremos y el margen, no un umbral mágico — si se solapan, la guarda no tiene base.
+  const pap = nums(ms.filter((m) => m.grupo === 'sobre-papel').map((m) => m.negro));
+  const noPap = nums(ms.filter((m) => m.grupo === 'fuera-de-papel').map((m) => m.negro));
+  const arriba = noPap.length ? Math.min(...noPap) : null;
+  const abajo = pap.length ? Math.max(...pap) : null;
+  const margen = arriba !== null && abajo !== null && abajo > 0 ? arriba / abajo : null;
   console.log(
-    `  → CORTE sugerido: min(p95, media+3σ) = ${f3(corteSigma)} · clustering del motor = ${f3(cluster.sugerido)} ` +
-      `(${cluster.metodo}${cluster.motivo ? `, motivo: ${cluster.motivo}` : ''}) · vigente = ${f3(actual)}`,
+    `  → CORTE del fondo: papel ≤ ${f3(abajo).trim()} · no-papel ≥ ${f3(arriba).trim()}` +
+      ` · margen ${margen === null ? '—' : `${margen.toFixed(1)}×`} (vigente ${fmt(PISO_NO_PAPEL)})`,
   );
-  (informe.cortes as Record<string, unknown>)[campoId] = {
-    actual,
-    corte_tres_sigma: corteSigma,
-    clustering: cluster,
-    n_sin: sinG.length,
-    n_con: conG.length,
-  };
+  if (arriba !== null && abajo !== null && arriba <= abajo) {
+    console.log('  OJO: los grupos se SOLAPAN en el negro del fondo: el corte no separa, no lo uses de guarda.');
+  }
+  (informe.cortes as Record<string, unknown>)[campoId] = { papel_max: abajo, no_papel_min: arriba, margen: margen, vigente: PISO_NO_PAPEL };
+  (informe.grupos as Record<string, unknown>)[campoId] = grupos;
 }
 
-mkdirSync(dirname(SALIDA), { recursive: true });
-writeFileSync(
-  SALIDA,
-  JSON.stringify({ generado: new Date().toISOString(), filtros: { molde: FILTRO_MOLDE, campo: FILTRO_CAMPO, sin: SIN, con: CON }, mediciones, ...informe }, null, 2),
+// El agregado del lote entero (los campos individuales van a n tan pequeño que una hoja
+// mueve la media sola; el corte se decide con todas las cajas a la vez).
+const todas = mediciones.filter((m) => m.negro !== null);
+const papTodas = nums(todas.filter((m) => m.grupo === 'sobre-papel').map((m) => m.negro));
+const noPapTodas = nums(todas.filter((m) => m.grupo === 'fuera-de-papel').map((m) => m.negro));
+console.log(
+  `\n── lote completo · negro del fondo de la banda (${todas.length} cajas con medición) ──\n` +
+    `  sobre papel: n ${papTodas.length} · máx ${f3(papTodas.length ? Math.max(...papTodas) : null).trim()} · p95 ${f3(percentil(papTodas, 0.95)).trim()}\n` +
+    `  fuera papel: n ${noPapTodas.length} · mín ${f3(noPapTodas.length ? Math.min(...noPapTodas) : null).trim()} · p50 ${f3(percentil(noPapTodas, 0.5)).trim()}`,
 );
-console.log(`\nJSON: scripts/resultados/medicion-tinta-firmas/resumen.json (${mediciones.length} mediciones)\n`);
+informe.lote = {
+  n: todas.length,
+  papel: { n: papTodas.length, max: papTodas.length ? Math.max(...papTodas) : null, p95: percentil(papTodas, 0.95) },
+  no_papel: { n: noPapTodas.length, min: noPapTodas.length ? Math.min(...noPapTodas) : null, p50: percentil(noPapTodas, 0.5) },
+};
+
+if (SALIDA) {
+  mkdirSync(dirname(SALIDA), { recursive: true });
+  writeFileSync(SALIDA, JSON.stringify({ generado: new Date().toISOString(), filtros: { campo: FILTRO_CAMPO, sin: SIN, con: CON }, mediciones, ...informe }, null, 2));
+  console.log(`\nJSON: ${SALIDA} (${mediciones.length} mediciones)`);
+} else {
+  console.log('\n(sin JSON: pasa --salida "<ruta en Temp>" para guardar el agregado; al repo no se escribe)');
+}
+console.log('');

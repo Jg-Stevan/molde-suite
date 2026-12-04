@@ -50,11 +50,12 @@ export interface ContextoE14Acta {
   esE14: boolean;
 }
 
-/** ¿Este molde describe el acta electoral E-14? Se decide por lo que el molde
- *  DECLARA (`documento`), no por lo que el OCR del documento parezca decir:
- *  solo ahí el gate electoral le cede el veredicto al molde. */
+/** ¿Este molde cede el veredicto al gate estructural? Decide lo que el molde
+ *  DECLARA (`meta.electoral`), no lo que el OCR del papel parezca decir. Se
+ *  acepta también el `documento` histórico porque los E-14 ya importados en los
+ *  dispositivos lo traen y offline-first no puede exigirles re-importar. */
 export function moldeElectoral(molde: MoldeUniversal): boolean {
-  return molde.documento === 'acta_e14';
+  return molde.meta?.electoral === true || molde.documento === 'acta_e14';
 }
 
 /** ¿El veredicto del MOLDE sustituye al del gate? El criterio es qué molde

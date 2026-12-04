@@ -84,6 +84,31 @@ Tamiz (molde/importar) ──verificarSobreMolde──▶ esMoldeUniversal/error
    la física del filtro: `binarizeNoLines` abre con kernel `max(20, 0,083·ancho)` y XOR,
    así que borra corridas largas (una barra impresa sólida desaparece de `ratio`), y
    `inkRatio` es densidad, no suma.
+7. **Votos del arnés geométrico = rótulos declarados.** `proyectarPorArnes`
+   ajusta el afín contra `arnes.votosRef`, y esos votos los produce
+   `votosAnclasRef` desde `vocabDeRotulos(molde, pagina)`; la puerta es **una sola**
+   (`votosDeArnés`): readmite por `normTxt` tanto el `paginasRef[].votosRef` del JSON
+   (`votosRefDelMolde`) como el paquete que el host inyecte por `opts.refPaginas`.
+   Filtrar solo el JSON no basta — `refPaginas` tenía prioridad sobre él y entraba
+   crudo, que es exactamente como se salta la regla sin tocar el molde. El OCR de la
+   hoja de referencia **nunca** es la fuente del conjunto de textos: la hoja es un
+   papel ya impreso con los datos de UN documento, y votar esas palabras endereza la
+   geometría con memoria (regla 6 del criterio de la raíz; medido 2026-12-03 sobre el
+   sidecar real: de 103 votos empaquetados, 97 no eran ningún rótulo declarado).
+   La posición sí sale del OCR de la referencia, buscándola **exacta palabra a
+   palabra** (`ocurrenciasDeFrase`), con **una sola aparición** en la hoja y **un
+   voto por línea física**: `buscarAncla` es difusa (umbral 0,72) y en la referencia
+   real anclaba tres votos fantasma al título, mientras «Firma» —impreso dos veces,
+   uno por firma— votaba desde una posición que la hoja no afirma. Con más rótulos que
+   `ARNES_REF_MAX` el recorte es con **paso uniforme**: cortar por orden de línea
+   dejaba el tercio inferior (firmas) sin soporte. `votosDesdeOcrRef`
+   queda solo para tests y hojas en blanco — no es el empaquetador.
+   Lo único que ya no se puede cerrar por contrato es DECLARAR un dato como ancla
+   (la autoría manda): `sospechaDeDatoVariable` lo pilla por cifras, IBAN, fechas y
+   saludos, y Studio lo avisa al guardar. No avisa de nombres sueltos — «Fecha De
+   Pago» y «Lucía Torres» tienen la misma forma y un aviso ruidoso no se lee.
+   El arreglo se comprobó por MUTACIÓN: quitar la admisión rompe 4 tests, la
+   aparición única 2, el un-voto-por-línea 1 y el cupo 1.
 
 ## Verificación
 

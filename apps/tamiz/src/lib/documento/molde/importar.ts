@@ -13,9 +13,10 @@
 //  · Límite de entrada: 2 MB — lo que exceda se rechaza ANTES de parsear.
 //  · JAMÁS eval: validación puramente estructural (esMoldeUniversal/erroresMolde
 //    de scanner-core) + chequeos de campo.
-//  · paginasRef (la referencia de autoría de Studio: imágenes, sidecars de OCR y
-//    palabras del papel) → rechazo DURO, absoluta o relativa. Tamiz no la lee
-//    y un molde distribuido no puede traer el documento dentro: re-exporta.
+//  · paginasRef → rechazo DURO cuando trae punteros de la máquina de autoría
+//    (`imagen`, `imagenHash`, `ocrRef`) o cuando el bloque viene vacío. Lo que sí
+//    viaja es `{pagina, votosRef}`: rótulos DECLARADOS del molde con su posición
+//    medida, que es el prior geométrico con el que el teléfono alinea sin sidecar.
 
 import {
   esMoldeUniversal,
@@ -30,11 +31,20 @@ export type ResultadoImportacion =
   | { ok: true; molde: MoldeUniversal; avisos: string[]; checksum?: string }
   | { ok: false; errores: string[] };
 
-/** ¿El JSON trae la referencia de autoría de Studio? Con cualquier forma del
- *  bloque (una página, ninguna, URL relativa) el molde no es distribuible. */
+/** Claves que atan el molde a una máquina concreta: la hoja del dueño, su hash y
+ *  su sidecar de OCR. Ninguna tiene sentido (ni lectura) en el teléfono. */
+const CLAVES_DE_AUTORIA = ['imagen', 'imagenHash', 'ocrRef'];
+
+/** ¿El JSON trae autoría de Studio? Con punteros locales o con el bloque vacío el
+ *  molde no es distribuible; con solo `pagina` + `votosRef` sí (es dato declarado). */
 function traeAutoria(molde: unknown): boolean {
   if (typeof molde !== 'object' || molde === null) return false;
-  return 'paginasRef' in (molde as Record<string, unknown>);
+  const ref = (molde as Record<string, unknown>).paginasRef;
+  if (ref === undefined) return false;
+  if (!Array.isArray(ref) || ref.length === 0) return true;
+  return ref.some(
+    (e) => typeof e === 'object' && e !== null && CLAVES_DE_AUTORIA.some((k) => k in (e as object)),
+  );
 }
 
 /**
@@ -105,8 +115,8 @@ export async function importarMoldeDesdeTexto(texto: string): Promise<ResultadoI
     };
   }
 
-  // Rechazo duro: la referencia de autoría de Studio nunca viaja en un molde, ni
-  // siquiera con rutas relativas — Tamiz no la lee y sería papel dentro del JSON.
+  // Rechazo duro: la autoría de Studio no viaja — ni rutas relativas ni absolutas.
+  // Lo que sí entra es el paquete de rótulos declarados (`pagina` + `votosRef`).
   if (traeAutoria(cuerpo)) {
     return {
       ok: false,

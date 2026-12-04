@@ -255,19 +255,32 @@ Snippets opcionales (van dentro del objeto raíz):
 | `validaciones` | array | no | `regla` ∈ `igualdad` (sumas: `"a == b + c"`) o `rango` (fechas: `"fecha_pago >= fecha_emision"`). Parser seguro: IDs y números, no código. |
 | `huella` | objeto | no | `frasesClave` **3 a 5** frases de cabecera + `paginas?`, `franja?`, `minFrases?`. Identificación barata (1-2 s). |
 | `meta` | objeto | recomendada | `{ origen: "operador", orden?, etiquetas?, etiquetaCampos? }`. `origen: "operador"` evita que el catálogo pise el molde. |
+| `paginasRef` | array | no | Solo en su forma portable `{pagina, votosRef}`: `votosRef[]` (`{texto,x,y,senalada?}`) alimenta el arnés geométrico y `texto` es un **rótulo declarado** por el molde, nunca una palabra leída del papel (§6). `imagen`/`imagenHash`/`ocrRef` no viajan — son autoría de Studio y Tamiz los rechaza al importar. El archivo completo ≤ 2 MB. |
 | `grupos`, `layout`, `fixtures`, `schemaVersion` | — | no | Avanzados (voto, layout estructural, verdad de terreno). `schemaVersion` ≤ 1. Se documentan en `apps/molde-studio/docs/FORMATO-MOLDE.md`. |
 
 > **`paginasRef` ya NO es contrato** (limpieza LOTE 1, 2026-12-04). Era el bloque
-> `{ pagina, imagen, imagenHash?, ocrRef?, votosRef?[] }` con los escaneos de
-> referencia y las palabras del papel. Son **autoría de Studio** —punteros a
-> imágenes locales, sidecars `/api/ocr/<uuid>` y texto leído— y violan la regla 6
-> del criterio (un molde distribuido no memoriza dato del documento). Vive en
-> `apps/molde-studio/src/lib/molde/autoría.ts` (`PaginaRef`, `MoldeDeAutoria`) y se
-> **sanea antes del checksum** al exportar. Tamiz la rechaza con error duro, sea la
-> URL absoluta o relativa; `scripts/verificar-dato-personal.mjs` rompe el build si
-> un `.molde.json` del índice la trae. El canal legítimo para votar con el texto de
-> la hoja de referencia es `opts.refPaginas` del motor (inyectado por el host en
-> memoria), no el JSON.
+> **Las dos mitades de `paginasRef`** (juntado del 2026-12-04; LOTE 1 de la limpieza
+> y #75 de la receta convergen aquí). El bloque entero
+> `{ pagina, imagen, imagenHash?, ocrRef?, votosRef?[] }` es **autoría de Studio**:
+> vive en `apps/molde-studio/src/lib/molde/autoría.ts` (`PaginaRef`, `MoldeDeAutoria`)
+> porque apunta a imágenes del papel, a sidecars locales `/api/ocr/<uuid>` y a lo que
+> el OCR leyó. Nada de eso puede viajar: un molde distribuido no memoriza dato del
+> documento (regla 6) ni la máquina de una persona (V6).
+>
+> Lo que **sí** es contrato es su proyección portable, `{ pagina, votosRef }`, y solo
+> con `votosRef` de **rótulos declarados por el propio molde** (`vocabDeRotulos`) con
+> la posición que midió el OCR de la referencia. Ese paquete es el prior geométrico del
+> teléfono: medido el 2026-12-04, sin él el arnés de Tamiz votaba `votosRef: 0` frente a
+> los 46-48 votos de la verificación en Studio.
+>
+> Quién hace cumplir cada corte: `sinAutoria()` degrada el bloque a la forma portable
+> **antes** de `crearSobreMolde`, así el sobre cubre justo lo que viaja; el importador de
+> Tamiz (`traeAutoria`) rechaza con error duro cualquier `imagen`/`imagenHash`/`ocrRef` —
+> absoluta o relativa — y también el bloque vacío; `verificar-dato-personal.mjs` (pata 5)
+> rompe el build si un `.molde.json` del índice trae esas claves; y al leer,
+> `votosRefDelMolde` filtra lo que no esté declarado, de modo que un JSON ajeno o anterior
+> a esta regla consigue votar menos, nunca algo prohibido. El canal legítimo para votar con
+> el texto de la hoja en memoria sigue siendo `opts.refPaginas` del motor.
 
 ### Campo (`campos[]`)
 
@@ -348,10 +361,15 @@ aditivas, SOLO en campos `tipo:'firma'` con rect medible):
 | --- | --- | --- |
 | `ratio_rect` | La densidad del **recuadro completo** (`rect`, con la palabra «Firma» y sus líneas dentro) con la MISMA cadena de filtros que `ratio`: B/W de `processImageDual` → `canvasGrayscale` → `binarizeNoLines(0.083)` → `inkRatio({fraccion_ancho:0.5, grosor_max:6})`. | Separar cuánto aporta la imprenta de la caja. Donde `rectTintaEfectivo` no descuenta nada (sin ancla o sin solape) es **idéntico** a `ratio`; no es un número nuevo que contradiga al viejo. |
 | `negro_rect` | Fracción de píxeles con gris < 128 del recuadro completo, **sin** umbral adaptativo ni filtro de líneas (`fraccionNegro`). | El negro crudo. Es un corte ABSOLUTO: una foto oscura lo infla todo. |
+| `negro_banda` | Fracción de píxeles con gris < 128 de la **banda que deja el rótulo** (`rectTintaEfectivo`), o sea la zona donde realmente se midió `ratio` (ronda #35). | **Sí decide**, y solo para negar: sobre `PISO_NO_PAPEL` la caja no afirma firma. |
 
-**Ninguna de las dos toca el veredicto** (decisión del dueño: «informativa, veredicto
-intacto»): `diligenciado` sigue siendo `ratio >= umbralEfectivo`. Se apagan con
+**`ratio_rect` y `negro_rect` no tocan el veredicto** (decisión del dueño: «informativa,
+veredicto intacto»): `diligenciado` sigue siendo `ratio >= umbralEfectivo`. Se apagan con
 `opts.medicionBruta:false` y entonces las claves quedan **ausentes**, no `null`.
+`negro_banda` comparte el apagado de la CLAVE, no el de la DECISIÓN: con
+`medicionBruta:false` el número desaparece del acta pero `firma_fuera_de_papel` y su
+`requiere_revision` siguen dictándose — una señal de veredicto no puede depender de un
+interruptor de diagnóstico (lo fija `packages/scanner-core/molde/fondo-papel.test.ts`).
 En la tarjeta, el recorte B/W ahora se enseña también en rojo (`recorteVisible`) con ambas
 cifras, para poder validar que efectivamente no hay nada firmado donde el motor recorta.
 
@@ -369,12 +387,34 @@ que el delta (`ratio_rect − ratio`, que la tarjeta pinta **con signo**) es pos
 y NEGATIVO cuando hay trazo: la caja completa diluye la densidad. Ese signo es la lectura útil de
 la señal — sin él, una firma real y un papel en blanco daban el mismo `delta 0.0%`.
 
-Las constantes del set se agregan con `bun run medir:tintas` (`scripts/medir-tinta-firmas.ts`):
-lee la BD del Studio, tabla por campo y archivo, media/σ/p50/p95 por grupo, el delta
-con-firma menos sin-firma y dos cortes sugeridos (`min(p95, media+3σ)` y
-`sugerirUmbralClustering`). Grupo «sin firma» = `--sin=<patrón del archivo>`; sin patrón
-mandan los estados del motor, y eso es circular (el umbral decide el grupo y el grupo
-sugiere el umbral). Salida JSON: `scripts/resultados/medicion-tinta-firmas/resumen.json`.
+Las constantes del set se agregan con `bun scripts/medir-tinta-firmas.ts --informe <json>` —o
+`bun run medir:tintas` si el informe está en el Temp por defecto— sobre el `--json` que vuelca
+`scripts/verificar-impresos.ts`: tabla por campo y hoja, media/σ/p50/p95 por grupo, y el CORTE
+del fondo con su margen (papel máximo frente a no-papel mínimo). Antes leía la BD del Studio,
+que ya no existe; leer corridas persistidas tampoco calibraba nada, porque lo que hay que mirar
+es lo que mide el papel de hoy con el motor de hoy. Grupo «sin/con firma» =
+`--sin=<patrón>`/`--con=<patrón>` sobre el NOMBRE DEL ARCHIVO (lo que el dueño controla); sin
+patrón manda la GEOMETRÍA medida (`firma_fuera_de_papel`), nunca el estado del motor, que es
+circular: el umbral decide el estado y el estado sugeriría el umbral. El agregado NO se escribe
+en el repo (V6): solo con `--salida "<ruta en Temp>"`.
+
+Lo que midió la ronda #35 —publicada como fila #53 de `CAMBIOS.md`— sobre las 13 cajas de
+firma del corpus (9 hojas, 2026-12-04): el negro CRUDO del fondo de la banda separa **6,8×** lo
+que es papel de lo que es sombra — sobre papel `0.000–0.081` en fotos y `0.007–0.041` en
+escaneados, fuera de papel `0.553–1.000`. Con ese corte (`PISO_NO_PAPEL = 0.5`) las dos cajas que
+cerraban `firma_con_tinta` sobre la sombra del escritorio pasan a `requiere_revision
+[firma_fuera_de_papel]`; la densidad de trazo no significa nada si el fondo no es papel, porque el
+binarizador adaptativo llama «trazo» a cualquier cosa oscura cuando media caja es sombra.
+
+**La guarda vive en el motor desde la ronda #35**, no solo en el arnés: `PISO_NO_PAPEL` se declara
+una sola vez en `packages/scanner-core/molde/imageproc.ts` y lo importan el motor
+(`medirFondoZona`, aplicado en los tres sitios donde una caja de firma puede cerrar `ok` —
+`evaluarCampo`, la posición proyectada y `aplicarEscalonTinta`), el arnés
+(`scripts/verificar-impresos.ts`, que sigue midiendo el fondo POR SU CUENTA sobre el papel
+decodificado: dos caminos independientes sobre el mismo corte, si divergen el gate lo ve) y el
+agregado `scripts/medir-tinta-firmas.ts`, que lee la constante vigente en vez de copiarla. Es
+guarda NEGATIVA: niega `ok` y dicta `requiere_revision`, jamás convierte un vacío en firma. Versión
+del contrato: `MOLDE_UNIVERSAL_VERSION 3.6.0` (aditiva; `SCHEMA_VERSION_MOLDE` no cambia).
 
 El detalle del «no identificado» vive en el total, no en la página: `res.motivo` =
 `{paginas, buscadas[], rotaciones_probadas[], anclas_lectoras:{declaradas,encontradas}}`
@@ -419,7 +459,7 @@ Salió de medir con papeles reales (ver `lessons/INDEX.md`, patrones P1–P15):
 - **Campo de texto sin `patron` puede decir `ok` a una basura.** Medido: el
   campo «Recibí de» marcó `ok` al 95 % sobre el valor `PAGO`. El `patron` es la
   única señal que separa «leyeron bien» de «leyeron otra cosa»; `limpiar_valor`
-  se aplica **antes** del `patron` (por eso `_05/02/2026` pasa con
+  se aplica **antes** del `patron` (por eso `_31/12/2024` pasa con
   `([0-9]{2}/[0-9]{2}/[0-9]{4})`).
 - **Un faro de página entera es un faro sin información.** Con `y: 0, h: 1`
   gana la cabecera. Los faros se derivan de **las dos fotos**: si el rótulo cae
@@ -432,6 +472,36 @@ Salió de medir con papeles reales (ver `lessons/INDEX.md`, patrones P1–P15):
   `TRANSFERENCIA`) necesita su `patron` declarado para poder aprobarse. Medido
   en las 9 fotos del corpus: 0 campos degradados — los moldes cuidados ya
   traían patrones.
+- **Los votos del arnés son rótulos, no memoria de papel.** Medido 2026-12-03 sobre
+  el sidecar real de Studio: empaquetar «todas las palabras del OCR de la
+  referencia» metía **103 votos**, de los cuales **97 no son ningún rótulo
+  declarado** —son contenido de UN documento ya impreso (nombres, números de
+  identidad, importes, IBAN)—; votados así, solo casaban 26 en otro recibo del
+  mismo formato (esta última cifra es de la pantalla de verificación: en el repo no
+  hay más que un sidecar, así que no es reproducible). El arnés se enderezaba con
+  memoria del papel: regla 6 del criterio. Desde aquí `votosAnclasRef`
+  **construye** los votos desde `vocabDeRotulos(molde, pagina)` y `votosDeArnés`
+  **readmite** por ese vocabulario tanto el paquete del JSON como el que el host
+  pase por `opts.refPaginas` — la primera versión filtraba solo el JSON, y como
+  `refPaginas` tenía prioridad el agujero seguía abierto por esa puerta. El
+  contrato no decide qué vota; lo decide la autoría. La prueba es de datos
+  variables: dos hojas del MISMO formato con otro contenido tienen que dar **los
+  mismos pares de votos** (`packages/scanner-core/molde/votos-ref-anclas.test.ts`;
+  comprobado por mutación: quitar la admisión, la aparición única, el
+  un-voto-por-línea o el cupo rompe tests).
+  Dos trampas dentro del arreglo, ambas medidas en la referencia real del recibo:
+  buscar el rótulo con `buscarAncla` (umbral difuso 0,72) anclaba **tres votos
+  fantasma al título** («Recibo:», «N.º de recibo» y «N.9 Recibo» casaban con
+  «RECIBO DE PAGO»: es el patrón P1) y un rótulo impreso dos veces («Firma», una
+  por firma; «Fecha:», en cabecera y en «Fecha de pago:») votaba desde una
+  posición que la hoja no afirma. Por eso la búsqueda del productor es EXACTA
+  palabra a palabra (`ocurrenciasDeFrase`, que arma la secuencia token a token
+  porque «N.ºRecibo:» se normaliza en dos palabras), exige **una sola aparición** y
+  **un voto por línea física**, donde gana el rótulo más largo.
+  Coste honesto: el recibo real pasa de 103 votos a **7 declarados** (0 de papel),
+  y si una plantilla densa pasa el cupo (`ARNES_REF_MAX = 24`) el recorte se hace
+  con paso uniforme: cortar por orden de línea dejaba la zona de firmas sin
+  soporte, que es justo donde más falta hace.
 
 ---
 

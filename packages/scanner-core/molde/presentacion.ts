@@ -5,6 +5,7 @@
 // React ni de iconos, asi que las dos apps las comparten. Lo que si queda por app es lo
 // estetico: `COLOR_VEREDICTO`, `PruebaDetalle` y `detalleObligatorio` (clases CSS e
 // iconos de lucide) siguen en cada `verificacion-veredictos.ts`.
+import { PISO_NO_PAPEL } from './imageproc';
 import {
   type EncuadrePagina,
   type MotivoDocumento,
@@ -38,6 +39,8 @@ export type CampoPintable = {
   ratio?: number | null;
   ratio_rect?: number | null;
   negro_rect?: number | null;
+  /** Ronda #35 — negro crudo de la banda medida: la cifra de la guarda de fondo. */
+  negro_banda?: number | null;
   crop?: string | null;
 };
 
@@ -212,6 +215,16 @@ export function filasMedicionBruta(
       etiqueta: 'Negro crudo',
       valor: pct(c.negro_rect),
       nota: 'Píxeles < 128, sin umbral adaptativo ni filtro de líneas',
+    });
+  }
+  if (typeof c.negro_banda === 'number') {
+    filas.push({
+      etiqueta: 'Fondo de la banda',
+      valor: pct(c.negro_banda),
+      nota:
+        c.negro_banda > PISO_NO_PAPEL
+          ? `Píxeles < 128 de la zona medida · sobre ${pct(PISO_NO_PAPEL)} el fondo no es papel: la caja no afirma firma`
+          : `Píxeles < 128 de la zona medida · bajo ${pct(PISO_NO_PAPEL)}, fondo papelero`,
     });
   }
   return filas;
