@@ -402,6 +402,8 @@ interface FilaFoto {
 /** Banderas del contrato que el plan pide mirar explícitamente, más `fuente:arnes`. */
 const BANDERAS_CLAVE = [
   'ancla_fuera_de_zona',
+  'ancla_rescatada_fuera_de_faro',
+  'rescate_sin_corroborar',
   'relacion_sin_candidato',
   'relacion_ambigua',
   'valor_limpiado',

@@ -77,6 +77,12 @@ const BANDERA_LEIBLE: Record<string, string> = {
   ancla_solo_textual: 'ubicado solo por texto, sin geometría',
   ancla_colision: 'dos anclas reclamaron la misma zona',
   ancla_fuera_de_zona: 'el ancla cayó fuera de su zona',
+  // FASE F2d (v3.5.0): rescate del ancla FUERA del faro. La primera la pone el resolver
+  // (hay lectura, no hay posición confirmada); la segunda la pone la pasada final que
+  // niega el `ok` cuando nada independente corrobora el valor — el falso positivo medido
+  // en `pag-01`: `forma_pago` = «05/12/2026» (el valor de la fila vecina) a conf 0,96.
+  ancla_rescatada_fuera_de_faro: 'rótulo recuperado fuera del faro: lectura sin posición confirmada',
+  rescate_sin_corroborar: 'el valor rescatado no lo corrobora nada: podría ser el de la fila vecina',
   ancla_consensuada: 'ancla acordada por votación',
   anclas_discrepantes: 'las anclas no coinciden entre sí',
   anclas_de_la_pagina_ausentes: 'faltan las anclas de esta página',
