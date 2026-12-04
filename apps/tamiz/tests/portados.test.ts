@@ -199,6 +199,20 @@ describe("enrutado universal de moldes (ETAPA B)", () => {
     expect(moldeElectoral(recibo)).toBe(false);
   });
 
+  test("otro papel electoral se suma sin tocar el código: declara meta.electoral", () => {
+    // La cesión del veredicto no puede ser una lista de tipos conocida por Tamiz:
+    // un acta de otra clase (E-15) se enruta igual solo con declararlo.
+    const actaE15 = {
+      ...MOLDE_DEMO_RECIBO,
+      nombre: "ACTA E-15",
+      documento: "acta_e15",
+      meta: { electoral: true },
+    };
+    expect(moldeElectoral(actaE15)).toBe(true);
+    expect(debeEnrutar(actaE15, { esE14: true }, 95, 8)).toBe(false);
+    expect(debeEnrutar(actaE15, { esE14: false }, 95, 8)).toBe(true);
+  });
+
   test("documento genérico se enruta AUNQUE el clasificador electoral crea que es E-14", () => {
     // Regresión: `esE14` se enciende con cualquier «MESA»/«DELEGADOS» del OCR;
     // un recibo que mencione esas palabras no puede quedar aditivo para siempre.
