@@ -24,7 +24,7 @@ export function escapar(texto: string): string {
  * UN solo `<b>` que cruza los `<br/>` internos (así lo hace datalab: el
  * `<h1>` del E-26 lleva `<b>ACTA PARCIAL...<br/>CONCEJO</b>`).
  */
-export function unirLineas(lineas: LineaOcr[]): string {
+function unirLineas(lineas: LineaOcr[]): string {
   const partes: string[] = [];
   let buf: string[] = [];
   let bufNegrita = false;

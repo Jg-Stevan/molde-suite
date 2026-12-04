@@ -58,7 +58,7 @@ function expandir(celdas: string[][], colspan: number[][]): string[][] {
   return filas;
 }
 
-export function tablaAMd(htmlTabla: string): string {
+function tablaAMd(htmlTabla: string): string {
   const { celdas, colspan, enc } = celdasDeHtmlTabla(htmlTabla);
   // datalab mide el ancho sobre el contenido CRUDO de la celda (con <b>...</b>,
   // <br> literales) y convierte las etiquetas solo al renderizar

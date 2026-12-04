@@ -124,7 +124,7 @@ export function letrasANumero(texto: string): number | null {
 }
 
 /** Mapa de dígitos cuyo glifo OCR puede confundirse con una letra. */
-export const DIGITOS_AMBIGUOS: Record<string, string> = {
+const DIGITOS_AMBIGUOS: Record<string, string> = {
   o: '0', i: '1', l: '1', s: '5', b: '8', z: '2', g: '6', t: '7', q: '9',
 };
 
