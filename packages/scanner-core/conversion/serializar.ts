@@ -28,13 +28,6 @@ import type {
 } from './types';
 
 export * from './types';
-export { ordenarRegiones, esFooter, esHeader } from './lectura';
-export { armarTabla, htmlDeEstructura } from './tablas';
-export { exportarMarkdown } from './md';
-export { exportarHtml } from './exportHtml';
-export { recortarConOffscreen, recortarConCanvas, recortarTodos, bitmapDesdeBytes } from './recortes';
-export { md5Hex, nombreArchivoImagen, bytesABase64, base64ABytes } from './md5';
-export { escapar, htmlTexto, htmlSeccion, htmlFirmaInline, htmlPicture } from './html';
 
 /** Clases PP-DocLayout / molde -> block_type datalab. */
 export const MAPEO_CLASES: Record<string, string> = {

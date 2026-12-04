@@ -14,53 +14,42 @@
 
 /** Percentil → blanco puro (Texto claro) — F-TEXT-CLEAN: 0.95 estira con
  *  suavidad (el 0.85 amplificaba el ruido residual y moteaba el papel). */
-export const TEXT_CLARO_WHITE_PCT = 0.95;
+const TEXT_CLARO_WHITE_PCT = 0.95;
 /** Exponente de tinta (Texto claro) — F-TEXT-CLEAN: contraste controlado
  *  sin el corte agresivo de la S-curve 1.8 (textura moteada). */
-export const TEXT_CLARO_CONTRAST = 1.45;
+const TEXT_CLARO_CONTRAST = 1.45;
 /** Pivote papel/tinta (Texto claro) — F-TEXT-CLEAN: frontera de la región
  *  smoothstep (papel) y de la curva de tinta. */
-export const TEXT_CLARO_PIVOT = 0.82;
+const TEXT_CLARO_PIVOT = 0.82;
 /** Piso de tinta (Texto claro) — F-TEXT-CLEAN: rodilla cuadrática suave
  *  (inkVal²/bp) en vez del corte lineal 0.2. */
-export const TEXT_CLARO_BLACK_POINT = 0.15;
+const TEXT_CLARO_BLACK_POINT = 0.15;
 
 /** Ventana Bradley-Roth = fracción del ANCHO. */
-export const BW_WINDOW_RATIO = 1 / 12;
+const BW_WINDOW_RATIO = 1 / 12;
 /** Negro si v ≤ m·(1−T). */
-export const BW_T = 0.15;
-export const BW_SAUVOLA_K = 0.34;
-export const BW_SAUVOLA_R = 128;
+const BW_T = 0.15;
+const BW_SAUVOLA_K = 0.34;
+const BW_SAUVOLA_R = 128;
 /** Componentes de tinta < 3 px fuera. */
-export const BW_DESPECKLE_PX = 3;
+const BW_DESPECKLE_PX = 3;
 
 /** Mapa de sombra reducido. */
-export const ILLUM_MAP_LONG_SIDE = 800;
+const ILLUM_MAP_LONG_SIDE = 800;
 /** Kernel del close morfológico: odd(max(3, floor(800/32))) ≈ 25. */
-export const ILLUM_KERNEL =
+const ILLUM_KERNEL =
   Math.max(3, Math.floor(ILLUM_MAP_LONG_SIDE / 32)) % 2 === 0
     ? Math.max(3, Math.floor(ILLUM_MAP_LONG_SIDE / 32)) - 1
     : Math.max(3, Math.floor(ILLUM_MAP_LONG_SIDE / 32));
 
-export const FF_FLOOR_DEFAULT = 40;
-
-export const UNSHARP_AMOUNT = 0.5;
-export const UNSHARP_RADIUS = 1.5;
-export const UNSHARP_KERNEL = 7;
-
-// ─── F-TEXT-SMOOTH (legado — pipeline de ganancia ink/src reemplazado) ──────
-/** LEGADO: tope de la ganancia por píxel del pipeline ink/src. La rama text
- *  usa F-TEXT-CLEAN (sin división singular); se conservan por compatibilidad
- *  con applyModelAndGainToRgba (modos legacy/external). */
-export const TEXT_GAIN_MAX = 4;
-/** Tope del factor TOTAL (modelo de sombra × ganancia) al aplicarse al RGBA:
- *  amortigua outliers extremos sin tocar el look del filtro. */
-export const APPLY_FACTOR_MAX = 8;
+const UNSHARP_AMOUNT = 0.5;
+const UNSHARP_RADIUS = 1.5;
+const UNSHARP_KERNEL = 7;
 
 // ─── Utilidades básicas ─────────────────────────────────────────────────────
 
 /** Luma entera: (R·77 + G·150 + B·29) >> 8 — idéntica al worker. */
-export function rgbaToGray(data: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
+function rgbaToGray(data: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
   const n = w * h;
   if (!(n > 0) || data.length < n * 4) return new Uint8ClampedArray(0);
   const out = new Uint8ClampedArray(n);
@@ -71,7 +60,7 @@ export function rgbaToGray(data: Uint8ClampedArray, w: number, h: number): Uint8
   return out;
 }
 
-export function grayToRgba(gray: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
+function grayToRgba(gray: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
   const n = w * h;
   if (!(n > 0) || gray.length < n) return new Uint8ClampedArray(0);
   const out = new Uint8ClampedArray(n * 4);
@@ -142,7 +131,7 @@ function oddWindow(w: number, windowRatio: number): number {
 }
 
 /** Bradley-Roth (integral image) — umbral LOCAL, inmune a sombras. Verbatim. */
-export function bradleyRoth(
+function bradleyRoth(
   gray: Uint8ClampedArray,
   w: number,
   h: number,
@@ -175,7 +164,7 @@ export function bradleyRoth(
 }
 
 /** Sauvola (respaldo, misma maquinaria + integral de cuadrados). */
-export function sauvola(
+function sauvola(
   gray: Uint8ClampedArray,
   w: number,
   h: number,
@@ -216,7 +205,7 @@ export function sauvola(
 }
 
 /** Despeckle: flood fill 4-conectividad, componentes de tinta < minPx fuera. */
-export function despeckleBinary(
+function despeckleBinary(
   binary: Uint8ClampedArray,
   w: number,
   h: number,
@@ -264,7 +253,7 @@ export function despeckleBinary(
 // ─── Texto claro ────────────────────────────────────────────────────────────
 
 /** White-point stretch por percentil (hist 256 bins). Verbatim. */
-export function whitePointStretchPct(
+function whitePointStretchPct(
   gray: Uint8ClampedArray,
   pct: number
 ): Uint8ClampedArray {
@@ -293,22 +282,6 @@ export function whitePointStretchPct(
   return out;
 }
 
-/** S-curve (Texto claro). Verbatim. */
-export function textClaroContrast(
-  gray: Uint8ClampedArray,
-  contrast: number = TEXT_CLARO_CONTRAST,
-  pivot: number = TEXT_CLARO_PIVOT
-): Uint8ClampedArray {
-  const n = gray.length;
-  const out = new Uint8ClampedArray(n);
-  if (!(n > 0)) return out;
-  for (let i = 0; i < n; i++) {
-    const v = gray[i]! / 255;
-    out[i] = ((v - pivot) * contrast + pivot) * 255;
-  }
-  return out;
-}
-
 // ─── F-TEXT-CLEAN (pipeline estabilizado del "Texto claro") ─────────────────
 
 /**
@@ -324,7 +297,7 @@ export function textClaroContrast(
  *   con continuidad C¹ en el pivote.
  * - Rodilla en black point: inkVal < bp ⇒ inkVal²/bp — cae a 0 suave.
  */
-export function textTargetLumaLut(
+function textTargetLumaLut(
   contrast: number = TEXT_CLARO_CONTRAST,
   pivot: number = TEXT_CLARO_PIVOT,
   bp: number = TEXT_CLARO_BLACK_POINT
@@ -348,9 +321,9 @@ export function textTargetLumaLut(
 }
 
 /** Umbral de gradiente (|Δx|+|Δy|) para considerar "borde de tinta". */
-export const TEXT_EDGE_GRADIENT = 25;
+const TEXT_EDGE_GRADIENT = 25;
 /** Afilado edge-aware SOLO donde hay borde de tinta — 1 pasada. */
-export const TEXT_EDGE_AMOUNT = 0.75;
+const TEXT_EDGE_AMOUNT = 0.75;
 
 /**
  * Afilado selectivo de bordes sobre luma (1 pasada, máscara Laplaciana).
@@ -360,7 +333,7 @@ export const TEXT_EDGE_AMOUNT = 0.75;
  * no se convierte en motas (por eso el modo text ya NO necesita el unsharp
  * global previo). Márgenes de 1 px se copian sin procesar.
  */
-export function edgeAwareSharpenGray(
+function edgeAwareSharpenGray(
   src: Uint8ClampedArray,
   w: number,
   h: number
@@ -397,18 +370,18 @@ export function edgeAwareSharpenGray(
 }
 
 /** Luma a partir de la cual un píxel de destino cuenta como fondo blanco. */
-export const TEXT_WHITE_TARGET = 253;
+const TEXT_WHITE_TARGET = 253;
 /** Tinta por debajo de esta luma converge a negro neutro (sin fosforitos). */
-export const TEXT_NEUTRAL_INK = 45;
+const TEXT_NEUTRAL_INK = 45;
 /** Desde esta luma el croma se desvanece linealmente hacia neutro: el papel
  *  (tgt ≈ 209-252 tras el estiramiento) no puede retener ruido de croma —
  *  en sombra profunda la escala tgt/luma (hasta ×6) amplificaría el ruido
  *  ISO por canal en la frontera del blanco (fosforitos). */
-export const TEXT_CHROMA_FADE_START = 200;
+const TEXT_CHROMA_FADE_START = 200;
 /** Tope de amplificación de croma: la escala tgt/luma multiplica la LUMA
  *  objetivo, pero el ruido de croma del sensor no debe crecer con ella —
  *  se limita a ×1.5 (luz normal, escala ≤1.5 ⇒ croma intacto). */
-export const TEXT_CHROMA_MAX_GAIN = 1.5;
+const TEXT_CHROMA_MAX_GAIN = 1.5;
 
 /**
  * Reconstrucción RGBA con preservación de croma — el paso que elimina las
@@ -427,7 +400,7 @@ export const TEXT_CHROMA_MAX_GAIN = 1.5;
  * - La desviación de croma nunca se amplifica más de TEXT_CHROMA_MAX_GAIN
  *   respecto al original (el ruido ISO no crece con la escala de sombra).
  */
-export function rebuildRgbaWithChroma(
+function rebuildRgbaWithChroma(
   data: Uint8ClampedArray,
   gray: Uint8ClampedArray,
   targetLuma: Uint8ClampedArray,
@@ -570,7 +543,7 @@ function estimateIlluminationMap(
   return { map, mw, mh };
 }
 
-export interface ShadowModel {
+interface ShadowModel {
   gains: Float32Array;
   xMap: Uint16Array;
   yMap: Uint16Array;
@@ -578,7 +551,7 @@ export interface ShadowModel {
 }
 
 /** Normaliza a la MEDIA: el fondo queda parejo sin inflar. */
-export function estimateShadowModel(
+function estimateShadowModel(
   gray: Uint8ClampedArray,
   w: number,
   h: number
@@ -602,7 +575,7 @@ export function estimateShadowModel(
  *  del mapa de ganancias (antes nearest: cada celda del mapa (~800 px del
  *  lado largo) era un bloque de ~5 px con ganancia saltante → píxeles feos
  *  en el papel). Bilinear = iluminación pareja y continua. */
-export function correctedGrayWithModel(
+function correctedGrayWithModel(
   gray: Uint8ClampedArray,
   model: ShadowModel,
   w: number,
@@ -647,66 +620,10 @@ export function correctedGrayWithModel(
   return out;
 }
 
-/** Ganancia por píxel conservando croma — LEGADO (pipeline ink/src del modo
- *  text hasta F-TEXT-CLEAN; natural/external aún la usan): bilinear (ver
- *  correctedGrayWithModel) + tope del factor total (APPLY_FACTOR_MAX). */
-export function applyModelAndGainToRgba(
-  data: Uint8ClampedArray,
-  model: ShadowModel,
-  gain: Float32Array,
-  w: number,
-  h: number
-): Uint8ClampedArray {
-  const out = new Uint8ClampedArray(w * h * 4);
-  const mw = model.mw > 0 ? model.mw : 1;
-  const mh = Math.max(1, Math.floor(model.gains.length / mw));
-  const gains = model.gains;
-  const x0Arr = new Int32Array(w);
-  const x1Arr = new Int32Array(w);
-  const txArr = new Float64Array(w);
-  for (let x = 0; x < w; x++) {
-    const fx = (x * mw) / w;
-    const x0 = Math.min(mw - 1, Math.floor(fx));
-    x0Arr[x] = x0;
-    x1Arr[x] = x0 + 1 < mw ? x0 + 1 : x0;
-    txArr[x] = Math.min(1, Math.max(0, fx - x0));
-  }
-  for (let y = 0; y < h; y++) {
-    const fy = (y * mh) / h;
-    const y0 = Math.min(mh - 1, Math.floor(fy));
-    const y1 = y0 + 1 < mh ? y0 + 1 : y0;
-    const ty = Math.min(1, Math.max(0, fy - y0));
-    const r0 = y0 * mw;
-    const r1 = y1 * mw;
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      const o = i * 4;
-      const x0 = x0Arr[x]!;
-      const x1 = x1Arr[x]!;
-      const tx = txArr[x]!;
-      const g00 = gains[r0 + x0]!;
-      const g01 = gains[r0 + x1]!;
-      const g10 = gains[r1 + x0]!;
-      const g11 = gains[r1 + x1]!;
-      const top = g00 + (g01 - g00) * tx;
-      const bottom = g10 + (g11 - g10) * tx;
-      const factor = Math.min(
-        APPLY_FACTOR_MAX,
-        Math.max(0, (top + (bottom - top) * ty) * gain[i]!)
-      );
-      out[o] = data[o]! * factor;
-      out[o + 1] = data[o + 1]! * factor;
-      out[o + 2] = data[o + 2]! * factor;
-      out[o + 3] = data[o + 3]!;
-    }
-  }
-  return out;
-}
-
 // ─── Unsharp (en enhance, mode ≠ raw, ANTES del filtro — §8) ────────────────
 
 /** Kernel gaussiano 1D normalizado. */
-export function gaussianKernel1D(k: number, sigma: number): Float32Array {
+function gaussianKernel1D(k: number, sigma: number): Float32Array {
   const half = (k - 1) / 2;
   const kern = new Float32Array(k);
   let sum = 0;
@@ -808,11 +725,6 @@ export interface EnhanceOptions {
 }
 
 export type EnhanceMode = "raw" | "text" | "bw" | "gray";
-
-/** Mime de salida por modo (R-10: PNG lossless para tinta). */
-export function enhanceMime(mode: EnhanceMode): "image/png" | "image/jpeg" {
-  return mode === "raw" || mode === "text" || mode === "bw" ? "image/png" : "image/jpeg";
-}
 
 /**
  * Pipeline exacto del worker sobre RGBA:

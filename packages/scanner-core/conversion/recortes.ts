@@ -11,16 +11,6 @@
 import { bytesABase64 } from './md5';
 import type { BBox, RegionLayout } from './types';
 
-export interface FuenteImagen {
-  drawImage(
-    fuente: CanvasImageSource,
-    dx: number,
-    dy: number,
-    dw: number,
-    dh: number,
-  ): void;
-}
-
 export async function bitmapDesdeBytes(
   bytes: Uint8Array,
   tipo = 'image/jpeg',

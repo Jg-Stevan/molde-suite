@@ -79,7 +79,7 @@ export const PRECHEQUEO_LADO_LARGO = 320;
 
 /** Pase 2 (rescate de resolución) — lado máximo del análisis fino. Motivo en
  *  el header: el QR de campo (3-8% del ancho) exige ≥1280 para módulo ≥2 px. */
-export const PRECHEQUEO_RESCATE_LADO = 1280;
+const PRECHEQUEO_RESCATE_LADO = 1280;
 
 /** Tolerancia ±35% POR RUN contra la unidad de la ventana (tarea A). */
 const TOLERANCIA_RUN = 0.35;

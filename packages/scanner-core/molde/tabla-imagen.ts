@@ -149,7 +149,6 @@ export function bandasAContenido(
   hasta: number,
 ): Banda[] {
   if (reglas.length === 0) return [];
-  const bordes: number[] = [desde, ...reglas.flatMap((r) => [r.a, r.b]), hasta];
   // Cada par consecutivo [reglaFin_i, reglaInicio_i+1] es una fila de contenido;
   // antes de la primera regla y después de la última también puede haber contenido.
   const contenidos: Banda[] = [];

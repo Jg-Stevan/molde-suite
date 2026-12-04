@@ -41,7 +41,7 @@ export interface EspecieBanda {
   escala: number;
 }
 
-export const BANDAS_BASE: EspecieBanda[] = [
+const BANDAS_BASE: EspecieBanda[] = [
   { id: "A", x0: 0.0, y0: 0.0, x1: 1.0, y1: 1.0, escala: 1 }, // imagen completa
   { id: "B", x0: 0.0, y0: 0.0, x1: 0.45, y1: 0.25, escala: 1 }, // banda top-left
   { id: "C", x0: 0.08, y0: 0.05, x1: 0.38, y1: 0.2, escala: 1 }, // banda ajustada
@@ -137,15 +137,11 @@ export function rotarPixeles(src: PixelesQr, grados: number): PixelesQr {
   return actual;
 }
 
-// ─── D40 — KIT e14-capa0-qr-worker-v1 · QR_ROTACIONES + LADDER BASE ─────────
+// ─── D40 — KIT e14-capa0-qr-worker-v1 · LADDER BASE ─────────────────────────
 // MOVIDOS byte a byte de identidad-qr.ts (misma doctrina del FIX
 // DICTAMEN-e73 §3.1: módulo puro worker-safe re-exportado — cero diffs en
 // consumidores): el worker de capa 0 los importa estáticamente y el grafo
 // del bundle queda jsQR-only (cero zxing/logger/DOM/process.env).
-
-/** Tier de rotación (kit e63m §1.1): SOLO si el ladder base falla — A
- *  completa a 90/180/270, early-exit al primer payload. */
-export const QR_ROTACIONES: readonly number[] = [90, 180, 270];
 
 /** Ladder BASE en orden (kit §1.1 — byte-idéntico al banco): A imagen
  *  completa → B banda top-left → C banda ajustada → C1.5 up-escalado,
@@ -186,11 +182,6 @@ export const BARRIDO_VENTANAS: readonly number[] = [0.08, 0.11, 0.14, 0.19, 0.25
  *  contexto de sobra y se lee en UNA pasada. El kit midió los barridos
  *  completos hasta ~15 s; sobre el recorte el tier completo es <500 ms. */
 export const QR_RECORTE_LADO = 600;
-/** Lienzo (lado mayor) del pase barato pre-OCR — KIT qr-previo-barrido-v1. Va
- *  en el módulo puro y no en identidad-qr porque el runner lo importa: un
- *  `export const` tardío cruza el ciclo store↔runner y bun 1.3.14 (el de CI)
- *  lo enlaza como «export not found»; las funciones, hoisted, se salvaban. */
-export const QR_PREVIO_LADO_LARGO = 1600;
 
 // ─── e63n (T-PRE) — BARRIDO CEÑIDO (grilla de ventanas por cuadrante) ──────
 /** Cuadrantes del barrido EN ORDEN (doc hermano §1: TL→TR→BL→BR). La
@@ -364,7 +355,7 @@ export function barridoQrDePixeles(pix: PixelesQr): string | null {
  *  sin DOM, sin throw: bordes intactos (y,x ∈ [1,extremo-1] — el marco de
  *  1 px no aporta al decode, el QR nunca vive pegado al filo ABSOLUTO de la
  *  foto). Uint8ClampedArray clampea solo. */
-export const NITIDEZ_K = 0.6;
+const NITIDEZ_K = 0.6;
 
 export function nitidezQrDePixeles(pix: PixelesQr): PixelesQr {
   const { data, width: w, height: h } = pix;
@@ -396,8 +387,8 @@ export function nitidezQrDePixeles(pix: PixelesQr): PixelesQr {
  *  mismos valores byte a byte). Fotos con sombra o iluminación dura donde
  *  el binarizado interno de jsQR falla. Salida RGBA 0/255 — jsQR la consume
  *  igual (attemptBoth la invierte si hace falta). Pura, sin DOM, sin throw. */
-export const BINARIZADA_VENTANA = 0.025; // fracción del lado menor (mín 24 px)
-export const BINARIZADA_DELTA = 12;      // holgura sobre la media local
+const BINARIZADA_VENTANA = 0.025; // fracción del lado menor (mín 24 px)
+const BINARIZADA_DELTA = 12;      // holgura sobre la media local
 
 export function binarizadaQrDePixeles(pix: PixelesQr): PixelesQr {
   const { data, width: w, height: h } = pix;

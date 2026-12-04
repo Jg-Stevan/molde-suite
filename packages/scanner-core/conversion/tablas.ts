@@ -17,7 +17,7 @@
 import { escapar } from './html';
 import type { BBox, LineaOcr, Retricula, SegmentoV } from './types';
 
-export interface CeldaTabla {
+interface CeldaTabla {
   texto: string;
   colspan: number;
   esEncabezado: boolean;

@@ -211,7 +211,6 @@
 | `htmlSeccion` | function | 74 | `(nivel: number, lineas: {}) => string` |
 | `htmlTexto` | function | 53 | `(lineas: {}, opts?: OpcionesTexto) => string` |
 | `OpcionesTexto` | interface | 47 | `any` |
-| `unirLineas` | function | 27 | `(lineas: {}) => string` |
 
 ### packages/scanner-core/conversion/index.ts
 
@@ -272,7 +271,6 @@
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `exportarMarkdown` | function | 124 | `(conv: ConversionChandra) => string` |
-| `tablaAMd` | function | 61 | `(htmlTabla: string) => string` |
 
 ### packages/scanner-core/conversion/md5.ts
 
@@ -287,61 +285,39 @@
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `bitmapDesdeBytes` | function | 24 | `(bytes: Uint8Array, tipo?: string) => Promise<any>` |
-| `FuenteImagen` | interface | 14 | `any` |
-| `recortarConCanvas` | function | 89 | `(fuente: CanvasImageSource, bbox: BBox, calidad?: number) => Promise<string>` |
-| `recortarConOffscreen` | function | 80 | `(fuente: CanvasImageSource, bbox: BBox, calidad?: number) => Promise<string>` |
-| `recortarTodos` | function | 101 | `(fuente: CanvasImageSource, regiones: {}, calidad?: number) => Promise<number>` |
+| `bitmapDesdeBytes` | function | 14 | `(bytes: Uint8Array, tipo?: string) => Promise<any>` |
+| `recortarConCanvas` | function | 79 | `(fuente: CanvasImageSource, bbox: BBox, calidad?: number) => Promise<string>` |
+| `recortarConOffscreen` | function | 70 | `(fuente: CanvasImageSource, bbox: BBox, calidad?: number) => Promise<string>` |
+| `recortarTodos` | function | 91 | `(fuente: CanvasImageSource, regiones: {}, calidad?: number) => Promise<number>` |
 
 ### packages/scanner-core/conversion/serializar.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `armarTabla` | exportspecifier | 32 | `(ret: Retricula, lineas: {}, bbox: BBox, opts?: OpcionesTabla) => { html: string; estructura: TablaEstructurada; }` |
-| `base64ABytes` | exportspecifier | 36 | `(b64: string) => Uint8Array` |
-| `BBox` | typealias | 31 | `any` |
-| `bitmapDesdeBytes` | exportspecifier | 35 | `(bytes: Uint8Array, tipo?: string) => Promise<any>` |
-| `BloqueChandra` | interface | 32 | `any` |
-| `bytesABase64` | exportspecifier | 36 | `(bytes: Uint8Array) => string` |
-| `ChequeoEsquema` | interface | 274 | `any` |
-| `ConversionChandra` | interface | 48 | `any` |
-| `convertirAChandra` | function | 249 | `(pipeline: SalidaPipeline, opciones?: OpcionesConversion) => ConversionChandra` |
-| `convertirTodo` | function | 331 | `(pipeline: SalidaPipeline, opciones?: OpcionesConversion) => { json: ConversionChandra; jsonTexto: string; md: string; html: string; chequeo: ChequeoEsquema; }` |
-| `escapar` | exportspecifier | 37 | `(texto: string) => string` |
-| `esFooter` | exportspecifier | 31 | `(r: RegionLayout) => boolean` |
-| `esHeader` | exportspecifier | 31 | `(r: RegionLayout) => boolean` |
-| `exportarHtml` | exportspecifier | 34 | `(conv: ConversionChandra) => string` |
-| `exportarMarkdown` | exportspecifier | 33 | `(conv: ConversionChandra) => string` |
-| `htmlDeEstructura` | exportspecifier | 32 | `(estructura: TablaEstructurada) => string` |
-| `htmlFirmaInline` | exportspecifier | 37 | `(recorte: RecorteImagen, filename: string, caption: string) => string` |
-| `htmlPicture` | exportspecifier | 37 | `(filename: string) => string` |
-| `htmlSeccion` | exportspecifier | 37 | `(nivel: number, lineas: {}) => string` |
-| `htmlTexto` | exportspecifier | 37 | `(lineas: {}, opts?: OpcionesTexto) => string` |
-| `LineaOcr` | interface | 60 | `any` |
-| `MAPEO_CLASES` | variable | 40 | `Record<string, string>` |
-| `md5Hex` | exportspecifier | 36 | `(bytes: Uint8Array) => string` |
-| `nombreArchivoImagen` | exportspecifier | 36 | `(jpegBytes: Uint8Array) => string` |
-| `OpcionesConversion` | interface | 164 | `any` |
-| `ordenarRegiones` | exportspecifier | 31 | `(regiones: {}) => {}` |
-| `PaginaChandra` | interface | 39 | `any` |
-| `PaginaPipeline` | interface | 146 | `any` |
-| `pareceChandraPropio` | function | 285 | `(conv: ConversionChandra) => ChequeoEsquema` |
+| `BBox` | typealias | 32 | `any` |
+| `BloqueChandra` | interface | 33 | `any` |
+| `ChequeoEsquema` | interface | 267 | `any` |
+| `ConversionChandra` | interface | 59 | `any` |
+| `convertirAChandra` | function | 242 | `(pipeline: SalidaPipeline, opciones?: OpcionesConversion) => ConversionChandra` |
+| `convertirTodo` | function | 324 | `(pipeline: SalidaPipeline, opciones?: OpcionesConversion) => { json: ConversionChandra; jsonTexto: string; md: string; html: string; chequeo: ChequeoEsquema; }` |
+| `LineaOcr` | interface | 67 | `any` |
+| `MAPEO_CLASES` | variable | 33 | `Record<string, string>` |
+| `OpcionesConversion` | interface | 167 | `any` |
+| `PaginaChandra` | interface | 50 | `any` |
+| `PaginaPipeline` | interface | 150 | `any` |
+| `pareceChandraPropio` | function | 278 | `(conv: ConversionChandra) => ChequeoEsquema` |
 | `Punto` | typealias | 12 | `any` |
-| `recortarConCanvas` | exportspecifier | 35 | `(fuente: CanvasImageSource, bbox: BBox, calidad?: number) => Promise<string>` |
-| `recortarConOffscreen` | exportspecifier | 35 | `(fuente: CanvasImageSource, bbox: BBox, calidad?: number) => Promise<string>` |
-| `recortarTodos` | exportspecifier | 35 | `(fuente: CanvasImageSource, regiones: {}, calidad?: number) => Promise<number>` |
-| `RecorteImagen` | interface | 94 | `any` |
-| `RegionLayout` | interface | 110 | `any` |
-| `Retricula` | interface | 75 | `any` |
-| `SalidaPipeline` | interface | 163 | `any` |
-| `SegmentoV` | interface | 93 | `any` |
+| `RecorteImagen` | interface | 101 | `any` |
+| `RegionLayout` | interface | 118 | `any` |
+| `Retricula` | interface | 83 | `any` |
+| `SalidaPipeline` | interface | 166 | `any` |
+| `SegmentoV` | interface | 100 | `any` |
 
 ### packages/scanner-core/conversion/tablas.ts
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
 | `armarTabla` | function | 56 | `(ret: Retricula, lineas: {}, bbox: BBox, opts?: OpcionesTabla) => { html: string; estructura: TablaEstructurada; }` |
-| `CeldaTabla` | interface | 20 | `any` |
 | `htmlDeEstructura` | function | 123 | `(estructura: TablaEstructurada) => string` |
 | `OpcionesTabla` | interface | 33 | `any` |
 | `TablaEstructurada` | interface | 27 | `any` |
@@ -421,49 +397,10 @@
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `APPLY_FACTOR_MAX` | variable | 58 | `8` |
-| `applyModelAndGainToRgba` | function | 653 | `(data: Uint8ClampedArray, model: ShadowModel, gain: Float32Array, w: number, h: number) => Uint8ClampedArray` |
-| `bradleyRoth` | function | 145 | `(gray: Uint8ClampedArray, w: number, h: number, t?: number, windowRatio?: number) => Uint8ClampedArray` |
-| `BW_DESPECKLE_PX` | variable | 35 | `3` |
-| `BW_SAUVOLA_K` | variable | 32 | `0.34` |
-| `BW_SAUVOLA_R` | variable | 33 | `128` |
-| `BW_T` | variable | 31 | `0.15` |
-| `BW_WINDOW_RATIO` | variable | 29 | `number` |
-| `correctedGrayWithModel` | function | 605 | `(gray: Uint8ClampedArray, model: ShadowModel, w: number, h: number) => Uint8ClampedArray` |
-| `despeckleBinary` | function | 219 | `(binary: Uint8ClampedArray, w: number, h: number, minPx?: number) => Uint8ClampedArray` |
-| `edgeAwareSharpenGray` | function | 363 | `(src: Uint8ClampedArray, w: number, h: number) => Uint8ClampedArray` |
-| `enhanceMime` | function | 813 | `(mode: EnhanceMode) => "image/jpeg" \| "image/png"` |
-| `EnhanceMode` | typealias | 810 | `any` |
-| `EnhanceOptions` | interface | 797 | `any` |
-| `enhanceToRgba` | function | 834 | `(data: Uint8ClampedArray, w: number, h: number, mode: EnhanceMode, opts?: EnhanceOptions) => Uint8ClampedArray` |
-| `estimateShadowModel` | function | 581 | `(gray: Uint8ClampedArray, w: number, h: number) => ShadowModel` |
-| `FF_FLOOR_DEFAULT` | variable | 45 | `40` |
-| `gaussianKernel1D` | function | 709 | `(k: number, sigma: number) => Float32Array` |
-| `grayToRgba` | function | 74 | `(gray: Uint8ClampedArray, w: number, h: number) => Uint8ClampedArray` |
-| `ILLUM_KERNEL` | variable | 40 | `any` |
-| `ILLUM_MAP_LONG_SIDE` | variable | 38 | `800` |
-| `rebuildRgbaWithChroma` | function | 430 | `(data: Uint8ClampedArray, gray: Uint8ClampedArray, targetLuma: Uint8ClampedArray, w: number, h: number) => Uint8ClampedArray` |
-| `rgbaToGray` | function | 63 | `(data: Uint8ClampedArray, w: number, h: number) => Uint8ClampedArray` |
-| `sauvola` | function | 178 | `(gray: Uint8ClampedArray, w: number, h: number, k?: number, r?: number, windowRatio?: number) => Uint8ClampedArray` |
-| `ShadowModel` | interface | 573 | `any` |
-| `TEXT_CHROMA_FADE_START` | variable | 407 | `200` |
-| `TEXT_CHROMA_MAX_GAIN` | variable | 411 | `1.5` |
-| `TEXT_CLARO_BLACK_POINT` | variable | 26 | `0.15` |
-| `TEXT_CLARO_CONTRAST` | variable | 20 | `1.45` |
-| `TEXT_CLARO_PIVOT` | variable | 23 | `0.82` |
-| `TEXT_CLARO_WHITE_PCT` | variable | 17 | `0.95` |
-| `TEXT_EDGE_AMOUNT` | variable | 353 | `0.75` |
-| `TEXT_EDGE_GRADIENT` | variable | 351 | `25` |
-| `TEXT_GAIN_MAX` | variable | 55 | `4` |
-| `TEXT_NEUTRAL_INK` | variable | 402 | `45` |
-| `TEXT_WHITE_TARGET` | variable | 400 | `253` |
-| `textClaroContrast` | function | 297 | `(gray: Uint8ClampedArray, contrast?: number, pivot?: number) => Uint8ClampedArray` |
-| `textTargetLumaLut` | function | 327 | `(contrast?: number, pivot?: number, bp?: number) => Uint8ClampedArray` |
-| `UNSHARP_AMOUNT` | variable | 47 | `0.5` |
-| `UNSHARP_KERNEL` | variable | 49 | `7` |
-| `UNSHARP_RADIUS` | variable | 48 | `1.5` |
-| `unsharpRgba` | function | 762 | `(data: Uint8ClampedArray, w: number, h: number, amount?: number, sigma?: number) => Uint8ClampedArray` |
-| `whitePointStretchPct` | function | 267 | `(gray: Uint8ClampedArray, pct: number) => Uint8ClampedArray` |
+| `EnhanceMode` | typealias | 727 | `any` |
+| `EnhanceOptions` | interface | 714 | `any` |
+| `enhanceToRgba` | function | 746 | `(data: Uint8ClampedArray, w: number, h: number, mode: EnhanceMode, opts?: EnhanceOptions) => Uint8ClampedArray` |
+| `unsharpRgba` | function | 679 | `(data: Uint8ClampedArray, w: number, h: number, amount?: number, sigma?: number) => Uint8ClampedArray` |
 
 ### packages/scanner-core/core/image-processor.ts
 
@@ -683,7 +620,6 @@
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `DIGITOS_AMBIGUOS` | variable | 127 | `Record<string, string>` |
 | `letrasANumero` | function | 53 | `(texto: string) => number` |
 | `repararNumeroAmbiguo` | function | 138 | `(s: string) => { texto: string; valor: number; }` |
 
@@ -812,7 +748,7 @@
 |---|---|---|---|
 | `Banda` | interface | 24 | `any` |
 | `bandasAContenido` | function | 146 | `(reglas: {}, desde: number, hasta: number) => {}` |
-| `KERNEL_MIN` | exportspecifier | 169 | `24` |
+| `KERNEL_MIN` | exportspecifier | 168 | `24` |
 | `reticulaDesdeImagen` | function | 96 | `(canvas: HTMLCanvasElement, zona: RectNorm) => ReticulaImagen` |
 | `ReticulaImagen` | interface | 29 | `any` |
 
@@ -1076,7 +1012,6 @@
 | `detectarPatronesLocalizador` | function | 123 | `(img: ImagenAnalizable) => ResultadoPrechequeo` |
 | `ImagenAnalizable` | interface | 58 | `any` |
 | `PRECHEQUEO_LADO_LARGO` | variable | 78 | `320` |
-| `PRECHEQUEO_RESCATE_LADO` | variable | 82 | `1280` |
 | `prechequeoDesdeCanvas` | function | 394 | `(canvas: HTMLCanvasElement) => ResultadoPrechequeo` |
 | `ResultadoPrechequeo` | interface | 65 | `any` |
 
@@ -1084,30 +1019,24 @@
 
 | Símbolo | Clase | Línea | Firma |
 |---|---|---|---|
-| `activarGuardBarrido` | function | 294 | `(vencido: () => boolean) => void` |
+| `activarGuardBarrido` | function | 285 | `(vencido: () => boolean) => void` |
 | `BANDA_A` | variable | 51 | `any` |
-| `BANDAS_BASE` | variable | 44 | `{}` |
-| `BARRIDO_VENTANAS` | variable | 180 | `{}` |
-| `barridoQrDePixeles` | function | 321 | `(pix: PixelesQr) => string` |
-| `BINARIZADA_DELTA` | variable | 400 | `12` |
-| `BINARIZADA_VENTANA` | variable | 399 | `0.025` |
-| `binarizadaQrDePixeles` | function | 402 | `(pix: PixelesQr) => PixelesQr` |
-| `Cuadrante` | interface | 198 | `any` |
-| `CUADRANTES` | variable | 205 | `{}` |
+| `BARRIDO_VENTANAS` | variable | 176 | `{}` |
+| `barridoQrDePixeles` | function | 312 | `(pix: PixelesQr) => string` |
+| `binarizadaQrDePixeles` | function | 393 | `(pix: PixelesQr) => PixelesQr` |
+| `Cuadrante` | interface | 189 | `any` |
+| `CUADRANTES` | variable | 196 | `{}` |
 | `EspecieBanda` | interface | 35 | `any` |
 | `intentoSobrePixeles` | function | 61 | `(cv: PixelesQr, esp: EspecieBanda) => string` |
-| `jsQrDeVentana` | function | 254 | `(win: PixelesQr) => string` |
-| `ladderBaseDePixeles` | function | 156 | `(pix: PixelesQr) => string` |
-| `ladoDeVentana` | function | 269 | `(pix: PixelesQr, fraccion: number) => number` |
-| `limitesDeCuadrante` | function | 214 | `(pix: PixelesQr, q: Cuadrante) => { x0: number; y0: number; x1: number; y1: number; }` |
-| `NITIDEZ_K` | variable | 367 | `0.6` |
-| `nitidezQrDePixeles` | function | 369 | `(pix: PixelesQr) => PixelesQr` |
+| `jsQrDeVentana` | function | 245 | `(win: PixelesQr) => string` |
+| `ladderBaseDePixeles` | function | 152 | `(pix: PixelesQr) => string` |
+| `ladoDeVentana` | function | 260 | `(pix: PixelesQr, fraccion: number) => number` |
+| `limitesDeCuadrante` | function | 205 | `(pix: PixelesQr, q: Cuadrante) => { x0: number; y0: number; x1: number; y1: number; }` |
+| `nitidezQrDePixeles` | function | 360 | `(pix: PixelesQr) => PixelesQr` |
 | `PixelesQr` | interface | 28 | `any` |
-| `QR_PREVIO_LADO_LARGO` | variable | 193 | `1600` |
-| `QR_RECORTE_LADO` | variable | 188 | `600` |
-| `QR_ROTACIONES` | variable | 148 | `{}` |
+| `QR_RECORTE_LADO` | variable | 184 | `600` |
 | `rotarPixeles` | function | 134 | `(src: PixelesQr, grados: number) => PixelesQr` |
-| `ventanaDePixeles` | function | 230 | `(pix: PixelesQr, x: number, y: number, lado: number) => PixelesQr` |
+| `ventanaDePixeles` | function | 221 | `(pix: PixelesQr, x: number, y: number, lado: number) => PixelesQr` |
 
 ### packages/scanner-core/src/contract/contrato.ts
 
@@ -1186,4 +1115,4 @@
 
 ---
 
-Total: 773 símbolos en 79 archivos de 3 paquetes.
+Total: 702 símbolos en 79 archivos de 3 paquetes.

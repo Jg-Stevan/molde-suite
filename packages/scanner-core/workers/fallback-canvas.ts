@@ -40,7 +40,7 @@
  *    el worker: la ruta local lo aplica sobre canvas (applyUnsharpToCanvas) y
  *    main lo reserva para sí — ver processImageCanvas.
  */
-import { enhanceToRgba, unsharpRgba, type EnhanceMode } from "../core/image-modes";
+import { enhanceToRgba, unsharpRgba } from "../core/image-modes";
 // Plan §B (rotada-12): guarda anti-degenerados del quad — MISMA matemática
 // que el gemelo del hilo principal (image-processor.ts usa sanearQuad de
 // core/quad-guardas.ts; aquí la variante PLANA del mensaje). Corregir en el
