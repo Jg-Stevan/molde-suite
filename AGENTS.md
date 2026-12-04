@@ -350,8 +350,8 @@ Para reabrir cualquiera hace falta una medición en contra, no una opinión.
   texto, sembrada con los valores del lote— costó 20 s y devolvió **840 falsos
   golpes**, porque la semilla son líneas OCR con palabras comunes. No se publicó:
   una guarda que grita 840 veces no es señal. Lo que sí se corrigió ese día: el
-  patrón de cédulas no veía NUNCA un número escrito con puntos de miles
-  (`1.098.234.567`) — los separadores rompen la racha que el lookbehind exige. Ahora
+  patrón de cédulas no veía NUNCA un número de documento escrito con puntos de
+  miles (grupo de 1–3 dígitos repetido con separador) — los separadores rompen la racha que el lookbehind exige. Ahora
   se hashean también los grupos punteados reducidos a dígitos; probado plantando un
   número inventado con su hash: `✗ 1 infracción`, y `✓ 0` al revertirlo.
   Lo que defiende el repo es la revisión de V6 y la costumbre de escribir FORMA, no

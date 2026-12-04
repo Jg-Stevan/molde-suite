@@ -84,7 +84,7 @@
       },
       "patron": "(CC|C\\.?C\\.?|DNI|C[eé]dula)?\\s*\\d{1,3}(\\.\\d{3}){1,3}",
       "realce": true,
-      "nota": "Acepta CC 1.098.234.567 / 79.884.120. htr=false (impreso)."
+      "nota": "Acepta el prefijo CC/C.C./DNI/cédula seguido de 8 a 11 dígitos agrupados con puntos de miles. htr=false (impreso)."
     },
     {
       "id": "telefono",
