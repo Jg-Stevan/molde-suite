@@ -57,6 +57,8 @@ tres últimas, que se pegaron en el orden en que llegaron.
 | 24 | Resumen del Editor con la imagen de referencia: «Leer documento» (OCR del editor + anclas, sin Tesseract) | 2026-11-30 |
 | 23 | Recorte de firmas y manuscritos sobre el B/W: opt `canvasesBw` en el motor + toggle `tinta bw` en el verificador | 2026-11-30 |
 | 22 | Verificador con el pipeline de Tamiz: warp OpenCV + filtro + Tesseract fast PSM 3 | 2026-11-30 |
+| 23 | Fases E-G del plan de lógica: el laboratorio mide los mismos píxeles, una sola verdad de presentación y el censo de exports legible | 2026-11-30 |
+| 22 | Fases A-C: la regla 2 pasa a tener ejecutor, el laboratorio deja de pintar verde y Tamiz cierra cuatro falsos `ok` | 2026-11-30 |
 | 21 | Fase 7 en `VerificacionTab` y barrido de ramas viejas: la purga V6 **no se puede cerrar desde git** | 2026-11-30 |
 | 20 | Handoff: `main` forzado a la historia saneada, CI en verde y **la purga V6 incompleta en GitHub** | 2026-11-30 |
 | 19 | Reducción fase 6: la capa `e14` de Tamiz pasa a `documento` (93 archivos movidos, 0 líneas ganadas) | 2026-11-30 |
@@ -547,6 +549,150 @@ recálculo **solo con botón** («Leer documento»), nunca automático al mover 
   gitignored (se genera); `public/tesseract/` sigue versionado y se refrescó.
 
 ---
+# Cambios — Fases E, F y G: el laboratorio mide los mismos píxeles, una sola verdad de presentación y el censo de exports legible (2026-11-30)
+
+- Rama `ref/logica-4-lab` (apilada sobre `ref/logica-3-campo`). Commits: `8e8f410` E-1 · `9728610` E-2 ·
+  `7f583d8` E-3 · `77d62be` `0f67a67` `48e810e` `4abf012` `c9c0e93` (F-1..F-5) · `008d9f9` `49c30f6`
+  `50b3fe3` `3388ba2` (G-1..G-4).
+- Gate al cerrar G: **scanner-core 176/0 · layout-core 20/0 · Tamiz 268/0 · Studio 56/0**, los tres
+  typecheck y lint limpios. `bun run inventario`: 1.362 → **1.360 funciones**, 261 → **260 archivos**.
+- **Pendiente del dueño (no lo cierro yo)**: la corrida del banco (Fase D) y el diff de
+  `Prueba.resultados` antes/después de E (E-4). El banco no está en esta máquina.
+
+## E — tres resoluciones, una regla cada una (decidido: «los dos deberían hacer lo mismo, 1600 px»)
+
+Antes había **cuatro** comportamientos de escalado para tres números. Medido: Tamiz usaba
+`k = mayor > lado ? lado/mayor : 1` (nunca agranda) y el laboratorio `escala = 1600/lado` (**sí
+agrandaba**, en `canvasMotor1600`), cada uno con su techo de layout (2000 vs 2048) y su canvas de
+tinta (1000 vs 1600). Consecuencia: los `umbral` que se calibraban en Studio se medían sobre otra
+imagen que la que Tamiz va a evaluar — contra la regla 5c.
+
+- **1600** pasa a ser un techo compartido: `packages/scanner-core/molde/escala-ocr`
+  (`LADO_OCR_MOTOR`, `escalaSinAgrandar`, `dimsSinAgrandar`). El laboratorio adopta la regla del
+  campo, no al revés.
+- **2048** es el techo de layout compartido (`core/canvas-imagen: LADO_LAYOUT`);
+  `LayoutAssistant.tsx` deja de reimplementar `canvasDesdeDataUrl`.
+- **1000** queda solo como lienzo de dibujo del editor (las zonas se guardan normalizadas, así que
+  el sistema de coordenadas no cambia y no se paga memoria donde no hace falta).
+- La pestaña **Verificación** corre el motor sobre `canvasMotorDe` (original, techo 1600): tinta y OCR
+  a la misma resolución que en calle. El Editor sigue dibujando a 1000.
+
+**Esta entrada supera la 2.7 y la 2.8 de este mismo log.** En `docs/CAMBIOS.md:766` la 2.8 afirma
+«`canvasMotor1600()` fija el lado mayor **EXACTAMENTE 1600 px** (agranda si el original es menor)»:
+esa función ya no existe y el agrandado está quitado a propósito. También se corrigió el comentario
+del shim `apps/molde-studio/src/lib/molde/universal-engine.ts:15-19`, que decía que `ocrLinesMotor`
+escalaba «el render de 1000 px del pipeline» — decodifica el original. **Efecto admitido: todo
+`umbral` calibrado antes del 2026-11-30 se midió sobre otra imagen.** E no reescribe umbrales:
+`useUmbralSugerido.ts` avisa de re-ejecutar las corridas viejas (botón ↻) antes de calibrar.
+
+## F — dedupe: cuatro fundiciones reales, tres duplicaciones fingidas documentadas
+
+`packages/scanner-core/molde/valores-leidos.ts` (subpath nuevo, autorizado por el plan) concentra
+`valorTexto`, `dniDe`, `RE_DATA_JPEG` y `nombreDe`. `nombreDe` **no se fundió a una salida**: tiene
+`opts.quitarRotulo` porque las dos apps muestran cosas distintas por diseño (el laboratorio limpia la
+cabeza «Recibí de:», el acta exportada conserva el rótulo porque es literal lo que dice el papel).
+Neutralidad **medida**: las dos funciones locales y la unificada dan salida idéntica en 17 entradas de
+borde.
+
+También: `contenidoEn(a,b) = inter(a,b)/área(a)` entra en `layout-core/src/geom.ts` (la copia de
+`LayoutAssistant` era la cuarta IoU del repo; `geom.contencion` divide por `min(área)` y **no** es el
+mismo predicado — puede dar > 1), `unirRect` se exporta y consume, `apps/molde-studio/src/lib/descarga
+.ts` unifica las tres descargas del laboratorio con el `revoke` diferido a 5 s (las tres revocaban
+justo tras `click()`), y los tipos Chandra **conviven**: el paquete describe lo que Tamiz emite, el
+parser lo que Studio acepta (aridades incompatibles); fundirlos tiparía como válido lo que el runtime
+rechaza.
+
+Dos premisas del plan cayeron por medición, no por opinión: el visor dev de Tamiz **no** era un leak
+por pulsación (`BotonConversionDev.tsx:89-92` cachea por SHA-256 de las fotos, y el no-revoke está
+declarado a propósito en `:62-65`), y `clamp01` **no** tenía tres copias — eran seudónimos
+(`clampHasta`, techo explícito 0.999; `clampMargen`, [0.02, 0.98]) que se renombraron en vez de
+fundirse. Censo AST: funciones homónimas 47 → 45, duplicados exactos 5 → 4.
+
+## G — «código muerto» era casi todo «export muerto»
+
+Re-medido con censo AST sobre TODO el corpus versionado (`git ls-files`, incluidos tests y `.md`) y
+con regex permisiva que también cuenta accesos por namespace: **68** exports sin ocurrencia fuera de
+su archivo, y **67 se usan dentro**. La acción honesta era quitar la palabra `export`, no borrar
+lógica: 59 símbolos des-exportados (Tamiz 38 + laboratorio 20 + banca 1), cada uno una línea,
+verificado programáticamente con 0 discrepancias adicionales.
+
+- Muerto del todo: **1** → `useIsMobile` (0 usos dentro y fuera, ni por ruta). Archivo borrado.
+- Residual **8**, todos en `apps/molde-studio/src/components/ui/*`: librería vendida por shadcn
+  (`components.json` existe y la CLI regenera esos archivos). Se dejan exportados a propósito y quedan
+  documentados como clase de falso positivo.
+- Los tipos de contrato (bucket 1 del plan) **no se tocan**: describen la forma de los datos aunque
+  nadie los nombre. Los 13 knobs de `core/quality.ts` pasan a `const` de módulo y **no se borran**
+  (tirar un umbral sin corrida de banco delante es lo que prohíbe la regla 5c).
+- Rama inalcanzable de `cajasLayout` (`universal-engine.ts:2203-2212`, TODO escrito el 2026-11-29):
+  sin tocar. Retirarla o cablearla cambia algo, y eso es decisión del dueño, no de un censo.
+
+# Cambios — Fases A-C: la regla 2 tiene ejecutor, el laboratorio deja de pintar verde y Tamiz cierra cuatro falsos `ok` (2026-11-30)
+
+- Ramas `ref/logica-1-medicion` (`197ca08`), `ref/logica-2-studio` (`c4cf3e7`) y
+  `ref/logica-3-campo` (`38ae87c` `ae7c7bb` `6915fff` `89c375d`). Gates: scanner-core 151/0 al cerrar
+  A · Studio 48/0 al cerrar B · Tamiz 262/0 al cerrar C.
+
+## A — medir antes de tocar conducta (el plan se detuvo aquí, como decía)
+
+El hallazgo que ordena todo: **la métrica «0 falsos `ok`» que se publica no implementaba la regla 2.**
+`scripts/verificar-impresos.ts:520-538` — el único arnés que reproduce los números del banco — calcula
+`falsosOk()` como «campo `ok` de tipo texto con valor vacío o fuera de patrón» y **nunca mira
+`banderas` ni `conf`**. Todo lo escrito como «0 falsos ok» midió otra cosa. Alrededor de la regla había
+**cuatro** listas de banderas y ninguna coincidía (prosa 7, `verificar-molde.ts` 5, Studio 2, Tamiz 3).
+
+- `packages/scanner-core/molde/veredicto-campo.ts` (subpath nuevo): `BANDERAS_NO_LECTURA` son **nueve**,
+  no las siete de la prosa — se suman `sin_confianza_ocr` (`universal-engine.ts:1640`) y
+  `forma_sin_caja` (`:1479`, que el arnés ya descontaba). Ejecuta la regla con
+  `motivosContraOk` / `nuncaOk` / `lecturaVerificada` / `sinConfianza`, con `CONF_MIN = 0.5` bautizado
+  (ocho literales `0.5` vivían en el motor con **tres** tratamientos del `null`; unificarlos cambia
+  salidas y va en la fase D, con conteo delante).
+- `scripts/verificar-impresos.ts` gana los contadores `okConBanderaNoLectura` y `okSinConfianza`
+  **sin tocar** `falsosOk()`: la próxima corrida del banco entrega el número de la regla que se
+  publica, no el débil.
+- `scripts/medir-falsos-ok-lab.ts` (read-only) corre lo mismo sobre las `Prueba.resultados` persistidas.
+  Resultado: 2 corridas, **15 `ok` sobre 22 campos, 0 contra la regla 2 y 0 sin confianza**.
+- `verificar-molde.ts` importa la constante del paquete en vez de mantener su copia.
+- Matriz unitaria sobre `dictaminarCampo` que fija el agujero residual a propósito:
+  `dictaminarCampo(false, false, 0.2, ['conf_baja'])` devuelve `'ok'` mientras `nuncaOk(...)` devuelve
+  `true`. El motor ya cumplía la regla mejor de lo que decía la prosa
+  (`endurecerFallbackNoVerificado:2153-2187`); el defecto estaba en el **display y la medición**.
+
+## B — el laboratorio deja de pintar verde lo que la regla prohíbe
+
+`veredictoDe` (Studio) pasa a `if (nuncaOk(motivosContraOk(c))) return 'tenue'`: compartido el
+predicado, **no** el display (Tamiz conserva sus cuatro `ActaStatus`). Studio ahora muestra ámbar
+casos que pintaba verdes: eso es el arreglo, no una regresión, y está escrito antes de que apareciera.
+En el mismo lote: `clampZona()` en `geometria-editor.ts` aplicado a los dos brazos de arrastre (el de
+redimensionar solo tenía piso, así que una zona podía quedar con `x + w > 1`) y
+`setResumenCargando(true)` con `try/finally` en `EditorTab.tsx:897`. No va al contrato del molde:
+`contrato.ts` no valida geometría a propósito y validarla rechazaría moldes que el motor recorta bien.
+
+## C — cuatro falsos `ok` con camino en campo (Tamiz)
+
+1. `store/index.ts:310-350`: si `evaluarMoldeMultipagina` lanzaba, el acta quedaba con el veredicto de
+   la última página y `decidirAutoGuardado` podía auto-registrar **un lote nunca evaluado como lote**.
+   El `catch` fuerza `EN_REVISION_HUMANA` y `evaluacionMolde: null` (rutas que la política ya rechaza).
+   Además se leía `rechazosConsecutivos` destruido tras tres `await`. Verificado por reversión: sin el
+   fix `registrarEnvio` se llama 1 vez y el acta queda `ÓPTIMA`; la lectura vieja del contador daba 3
+   en vez de 6.
+2. `desenlaces.ts`: el comentario decía «`null` = sin filas» pero con `campos: []` devolvía un desenlace
+   vacío y `veredictoDeResumen` caía en `enrutamiento.ts:333-336` → **ÓPTIMA sin una sola lectura**.
+3. `edicion.ts`: al editar se filtraban 3 banderas de validación y sobrevivían `conf_baja`, `ocr_vacio`,
+   `lectura_degenerada` y `fallback_no_verificado`, declarando `conf: 1`. Split: se retiran las
+   `BANDERAS_DE_VALOR` (afirman algo de una lectura que ya no existe) y se conservan las
+   `BANDERAS_DE_EVIDENCIA` (siguen siendo verdad sobre el papel, regla 4).
+4. Listeners cuyo comentario mentía: `puente/envio.ts` se declaraba idempotente y apilaba un listener
+   `online` por llamada; el `void import('./envio')` de `enganche.ts` no tenía `.catch()`, así que un
+   rechazo de módulo llegaba como `unhandledrejection` y `obs/captura.tsx` lo registraba como error de
+   app. Patrón de la casa (`obs/sensores.ts:64-67`): flag `instalado`.
+
+**Desviación de la letra del plan, decidida y fijada en test (C2).** El plan decía
+`if (!filas || filas.length === 0) return null;`. Como `ResumenMoldeActa.total > 0` es invariante del
+motor, ese `return null` habría convertido **todo** `campos: []` en camino histórico, que puede dictar
+`RECHAZADA` por score (`enrutamiento.ts:342`) — rechazar un papel legible sin haber leído nada, contra
+la regla 1. Implementado: `null` solo si el host no llenó `campos`; para `[]` con `total > 0` el
+desenlace señala `sinEvidencia` y el veredicto es `EN_REVISION_HUMANA`. El bucket `contradictorios`
+queda limitado a obligatorios.
 
 # Cambios — Fase 7 en `VerificacionTab`, barrido de ramas y el techo real de la purga V6 (2026-11-30)
 

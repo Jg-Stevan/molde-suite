@@ -322,7 +322,7 @@ function crearCaptura(
     },
 
     analisisCompletado: async () => {
-      const { actaActual, analisisEnVuelo, rechazosConsecutivos, documentoEnCurso } = get();
+      const { actaActual, analisisEnVuelo, documentoEnCurso } = get();
       if (analisisEnVuelo) return;
       if (!actaActual) {
         set({ vista: 'escanear', progresoAnalisis: null, analisisResuelto: false });
@@ -388,6 +388,7 @@ function crearCaptura(
           return;
         }
         let resumen: ResumenMoldeActa | null = null;
+        let loteSinEvaluar = false;
         try {
           const { evaluarMoldeMultipagina } = await import('../molde/evaluacion');
           resumen = await evaluarMoldeMultipagina(
@@ -397,6 +398,7 @@ function crearCaptura(
         } catch (e) {
           // El lote es el veredicto del documento, pero su fallo no debe
           // tumbar la sesión: queda el veredicto de la última página.
+          loteSinEvaluar = true;
           logger.warn('[store] evaluación multipágina falló — queda el veredicto de la página', {
             mensaje: (e as Error).message,
           });
@@ -433,6 +435,19 @@ function crearCaptura(
             rechazo: veredicto.rechazo,
             evaluacionMolde: resumen,
           };
+        } else if (loteSinEvaluar) {
+          // HUECO CERRADO (2026-11-30): antes `actaFinal` era `actaActual` — el
+          // veredicto de la ÚLTIMA PÁGINA — y `decidirAutoGuardado` lo tomaba por
+          // bueno (:350 más abajo). Un lote de N páginas nunca evaluado como lote
+          // podía auto-registrarse con una fila de historial. No se inventa
+          // política: `EN_REVISION_HUMANA` ya está fuera de TODO archivado
+          // automático (`politica/auto-guardado.ts`, test 3 y comentario de
+          // :364-365). Lo que sí se afirma aquí es que NO HAY evidencia de lote.
+          actaFinal = {
+            ...actaActual,
+            status: 'EN_REVISION_HUMANA',
+            evaluacionMolde: null,
+          };
         }
         set({
           actaActual: actaFinal,
@@ -440,8 +455,13 @@ function crearCaptura(
           vista: 'revision',
           progresoAnalisis: null,
           analisisResuelto: false,
+          // `rechazosConsecutivos` se lee AQUÍ, no al arrancar el handler: entre
+          // medias hay tres `await` (archivar, evaluar, set) y el valor destruido
+          // en la firma podía ser de otra captura. Es la regla 1 del AGENTS de
+          // Studio, violada en Tamiz; el mismo archivo ya hace `get().actaActual`
+          // bien en :397.
           rechazosConsecutivos:
-            actaFinal.status === 'RECHAZADA' ? rechazosConsecutivos + 1 : 0,
+            actaFinal.status === 'RECHAZADA' ? get().rechazosConsecutivos + 1 : 0,
         });
         // Documento multipágina COMPLETO: REGLA DE ORO §4 (plan cierre 2
         // agentes) — la decisión la toma decidirAutoGuardado (pura, testeada):
@@ -551,7 +571,7 @@ function crearCaptura(
         // capturas (repetirFoto NO lo toca); cualquier desenlace distinto lo
         // pone a cero. ≥ 2 → REVISIÓN ofrece GUARDAR CRUDA.
         rechazosConsecutivos:
-          actaActual.status === 'RECHAZADA' ? rechazosConsecutivos + 1 : 0,
+          actaActual.status === 'RECHAZADA' ? get().rechazosConsecutivos + 1 : 0,
       });
       reciclarWorkersPostEscaneo();
     },

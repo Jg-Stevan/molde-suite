@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+// Fase F-3: una sola salida de descarga, con el revoke diferido que Tamiz ya usa.
+import { descargarArchivo } from '@/lib/descarga';
 import { erroresMolde, esMoldeUniversal } from '@/lib/molde/universal-types';
 import { sinAutoria } from '@/lib/molde/autoría';
 import { useStudio } from '@/lib/studio-store';
@@ -49,12 +51,7 @@ export default function TabJson() {
 
   function descargarJson() {
     if (!molde) return;
-    const blob = new Blob([JSON.stringify(sinAutoria(molde), null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${molde.nombre.replace(/\s+/g, '_')}.molde.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    descargarArchivo(sinAutoria(molde), `${molde.nombre.replace(/\s+/g, '_')}.molde.json`);
   }
 
   // F6: exporte con SOBRE + checksum. Retrocompatible: el botón de arriba sigue
@@ -69,12 +66,7 @@ export default function TabJson() {
     try {
       const sobre = await crearSobreMolde(sinAutoria(molde));
       if (!sobre) throw new Error('contexto sin crypto.subtle');
-      const blob = new Blob([JSON.stringify(sobre, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${molde.nombre.replace(/\s+/g, '_')}.molde.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      descargarArchivo(sobre, `${molde.nombre.replace(/\s+/g, '_')}.molde.json`);
       toast({
         title: 'Descargado con checksum',
         description: 'Tamiz verificará el SHA-256 del molde al importarlo.',

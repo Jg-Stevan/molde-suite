@@ -20,8 +20,9 @@
 // veredicto (`enrutamiento`) y el banner (`ui/banner`).
 
 import type { ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
+import { nuncaOk } from '@molde-suite/scanner-core/molde/veredicto-campo';
 
-export interface DesenlaceMolde {
+ interface DesenlaceMolde {
   /** Obligatorios sin `ok` cuya AUSENCIA quedó comprobada. */
   ausentes: ResumenMoldeCampo[];
   /** Obligatorios sin `ok` y sin evidencia para afirmar ausencia (zona sin
@@ -34,6 +35,14 @@ export interface DesenlaceMolde {
   /** v3.4.0: firmas obligatorias EN BLANCO de un formulario válido —
    *  archivables con advertencia (no son ausencia ni incertidumbre de OCR). */
   firmasPendientes: ResumenMoldeCampo[];
+  /** Regla 2: obligatorios declarados `ok` que el predicado del paquete no
+   *  admite como lectura (bandera de no-lectura sin corrección humana). El
+   *  documento PUEDE traer el dato; lo que falló fue la lectura — va a revisión
+   *  humana, nunca a rechazo. */
+  contradictorios: ResumenMoldeCampo[];
+  /** El acta no tiene una sola fila pero el molde declaró campos (`total > 0`):
+   *  no hay evidencia de nada. `true` prohíbe el verde automático. */
+  sinEvidencia: boolean;
 }
 
 /** ¿La zona quedó localizada por un hit REAL del ancla (no por layout)? */
@@ -52,8 +61,15 @@ export function ausenciaComprobada(c: ResumenMoldeCampo): boolean {
   return anclaUbicada(c) && c.tinta === false;
 }
 
-/** Clasifica el resumen en los tres desenlaces. `null` = sin filas (camino
- *  viejo / host mínimo): el veredicto conserva el comportamiento histórico. */
+/** Clasifica el resumen en los tres desenlaces. `null` = el host NO llenó
+ *  `campos` (resumen mínimo, camino viejo): el veredicto conserva el
+ *  comportamiento histórico.
+ *
+ *  `campos: []` con `total > 0` NO es `null`: son cero filas de evidencia
+ *  sobre un molde que declaró campos, y se dice (`sinEvidencia`). Devolver
+ *  `null` aquí manda el acta al camino histórico de `veredictoDeResumen`, que
+ *  puede dictar RECHAZADA por score — rechazar un papel legible sin haber leído
+ *  nada (regla 1). El desenlace honesto es la revisión humana. */
 export function clasificarDesenlace(r: ResumenMoldeActa | null | undefined): DesenlaceMolde | null {
   const filas = r?.campos;
   if (!filas) return null;
@@ -69,13 +85,22 @@ export function clasificarDesenlace(r: ResumenMoldeActa | null | undefined): Des
     sinFila: (r?.obligatoriosFaltantes ?? []).filter((e) => !presentes.has(e)),
     regla: filas.filter((c) => c.banderas?.includes('validacion_fallida')).map((c) => c.etiqueta),
     firmasPendientes,
+    // Regla 2: un obligatorio `ok` con bandera de no-lectura y sin corrección
+    // del operador se contradice a sí mismo. No se afirma que falte (está leído)
+    // ni que esté bien (no verificable): lo decide un humano.
+    contradictorios: filas.filter((c) => c.obligatorio === true && c.estado === 'ok' && nuncaOk(c)),
+    sinEvidencia: filas.length === 0 && (r?.total ?? 0) > 0,
   };
 }
 
 /** Etiquetas únicas de los obligatorios sin verificar de forma segura
- *  (inciertos + sin fila), para el aviso al operador. `tope` para no reventar
- *  una línea de 412 px. */
+ *  (inciertos + sin fila + contradictorios), para el aviso al operador. `tope`
+ *  para no reventar una línea de 412 px. */
 export function etiquetasInseguras(d: DesenlaceMolde, tope = 3): string[] {
-  const nombres = [...d.inciertos.map((c) => c.etiqueta), ...d.sinFila];
+  const nombres = [
+    ...d.inciertos.map((c) => c.etiqueta),
+    ...d.contradictorios.map((c) => c.etiqueta),
+    ...d.sinFila,
+  ];
   return [...new Set(nombres)].slice(0, tope);
 }

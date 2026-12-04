@@ -63,7 +63,7 @@ interface FrameLoopTelemetry {
   precision: boolean;
 }
 
-export interface FrameLoopCallbacks {
+ interface FrameLoopCallbacks {
   /** Cada frame procesado (máx ~15/s; el estado ya viene throttleado). */
   onFrame: (t: FrameLoopTelemetry) => void;
   /** k-de-n cumplido → auto-captura (el llamador respeta su propio cooldown). */

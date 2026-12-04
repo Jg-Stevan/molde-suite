@@ -116,7 +116,7 @@ function GlyphEye({ className }: { className?: string }) {
   );
 }
 
-export interface ZoomableVisorProps {
+ interface ZoomableVisorProps {
   /** Imagen visible (procesada). El zoom se reinicia al cambiar. */
   src: string;
   alt: string;

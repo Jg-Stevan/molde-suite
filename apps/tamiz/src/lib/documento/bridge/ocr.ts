@@ -7,15 +7,18 @@
 
 import { canvasCon, loadImageMemo } from '@molde-suite/scanner-core/dominio/image-utils';
 import { lineasDesdeBlocksTesseract } from '@molde-suite/scanner-core/molde/ocr-mapeo';
+// Fase E-1: la regla de escalado es UNA y la comparte con el laboratorio (Studio).
+import { dimsSinAgrandar, LADO_OCR_MOTOR } from '@molde-suite/scanner-core/molde/escala-ocr';
 import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { logger } from '../../logger';
 import { getWorker, marcarReconocimientoTesseract } from './ocr-worker';
 
-/** Lado mayor de la pasada de página (§N.7): 1600 — en un papel vertical 3:4
- *  equivale a un ancho de ~1240 px. Sin agrandar: una foto menor se usa tal cual. */
-const LADO_OCR_PAGINA = 1600;
+/** Lado mayor (TECHO, no objetivo) de la pasada de página: 1600 — en un papel
+ *  vertical 3:4 equivale a un ancho de ~1240 px. Sin agrandar: una foto menor se
+ *  usa tal cual. La regla vive en el paquete; esto es solo el nombre local. */
+export const LADO_OCR_PAGINA = LADO_OCR_MOTOR;
 
-export interface LecturaPagina {
+ interface LecturaPagina {
   texto: string;
   lineas: LineaOcr[];
   conf: number | null;
@@ -38,9 +41,7 @@ export async function reconocerTesseractPagina(
   const img = await loadImageMemo(fotoOcr);
   const mayor = Math.max(img.naturalWidth, img.naturalHeight);
   if (!mayor) throw new Error('OCR de página sin dimensiones');
-  const k = mayor > lado ? lado / mayor : 1;
-  const W = Math.max(1, Math.round(img.naturalWidth * k));
-  const H = Math.max(1, Math.round(img.naturalHeight * k));
+  const { w: W, h: H } = dimsSinAgrandar(img.naturalWidth, img.naturalHeight, lado);
   const canvas = canvasCon(W, H);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('OCR de página sin contexto 2D');

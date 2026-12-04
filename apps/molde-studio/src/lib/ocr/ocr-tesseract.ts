@@ -17,7 +17,7 @@
 // corrida del verificador usa Tesseract.
 //
 // RESOLUCIÓN: el canvas del motor son 1000 px (render del pipeline); Tesseract
-// fast necesita ~1600 de lado mayor, así que se escala con `canvasMotor1600`
+// fast necesita ~1600 de lado mayor, así que se escala con `canvasMotor`
 // (agranda si hace falta, a diferencia de Tamiz, cuyas fotos ya vienen ≥1600)
 // y las bboxes se devuelven en las dims del canvas recibido — el motor recorta
 // tinta sobre su propio canvas y las coordenadas deben coincidir.

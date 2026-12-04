@@ -50,7 +50,7 @@ const CLAVE_MARCA = 'tamiz.catalogoMoldes.v1';
 // nombre aquí y subir CATALOGO_VERSION para que los dispositivos lo siembren.
 export const CATALOGO_NOMBRES = [] as const;
 
-export interface DecisionSiembra {
+ interface DecisionSiembra {
   /** ¿Hace falta tocar la red? (falso = catálogo ya aplicado en el dispositivo) */
   falta: boolean;
   /** Nombres del catálogo a (re)sembrar. */
@@ -60,7 +60,7 @@ export interface DecisionSiembra {
 }
 
 /** Fila existente para la decisión (nombre + origen declarado en el molde). */
-export interface ExistenteCatalogo {
+ interface ExistenteCatalogo {
   nombre: string;
   origen?: 'catalogo' | 'operador';
 }
@@ -96,7 +96,7 @@ export function decidirSiembra(
   };
 }
 
-export interface ResultadoSiembra {
+ interface ResultadoSiembra {
   sembrados: string[];
   /** Nombres ya presentes (el molde del operador manda) o sin cambios. */
   omitidos: string[];
@@ -129,7 +129,7 @@ export function urlDelMolde(nombre: string): string {
  * Comparar las dos cosas nunca coincide, así que la protección del operador y la
  * limpieza de versiones viejas quedan en esta función, no en `CATALOGO_NOMBRES`.
  */
-export interface FilaCatalogo {
+ interface FilaCatalogo {
   id: string;
   nombre: string;
   origen?: 'catalogo' | 'operador';

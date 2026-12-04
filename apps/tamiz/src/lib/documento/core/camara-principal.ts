@@ -61,7 +61,7 @@ export interface CameraProbeResult {
   facingMode?: string;
 }
 
-export interface EleccionCamara {
+ interface EleccionCamara {
   stream: MediaStream | null;
   /** Sondas medidas (telemetría de QA). */
   sondas: CameraProbeResult[];

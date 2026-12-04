@@ -6,6 +6,7 @@
 // estetico: `COLOR_VEREDICTO`, `PruebaDetalle` y `detalleObligatorio` (clases CSS e
 // iconos de lucide) siguen en cada `verificacion-veredictos.ts`.
 import { PISO_NO_PAPEL } from './imageproc';
+import { nuncaOk } from './veredicto-campo';
 import {
   type EncuadrePagina,
   type MotivoDocumento,
@@ -60,6 +61,11 @@ export function veredictoDe(c: CampoPintable): Veredicto {
   if (c.estado === 'firma_pendiente') return 'ausente';
   if (c.estado === 'requiere_revision') return 'tenue';
   const banderas = c.banderas ?? sinBanderas;
+  // Regla 2 desde el paquete (rama de limpieza, H-1): ningún `ok` con bandera de
+  // no-lectura puede pintarse verde. Antes esta vista miraba solo dos banderas
+  // (`umbral_al_borde`, `zona_vacia`), así que la tarjeta prometía lo que el
+  // predicado ya negaba.
+  if (nuncaOk(c)) return 'tenue';
   if (banderas.includes('umbral_al_borde') || banderas.includes('zona_vacia')) return 'tenue';
   return 'ok';
 }
