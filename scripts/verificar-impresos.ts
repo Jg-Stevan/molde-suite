@@ -1081,8 +1081,15 @@ async function principal(): Promise<void> {
     const CARPETA_TIPO: Record<string, string> = {
       '01-RECIBO-DE-PAGO': 'recibo_pago',
       '02-RECIBO-DE-ENTREGA': 'comprobante_entrega',
+      '03-E26-ACTA-PARCIAL-6PAG': 'e26_acta_parcial',
+      '04-ACTA-E14-2PAG': 'e14_acta',
     };
-    const ETIQUETA: Record<string, string> = { recibo_pago: 'recibo', comprobante_entrega: 'comprob' };
+    const ETIQUETA: Record<string, string> = {
+      recibo_pago: 'recibo',
+      comprobante_entrega: 'comprob',
+      e26_acta_parcial: 'e26',
+      e14_acta: 'e14',
+    };
     const SUBS = ['real', 'escaneado'] as const;
     // Censo del banco ANTES de elegir qué se prueba: decir «corpus completo» sobre 7 de
     // las hojas que hay es exactamente el denominador inflado que la auditoría refutó.
@@ -1106,7 +1113,10 @@ async function principal(): Promise<void> {
     );
     for (const [carpeta, tipo] of Object.entries(CARPETA_TIPO)) {
       const molde = moldePorTipo.get(tipo)!;
-      const otro = moldePorTipo.get(tipo === 'recibo_pago' ? 'comprobante_entrega' : 'recibo_pago')!;
+      // Control cruzado: el molde de OTRO papel, cualquiera que sea. Se eligió el primero
+      // que diferencia, no un nombre concreto — con cuatro tipos la regla «recibo↔comprob»
+      // dejaba a las actas sin control o con un control por casualidad.
+      const otro = [...moldePorTipo.entries()].find(([t]) => t !== tipo)![1];
       for (const sub of SUBS) {
         const dir = path.join(corpusAbs, carpeta, sub);
         if (!fs.existsSync(dir)) continue;
@@ -1135,11 +1145,20 @@ async function principal(): Promise<void> {
     }
     const imagenes = fs
       .readdirSync(t.dir)
-      .filter((f) => /\.(jpe?g|png)$/i.test(f))
+      // MISMA extensión que cuenta el censo: si aquí se filtrara distinto, el denominador
+      // publicado («21 hojas») no sería el de las hojas que corrieron.
+      .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
       .sort();
     if (imagenes.length === 0) {
-      console.error(`Sin imágenes .jpg/.png en: ${t.dir}`);
-      process.exit(2);
+      // Una carpeta vacía DENTRO del banco del dueño es un hecho del banco (el E26 real no
+      // tiene fotos, solo escaneos), no un error de invocación: se avisa y sigue. Sobre una
+      // ruta que pidió el usuario, vacío sí es señal de que apuntó mal.
+      if (dirImagenes) {
+        console.error(`Sin imágenes .jpg/.png/.webp en: ${t.dir}`);
+        process.exit(2);
+      }
+      console.error(`(carpeta sin imágenes, se cuenta 0 hojas: ${t.dir})`);
+      continue;
     }
     for (const archivo of imagenes) {
       const r = await verificarImagen(t.carpeta, archivo, t.dir, t.molde, t.otro, worker, deps);

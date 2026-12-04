@@ -468,9 +468,15 @@ y auditor T1–T8. No se duplican aquí; se apunta lo que ya costó mediciones:
    no tiene ficha ni entrada. `TEMPLATES.md` se retiró por describir plantillas
    que se van a rehacer; la receta ya medida del acta E-14 quedó en
    `lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md`.
-5. Molde único calibrado de referencia:
+5. Molde calibrado de referencia:
    `packages/scanner-core/src/contract/__fixtures__/e14_acta.molde.json`
-   (v3.0.0, 28 reglas de layout; el motor corre v3.2.0 — cambio aditivo).
+   (v4.0.0 saneado, 28 reglas de layout; el motor corre v3.6.0 — cambio aditivo) y su
+   hermana `e26_acta_parcial.molde.json` (v2.0.0, 42 campos). Ninguno de los dos se
+   dibujó a mano: los produjo `scripts/recetas/sanear-molde.ts` midiendo los sidecars OCR
+   del lote en Temp. Es la única forma versionable de un acta — el molde del corpus ancla
+   las firmas en el nombre del firmante, y eso no entra en la historia (regla 6 y V6).
+   El gate que lo sostiene es `scripts/recetas/sanear-molde.test.ts`: punto fijo del
+   saneador sobre lo versionado más rotularía en cada ancla.
    *(2026-11-29/30: esta regla apuntaba a `moldes-finales/e14_acta.molde.json`,
    ruta que ya no existe — salió del repo con el retiro total de biblioteca y
    catálogo. El fixture golden del paquete es hoy la fuente viva.)*

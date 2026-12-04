@@ -16,10 +16,21 @@ function fixture(nombre: string): unknown {
 }
 
 describe('contrato del molde .json (golden fixtures)', () => {
-  test('fixture real e14_acta (v3.0.0) pasa el validador y las guardas', () => {
+  test('fixture real e14_acta (v4.0.0, saneado con scripts/recetas/sanear-molde.ts) pasa el validador y las guardas', () => {
     const molde = fixture('e14_acta.molde.json');
     expect(esMoldeUniversal(molde)).toBe(true);
     expect(erroresContrato(molde)).toEqual([]);
+  });
+
+  // El acta E26 entra al repo por la misma puerta que la E14: saneada por la receta, sin
+  // anclar ninguna firma en el nombre del firmante. El gate de隐私/rotularía vive en
+  // `scripts/recetas/sanear-molde.test.ts` (es la receta la que declara su vocabulario).
+  test('fixture e26_acta_parcial (v2.0.0, saneado) pasa el contrato y viaja en sobre', async () => {
+    const molde = fixture('e26_acta_parcial.molde.json') as MoldeUniversal;
+    expect(esMoldeUniversal(molde)).toBe(true);
+    expect(erroresContrato(molde)).toEqual([]);
+    const sobre = await crearSobreMolde(molde);
+    expect((await verificarSobreMolde(sobre!)).ok).toBe(true);
   });
 
   test('fixture real comprobante_entrega (v1.3.x) pasa (retrocompatibilidad v1.x)', () => {

@@ -553,6 +553,35 @@ estables — `SECRETARIO S DE LA` aparece en las **6** páginas de E26 con σ≈
 ancla en el rol impreso (o en la estructura de la fila) y el nombre pasa a ser VALOR leído, no
 faro. Una ancla que solo aparece cuando el papel ya está diligenciado no es una ancla del molde.
 
+**R17 — Un molde de acta entra al repo PASANDO por `scripts/recetas/sanear-molde.ts`, no
+copiándose a mano (2026-12-04).** La regla 6 prohíbe el dato del papel, pero un acta real está
+hecha de datos del papel: copiar su molde a `__fixtures__` es versionar nombres. La herramienta
+resuelve el problema por construcción y con un criterio que no es una lista de nombres prohibidos
+(eso sería memoria invertida): **todo lo que ancla tiene que ser palabra de formulario**. Hace
+cuatro cosas y nada más:
+
+1. **Re-ancla al rótulo de rol medido** (`FAMILIAS[familia].rol`, id → frase) y fija la caja con
+   `x_absoluto`, que es lo que deja de depender del nombre. La geometría se mide contra el sidecar
+   del lote; los sidecars NO se versionan (V6), se generan en Temp.
+2. **Retira lo que no puede ser rótulo**: una ancla no rotularía pasa a `zona_fija` con la caja
+   resuelta (el campo sigue existiendo, deja de buscar texto del papel) y un `patron` que es un
+   valor transcrito se genérica (`\d{1,4}`) o se borra.
+3. **Declara `identificacion` con anclas exclusivas medidas en la página 1** — sin eso el motor no
+   clasifica el acta, y el filtro contra el sidecar es lo que impide inventar un rótulo.
+4. **Se auto-chequea y no escribe si protesta**: camina SOLO los huecos donde puede haber papel
+   (anclas, votos, desambiguadores, `nota`, `etiqueta`, `nombre`, `descripcion`, `meta.*`,
+   `layout.reglas[].etiqueta`) y rechaza cualquier cadena del molde de entrada que reaparezca en
+   la salida fuera de una ancla, más los errores de contrato. El log enmascara (conteos y
+   longitudes, jamás valores).
+
+Es **punto fijo**: correrla sobre su propia salida no cambia un byte. Eso es lo que fija
+`scripts/recetas/sanear-molde.test.ts` junto con «toda ancla versionada está en la rotularía»,
+así que reintroducir un nombre a mano rompe el gate. El vocabulario vive en un solo
+sitio (la receta); la guarda general `verificar-dato-personal.mjs` no lo duplica — y conviene saber
+su hueco: construye la lista negra desde el GT del recibo/comprobante y busca forma de nombre
+**mixto**, de modo que un APELLIDO IMPRESO EN MAYÚSCULAS de un papel sin GT no lo ve. Para las
+actas, la guarda de forma es esta receta con su test.
+
 **T5 no cae por tinta leída como texto (consecuencia de R8/R9).** Con el faro ancho de
 R8, la caja de una firma puede cubrir una línea que el OCR de campo reporta con
 confianza — medido en la referencia de campo: «AS Fecha de entrega» llega con conf de
