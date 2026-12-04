@@ -393,22 +393,21 @@ export const StitchClockIcon = ({ className = "w-5 h-5" }: IconProps) => (
   </svg>
 );
 
-/** Glifo de escaneo del botón central verde (mock: 4 esquinas + barra
- *  central gruesa — corners strokeWidth 2.4, barra 3 con cap redondo). */
+/** Glifo del FAB de escaneo: cuatro escuadras de visor + punto de foco. */
 export const StitchScanGlyphIcon = ({ className = "w-8 h-8" }: IconProps) => (
   <svg
     className={`${className} stroke-current fill-none`}
-    strokeWidth="2.4"
+    strokeWidth="2.2"
     strokeLinecap="round"
     strokeLinejoin="round"
     viewBox="0 0 24 24"
     aria-hidden
   >
-    <path d="M4 8.8V7a3 3 0 0 1 3-3h1.8" />
-    <path d="M15.2 4H17a3 3 0 0 1 3 3v1.8" />
-    <path d="M20 15.2V17a3 3 0 0 1-3 3h-1.8" />
-    <path d="M8.8 20H7a3 3 0 0 1-3-3v-1.8" />
-    <path d="M6.6 12h10.8" strokeWidth="3" />
+    <path d="M4 9V7a3 3 0 0 1 3-3h2" />
+    <path d="M15 4h2a3 3 0 0 1 3 3v2" />
+    <path d="M20 15v2a3 3 0 0 1-3 3h-2" />
+    <path d="M9 20H7a3 3 0 0 1-3-3v-2" />
+    <circle cx="12" cy="12" r="2.6" className="fill-current stroke-none" />
   </svg>
 );
 
