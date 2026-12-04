@@ -1014,11 +1014,14 @@ export function ReviewView() {
           </div>
         </div>
 
-        {mostrandoOriginal && (
+        {/* Dueño 2026-12-03: «SE MUESTRA LA FOTO ORIGINAL» fuera. En un acta no
+            reconocida el operador ya no tiene ninguna comparación que hacer (no
+            hay recorte que contrastar con la cruda), así que la línea era ruido
+            debajo del aviso. Se conserva solo el aviso del RECORTE MANUAL del
+            operador, que sí le avisa de algo que él provocó. */}
+        {mostrandoOriginal && acta.recorteManualSinTinta && (
           <p className="text-center text-s1 font-bold tracking-[0.18em] text-tinta-2 uppercase">
-            {acta.recorteManualSinTinta
-              ? "TU RECORTE SE APLICÓ — LA FOTO SALIÓ SIN TINTA SUFICIENTE; SE MUESTRA LA ORIGINAL"
-              : "SE MUESTRA LA FOTO ORIGINAL"}
+            TU RECORTE SE APLICÓ — LA FOTO SALIÓ SIN TINTA SUFICIENTE; SE MUESTRA LA ORIGINAL
           </p>
         )}
 
