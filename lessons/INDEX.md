@@ -389,3 +389,21 @@ cerrar una auditoría externa, se re-corre su verificación con el JSON del día
 se cerró midiendo (15 · 4 sin-verdad → **0 · 0**), y la hipótesis del auditor —«las 11
 casan columnas de la base, son actas»— cayó con `select count(*)`: 9 documentos de 2 tipos,
 cero actas, ninguna tabla `acta`.
+
+## P19 — Un faro medido en la página normalizada no existe en la foto sin warp
+
+**Patrón:** la `identificacion` de una hoja encuentra 7/7 anclas y, en la MISMA imagen, ningún
+campo lee (`ancla_no_encontrada` en los 42). No falta texto: falta ventana. Las cotas de
+`ancla.rect` se midieron en el marco de la app (quad + margen recortado) y el arnés mira la foto
+entera, así que el centro real cae 0,10–0,35 fuera de un faro de 0,007 de alto.
+
+**Síntomas:** pendiente ≠ 1 al ajustar `y_arnés` contra `y_molde` hoja a hoja (medido 0,03–0,94
+con cortes +0,12..+0,44); y el contraste de que un ancla sin `rect` sí case en el mismo OCR.
+
+**Mitigación:** la cota del faro se declara **en el marco donde se va a leer**
+(`docs/RECETA-MOLDE.md` R18). Quitar los faros NO es arreglo: medido, el mismo molde sin ventanas
+pasa de 0/21 a 5/21 lecturas pero las cuatro hojas caen en `RECHAZADA` con `falso_rechazo` — sin
+ventana el matcher toma otra aparición de la palabra y el campo obligatorio sale `sin_lectura`.
+Antes de acusar a un molde, comprobar si la identificación de esa hoja ve esas palabras: si sí, el
+problema es geométrico, no de ancla. Ficha: `acta_e14/2026-12-04-saneado-sin-nombres-y-la-cota-del-faro.md`.
+

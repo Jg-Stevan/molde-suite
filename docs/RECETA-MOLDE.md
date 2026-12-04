@@ -582,8 +582,29 @@ su hueco: construye la lista negra desde el GT del recibo/comprobante y busca fo
 **mixto**, de modo que un APELLIDO IMPRESO EN MAYÚSCULAS de un papel sin GT no lo ve. Para las
 actas, la guarda de forma es esta receta con su test.
 
+**R18 — Un faro solo vale en el marco donde se midió (medido sobre las actas, 2026-12-04).**
+Los moldes E26/E14 del banco traen ventanas de búsqueda de `h` 0,0046–0,0122 (una línea de la
+página normalizada de la app, que endereza por quad). Corridos en el arnés —PSM 3 sobre la foto
+sin warp ni OCR por recorte— **ninguna ancla casa**: el centro de la misma etiqueta cae a
+|Δ| p50 0,10–0,35 del sitio declarado, y el ajuste por hoja da pendientes 0,03–0,94 con cortes
++0,12 a +0,44. Eso no es ruido del molde, es que la foto tiene margen de escritorio y la página
+ocupa otra fracción del canvas. Consecuencia práctica, y es la que duele: **un `ok/42` en el arnés
+no dice que el molde esté mal**; tampoco un `0/42` lo absuelve.
+
+Lo que NO es la salida, medido el mismo día: quitar los `rect` del fixture. El mismo molde E14 sin
+ventanas lee **5/21 y 1/21** campos en las 4 fotos reales (vs 0/21 con ellas) — confirma la causa —
+pero las cuatro hojas caen en `RECHAZADA` con `falso_rechazo`: sin faro, `buscarAncla` toma otra
+aparición de la palabra, el campo sale `sin_lectura` sobre papel obligatorio y el desenlace rechaza
+un papel válido. Abrir los faros hasta absorber 0,35 de Δ sería solaparlos todos.
+
+Lo que sí: la cota del faro se declara **en el marco donde se va a leer**. Para las actas eso hoy
+es la app (sidecars del motor de campo, R10) y ahí el saneado rinde igual que el original;
+calibrarlas contra el arnés exige o warpea como la app, o medir los faros desde el OCR del arnés y
+decirlo en el molde. Pendiente nombrado (tarea #59), no improvisado.
+
 **T5 no cae por tinta leída como texto (consecuencia de R8/R9).** Con el faro ancho de
 R8, la caja de una firma puede cubrir una línea que el OCR de campo reporta con
+
 confianza — medido en la referencia de campo: «AS Fecha de entrega» llega con conf de
 LÍNEA 0,82 y la palabra «AS» (la rúbrica) con conf 0,38 en una caja de 237×40 px para
 dos letras; la raya impresa de firmar llega como tokens conf 0; los bordes del cuadro
