@@ -44,5 +44,5 @@ export function sinAutoria(molde: MoldeDeAutoria): MoldeUniversal {
     }
     salida[k] = v;
   }
-  return salida as MoldeUniversal;
+  return salida as unknown as MoldeUniversal;
 }
