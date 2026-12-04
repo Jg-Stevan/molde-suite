@@ -21,12 +21,21 @@
 // Un campo INCERTIDO es admisible (REVISAR); un campo INVENTADO es un fallo de
 // producto, y por eso se cuenta aparte y sale con codigo 1. Lo «sin verdad» NO es
 // inventado (no sabemos), pero tampoco puede quedar invisible: se imprime con causa.
+//
+// Y el número de cotejados NO es el denominador publicable: cuenta LECTURAS, y el corpus
+// fotografía el mismo papel varias veces. Por eso se imprime además `== denominador
+// publicable ==` (hechos cotejados sobre papeles independientes, ver `papelPorHoja` en
+// `cotejo.ts`) y la lista `campos que NUNCA se cotejan` con su porqué: lo que no entra en
+// el cotejo no suma acierto ni suma fallo, así que infla el porcentaje por omisión.
 
 import { Database } from 'bun:sqlite';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DESTINO_EXPLICITO, RUTA_DB } from './base.ts';
-import { coincide, numeroDentro } from './cotejo.ts';
+import {
+  ORIGEN_FOTO_REPETIDA, coincide, lineaDenominador, numeroDentro, papelPorHoja,
+  resumenHechos, type Hoja,
+} from './cotejo.ts';
 import { controlDeTipo, destinoDeCampo, obligatoriosDelMolde } from './molde.ts';
 
 type LecturaArn = {
@@ -94,18 +103,23 @@ console.log(`destino: ${RUTA_DB} · escritura: ${guardar ? 'sí' : 'NO (solo lec
 // base del dueño, que sigue cayendo en la rama de solo lectura.
 const db = new Database(RUTA_DB, guardar ? { create: true } : { readonly: true });
 db.exec('PRAGMA foreign_keys = ON;');
-const docPorClave = new Map<string, { id: string; tipo: string }>();
+/** `origen` y `variante` entran en la lectura porque son lo único que distingue una
+ *  hoja independiente de otra foto del MISMO papel (ver `papelPorHoja` en `cotejo.ts`):
+ *  sin ellos el denominador publicable no se puede calcular desde la base. */
+type DocVerdad = { id: string; tipo: string; origen: string | null; variante: string | null };
+const docPorClave = new Map<string, DocVerdad>();
 // `--imagenes` no conoce la ruta del corpus: su `carpeta` es una etiqueta del arnés.
 // Se permite casar por nombre de archivo SOLO si el nombre es único en la base, para
 // que `pag-01` (que existe en los dos formatos) no se adjudique a ciegas.
-const docPorNombre = new Map<string, { id: string; tipo: string } | null>();
-for (const d of db.query('SELECT id, tipo, archivo FROM documento').all() as { id: string; tipo: string; archivo: string }[]) {
-  docPorClave.set(sinExt(d.archivo), { id: d.id, tipo: d.tipo });
-  docPorClave.set(d.archivo, { id: d.id, tipo: d.tipo });
+const docPorNombre = new Map<string, DocVerdad | null>();
+for (const d of db.query('SELECT id, tipo, archivo, origen, variante FROM documento').all() as (DocVerdad & { archivo: string })[]) {
+  docPorClave.set(sinExt(d.archivo), { id: d.id, tipo: d.tipo, origen: d.origen, variante: d.variante });
+  docPorClave.set(d.archivo, { id: d.id, tipo: d.tipo, origen: d.origen, variante: d.variante });
   // La clave es el nombre sin extensión: `documento.archivo` dice `.jpg` y el
   // escaneo real es `.png`, y casarlos por cadena exacta perdía la hoja escaneada.
   const nombre = sinExt(d.archivo.split('/').pop()!);
-  docPorNombre.set(nombre, docPorNombre.has(nombre) ? null : { id: d.id, tipo: d.tipo });
+  const doc: DocVerdad = { id: d.id, tipo: d.tipo, origen: d.origen, variante: d.variante };
+  docPorNombre.set(nombre, docPorNombre.has(nombre) ? null : doc);
 }
 const esperadosDe = db.prepare('SELECT campo_id, valor, obligatorio, "match" FROM campo_esperado WHERE documento_id = ?');
 
@@ -129,12 +143,77 @@ const verdadesHuerfanas = new Set<string>();
 const obligatoriosSinVeridad = new Set<string>();
 const causasPorCampo = new Map<string, Map<CausaSinVeridad, number>>();
 
+// ── contadores del denominador publicable: HECHOS sobre PAPELES, no fotos ─────────
+// `cotejados` (arriba) sigue contando lecturas porque es lo que ya se publica y lo que
+// alguien parsea. Aquí se mide lo que ese número NO dice: de cuántos papeles independientes
+// sale. Dos hojas son el mismo papel cuando la base las marca `ORIGEN_FOTO_REPETIDA` y
+// comparten (tipo, variante) con la fila del GT que las origina.
+/** Hoja vista en esta corrida, con lo que la base dice de ella. */
+const hojasVistas = new Map<string, Hoja>();
+/** Un voto por lectura cotejada con veredicto firme (`match !== null`). */
+const votos: { doc: string; campo: string; acierto: boolean }[] = [];
+/** Todo lo que se sabe de un (tipo, campo) para poder explicar por qué NO se cotejó. */
+type ClaveEstado = {
+  tipo: string; campo: string;
+  /** hay fila en `campo_esperado` para este id */
+  filaVerdad: boolean;
+  /** al menos una de esas filas espera un texto (no `null`) */
+  filaConTexto: boolean;
+  /** alguna fila lo declara con `match = firma` */
+  matchFirma: boolean;
+  /** id de la verdad sin destino en el molde (motivo) */
+  huerfano: string | null;
+  /** el molde lo declara obligatorio y ninguna hoja del tipo trajo fila */
+  obligatorioSinFila: boolean;
+  lecturas: number;
+  lecturasOk: number;
+  cotejado: boolean;
+};
+const claves = new Map<string, ClaveEstado>();
+const claveEstado = (tipo: string, campo: string): ClaveEstado => {
+  const k = `${tipo} · ${campo}`;
+  const existente = claves.get(k);
+  if (existente) return existente;
+  const nueva: ClaveEstado = {
+    tipo, campo, filaVerdad: false, filaConTexto: false, matchFirma: false,
+    huerfano: null, obligatorioSinFila: false, lecturas: 0, lecturasOk: 0, cotejado: false,
+  };
+  claves.set(k, nueva);
+  return nueva;
+};
+
+/** Por que un (tipo, campo) declarado NUNCA llego a cotejarse. Devuelve [categoria, porqué].
+ *  Orden de prioridad: primero la omisión ESTRUCTURAL (no hay con qué comprobarlo, ni en este
+ *  lote ni en ninguno), después la de esta corrida (no hubo lectura utilizable). Las
+ *  estructurales son las que inflan el porcentaje por omisión y las que el informe publicable
+ *  tiene que nombrar. */
+function motivoNoCotejado(k: ClaveEstado): [string, string] {
+  if (k.huerfano) return ['no declarado por el molde', k.huerfano];
+  if (k.matchFirma && !k.filaConTexto) {
+    return ['match no aplicable', 'match=firma: la verdad no afirma texto (el campo llega tinta, no cadena)'];
+  }
+  if (!k.filaVerdad) {
+    return ['sin fila en el GT', k.obligatorioSinFila
+      ? 'obligatorio en el molde y sin fila en campo_esperado'
+      : 'el molde lo declara pero la verdad no tiene fila'];
+  }
+  if (!k.filaConTexto) {
+    return ['sin fila en el GT', 'fila con valor esperado null: el papel lo lleva en blanco a propósito'];
+  }
+  if (k.lecturas === 0) return ['sin lectura del motor', 'el campo no aparece en ninguna hoja del lote'];
+  if (k.lecturasOk === 0) {
+    return ['sin lectura utilizable', `${k.lecturas} lectura${k.lecturas === 1 ? '' : 's'} y ninguna en estado ok: nada que comparar`];
+  }
+  return ['verdad no concluyente', 'cotejado pero el veredicto salio null (verdad no parseable con esta regla)'];
+}
+
 for (const r of datos.imagenes) {
   const doc = docPorClave.get(claveDe(r)) ?? docPorNombre.get(sinExt(r.archivo ?? ''));
   if (!doc) {
     sinDocumento.push(claveDe(r));
     continue;
   }
+  hojasVistas.set(doc.id, { doc: doc.id, tipo: doc.tipo, variante: doc.variante, origen: doc.origen });
   // La verdad habla en ids del GT; el motor, en ids del molde. El puente (H4) traduce y
   // lo que no casa se cuenta: `huerfano` = fila de la verdad que ningún control pregunta.
   const directo = new Map<string, { valor: string | null; match: string; obligatorio: number }>();
@@ -143,13 +222,25 @@ for (const r of datos.imagenes) {
     const d = destinoDeCampo(e.campo_id, doc.tipo);
     if (d.via === 'huerfano') {
       verdadesHuerfanas.add(`${doc.id} · ${e.campo_id} — ${d.motivo}`);
+      const estado = claveEstado(doc.tipo, e.campo_id);
+      estado.filaVerdad = true;
+      if (e.valor !== null) estado.filaConTexto = true;
+      if (e.match === 'firma') estado.matchFirma = true;
+      estado.huerfano = d.motivo;
       continue;
     }
+    const estado = claveEstado(doc.tipo, d.campo);
+    estado.filaVerdad = true;
+    if (e.valor !== null) estado.filaConTexto = true;
+    if (e.match === 'firma') estado.matchFirma = true;
     if (d.via === 'grupo') finos.set(d.campo, [...(finos.get(d.campo) ?? []), { valor: e.valor, match: e.match }]);
     else directo.set(d.campo, { valor: e.valor, match: e.match, obligatorio: e.obligatorio });
   }
   for (const campo of obligatoriosDelMolde(doc.tipo)) {
-    if (!directo.has(campo) && !(finos.get(campo)?.length)) obligatoriosSinVeridad.add(`${doc.tipo} · ${campo}`);
+    if (!directo.has(campo) && !(finos.get(campo)?.length)) {
+      obligatoriosSinVeridad.add(`${doc.tipo} · ${campo}`);
+      claveEstado(doc.tipo, campo).obligatorioSinFila = true;
+    }
   }
 
   const control = controlDeTipo(doc.tipo);
@@ -212,8 +303,15 @@ for (const r of datos.imagenes) {
     else if (match === false) bucket.mal += 1;
     else bucket.ok += 1;
     porCampo.set(c.id, bucket);
+    const estadoClave = claveEstado(doc.tipo, c.id);
+    estadoClave.lecturas += 1;
+    if (esOk) estadoClave.lecturasOk += 1;
     if (esOk && declarado && match !== null) {
       cotejados += 1;
+      // Voto firme: hay verdad operativa y el cotejo respondió sí o no. Es lo que,
+      // deduplicado por papel, pasa a ser un HECHO del denominador publicable.
+      estadoClave.cotejado = true;
+      votos.push({ doc: doc.id, campo: c.id, acierto: match === true });
       if (match === true) aciertos += 1;
     }
     inventados += inventado;
@@ -233,6 +331,39 @@ console.log(`campos cotejados con valor: ${cotejados} · aciertos: ${aciertos} �
 console.log(`REGLA 7 — valores inventados (dijo ok y no esta en la verdad): ${inventados}`);
 const paresSinVeridad = new Set(sinVeridad.map((s) => `${s.doc} · ${s.campo}`));
 console.log(`OK SIN VERDAD (no cuenta como inventado, no cuenta como acierto): ${sinVeridad.length} lecturas · ${paresSinVeridad.size} pares (documento, campo)`);
+
+// ── el denominador que SI se puede publicar ────────────────────────────────────────
+// Lo de arriba cuenta LECTURAS cotejadas. Medido 2026-12-04 sobre el corpus real: las
+// tres fotos del recibo son el MISMO papel (`GT_ALIAS`), así que cuatro pares se votan
+// tres veces contra la misma verdad y el «11 cotejados, 10 aciertos» sale de 2 papeles.
+// Aquí se deduplica por (papel, campo) y se dice la base real del número.
+const hojas = [...hojasVistas.values()];
+const agrupacion = papelPorHoja(hojas);
+const resumen = resumenHechos(votos.map((v) => ({
+  papel: agrupacion.papel.get(v.doc) ?? v.doc, campo: v.campo, acierto: v.acierto,
+})));
+const fotosRepetidas = hojas.filter((h) => h.origen === ORIGEN_FOTO_REPETIDA).length;
+console.log('\n== denominador publicable (hechos sobre papeles, no fotos) ==');
+console.log(lineaDenominador(resumen, fotosRepetidas));
+const precisionHecho = resumen.hechos ? ((resumen.hechosCorrectos / resumen.hechos) * 100).toFixed(1) : '—';
+console.log(`hojas con documento en la base: ${hojas.length} · votos emitidos: ${resumen.votos} · hechos correctos: ${resumen.hechosCorrectos}/${resumen.hechos} · precision por hecho: ${precisionHecho}%`);
+if (resumen.votos !== resumen.hechos) {
+  console.log(`  repeticion descontada: ${resumen.votos - resumen.hechos} votos eran otra foto de un hecho ya contado`);
+}
+if (resumen.desacuerdos) {
+  console.log(`  hechos en desacuerdo entre fotos del mismo papel: ${resumen.desacuerdos} (una foto lo acierta y otra lo falla: no cuenta como acierto limpio)`);
+}
+if (agrupacion.ambiguo.length) {
+  console.log(`  variante compartida por hojas independientes (no se fusionan, se avisa): ${agrupacion.ambiguo.join(' · ')}`);
+}
+if (agrupacion.sinVariante.length) {
+  console.log(`  fotos repetidas SIN variante en la base (cuentan como papel propio, el recuento queda inflado): ${agrupacion.sinVariante.length}`);
+}
+if (hojas.length && !fotosRepetidas) {
+  console.log(`  aviso: en ESTA corrida no entró ninguna hoja marcada con origen '${ORIGEN_FOTO_REPETIDA}'.`);
+  console.log('  Si el corpus trae varias fotos del mismo papel, la base no lo declara (se sembró antes de GT_ALIAS) y');
+  console.log('  «hechos» coincide con «votos»: resiembra sobre una copia con `bun scripts/empresa/base.ts --crear --db <ruta>`.');
+}
 const tabla = [...porCampo.entries()].sort((a, b) => b[1].vacio + b[1].mal - (a[1].vacio + a[1].mal));
 console.log('\ncampo                  ok  mal  vacio  sinVerdad');
 for (const [id, n] of tabla) {
@@ -255,6 +386,24 @@ if (verdadesHuerfanas.size) {
 if (obligatoriosSinVeridad.size) {
   console.log(`\nobligatorio en el molde sin fila en la verdad (H3): ${obligatoriosSinVeridad.size}`);
   for (const o of obligatoriosSinVeridad) console.log(`  ${o}`);
+}
+
+// ── lo que nunca llega al cotejo ───────────────────────────────────────────────────
+// Un campo que no se coteja no suma acierto NI suma fallo: sale del denominator sin decir
+// nada. Eso es exactamente lo que la regla 7 no permite afirmar, así que se nombra con su
+// porqué (sin fila en el GT / no declarado por el molde / match no aplicable / sin lectura).
+const nuncaCotejados = [...claves.values()].filter((k) => !k.cotejado);
+if (nuncaCotejados.length) {
+  const porCategoria = new Map<string, string[]>();
+  for (const k of nuncaCotejados) {
+    const [categoria, porque] = motivoNoCotejado(k);
+    porCategoria.set(categoria, [...(porCategoria.get(categoria) ?? []), `${k.tipo} · ${k.campo} — ${porque}`]);
+  }
+  console.log(`\ncampos que NUNCA se cotejan: ${nuncaCotejados.length} de ${claves.size} declarados (no suman acierto ni inventado: inflan el porcentaje por omisión)`);
+  for (const [categoria, filas] of porCategoria) {
+    console.log(`  ${categoria}: ${filas.length}`);
+    for (const f of filas) console.log(`    ${f}`);
+  }
 }
 if (sinDocumento.length) {
   console.log(`\nsin documento en la base (falta GT): ${sinDocumento.join(', ')}`);

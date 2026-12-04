@@ -10,6 +10,14 @@
 // exigiría GLPI_URL + tokens. Idempotente por nombre de ticket (determinista:
 // `tipo · documento · campo`): la segunda pasada no duplica.
 //
+// La SIEMBRA también tiene que ser idempotente, y por la misma columna: las corridas
+// fabricadas se marcan en `motor` — `ciclo-demo` la ronda 1 (fallida) y `ciclo-arreglo`
+// la ronda 2 (sana) — y cada guarda comprueba el valor que su propio `INSERT` escribe.
+// Medido el 2026-12-04 con la guarda del arreglo mirando `molde_id` (donde nunca fue el
+// rótulo): 3 pasadas sobre una base `--crear` limpia daban 14 corridas y 196 lecturas en
+// vez de 12 y 172. Con las guardas corregidas, la pasada 2 y la 3 no mueven ni un conteo
+// (lo fija `scripts/gestor/ciclo.test.ts`).
+//
 // Dos cercas que faltaban (hallazgo H5, medido 2026-12-04 sobre una COPIA de
 // `empresa.db` con 31 corridas y 84 tickets):
 //
@@ -38,6 +46,11 @@ const ESTADOS_FALLO = new Set(['requiere_revision', 'REVISAR', 'no_encontrado'])
 /** `motor` de las corridas sembradas: se reconoce a simple vista (no es una medida del
  *  motor de campo) y es la marca con la que el ciclo decide «esto ya está sembrado». */
 const MOTOR_SEMILLA = 'ciclo-demo';
+/** `motor` de la ronda 2 (el arreglo): va en la MISMA columna que escribe el `INSERT`, que
+ *  es lo único que la guarda de `sembrarArreglo` puede comprobar. No es un molde nuevo:
+ *  `molde_id`/`molde_version` de esa corrida siguen siendo los del control evaluado, y el
+ *  discriminante vive en `motor` para no mentar un molde que no existe. */
+const MOTOR_ARREGLO = 'ciclo-arreglo';
 
 interface Lectura {
   campo_id: string; valor: string | null; estado: string; conf: number | null;
@@ -67,13 +80,26 @@ function controlDe(tipo: string): Control {
 /** H5.1 — por qué el WHERE lleva identidad de control: una fila de `corrida` es la
  *  huella de UN experimento (molde, versión, motor). `ORDER BY id DESC LIMIT 1` a secas
  *  devuelve la última, aunque la escribiera otro molde o el motor del baseline, y sobre
- *  eso se abren y se CIERRAN tickets. Eso es afirmar un veredicto que nadie midió. */
+ *  eso se abren y se CIERRAN tickets. Eso es afirmar un veredicto que nadie midió.
+ *
+ *  Excepción medida en `motor`: la siembra escribe DOS marcas de la misma tanda
+ *  (`ciclo-demo` = ronda 1 fallida, `ciclo-arreglo` = ronda 2 sana). Si se filtra por
+ *  una de las dos se admiten las dos, porque si no `--motor ciclo-demo` dejaría fuera la
+ *  corrida arreglo, `ultimaLectura` volvería a la ronda fallida y el tramo «resuelto»
+ *  moriría en silencio (0 tickets cerrados sin un solo aviso). El alias solo se aplica a
+ *  las marcas de la siembra: con un motor real el filtro sigue siendo exacto. */
 function filtro(control: Control): { sql: string; params: (string | number)[] } {
   const partes: string[] = [];
   const params: (string | number)[] = [];
   if (control.moldeId) { partes.push('molde_id = ?'); params.push(control.moldeId); }
   if (control.version) { partes.push('molde_version = ?'); params.push(control.version); }
-  if (control.motor) { partes.push('motor = ?'); params.push(control.motor); }
+  if (control.motor) {
+    if (control.motor === MOTOR_SEMILLA || control.motor === MOTOR_ARREGLO) {
+      partes.push('motor IN (?,?)'); params.push(MOTOR_SEMILLA, MOTOR_ARREGLO);
+    } else {
+      partes.push('motor = ?'); params.push(control.motor);
+    }
+  }
   return { sql: partes.length ? ` AND ${partes.join(' AND ')}` : '', params };
 }
 
@@ -127,14 +153,22 @@ function sembrarDemo(db: Database, docs: Doc[]): number {
 }
 
 /** Ronda 2 que arregla el PRIMER documento sembrado: abre el tramo "resuelto" del ciclo.
- *  Nunca toca documentos con corridas reales del motor (exige `motor = ciclo-demo`). */
+ *  Nunca toca documentos con corridas reales del motor: la selección del documento va por
+ *  `motor = ciclo-demo` (la marca de la siembra), que es lo que decía querer la nota
+ *  original; lo que estaba roto era la GUARDA, que buscaba `molde_id = 'ciclo-arreglo'`
+ *  mientras el `INSERT` escribía `molde_id = control.moldeId` y `motor = 'ciclo-demo'`.
+ *  Medido sobre una base `--crear` limpia: esa guarda no acertaba NUNCA y cada pasada
+ *  sembraba un arreglo nuevo (3 pasadas → 14 corridas y 196 lecturas, cuando con una sola
+ *  pasada ya eran 12 y 172). Ahora la guarda comprueba `motor = MOTOR_ARREGLO`, que es
+ *  exactamente el valor que se escribe, y el `molde_id` sigue declarando el molde real
+ *  (procedencia honesta: no inventamos un molde que no existe). */
 function sembrarArreglo(db: Database): void {
   const doc = db.prepare(
     'SELECT documento_id AS id FROM corrida WHERE motor = ? ORDER BY documento_id LIMIT 1',
   ).get(MOTOR_SEMILLA) as { id: string } | undefined;
   if (!doc) return;
-  const ya = db.prepare('SELECT 1 x FROM corrida WHERE documento_id = ? AND molde_id = ?')
-    .get(doc.id, 'ciclo-arreglo');
+  const ya = db.prepare('SELECT 1 x FROM corrida WHERE documento_id = ? AND motor = ?')
+    .get(doc.id, MOTOR_ARREGLO);
   if (ya) return; // idempotencia: la pasada 2 no vuelve a sembrar el arreglo
   const tipo = (db.prepare('SELECT tipo FROM documento WHERE id = ?').get(doc.id) as { tipo: string }).tipo;
   const control = controlDe(tipo);
@@ -142,7 +176,7 @@ function sembrarArreglo(db: Database): void {
     .all(doc.id) as { campo_id: string }[]).map((c) => c.campo_id);
   db.prepare(
     'INSERT INTO corrida (documento_id,molde_id,molde_version,motor,lado,score,requiere_revision) VALUES (?,?,?,?,?,?,?)',
-  ).run(doc.id, control.moldeId ?? '?', control.version ?? '?', MOTOR_SEMILLA, null, 100, 0);
+  ).run(doc.id, control.moldeId ?? '?', control.version ?? '?', MOTOR_ARREGLO, null, 100, 0);
   const cid = (db.prepare('SELECT last_insert_rowid() id').get() as { id: number }).id;
   const insL = db.prepare(
     'INSERT INTO lectura (corrida_id,campo_id,valor,estado,conf,fuente,coincide,inventado) VALUES (?,?,?,?,?,?,?,?)',

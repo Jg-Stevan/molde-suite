@@ -3,7 +3,11 @@
 // los únicos que pueden escribirse. Regla V6: ni un valor de un papel real aquí.
 
 import { expect, test } from 'bun:test';
-import { coincide, numeroDentro, valorNumero, mismoImporte } from './cotejo.ts';
+import {
+  ORIGEN_FOTO_REPETIDA, coincide, lineaDenominador, numeroDentro, papelPorHoja,
+  resumenHechos, mismoImporte, valorNumero, type Hoja, type Voto,
+} from './cotejo.ts';
+import { origenDeFilaGT } from './base.ts';
 import {
   GRUPO_FINO, MAPA_ID_GT_A_MOLDE, destinoDeCampo, esObligatorio, leerMolde,
   moldeDeTipo, obligatoriosDelMolde, resumenMapa,
@@ -132,4 +136,117 @@ test('H4 · ningún id de la verdad desaparece del conteo', () => {
 test('H4 · `titulo` es huérfano en el comprobante (el v2 no lo declara) y directo en el recibo', () => {
   expect(destinoDeCampo('titulo', 'comprobante_entrega').via).toBe('huerfano');
   expect(destinoDeCampo('titulo', 'recibo_pago').via).toBe('directo');
+});
+
+// ── DENOMINADOR PUBLICABLE: hoja ≠ papel ──────────────────────────────────────────
+// El corpus fotografía el MISMO papel varias veces (`GT_ALIAS` en `base.ts`), así que
+// «N cotejados, M aciertos, X %» puede salir de UN papel votado tres veces. Estos tests
+// fijan el criterio: los hechos compartidos cuentan UNA vez, y el reporte distingue
+// 1 papel de 3 hojas. Ningún valor del papel: solo claves y conteos (regla V6).
+
+/** Las tres fotos del recibo real, como las siembra `base.ts`: una hoja independiente
+ *  (la declarada en `GT_CAMPOS`) y dos filas alias marcadas como foto repetida, las tres
+ *  con la MISMA variante porque la heredan de la misma entrada del GT. */
+const VAR_COMPARTIDA = 'variante compartida — las tres fotos del mismo papel';
+const TRES_FOTOS: Hoja[] = [
+  { doc: 'HOJA-A', tipo: 'recibo_pago', variante: VAR_COMPARTIDA, origen: 'foto-real' },
+  { doc: 'HOJA-B', tipo: 'recibo_pago', variante: VAR_COMPARTIDA, origen: ORIGEN_FOTO_REPETIDA },
+  { doc: 'HOJA-C', tipo: 'recibo_pago', variante: VAR_COMPARTIDA, origen: ORIGEN_FOTO_REPETIDA },
+];
+/** Los cuatro pares que el lote real vota dos o tres veces contra la misma verdad. */
+const HECHOS_COMPARTIDOS = ['titulo', 'fecha_emision', 'numero_recibo', 'fecha_pago'];
+
+test('criterio · la siembra marca alias con origen propio, no con el de la hoja original', () => {
+  // Es lo que permite al cotejo separar hoja independiente de otra foto del mismo papel.
+  expect(origenDeFilaGT('papel-01', 'papel-01', 'foto-real')).toBe('foto-real');
+  expect(origenDeFilaGT('papel-02', 'papel-01', 'foto-real')).toBe(ORIGEN_FOTO_REPETIDA);
+  expect(origenDeFilaGT('papel-03', 'papel-01', 'foto-real')).toBe(ORIGEN_FOTO_REPETIDA);
+  // Y el marcador no es un tipo de papel nuevo: `verificar.ts` lo lee de la columna
+  // `documento.origen`, que ya existe (no hace migración).
+  expect(ORIGEN_FOTO_REPETIDA).toBe('foto-repetida');
+});
+
+test('criterio · 3 hojas del mismo papel son 1 papel, y siguen siendo 3 hojas', () => {
+  const { papel, ambiguo, sinVariante } = papelPorHoja(TRES_FOTOS);
+  expect(ambiguo).toEqual([]);
+  expect(sinVariante).toEqual([]);
+  expect(papel.size).toBe(3);                              // las hojas del lote
+  expect(papel.get('HOJA-B')).toBe('HOJA-A');              // alias → papel del original
+  expect(papel.get('HOJA-C')).toBe('HOJA-A');
+  expect(new Set(papel.values()).size).toBe(1);            // papeles independientes
+});
+
+test('criterio · los hechos compartidos votados 3 veces cuentan UNO, no tres', () => {
+  const { papel } = papelPorHoja(TRES_FOTOS);
+  const votos: Voto[] = TRES_FOTOS.flatMap((h) => HECHOS_COMPARTIDOS.map((campo) => ({
+    papel: papel.get(h.doc) as string, campo, acierto: true,
+  })));
+  expect(votos.length).toBe(12);                 // lo que hoy suma `cotejados`
+  const r = resumenHechos(votos);
+  expect(r.hechos).toBe(4);                      // lo que se puede publicar
+  expect(r.hechosCorrectos).toBe(4);
+  expect(r.papeles).toBe(1);
+  expect(r.desacuerdos).toBe(0);
+  // El reporte nombra las dos magnitudes: 4 hechos / 1 papel / 2 fotos repetidas.
+  expect(lineaDenominador(r, 2))
+    .toBe('4 hechos cotejados sobre 1 papel independiente (2 fotos repetidas del mismo papel)');
+});
+
+test('criterio · una foto que falla no deja pintar el hecho de acierto', () => {
+  // Tres lecturas del mismo dato NO son tres oportunidades de acertar: si dos fotos del
+  // mismo papel discrepan, el hecho no es un acierto limpio y se cuenta como desacuerdo.
+  const r = resumenHechos([
+    { papel: 'P1', campo: 'numero_recibo', acierto: true },
+    { papel: 'P1', campo: 'numero_recibo', acierto: false },
+    { papel: 'P1', campo: 'titulo', acierto: true },
+  ]);
+  expect(r).toEqual({ votos: 3, hechos: 2, hechosCorrectos: 1, desacuerdos: 1, papeles: 1 });
+  expect(lineaDenominador(r, 1))
+    .toBe('2 hechos cotejados sobre 1 papel independiente (1 foto repetida del mismo papel)');
+});
+
+test('criterio · hojas independientes nunca se fusionan, aunque compartan variante', () => {
+  const hojas: Hoja[] = [
+    { doc: 'DEMO-1', tipo: 'recibo_pago', variante: 'misma etiqueta', origen: 'sintetico' },
+    { doc: 'DEMO-2', tipo: 'recibo_pago', variante: 'misma etiqueta', origen: 'sintetico' },
+    { doc: 'DEMO-3', tipo: 'recibo_pago', variante: 'otra etiqueta', origen: 'sintetico' },
+  ];
+  const { papel, ambiguo } = papelPorHoja(hojas);
+  expect(papel.get('DEMO-1')).toBe('DEMO-1');
+  expect(papel.get('DEMO-2')).toBe('DEMO-2');
+  expect(new Set(papel.values()).size).toBe(3);
+  expect(ambiguo).toEqual([]);   // sin fotos repetidas no hay nada que agrupar ni que avisar
+});
+
+test('criterio · si el lote no vio la hoja original, las alias siguen siendo UN papel', () => {
+  // El papel no cambia de identidad por qué fotos entraron en la corrida.
+  const soloAlias = TRES_FOTOS.slice(1);
+  const { papel } = papelPorHoja(soloAlias);
+  expect(papel.get('HOJA-C')).toBe('HOJA-B');
+  expect(new Set(papel.values()).size).toBe(1);
+});
+
+test('criterio · foto repetida sin variante no puede casarse y se avisa', () => {
+  // Base sembrada antes del marcador, o fila alias sin etiqueta de variante: contar la
+  // hoja como papel propio es lo honesto, pero hay que decirlo (el recuento se infla).
+  const { papel, sinVariante } = papelPorHoja([
+    { doc: 'HOJA-A', tipo: 'recibo_pago', variante: VAR_COMPARTIDA, origen: 'foto-real' },
+    { doc: 'HOJA-B', tipo: 'recibo_pago', variante: null, origen: ORIGEN_FOTO_REPETIDA },
+  ]);
+  expect(sinVariante).toEqual(['HOJA-B']);
+  expect(new Set(papel.values()).size).toBe(2);
+});
+
+test('criterio · dos papeles reales con votos desiguales se cuentan aparte', () => {
+  // El lote publicado: el recibo (3 fotos) y un comprobante (1 foto). Hechos = 4 del
+  // recibo + 1 del comprobante fallado → 2 papeles, y el acierto del comprobante no existe.
+  const votos: Voto[] = [
+    ...HECHOS_COMPARTIDOS.map((campo) => ({ papel: 'GT-REC-REAL-01', campo, acierto: true })),
+    { papel: 'GT-REC-REAL-01', campo: 'datos_emisor', acierto: true },
+    { papel: 'GT-COMP-REAL-01', campo: 'descripcion', acierto: false },
+  ];
+  const r = resumenHechos(votos);
+  expect({ ...r }).toEqual({ votos: 6, hechos: 6, hechosCorrectos: 5, desacuerdos: 0, papeles: 2 });
+  expect(lineaDenominador(r, 0))
+    .toBe('6 hechos cotejados sobre 2 papeles independientes (0 fotos repetidas del mismo papel)');
 });
