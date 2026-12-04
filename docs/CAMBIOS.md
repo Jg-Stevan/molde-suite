@@ -2701,3 +2701,76 @@ en ningún sitio recuperable, así que la comparación crudo/procesado solo es p
 [`auditoria/2026-12-02-informe-tamiz-a56.md`](auditoria/2026-12-02-informe-tamiz-a56.md)** (ronda #36,
 decisión «Solo reportar»: ningún archivo de `apps/tamiz` fue modificado). Añade la cuarta corrida —hoja
 con una firma puesta y la otra vacía— y la confirmación visual de que la caja derecha no tiene trazo.
+
+## Ronda #37 — el banco se re-siembra solo: los `.html` del banco son el molde y la verdad vive en la BD (#60)
+
+El dueño lo ordenó el 2026-12-04 (§9c): «los html son lo importante, con eso se van a crear más
+documentos con datos variables (ficticios) para validar que el proyecto sirva correctamente». Se
+ejecutó **rellenando el papel del banco, no reescribiéndolo**: `scripts/empresa/generar.ts` toma los
+dos `.html` (`Editor pagina.html` → recibo, `Comprobante de entrega molde.html` → comprobante),
+detecta cada hueco y escribe ahí un dato inventado. El CSS, la caja, los márgenes y los RÓTULOS son
+los del documento real, así que lo que se genera es el mismo formulario con otra carne.
+
+**Cómo se sabe qué es cada hueco** — y esto es lo que hace que un `.html` nuevo sirva sin tocar código:
+
+1. El hueco se detecta por **estructura** (`<b>` en el recibo, `.val` en el comprobante,
+   `<span class="dot">` con su `.etq`, el `<td>`/`.firma-linea` de las firmas), nunca por su valor: el
+   generador no necesita saber qué decía la muestra.
+2. El **rol** sale del texto **impreso** que lo precede (`con C.C`, `en calidad de`, `de la empresa`,
+   `La suma de:`, o el `.lbl`/`.mini` del comprobante). Se mira el final del contexto, que es donde
+   está el rótulo pegado al hueco.
+3. A qué **parte** pertenece (emisor o pagador) lo dice el **párrafo** (`Recibí de:` frente a `D.` a
+   secas), no un índice. Por eso «de la empresa» aparece dos veces y produce `emisor_empresa` y
+   `pagador_empresa` sin confundirse.
+4. Si un hueco no se puede clasificar **se lanza** (`hueco sin ancla reconocida`, `parte no
+   clasificable`, `hueco duplicado`). Rellenar por posición sería inventar dos veces: el dato y su
+   significado.
+
+**Lo medido.** 24 hojas = 2 tipos × 3 variantes de diligenciamiento × 4, todas 1632×2112 (carta a
+96 dpi css × escala 2, Chrome headless con perfil propio en Temp). **396 huecos declarados, 384
+rellenos**: los 12 que faltan son las casillas de firma de las 8 hojas VAR A, que van vacías a
+propósito porque ese es el papel que hoy fotografía el banco. La base queda con 24 documentos
+`origen = 'generado-banco'` y **396 filas `campo_esperado`** con los ids FINOS del GT curado
+(`emisor_dni`, `importe_letras`, `nro`, `dpto`, `fecha_emision` en largo, `fecha_pago` en corto) y el
+`match` tomado de `MATCH_POR_CAMPO` — ahora exportado—, porque dos tablas de `match` serían dos
+verdades del mismo hecho.
+
+**Determinismo, medido y no afirmado.** La semilla es `<base>|<tipo>|<variante>|<nn>`, así que
+`--n 1` y `--n 4` producen la misma hoja 01: **6/6 `md5_html` idénticos entre corridas** (recibo y
+comprobante en las tres variantes). Nombres con el token `Demo`, documentos en `9x.xxx.xxx`, CIF en
+`B-99…` ⇒ la V6 se cumple por construcción, no por limpieza.
+
+**Las variantes no son tres estilos, son tres preguntas distintas.** VAR A = todo impreso y firmas
+vacías (lo que ya había); VAR B = todo a mano firmado, que es lo que el HTR todavía no hace; VAR C =
+mixta (partes impresas, operación y cierre a mano), que es el caso real del banco y el que separa
+«el molde reconoce el papel» de «el molde sabe qué parte del papel fue escrita a mano». Qué huecos
+van a mano en cada una está en `MANUSCRITO_*` y lo consume el relleno con fuente manuscrita + leve
+giro; las firmas llevan trazo SVG determinista (`trazoDeFirma`), y la palabra «Firma» queda DENTRO de
+la celda (§9c), porque sin ese rótulo el recorte de manuscrito no se identifica a ojo.
+
+**La guarda V6 tenía un falso positivo que valía la pena arreglar, no eximir.** `fecha_anio: «2026»`
+aparecía como fuga: el papel del banco dice 2026 y el papel generado también, y mirar solo la salida
+no distingue «sobró de la muestra» de «lo acabo de escribir». `sobrevivientesDePlantilla` ahora
+recibe los valores **propios** y los enmascara antes de buscar; sin enmascarar sigue gritando. El
+test lo fija por los dos lados (`plantilla.test.ts`, «V6: lo que se rellena no es fuga; lo que queda
+de la muestra sí»), y sobre la hoja intacta reporta 14 supervivientes — o sea que la guarda no está
+adormecida, solo informada.
+
+**Qué NO ejercita este banco** (declarado en el manifiesto, no olvidado): el **IBAN** no se siembra
+porque la plantilla del recibo no tiene hueco, así que el respaldo cruzado (regla 4 de la
+especificación) no se prueba aquí; la **tinta** no es un valor (`match: 'firma'` nunca afirma, se mide
+por estado de la lectura); y nada de esto sale del A56, que sigue siendo la tanda que falta.
+
+**Efectos laterales que hay que saber.** (1) `empresa.db` estaba sembrado antes de que existiera
+`sello_demo` y `generar.ts` se negó a escribir: se añadió `base.ts --sellar`, que comprueba la HUELLA
+(empresa E1, clientes con «Demo», documentos `DEMO-*`/`GT-*`/`GEN-*`) y solo entonces escribe el
+sello — un sello regalado sería peor que ninguno, porque es lo que autoriza a `ciclo.ts` a escribir
+dentro. (2) El raster **no toca la carpeta del banco**: la primera pasada barre `03-GENERADOS/**` y
+borra lo que ya no corresponde a la semilla pedida, y aun así el borrado se imprime. (3) Del papel
+preimpreso solo se depuran el comentario `saved from url` (ruta local del dueño) y `.aviso` + fondo
+de mesa, y eso queda anotado en `depurado_de_la_plantilla`.
+
+Gate: `bunx tsc -p scripts/tsconfig.json --noEmit` 0 · `bun test scripts` **119/0 (787 asserts)**, de
+los cuales **45/0** son `scripts/empresa` (24 nuevos en `plantilla.test.ts`) · V6 **650 rastreados /
+615 de texto / 0 infracciones** (los 4 archivos entran en la guarda al stagearse: la lista sale de
+`git ls-files`, así que hasta commitear no están vigilados).
