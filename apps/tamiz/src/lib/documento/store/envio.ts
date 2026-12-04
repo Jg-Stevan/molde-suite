@@ -119,7 +119,7 @@ function archivarHueco(
 }
 
 /** C-08 — async: el hash REAL del acta (SHA-256 de la foto procesada) exige
- *  crypto.subtle. Los callers hacen await (analisisCompletado/enviarActa/
+ *  crypto.subtle. Los callers hacen await (analisisCompletado/
  *  aplicarRecorte/mejorarFotoActa) — el registro del envío sigue atómico
  *  para la UI porque el set ocurre al final. */
 export async function registrarEnvio(
@@ -332,7 +332,6 @@ export function crearEnvio(
   | "solicitudesRescaneo"
   | "archivadas"
   | "puestoActual"
-  | "enviarActa"
   | "guardarCruda"
   | "escalarRevisionHumana"
   | "guardarUbicacion"
@@ -345,28 +344,6 @@ export function crearEnvio(
     colaOffline: 0,
     solicitudesRescaneo: 0,
     historial: [],
-
-    enviarActa: async () => {
-      const { actaActual } = get();
-      // D20 (L5) + G4 (KIT e14-gate-v2): envío MANUAL para ADVERTENCIA. La
-      // ÓPTIMA ya no espera envío manual: el auto-envío D4 dispara al
-      // capturar (analisisCompletado) Y tras el recorte (aplicarRecorte) —
-      // el recorte es un flujo NORMAL: re-evalúa y, si pasa, auto-envía
-      // como cualquier captura (sin banner ni CTA especial).
-      if (
-        !actaActual ||
-        (actaActual.status !== "ADVERTENCIA" && actaActual.status !== "OPTIMA")
-      ) {
-        return;
-      }
-      await registrarEnvio(set, get, tituloPaginaActual(get));
-      // Bloque 2.6 — HONESTO: el documento queda GUARDADO LOCALMENTE (su
-      // status real no cambia — no hay servidor que lo reciba). El PDF va en
-      // ACTAS/RESUMEN (botón PDF del libro de la sesión).
-      set({
-        vista: "revision",
-      });
-    },
 
     guardarCruda: async () => {
       const acta = get().actaActual;

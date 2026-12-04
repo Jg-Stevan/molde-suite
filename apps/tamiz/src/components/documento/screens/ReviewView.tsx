@@ -1289,9 +1289,11 @@ function BtnGuardarCruda({ acta }: { acta: Acta }) {
 export function ReviewCtas() {
   const acta = useE14Store((s) => s.actaActual);
   const navegar = useE14Store((s) => s.navegar);
-  // G4 (KIT e14-gate-v2): el selector enviarActa se retiró — la ÓPTIMA ya
-  // no llega a REVISIÓN (se auto-envía al capturar y tras el recorte), y
-  // el envío MANUAL solo existe para ADVERTENCIA vía REVISIÓN HUMANA.
+  // G4 (KIT e14-gate-v2) + decisión del dueño 2026-12-04: NO hay envío manual.
+  // `enviarActa` se borró del store — lo que es legible se auto-guarda solo
+  // (analisisCompletado §4, también tras el recorte y tras el rescate
+  // post-timeout) y lo que no es legible sale por REPETIR / GUARDAR CRUDA /
+  // REVISIÓN HUMANA. Ningún documento depende de un botón para quedar guardado.
   const repetirFoto = useE14Store((s) => s.repetirFoto);
   // Fase 3 (multipágina): CTAs del documento EN CURSO tienen prioridad —
   // ESCANEAR PÁGINA N+1 / REPETIR PÁGINA N / DESCARTAR documento.

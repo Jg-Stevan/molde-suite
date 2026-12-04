@@ -156,16 +156,18 @@ export interface E14Store {
   analisisCompletado: () => Promise<void>;
   /** e67-watchdog-rescate-v1 (cambio B): rescate post-timeout del flujo
    *  INDIVIDUAL — el pipeline siguió vivo tras vencer el watchdog y terminó
-   *  con un desenlace REAL (el bridge lo entrega vía onRescateTardio). Si
-   *  es válido (OPTIMA/ADVERTENCIA — el gate ya decidió dentro del
-   *  pipeline) y la vista sigue en EL MISMO acta rechazada (guarda de
-   *  identidad por referencia — espejo mejorarFotoActa), revierte el
-   *  rechazo: actaActual ← rescatada, deshace el RESCANEO_REQUERIDO que
-   *  analisisCompletado estampó y corre el desenlace POR LA MISMA RUTA del
-   *  flujo normal (analisisCompletado — D4 auto-envío incluido). Casos
-   *  inválidos/tardíos quedan RECHAZADA (correcto — kit §criterios C). */
-  rescatarActaPostTimeout: (vencida: Acta, real: Acta, tiempoRealMs: number) => void;
-  enviarActa: () => Promise<void>;
+   *  con un desenlace REAL (el bridge lo entrega vía onRescateTardio, cableado
+   *  en dispararEscaneo). Si es válido (OPTIMA/ADVERTENCIA — el gate ya decidió
+   *  dentro del pipeline) y la pantalla SIGUE mostrando ese mismo acta vencida
+   *  (identidad por `id`, no por referencia: archivar la captura reemplaza el
+   *  objeto), revierte el rechazo: la fila de evidencia del timeout pasa al
+   *  veredicto real y el desenlace corre POR LA MISMA RUTA del flujo normal
+   *  (`analisisCompletado` — §4 auto-guardado incluido, archivado, contador de
+   *  rechazos y multipágina). Si el rescate deriva en envío, la fila del
+   *  timeout se retira: UNA sola fila por documento (doctrina §5). Con otro
+   *  escaneo en vuelo, fuera de REVISIÓN o con otra captura arriba el resultado
+   *  tardío se descarta (correcto — kit §criterios C). */
+  rescatarActaPostTimeout: (vencida: Acta, real: Acta, tiempoRealMs: number) => Promise<void>;
   /**
    * Fase 2 (guardar cruda, decisión del dueño): archiva la foto ORIGINAL del
    * acta RECHAZADA SIN verificación (auto-recorte mal — el papel completo con
