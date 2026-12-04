@@ -38,7 +38,7 @@
 //        [--salida <informe.md>] [--json <resultado.json>] [--texto]
 //   Molde arbitrario sobre un solo directorio de fotos reales (p. ej. el que
 //   devolvió un chat de IA):
-//   bun scripts/verificar-impresos.ts --imagenes "<dir con .jpg>" \
+//   bun scripts/verificar-impresos.ts --imagenes "<dir con .jpg o .png>" \
 //        --molde "<ruta del .molde.json>" [--control "<otro molde>"] [--sin-control] \
 //        [--salida <md>] [--json <json>] [--texto]
 
@@ -112,7 +112,13 @@ interface OcrPagina {
 }
 
 interface SalidaImagen {
-  carpeta: 'recibo' | 'comprobante' | 'agente';
+  /** Etiqueta corta y legible de la hoja (columna «papel» de la tabla). */
+  carpeta: string;
+  /** Ruta del directorio relativa al corpus (`01-RECIBO-DE-PAGO/escaneado`), o los dos
+   *  últimos tramos cuando se pasó `--imagenes`. `scripts/empresa/verificar.ts` casa la
+   *  corrida con la verdad de terreno por `carpetaRel/archivo`: con la etiqueta corta
+   *  sola, dos hojas llamadas `pag-01` de papeles distintos son inseparables. */
+  carpetaRel: string;
   archivo: string;
   orientacion: Grados | null;
   orientacionesProbadas: Grados[];
@@ -139,7 +145,12 @@ function depsArnes(): {
   jpeg: { decode: (b: Buffer, o?: Record<string, unknown>) => RGBA };
   // `sync.write` es ESTÁTICO de PNG (pngjs.PNG.sync.write, ~línea 241), no miembro
   // del objeto construido: declararlo al revés era el error de tipos.
-  png: { PNG: { new (o: { width: number; height: number }): { data: Buffer }; sync: { write: (p: unknown) => Buffer } } };
+  png: {
+    PNG: {
+      new (o: { width: number; height: number }): { data: Buffer };
+      sync: { write: (p: unknown) => Buffer; read: (b: Buffer) => PNGLeido };
+    };
+  };
   createWorker: (lang: string, oem: number, opts: Record<string, unknown>) => Promise<WorkerTess>;
 } {
   const req = createRequire(path.join(RAIZ, 'scripts', 'entrega', 'bench-ocr', 'package.json'));
@@ -147,6 +158,12 @@ function depsArnes(): {
   const pngjs = req('pngjs');
   const tess = req('tesseract.js');
   return { jpeg, png: pngjs, createWorker: tess.createWorker };
+}
+
+interface PNGLeido {
+  width: number;
+  height: number;
+  data: Buffer | Uint8ClampedArray;
 }
 
 interface WorkerTess {
@@ -161,8 +178,15 @@ interface WorkerTess {
 
 // ─── imagen pura (sin canvas) ───────────────────────────────────────────────
 
-function decodificar(ruta: string, jpeg: ReturnType<typeof depsArnes>['jpeg']): RGBA {
-  const d = jpeg.decode(fs.readFileSync(ruta), { useTArray: true, maxMemoryUsageInMB: 2048 }) as unknown as {
+function decodificar(ruta: string, deps: ReturnType<typeof depsArnes>): RGBA {
+  // La hoja ESCANEADA del corpus es .png y la fotografiada es .jpg: el arnés no
+  // puede medir un formato y descartar el otro, o el contraste impreso vs escaneado
+  // queda imposible. pngjs entrega RGBA directo, igual que jpeg-js.
+  if (/\.png$/i.test(ruta)) {
+    const d = deps.png.PNG.sync.read(fs.readFileSync(ruta));
+    return { w: d.width, h: d.height, data: new Uint8ClampedArray(d.data as ArrayLike<number>) };
+  }
+  const d = deps.jpeg.decode(fs.readFileSync(ruta), { useTArray: true, maxMemoryUsageInMB: 2048 }) as unknown as {
     width: number;
     height: number;
     data: Uint8ClampedArray;
@@ -551,6 +575,12 @@ interface Candidato {
   exclusivo: boolean;
 }
 
+/** Los dos últimos tramos de la ruta del directorio, con `/`: `01-RECIBO-DE-PAGO/escaneado`.
+ *  Es la forma en que `documento.archivo` guarda la hoja en la verdad de terreno. */
+function tramosFinales(dir: string): string {
+  return dir.split(/[\\/]+/).filter(Boolean).slice(-2).join('/');
+}
+
 async function verificarImagen(
   carpeta: SalidaImagen['carpeta'],
   archivo: string,
@@ -562,6 +592,7 @@ async function verificarImagen(
 ): Promise<SalidaImagen> {
   const salida: SalidaImagen = {
     carpeta,
+    carpetaRel: tramosFinales(carpetaAbs),
     archivo,
     orientacion: null,
     orientacionesProbadas: [],
@@ -581,7 +612,7 @@ async function verificarImagen(
     fallos: [],
   };
   try {
-    const base = escalarLadoMayor(decodificar(path.join(carpetaAbs, archivo), deps.jpeg), LADO_OCR);
+    const base = escalarLadoMayor(decodificar(path.join(carpetaAbs, archivo), deps), LADO_OCR);
     let mejor: Candidato | null = null;
     let mejorParcial: Candidato | null = null;
     for (const g of ORIENTACIONES) {
@@ -670,7 +701,15 @@ function arg(nombre: string): string | undefined {
 }
 
 function cargarMolde(archivo: string): MoldeUniversal {
-  const json: unknown = JSON.parse(fs.readFileSync(path.join(RAIZ, 'apps', 'tamiz', 'public', 'moldes', archivo), 'utf8'));
+  // `public/moldes` no está rastreado (regla V6: la copia servida puede traer datos),
+  // así que en un worktree limpio el control solo existe como fixture del contrato.
+  const rutas = [
+    path.join(RAIZ, 'apps', 'tamiz', 'public', 'moldes', archivo),
+    path.join(RAIZ, 'packages', 'scanner-core', 'src', 'contract', '__fixtures__', archivo),
+  ];
+  const ruta = rutas.find((r) => fs.existsSync(r));
+  if (!ruta) throw new Error(`no hay control '${archivo}' en ${rutas.join(' ni ')} — pase --control`);
+  const json: unknown = JSON.parse(fs.readFileSync(ruta, 'utf8'));
   if (!esMoldeUniversal(json)) throw new Error(`molde inválido: ${archivo}`);
   return json;
 }
@@ -779,10 +818,10 @@ async function principal(): Promise<void> {
     }
     const imagenes = fs
       .readdirSync(t.dir)
-      .filter((f) => /\.jpe?g$/i.test(f))
+      .filter((f) => /\.(jpe?g|png)$/i.test(f))
       .sort();
     if (imagenes.length === 0) {
-      console.error(`Sin imágenes .jpg en: ${t.dir}`);
+      console.error(`Sin imágenes .jpg/.png en: ${t.dir}`);
       process.exit(2);
     }
     for (const archivo of imagenes) {
@@ -896,6 +935,7 @@ async function principal(): Promise<void> {
   if (salidaJson) {
     const paraJson = resultados.map((r) => ({
       carpeta: r.carpeta,
+      carpeta_rel: r.carpetaRel,
       archivo: r.archivo,
       orientacion: r.orientacion,
       ocrMs: Math.round(r.ocrMs),
