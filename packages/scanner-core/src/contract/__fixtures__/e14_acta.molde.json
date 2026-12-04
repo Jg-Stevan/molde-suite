@@ -1,14 +1,51 @@
 {
   "tipo": "universal",
-  "version": "3.0.0",
-  "nombre": "Acta E-14 Exterior (Cónsul/Embajador · Transmisión)",
-  "descripcion": "Molde del Acta E-14 de escrutinio exterior (variantes CÓNSUL/EMBAJADOR y TRANSMISIÓN) calibrado sobre el escaneo de referencia (Nairobi 515). Datos variables: Divipol completo, totales de nivelación, votación de candidatos, votos en blanco/nulos/no marcados, suma total, constancias, recuento y firmas de los 4 jurados. Obligatorios: Divipol completo (consulado, país, zona, puesto, mesa, lugar), lectura manuscrita de la SUMA TOTAL y firma del jurado 1. Estrategia ancla_relativa + x_absoluto para adaptarse automáticamente a escaneos y fotos (con fallback de anclas orden-insensible para fotos rotadas).",
-  "documento": "acta_e14",
+  "version": "4.0.0",
+  "nombre": "Acta E-14 de transmisión de resultados (formulario electoral)",
+  "descripcion": "Molde saneado del acta de transmisión de 2 páginas: anclas de divisorias y de rol («FIRMA JURADO n»). Las filas de candidatos quedaron en zona fija porque el formulario imprime ahí el nombre de cada candidato, que es dato del papel.",
+  "documento": "acta/e14_transmision",
   "idioma": "es",
+  "identificacion": {
+    "anclas": [
+      {
+        "texto": "ESCRUTINIO DE LOS",
+        "variantes": [
+          "ESCRUTINIO DE LOS JURADOS"
+        ]
+      },
+      {
+        "texto": "JURADOS DE",
+        "variantes": [
+          "JURADOS DE MESA"
+        ]
+      },
+      {
+        "texto": "REPUBLICA",
+        "variantes": [
+          "REPÚBLICA"
+        ]
+      },
+      {
+        "texto": "CONSULADO"
+      },
+      {
+        "texto": "MESA"
+      },
+      {
+        "texto": "ZONA"
+      },
+      {
+        "texto": "LUGAR"
+      }
+    ],
+    "minimo": 3,
+    "pagina": 1
+  },
+  "validaciones": [],
   "campos": [
     {
       "id": "divipol_consulado",
-      "etiqueta": "Divipol · Consulado",
+      "etiqueta": "Divipol Consulado",
       "pagina": 1,
       "tipo": "texto",
       "estrategia": "ancla_relativa",
@@ -30,12 +67,11 @@
       "umbral": 0.02,
       "patron": "\\d{2}",
       "realce": true,
-      "obligatorio": true,
-      "nota": "Valor impreso tras \"CONSULADO:\" (código de 2 dígitos + nombre). Zona relativa al ancla para adaptarse a fotos."
+      "obligatorio": true
     },
     {
       "id": "divipol_pais",
-      "etiqueta": "Divipol · País",
+      "etiqueta": "Divipol Pais",
       "pagina": 1,
       "tipo": "texto",
       "estrategia": "ancla_relativa",
@@ -58,12 +94,11 @@
       "umbral": 0.02,
       "patron": "\\d{3}",
       "realce": true,
-      "obligatorio": true,
-      "nota": "Código (3 dígitos) + nombre del país tras \"PAÍS:\"."
+      "obligatorio": true
     },
     {
       "id": "divipol_zona",
-      "etiqueta": "Divipol · Zona",
+      "etiqueta": "Divipol Zona",
       "pagina": 1,
       "tipo": "texto",
       "estrategia": "ancla_relativa",
@@ -86,12 +121,11 @@
       "umbral": 0.02,
       "patron": "\\d{2}",
       "realce": true,
-      "obligatorio": true,
-      "nota": "Dos dígitos tras \"ZONA:\". El respaldo cubre el caso en que la foto fusiona \"ZONA: 05\" en una sola palabra."
+      "obligatorio": true
     },
     {
       "id": "divipol_puesto",
-      "etiqueta": "Divipol · Puesto",
+      "etiqueta": "Divipol Puesto",
       "pagina": 1,
       "tipo": "texto",
       "estrategia": "ancla_relativa",
@@ -113,12 +147,11 @@
       "umbral": 0.02,
       "patron": "\\d{2}",
       "realce": true,
-      "obligatorio": true,
-      "nota": "Dos dígitos tras \"PUESTO:\" (misma línea que ZONA y MESA)."
+      "obligatorio": true
     },
     {
       "id": "divipol_mesa",
-      "etiqueta": "Divipol · Mesa",
+      "etiqueta": "Divipol Mesa",
       "pagina": 1,
       "tipo": "texto",
       "estrategia": "ancla_relativa",
@@ -140,12 +173,11 @@
       "umbral": 0.02,
       "patron": "\\d{3}",
       "realce": true,
-      "obligatorio": true,
-      "nota": "Tres dígitos tras \"MESA:\". La proximidad al rect esperado evita confundirla con \"NIVELACIÓN DE LA MESA\"."
+      "obligatorio": true
     },
     {
       "id": "divipol_lugar",
-      "etiqueta": "Divipol · Lugar",
+      "etiqueta": "Divipol Lugar",
       "pagina": 1,
       "tipo": "texto",
       "estrategia": "ancla_relativa",
@@ -166,12 +198,11 @@
       },
       "umbral": 0.02,
       "realce": true,
-      "obligatorio": true,
-      "nota": "Texto libre tras \"LUGAR:\" (ciudad / sede del consulado)."
+      "obligatorio": true
     },
     {
       "id": "suma_total",
-      "etiqueta": "Suma total de votos (manuscrito)",
+      "etiqueta": "Suma Total",
       "pagina": 1,
       "tipo": "texto",
       "estrategia": "ancla_relativa",
@@ -195,12 +226,11 @@
       "patron": "^[0-9]{1,3}( [0-9]{1,3}){0,2}$",
       "whitelist": "0123456789",
       "realce": true,
-      "obligatorio": true,
-      "nota": "OBLIGATORIO leer el número manuscrito de la SUMA TOTAL. Columna fija (x absoluto), alto offset del ancla. Realce + whitelist de dígitos."
+      "obligatorio": true
     },
     {
       "id": "total_votantes_e11",
-      "etiqueta": "Total votantes formulario E-11",
+      "etiqueta": "Total Votantes E11",
       "pagina": 1,
       "tipo": "presencia",
       "estrategia": "ancla_relativa",
@@ -221,12 +251,11 @@
       },
       "x_absoluto": true,
       "umbral": 0.015,
-      "obligatorio": false,
-      "nota": "Opcional: presencia de tinta manuscrita en la fila."
+      "obligatorio": false
     },
     {
       "id": "total_votos_urna",
-      "etiqueta": "Total votos en la urna",
+      "etiqueta": "Total Votos Urna",
       "pagina": 1,
       "tipo": "presencia",
       "estrategia": "ancla_relativa",
@@ -251,7 +280,7 @@
     },
     {
       "id": "total_votos_incinerados",
-      "etiqueta": "Total votos incinerados",
+      "etiqueta": "Total Votos Incinerados",
       "pagina": 1,
       "tipo": "presencia",
       "estrategia": "ancla_relativa",
@@ -276,58 +305,39 @@
     },
     {
       "id": "votos_candidato_1",
-      "etiqueta": "Votación candidato 1 ( Iván Cepeda )",
+      "etiqueta": "Votos Candidato 1",
       "pagina": 1,
       "tipo": "presencia",
-      "estrategia": "ancla_relativa",
+      "estrategia": "zona_fija",
       "zona": {
-        "x": 0.6919522179719484,
-        "y": -0.08263829787234044,
-        "w": 0.23945775451311993,
-        "h": 0.08287943262411349
+        "x": 0.69195,
+        "y": 0.42529,
+        "w": 0.23946,
+        "h": 0.08288
       },
-      "ancla": {
-        "texto": "IVAN CEPEDA CASTRO",
-        "rect": {
-          "x": 0.258,
-          "y": 0.5079260237780714,
-          "w": 0.263,
-          "h": 0.00891677675033025
-        }
-      },
-      "x_absoluto": true,
       "umbral": 0.012,
       "obligatorio": false,
-      "nota": "Columna de votación arriba del nombre; banda ajustada a los dígitos (evita dilución y el logo impreso)."
+      "nota": "ancla del corpus declarada sobre contenido variable del papel: la caja queda fija (regla 6 · sanear-molde)"
     },
     {
       "id": "votos_candidato_2",
-      "etiqueta": "Votación candidato 2 ( Abelardo )",
+      "etiqueta": "Votos Candidato 2",
       "pagina": 1,
       "tipo": "presencia",
-      "estrategia": "ancla_relativa",
+      "estrategia": "zona_fija",
       "zona": {
-        "x": 0.6899349036977385,
-        "y": -0.07931205673758865,
-        "w": 0.24362257566606269,
-        "h": 0.0715886524822695
+        "x": 0.68993,
+        "y": 0.58548,
+        "w": 0.24362,
+        "h": 0.07159
       },
-      "ancla": {
-        "texto": "ABELARDO DE LA ESPRIELLA",
-        "rect": {
-          "x": 0.217,
-          "y": 0.6647952443857331,
-          "w": 0.34,
-          "h": 0.00726552179656539
-        }
-      },
-      "x_absoluto": true,
       "umbral": 0.012,
-      "obligatorio": false
+      "obligatorio": false,
+      "nota": "ancla del corpus declarada sobre contenido variable del papel: la caja queda fija (regla 6 · sanear-molde)"
     },
     {
       "id": "votos_en_blanco",
-      "etiqueta": "Votos en blanco",
+      "etiqueta": "Votos En Blanco",
       "pagina": 1,
       "tipo": "presencia",
       "estrategia": "ancla_relativa",
@@ -352,7 +362,7 @@
     },
     {
       "id": "votos_nulos",
-      "etiqueta": "Votos nulos",
+      "etiqueta": "Votos Nulos",
       "pagina": 1,
       "tipo": "presencia",
       "estrategia": "ancla_relativa",
@@ -377,7 +387,7 @@
     },
     {
       "id": "votos_no_marcados",
-      "etiqueta": "Votos no marcados",
+      "etiqueta": "Votos No Marcados",
       "pagina": 1,
       "tipo": "presencia",
       "estrategia": "ancla_relativa",
@@ -402,7 +412,7 @@
     },
     {
       "id": "constancias_presencia",
-      "etiqueta": "Constancias de los jurados (manuscrito)",
+      "etiqueta": "Constancias Presencia",
       "pagina": 2,
       "tipo": "presencia",
       "estrategia": "ancla_relativa",
@@ -423,12 +433,11 @@
       },
       "x_absoluto": true,
       "umbral": 0.0015,
-      "obligatorio": false,
-      "nota": "Presencia de escritura en la mitad superior del recuadro de constancias (donde se concentra el manuscrito)."
+      "obligatorio": false
     },
     {
       "id": "recuento_marca",
-      "etiqueta": "Marca recuento de votos (SÍ/NO)",
+      "etiqueta": "Recuento Marca",
       "pagina": 2,
       "tipo": "checkbox",
       "estrategia": "ancla_relativa",
@@ -450,12 +459,11 @@
       "ancla_respaldo": "RECUENTO",
       "x_absoluto": true,
       "umbral": 0.06,
-      "obligatorio": false,
-      "nota": "Celdas SÍ/NO. El respaldo 'RECUENTO' cubre fotos donde la línea se lee revuelta (SÍ NO RECUENTO DE VOTOS? ¿HUBO)."
+      "obligatorio": false
     },
     {
       "id": "firma_jurado_1",
-      "etiqueta": "Firma jurado 1",
+      "etiqueta": "Firma Jurado 1",
       "pagina": 2,
       "tipo": "firma",
       "estrategia": "ancla_relativa",
@@ -479,12 +487,11 @@
         "JURADO 3"
       ],
       "umbral": 0.02,
-      "obligatorio": true,
-      "nota": "OBLIGATORIO: casilla izquierda superior; zona bajo la etiqueta impresa (evita que el texto impreso dispare el umbral). O2 (informe de verificación §6.3): exige «JURADO 3» (casilla inferior de la MISMA columna, a ~0.07 normalizado) cerca del hit — si el match difuso cayera en la banda de la derecha (J2), el contexto no aparece y el hit se rechaza (segunda defensa contra P1)."
+      "obligatorio": true
     },
     {
       "id": "firma_jurado_2",
-      "etiqueta": "Firma jurado 2",
+      "etiqueta": "Firma Jurado 2",
       "pagina": 2,
       "tipo": "firma",
       "estrategia": "ancla_relativa",
@@ -508,12 +515,11 @@
         "JURADO 4"
       ],
       "umbral": 0.02,
-      "obligatorio": false,
-      "nota": "O2: exige «JURADO 4» (misma columna, fila inferior) cerca del hit."
+      "obligatorio": false
     },
     {
       "id": "firma_jurado_3",
-      "etiqueta": "Firma jurado 3",
+      "etiqueta": "Firma Jurado 3",
       "pagina": 2,
       "tipo": "firma",
       "estrategia": "ancla_relativa",
@@ -537,12 +543,11 @@
         "JURADO 1"
       ],
       "umbral": 0.02,
-      "obligatorio": false,
-      "nota": "O2 (lección Frankfurt J1≡J3): exige «JURADO 1» (misma columna, fila superior) cerca del hit — un hit de J3 que en realidad sea la etiqueta de J4 queda sin contexto y se rechaza."
+      "obligatorio": false
     },
     {
       "id": "firma_jurado_4",
-      "etiqueta": "Firma jurado 4",
+      "etiqueta": "Firma Jurado 4",
       "pagina": 2,
       "tipo": "firma",
       "estrategia": "ancla_relativa",
@@ -566,26 +571,9 @@
         "JURADO 2"
       ],
       "umbral": 0.02,
-      "obligatorio": false,
-      "nota": "Zona bajo la etiqueta: si la etiqueta no aparece por OCR cae al rect de referencia (el umbral de score evita snap-earse a la etiqueta del jurado 2). O2: exige «JURADO 2» (misma columna, fila superior) cerca del hit como segunda defensa."
+      "obligatorio": false
     }
   ],
-  "meta": {
-    "precision": 82,
-    "docs": 3,
-    "unidadDocs": "actas de prueba",
-    "estado": "validando",
-    "electoral": true,
-    "validacion": "Nairobi (plantilla) + Barcelona (transmisión) + El Cairo (foto con flash)",
-    "etiquetas": {
-      "texto": "Divipol y suma",
-      "firma": "Firmas",
-      "presencia": "Presencia",
-      "checkbox": "OMR"
-    },
-    "etiquetaCampos": "Campos Mapeados",
-    "orden": 0
-  },
   "layout": {
     "version": 1,
     "modeloPreferido": "s",
@@ -1015,5 +1003,16 @@
         "obligatorio": false
       }
     ]
+  },
+  "meta": {
+    "docs": 3,
+    "etiquetas": {
+      "texto": "Divipol y suma",
+      "firma": "Firmas",
+      "presencia": "Presencia",
+      "checkbox": "OMR"
+    },
+    "estado": "validando",
+    "orden": "0"
   }
 }

@@ -297,6 +297,12 @@ function mapa(db: Database): void {
     const m = moldeDeTipo(tipo)!;
     const ids = (db.prepare('SELECT DISTINCT campo_id FROM campo_esperado WHERE documento_id IN (SELECT id FROM documento WHERE tipo = ?) ORDER BY campo_id')
       .all(tipo) as { campo_id: string }[]).map((r) => r.campo_id);
+    // Sin filas de verdad no hay cotejo que resumir: decir «0 huérfanos» sobre las actas
+    // sería un denominador inventado. Se informa el porqué y se pasa.
+    if (!ids.length) {
+      console.log(`\n== ${tipo} · control ${control.moldeId} v${control.version} (${m.campos.length} campos) == sin documentos de este tipo en la verdad: no se coteja`);
+      continue;
+    }
     const r = resumenMapa(ids, tipo);
     console.log(`\n== ${tipo} · control ${control.moldeId} v${control.version} (${m.campos.length} campos declarados) ==`);
     console.log(`  ids de la verdad: ${r.total} → directo ${r.porVia.directo} · renombrado ${r.porVia.renombrado} · dentro de grupo ${r.porVia.grupo} · HUÉRFANOS ${r.porVia.huerfano}`);
