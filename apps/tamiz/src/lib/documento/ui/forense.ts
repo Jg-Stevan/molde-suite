@@ -80,7 +80,7 @@ const BANDERA_LEIBLE: Record<string, string> = {
   // FASE F2d (v3.5.0): rescate del ancla FUERA del faro. La primera la pone el resolver
   // (hay lectura, no hay posición confirmada); la segunda la pone la pasada final que
   // niega el `ok` cuando nada independente corrobora el valor — el falso positivo medido
-  // en `pag-01`: `forma_pago` = «05/12/2026» (el valor de la fila vecina) a conf 0,96.
+  // en `pag-01`: `forma_pago` devolvía el valor de la fila vecina (`<fecha_pago>`) a conf 0,96.
   ancla_rescatada_fuera_de_faro: 'rótulo recuperado fuera del faro: lectura sin posición confirmada',
   rescate_sin_corroborar: 'el valor rescatado no lo corrobora nada: podría ser el de la fila vecina',
   rescate_banda_fuera_de_fila: 'la banda del rótulo rescatado cayó en otra fila: la corroboración no vale aquí',
@@ -88,6 +88,7 @@ const BANDERA_LEIBLE: Record<string, string> = {
   anclas_discrepantes: 'las anclas no coinciden entre sí',
   anclas_de_la_pagina_ausentes: 'faltan las anclas de esta página',
   respaldo_sustituye: 'el valor viene de un respaldo',
+  respaldo_sin_ancla_propia: 'el campo no encontró su propio rótulo: el valor llega derivado de otro y su posición no está confirmada',
   respaldo_obligatorio_ausente: 'falta el ancla de respaldo obligatoria',
   fallback_no_verificado: 'posición de plantilla sin verificar',
   sin_rect: 'no se pudo resolver la caja',

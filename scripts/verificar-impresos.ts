@@ -550,6 +550,28 @@ function construirResumen(
   };
 }
 
+/** Banderas que niegan el `ok`: cada una dice que ESTE campo no tiene lectura confirmada
+ *  en su sitio (posición inferida, rescatada sin corroborar o llegada de otro rótulo). El
+ *  motor las usa para mandar a revisión; si alguna acompaña a un `ok`, o el motor se
+ *  contradice o la guarda no corrió — en los dos casos el `ok` es falso. Refutación
+ *  externa 2026-12-04: `numero_direccion` cerraba `ok` (conf 0,74) con
+ *  `ancla_no_encontrada,respaldo_sustituye` y este chequeo no miraba banderas NUNCA. */
+const BANDERAS_QUE_NIEGAN_OK = [
+  'ancla_no_encontrada',
+  'ancla_inferida',
+  'lectura_inferida',
+  'lectura_inferida_patron',
+  'ancla_rescate_anti_tachon',
+  'valor_rescate_anti_tachon',
+  'rescate_anti_tachon',
+  'ancla_rescatada_fuera_de_faro',
+  'rescate_sin_corroborar',
+  'rescate_banda_fuera_de_fila',
+  'respaldo_sin_ancla_propia',
+  'valor_de_respaldos',
+  'fallback_no_verificado',
+];
+
 function falsosOk(molde: MoldeUniversal, filas: ResultadoCampoUniversal[]): string[] {
   const porId = new Map(molde.campos.map((c) => [c.id, c]));
   const out: string[] = [];
@@ -564,6 +586,13 @@ function falsosOk(molde: MoldeUniversal, filas: ResultadoCampoUniversal[]): stri
         invalido = !new RegExp(`^(?:${patron})$`, 'i').test(texto);
       } catch {
         invalido = true;
+      }
+    }
+    if (!invalido) {
+      const sucia = (f.banderas ?? []).filter((b) => BANDERAS_QUE_NIEGAN_OK.includes(b));
+      if (sucia.length > 0) {
+        out.push(`${f.id}[${sucia.join('+')}]`);
+        continue;
       }
     }
     if (invalido) out.push(f.id);
@@ -722,6 +751,14 @@ function arg(nombre: string): string | undefined {
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : undefined;
 }
 
+/** Como `arg` pero sin comerse la flag siguiente: `--json --texto` devolvía `--texto` como
+ *  nombre de archivo y `--corpus --sin-control` salía exit 2 sin decir por qué (refutación
+ *  externa 2026-12-04). Un valor que empieza por `--` no es un valor. */
+function argOpt(nombre: string): string | undefined {
+  const v = arg(nombre);
+  return v && !v.startsWith('--') ? v : undefined;
+}
+
 function cargarMolde(archivo: string): MoldeUniversal {
   // `public/moldes` no está rastreado (regla V6: la copia servida puede traer datos),
   // así que en un worktree limpio el control solo existe como fixture del contrato.
@@ -769,12 +806,17 @@ function describirFila(f: ResultadoCampoUniversal): string {
 }
 
 async function principal(): Promise<void> {
-  const corpus = arg('--corpus');
-  const dirImagenes = arg('--imagenes');
-  const rutaMolde = arg('--molde');
+  const corpus = argOpt('--corpus');
+  const dirImagenes = argOpt('--imagenes');
+  const rutaMolde = argOpt('--molde');
+  const controlArg = argOpt('--control');
   const sinControl = process.argv.includes('--sin-control');
   if (!corpus && !dirImagenes) {
-    console.error('Falta --corpus "<ruta externa>" o --imagenes "<dir con .jpg>" (requiere --molde)');
+    console.error(
+      process.argv.includes('--corpus') || process.argv.includes('--imagenes')
+        ? 'La flag --corpus/--imagenes va con su ruta entrecomillada (un valor que empieza por -- no es un valor).'
+        : 'Falta --corpus "<ruta externa>" o --imagenes "<dir con .jpg>" (requiere --molde)',
+    );
     process.exit(2);
   }
   if (dirImagenes && !rutaMolde) {
@@ -782,11 +824,15 @@ async function principal(): Promise<void> {
     process.exit(2);
   }
   const corpusAbs = corpus ? path.resolve(corpus) : '';
-  const salidaMd = arg('--salida');
-  const salidaJson = arg('--json');
+  const salidaMd = argOpt('--salida');
+  const salidaJson = argOpt('--json')
+    ?? (process.argv.includes('--json')
+      ? path.join(process.env.TEMP ?? RAIZ, 'arnes-impresos.json')
+      : undefined);
   const conTexto = process.argv.includes('--texto');
 
   const deps = depsArnes();
+  const censo = { hojas: 0, probadas: 0, sinMolde: [] as string[] };
   const trabajos: Array<{
     carpeta: SalidaImagen['carpeta'];
     dir: string;
@@ -796,8 +842,8 @@ async function principal(): Promise<void> {
   if (dirImagenes) {
     const control = sinControl
       ? MOLDE_SIN_CONTROL
-      : arg('--control')
-        ? cargarMoldeRuta(String(arg('--control')))
+      : controlArg
+        ? cargarMoldeRuta(controlArg)
         : cargarMolde(MOLDE_COMPROBANTE);
     trabajos.push({
       carpeta: 'agente',
@@ -806,21 +852,46 @@ async function principal(): Promise<void> {
       otro: control,
     });
   } else {
-    const moldeRecibo = cargarMolde('recibo_pago.molde.json');
-    const moldeComprobante = cargarMolde(MOLDE_COMPROBANTE);
-    trabajos.push(
-      {
-        carpeta: 'recibo',
-        dir: path.join(corpusAbs, '01-RECIBO-DE-PAGO', 'real'),
-        molde: moldeRecibo,
-        otro: moldeComprobante,
-      },
-      {
-        carpeta: 'comprobante',
-        dir: path.join(corpusAbs, '02-RECIBO-DE-ENTREGA', 'real'),
-        molde: moldeComprobante,
-        otro: moldeRecibo,
-      },
+    // UNA verdad del mapeo carpeta→tipo→molde: el archivo del molde sale de
+    // `MOLDE_POR_TIPO` (H3, el bug del gate retirado está documentado en CAMBIOS #51(j)).
+    const CARPETA_TIPO: Record<string, string> = {
+      '01-RECIBO-DE-PAGO': 'recibo_pago',
+      '02-RECIBO-DE-ENTREGA': 'comprobante_entrega',
+    };
+    const ETIQUETA: Record<string, string> = { recibo_pago: 'recibo', comprobante_entrega: 'comprob' };
+    const SUBS = ['real', 'escaneado'] as const;
+    // Censo del banco ANTES de elegir qué se prueba: decir «corpus completo» sobre 7 de
+    // las hojas que hay es exactamente el denominador inflado que la auditoría refutó.
+    for (const entrada of fs.readdirSync(corpusAbs, { withFileTypes: true })) {
+      if (!entrada.isDirectory()) continue;
+      const tipo = CARPETA_TIPO[entrada.name];
+      for (const sub of SUBS) {
+        const dir = path.join(corpusAbs, entrada.name, sub);
+        if (!fs.existsSync(dir)) continue;
+        const n = fs.readdirSync(dir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f)).length;
+        censo.hojas += n;
+        if (!tipo) {
+          censo.sinMolde.push(`${entrada.name}/${sub} (${n})`);
+          continue;
+        }
+        censo.probadas += n;
+      }
+    }
+    const moldePorTipo = new Map(
+      Object.values(CARPETA_TIPO).map((t) => [t, cargarMolde(MOLDE_POR_TIPO[t].archivo)]),
+    );
+    for (const [carpeta, tipo] of Object.entries(CARPETA_TIPO)) {
+      const molde = moldePorTipo.get(tipo)!;
+      const otro = moldePorTipo.get(tipo === 'recibo_pago' ? 'comprobante_entrega' : 'recibo_pago')!;
+      for (const sub of SUBS) {
+        const dir = path.join(corpusAbs, carpeta, sub);
+        if (!fs.existsSync(dir)) continue;
+        trabajos.push({ carpeta: `${ETIQUETA[tipo]}/${sub}` as SalidaImagen['carpeta'], dir, molde, otro });
+      }
+    }
+    console.log(
+      `Censo del banco: ${censo.hojas} hojas en ${SUBS.length} subcarpetas de ${Object.keys(CARPETA_TIPO).length + censo.sinMolde.length} tipos · ` +
+        `${censo.probadas} con molde declarado (${trabajos.length} carpetas-lectura) · sin molde: ${censo.sinMolde.length ? censo.sinMolde.join(', ') : 'ninguno'}`,
     );
   }
 
@@ -904,6 +975,7 @@ async function principal(): Promise<void> {
 
   const totales = {
     imagenes: resultados.length,
+    corpus: censo,
     identificadas: resultados.filter((r) => r.identificado && !r.fallos.includes('identificacion')).length,
     exclusivas: resultados.filter((r) => !r.fallos.includes('exclusividad') && !r.fallos.includes('identificacion') && r.identificado).length,
     rechazos: resultados.filter((r) => r.fallos.includes('falso_rechazo')).length,
@@ -922,6 +994,12 @@ async function principal(): Promise<void> {
       `ÓPTIMA/ADVERTENCIA/REVISIÓN: ${totales.optimas}/${totales.advertidas}/${totales.enRevision} · ` +
       `firmas pendientes: ${totales.firmasPendientes} · ${(totales.msTotal / 1000).toFixed(1)} s`,
   );
+  if (corpus) {
+    console.log(
+      `Banco: ${censo.hojas} hojas en el corpus · ${censo.probadas} con molde declarado y probadas · ` +
+        `sin molde declarado: ${censo.sinMolde.length ? censo.sinMolde.join(', ') : 'ninguno'}`,
+    );
+  }
   console.log(
     'OJO: arnés = PSM 3 + reintento PSM 6, sin OCR por recorte ni warp de la app. Comparó moldes entre sí; para aprobar, prueba en el dispositivo.',
   );

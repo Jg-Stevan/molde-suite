@@ -208,3 +208,60 @@ describe('primitivas', () => {
     expect(equivalenRespaldo('1250,00', '1350,00')).toBe(false);
   });
 });
+
+describe('regla 7 — un destino que perdió SU ancla no cierra `ok`, por fiable que sea el origen', () => {
+  // Medido el 2026-12-04 corriendo el arnés sobre el corpus: `numero_direccion` del
+  // comprobante salía `ok` (conf 0,74) con `ancla_no_encontrada` + `respaldo_sustituye`.
+  // La guarda de 2026-12-03 no lo tocaba porque su criterio es el estado del ORIGEN, y
+  // el origen (`calle`) estaba `ok`. Lo que faltaba aquí no es evidencia del origen: es
+  // la POSICIÓN del destino, que el motor nunca encontró. Un `ok` así afirma que el valor
+  // está donde el papel no dice que esté.
+  const rb: RespaldoMolde = {
+    id: 'nro', origen: ['calle'], destino: 'numero',
+    transformacion: 'nro_desde_calle', modo: 'sustituir_si_falta', obligatorio: true,
+  };
+
+  test('origen `ok` + destino sin ancla → `requiere_revision` con la bandera nombrada', () => {
+    const campos = [
+      fila('calle', { valor: 'CALLE MAYOR Nº 15, 2ºB', estado: 'ok', conf: 0.93 }),
+      fila('numero', {
+        estado: 'no_encontrado', valor: null, conf: null, banderas: ['ancla_no_encontrada'],
+      }),
+    ];
+    const traza = aplicarRespaldos([rb], campos);
+    expect(traza[0].aplicado).toBe(true);
+    expect(campos[1].valor).toBe('15'); // la lectura se conserva: se revisa, no se borra
+    expect(campos[1].estado).toBe('requiere_revision');
+    expect(campos[1].banderas).toContain('respaldo_sin_ancla_propia');
+    expect(campos[1].banderas).toContain('respaldo_sustituye');
+    expect(campos[1].origen).toBe('respaldo');
+  });
+
+  test('coste cero en el camino normal: destino sin lectura pero con su rótulo hallado → `ok`', () => {
+    // `no_encontrado` con banda vacía NO implica ancla perdida: ahí el respaldo sí afirma.
+    const campos = [
+      fila('calle', { valor: 'CALLE MAYOR Nº 15, 2ºB', estado: 'ok', conf: 0.93 }),
+      fila('numero', { estado: 'no_encontrado', valor: null, conf: null, banderas: [] }),
+    ];
+    aplicarRespaldos([rb], campos);
+    expect(campos[1].estado).toBe('ok');
+    expect(campos[1].banderas).not.toContain('respaldo_sin_ancla_propia');
+  });
+
+  test('invariante de integración: ningún `ok` saliente carga `ancla_no_encontrada`', () => {
+    const campos = [
+      fila('calle', { valor: 'CALLE MAYOR Nº 15, 2ºB', estado: 'ok', conf: 0.93 }),
+      fila('numero', { estado: 'no_encontrado', valor: null, conf: null, banderas: ['ancla_no_encontrada'] }),
+      fila('piso', { estado: 'no_encontrado', valor: null, conf: null, banderas: ['ancla_no_encontrada'] }),
+      fila('dpto', { estado: 'no_encontrado', valor: null, conf: null }),
+    ];
+    aplicarRespaldos(
+      [rb, { ...rb, id: 'piso', destino: 'piso' }, { ...rb, id: 'dpto', destino: 'dpto' }],
+      campos,
+    );
+    const sucios = campos.filter(
+      (c) => c.estado === 'ok' && c.banderas.includes('ancla_no_encontrada'),
+    );
+    expect(sucios.map((c) => c.id)).toEqual([]);
+  });
+});
