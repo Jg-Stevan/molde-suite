@@ -502,10 +502,17 @@ export function valorEsRotulo(valor: string, rotulos: string[], propios: string[
   if (!formas.length) return '';
   const N = normVal(valor);
   const norm = normRotulos(rotulos);
-  for (const { r, n: K } of norm) {
-    if (formas.some((n) => ` ${K} `.includes(` ${n} `))) return `es trozo del rótulo ${JSON.stringify(r)}`;
-  }
   const propiosN = new Set(propios.map(normVal));
+  for (const { r, n: K } of norm) {
+    if (!formas.some((n) => ` ${K} `.includes(` ${n} `))) continue;
+    // Exención JUSTA por igualdad, no por pertenencia: un campo de identidad puede
+    // tener su propio rótulo como valor (medido 2026-12-04: `titulo` = «RECIBO DE
+    // PAGO» saltaba en las 4 hojas con los dos moldes, falso positivo que hacía la
+    // trampa inservible para ese campo). Un FRAGMENTO de su propio rótulo sigue
+    // siendo trampa — «Calle 12 A 34-56» vs «“DATOS» se distinguen por eso.
+    if (K === N && propiosN.has(K)) continue;
+    return `es trozo del rótulo ${JSON.stringify(r)}`;
+  }
   for (const { r, n: K } of norm) {
     if (K.length >= 4 && !propiosN.has(K) && ` ${N} `.endsWith(` ${K} `)) {
       return `termina en el rótulo ${JSON.stringify(r)} (banda pasada)`;
