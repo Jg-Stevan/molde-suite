@@ -213,6 +213,80 @@ for (const ruta of tracked) {
   }
 }
 
+// --- 5. MEMORIA DEL PAPEL EN PROSA Y MOLDES (medido 2026-12-04, auditoría #42) ---
+// La lista negra por sha256 solo castiga lo que YA se sabe real; el lote de pruebas del
+// dueño está excluido a propósito (comentario de `candidatosDe`). Pero la regla del dueño
+// es más estricta que la lista: «nada de escribir números de cédula ni nombres de
+// particulares, NI COMO EJEMPLO». Medido: un `nota` de molde con el documento impreso
+// («Acepta CC 1.098.234.567 / 79.884.120») y ocho líneas del log copiando lo que decía la
+// hoja pasaron por encima de la guarda durante semanas, porque ningún patrón de FORMA es
+// usable — 29 coincidencias en 96 markdown y casi todas eran sha, timestamps o bytes.
+//
+// La versión precisa cuesta cero falsos: el GT curado es la lista canónica de lo que dice
+// el papel, así que sus VALORES no pueden aparecer en un `.md` ni en un `.molde.json`. El
+// código y los tests sí pueden usarlos (son fixtures declarados), la prosa y la definición
+// de un molde no: ahí el valor se transcribe PARA que lo lea una persona, que es justo lo
+// prohibido. Los marcadores `<campo>` son la forma correcta de referirse al dato.
+const PROSA = /\.(md|markdown)$/i;
+const MOLDE = /(\.molde|\.spec)\.json$/i;
+try {
+  const { GT_CAMPOS } = await import(new URL('./entrega/estructura/src/gt-campos.mjs', import.meta.url).href);
+  const valores = new Set();
+  for (const campos of Object.values(GT_CAMPOS)) {
+    for (const v of Object.values(campos)) {
+      if (typeof v !== 'string') continue;
+      // Nombres de 2+ palabras y números de documento/IBAN: lo identificable. Los rótulos
+      // de plantilla («RECIBO DE PAGO») no son dato de una persona.
+      for (const m of v.matchAll(/[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}(?:\s+(?:de\s+|del\s+|la\s+)?[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}){1,4}/g)) {
+        if (m[0].length >= 6) valores.add(m[0]);
+      }
+      for (const m of v.matchAll(/\d{1,3}(?:[ .]\d{2,4}){1,4}|\d{7,11}\b/g)) {
+        const d = m[0].replace(/\D/g, '');
+        if (d.length < 7 || d.length > 12) continue;
+        // Secuencias triviales NO son dato identificante: `123456789` es el valor de relleno
+        // del lote y también lo que escribe cualquiera en una whitelist de dígitos. Medido:
+        // sin esta exclusión la guarda marcaba `"whitelist": "0123456789"` del acta y su
+        // mención en el plan, dos falsos positivos que enseñan a ignorar el gate.
+        if (/^(\d)\1+$/.test(d)) continue;
+        let asc = true; let desc = true;
+        for (let i = 1; i < d.length; i++) {
+          const a = +d[i - 1]; const b = +d[i];
+          if ((b - a + 10) % 10 !== 1) asc = false;
+          if ((a - b + 10) % 10 !== 1) desc = false;
+        }
+        if (asc || desc) continue;
+        valores.add(m[0]); valores.add(d);
+      }
+      for (const m of v.matchAll(/\bES\d{2}[ ]?\d{4}[ ]?\d{4}[ ]?\d{2}[ ]?\d{10}\b/gi)) {
+        valores.add(m[0]); valores.add(m[0].replace(/[ ]/g, ''));
+      }
+    }
+  }
+  for (const ruta of tracked) {
+    if (!PROSA.test(ruta) && !MOLDE.test(ruta)) continue;
+    let texto;
+    try { texto = readFileSync(ruta, 'utf8'); } catch { continue; }
+    // Se cuenta y se clasifica, NUNCA se imprime el valor: una guarda que escribe el
+    // nombre en el log del CI replica la infracción que viene a cazar.
+    let nombres = 0; let numeros = 0;
+    for (const v of valores) {
+      if (v.length < 6 || !texto.includes(v)) continue;
+      // Un IBAN tiene letras pero no es un nombre: se clasifica por la forma, no por el
+      // primer carácter.
+      if (/\d/.test(v) && !/[A-Za-z]{3}/.test(v)) numeros++;
+      else nombres++;
+    }
+    if (nombres || numeros) {
+      fallos.push(
+        `dato del papel transcrito en ${ruta}: ${nombres} nombre(s) y ${numeros} numero(s) del lote impreso. ` +
+        `Regla del dueño: ni cédulas ni nombres en docs «ni como ejemplo»; se describe la FORMA o se usa el marcador \`<id_de_campo>\`.`,
+      );
+    }
+  }
+} catch (e) {
+  fallos.push(`guarda de prosa no pudo cargar el GT curado (${e.message}) — el gate deja de ser señal, revisar ruta`);
+}
+
 if (fallos.length) {
   console.error(`\n✗ Privacidad V6: ${fallos.length} infracción(es) sobre ${tracked.length} archivos rastreados\n`);
   for (const f of fallos) console.error('  · ' + f);

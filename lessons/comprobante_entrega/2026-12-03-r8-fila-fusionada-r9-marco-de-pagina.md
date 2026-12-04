@@ -315,7 +315,7 @@ papel del dueño escritos como si fueran inventados. Qué se comprobó y qué NO
    muestra— entrena el ojo para transcribir lo que no lo es, y el límite entre las dos cosas solo
    lo sabe el dueño. En docs, `nota` de molde y tests van FORMA y CONTEO, nunca el valor.
 4. **Mejora real de la guarda, con prueba.** Su patrón de cédulas era
-   `(?<![\d.])\d{8,10}(?![\d.])`: una cédula escrita con puntos de miles (`1.098.234.567`) **nunca**
+   `(?<![\d.])\d{8,10}(?![\d.])`: una cédula escrita con puntos de miles (`<documento_comprador>`) **nunca**
    lo pasa, porque el lookbehind/lookahead descartan la racha. Ahora se hashean también los grupos
    punteados/espaciados reducidos a dígitos (`candidatosDe`). Probado con número plantado: un
    archivo temporal con una cédula **inventada** escrita con puntos de miles (10 dígitos, prefijo
