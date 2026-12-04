@@ -408,7 +408,7 @@ Salió de medir con papeles reales (ver `lessons/INDEX.md`, patrones P1–P15):
 - **Campo de texto sin `patron` puede decir `ok` a una basura.** Medido: el
   campo «Recibí de» marcó `ok` al 95 % sobre el valor `PAGO`. El `patron` es la
   única señal que separa «leyeron bien» de «leyeron otra cosa»; `limpiar_valor`
-  se aplica **antes** del `patron` (por eso `_05/02/2026` pasa con
+  se aplica **antes** del `patron` (por eso `_31/12/2024` pasa con
   `([0-9]{2}/[0-9]{2}/[0-9]{4})`).
 - **Un faro de página entera es un faro sin información.** Con `y: 0, h: 1`
   gana la cabecera. Los faros se derivan de **las dos fotos**: si el rótulo cae

@@ -154,7 +154,12 @@ interface SpecCampo {
   rotulo: string;
   tipo: 'texto' | 'firma' | string;
   direccion?: 'abajo' | 'arriba' | 'derecha' | 'izquierda';
-  que?: 'zona' | 'linea' | 'caja';
+  que?: 'zona' | 'linea' | 'caja' | 'linea_del_rotulo';
+  /** FASE F2d: autoriza el rescate del ancla fuera del faro EN ESTE campo (ver
+   *  `RescateAnclaDeclarado`). Si el spec lo omite, se aplica `spec.rescate` cuando lo
+   *  declare; `null` lo apaga para este campo aunque el formato lo traiga. Sin ninguno de
+   *  los dos el campo no tiene rescate y va a revisión. */
+  rescate?: { causa?: string; veredicto?: 'revision' | 'ok_si_corroborado' } | null;
   faro?: RectNorm;
   holgura?: number;
   valor_rect?: RectNorm;
@@ -199,7 +204,11 @@ interface Spec {
     descripcion?: string;
     tipo?: string;
   };
-  referencia: { sidecar?: string; imagen?: string; ocrRef?: string };
+  referencia: { sidecar?: string; imagen?: string; ocrRef?: string; sin_punteros?: boolean };
+  /** Rescate de ancla declarado para TODOS los campos relacionales del formato (la causa
+   *  es una propiedad del PAPEL —el paso de línea cambia entre escaneo y foto—, no de un
+   *  campo). `campo.rescate` lo anula o lo afinaba por campo. */
+  rescate?: { causa?: string; veredicto?: 'revision' | 'ok_si_corroborado' };
   identificacion: { minimo: number; anclas: { texto: string; variantes?: string[] }[]; pagina?: number };
   huella?: unknown;
   herencia?: Record<string, { umbral?: number }>;
@@ -281,6 +290,18 @@ const dims = sidecar.dims;
 
 const medidas: Medida[] = [];
 const campos: CampoUniversal[] = [];
+
+/**
+ * `rescate_ancla` (FASE F2d) desde la receta: lo declara el campo, o el formato entero
+ * (`spec.rescate`) cuando la causa es del PAPEL — el paso de línea y el hueco entre bloques
+ * cambian entre el escaneo plano y la foto del mismo recibo, así que la autorización no es
+ * por campo. Se emite SOLO con causa escrita: el contrato la exige porque un radio ampliado
+ * sin causa es exactamente cómo se cuela un falso positivo «porque sí».
+ */
+function rescateDe(c: SpecCampo): { causa: string; veredicto?: 'revision' | 'ok_si_corroborado' } | undefined {
+  const r = c.rescate === null ? undefined : (c.rescate ?? spec.rescate);
+  return r?.causa ? { causa: r.causa, ...(r.veredicto ? { veredicto: r.veredicto } : {}) } : undefined;
+}
 
 /** Celda impresa declarada por rótulo: es la PISTA POSICIONAL con la que se miden
  *  los demás rótulos de la fila (R8). No fija coordenada: solo desambúa. */
@@ -433,6 +454,7 @@ for (const c of spec.campos) {
       orden: c.orden ?? 'mas_cercano',
     },
     ancla,
+    ...(rescateDe(c) ? { rescate_ancla: rescateDe(c) } : {}),
     ...(c.ancla_respaldo ? { ancla_respaldo: c.ancla_respaldo } : {}),
     ...(c.htr ? { htr: true } : {}),
     ...(c.realce ? { realce: true } : {}),
@@ -462,12 +484,21 @@ const molde = {
 } as unknown as MoldeUniversal;
 
 const votosRef = votosAnclasRef(molde, 1, { lineas, dims });
+// `referencia.sin_punteros`: un molde VERSIONADO no puede llevar la ruta ni el hash de la
+// hoja de quien lo curó (no es geometría del formato, es procedencia de una máquina, y el
+// nombre del archivo identifica el papel real del dueño). Los votos sí viajan: son rótulos
+// declarados, y `admitirRotulosDeclarados` es la puerta que impide que traigan dato del papel.
+const punteros = spec.referencia.sin_punteros
+  ? {}
+  : {
+      imagen: spec.referencia.imagen ?? sidecar.imagen,
+      ...(spec.referencia.ocrRef ? { ocrRef: spec.referencia.ocrRef } : {}),
+      ...(sidecar.imagenHash ? { imagenHash: sidecar.imagenHash } : {}),
+    };
 (molde as any).paginasRef = [
   {
     pagina: 1,
-    imagen: spec.referencia.imagen ?? sidecar.imagen,
-    ...(spec.referencia.ocrRef ? { ocrRef: spec.referencia.ocrRef } : {}),
-    ...(sidecar.imagenHash ? { imagenHash: sidecar.imagenHash } : {}),
+    ...punteros,
     ...(votosRef.length ? { votosRef } : {}),
   },
 ];

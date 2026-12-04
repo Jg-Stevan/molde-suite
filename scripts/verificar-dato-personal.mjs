@@ -260,25 +260,42 @@ try {
       for (const m of v.matchAll(/\bES\d{2}[ ]?\d{4}[ ]?\d{4}[ ]?\d{2}[ ]?\d{10}\b/gi)) {
         valores.add(m[0]); valores.add(m[0].replace(/[ ]/g, ''));
       }
+      // FORMAS que el corte de 7 dígitos NO ve y que son dato del papel (medido
+      // 2026-12-04): «1.250,00 €» son 6 dígitos y la cantidad en letras no tiene ningún
+      // dígito. Sin esto la guarda pasaba por encima del `nota` de un molde versionado y
+      // de cuatro `.md` que citaban el importe de la hoja.
+      for (const m of v.matchAll(/\d{1,3}(?:\.\d{3})+,\d{2}/g)) {
+        valores.add(m[0]); valores.add(m[0].replace(/\D/g, ''));
+      }
+      for (const m of v.matchAll(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g)) valores.add(m[0]);
+      for (const m of v.matchAll(/\b\d{1,2} de [A-Za-záéíóúñ]+ de \d{4}\b/gi)) valores.add(m[0]);
+      if (/\b(euros?|céntimos?|centavos?)\b/i.test(v)) {
+        // Ventanas de TRES palabras: «mil doscientos cincuenta» es la transcripción, y una
+        // ventana corta evita que un giro común del idioma («de la empresa») se cuele.
+        const pals = v.split(/\s+/).filter((p) => /^[A-Za-záéíóúñÁÉÍÓÚÑ]+$/.test(p));
+        for (let i = 0; i + 3 <= pals.length; i++) valores.add(pals.slice(i, i + 3).join(' '));
+      }
     }
   }
   for (const ruta of tracked) {
     if (!PROSA.test(ruta) && !MOLDE.test(ruta)) continue;
-    let texto;
-    try { texto = readFileSync(ruta, 'utf8'); } catch { continue; }
+    let textoArchivo;
+    try { textoArchivo = readFileSync(ruta, 'utf8'); } catch { continue; }
     // Se cuenta y se clasifica, NUNCA se imprime el valor: una guarda que escribe el
     // nombre en el log del CI replica la infracción que viene a cazar.
-    let nombres = 0; let numeros = 0;
+    let nombres = 0; let numeros = 0; let texto = 0;
     for (const v of valores) {
-      if (v.length < 6 || !texto.includes(v)) continue;
+      if (v.length < 6 || !textoArchivo.includes(v)) continue;
       // Un IBAN tiene letras pero no es un nombre: se clasifica por la forma, no por el
-      // primer carácter.
+      // primer carácter. Y la cantidad en letras («mil doscientos cincuenta») no es ni lo
+      // uno ni lo otro: es TEXTO del papel, que es la clase que esta ronda se colaba.
       if (/\d/.test(v) && !/[A-Za-z]{3}/.test(v)) numeros++;
+      else if (/^[a-záéíóúñ]/.test(v)) texto++;
       else nombres++;
     }
-    if (nombres || numeros) {
+    if (nombres || numeros || texto) {
       fallos.push(
-        `dato del papel transcrito en ${ruta}: ${nombres} nombre(s) y ${numeros} numero(s) del lote impreso. ` +
+        `dato del papel transcrito en ${ruta}: ${nombres} nombre(s), ${numeros} numero(s) y ${texto} fragmento(s) de texto del lote impreso. ` +
         `Regla del dueño: ni cédulas ni nombres en docs «ni como ejemplo»; se describe la FORMA o se usa el marcador \`<id_de_campo>\`.`,
       );
     }

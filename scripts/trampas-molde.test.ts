@@ -115,7 +115,7 @@ const base = conVotos(comprobante, sidecarDe(comprobante));
  *  auditan contra el mismo sidecar (si se regenerara desde el molde mutado, el error
  *  se autojustificaría y la guarda quedaría ciega). */
 const sidecarBase = sidecarDe(base);
-type Cheque = { estado: 'PASS' | 'FALLO' | 'N/A'; detalle: string[] };
+type Cheque = { estado: 'PASS' | 'PARCIAL' | 'FALLO' | 'N/A'; detalle: string[] };
 const ok = (molde: MoldeUniversal, opts: Record<string, unknown> = {}): Record<string, Cheque> => {
   const res = trampas(molde, { ref: sidecarBase, ...opts });
   return Object.fromEntries(res.map((c) => [c.id, c]));
