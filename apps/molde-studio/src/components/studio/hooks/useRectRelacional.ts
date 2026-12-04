@@ -27,6 +27,10 @@ export function useRectRelacional(
   excluidas: ReadonlySet<number>,
   imagenRef: string | null,
   campoId: string | null,
+  /** FASE F3a: vocabulario de rótulos del molde (ver `resolverRectRelacional`). Sin él la
+   *  previsualización de una banda `linea_del_rotulo` llegaría al borde de la línea y el
+   *  dueño vería una banda más ancha que la que corre la corrida. */
+  rotulos?: string[],
 ) {
   const { toast } = useToast();
   const [pruebaRelacional, setPruebaRelacional] = useState<PruebaRelacional | null>(null);
@@ -53,7 +57,7 @@ export function useRectRelacional(
       // bboxes OCR y el rect de referencia deben compartir coordenadas.
       const base = await canvasMotorDe(imagenRef);
       const vivas = capa.lines.filter((_, i) => !excluidas.has(i));
-      const r = resolverRectRelacional(campoSel, vivas, base.width, base.height, base);
+      const r = resolverRectRelacional(campoSel, vivas, base.width, base.height, base, rotulos);
       if (!r) {
         setPruebaRelacional(null);
         toast({

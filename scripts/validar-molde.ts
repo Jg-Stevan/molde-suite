@@ -268,9 +268,12 @@ export function trampas(
       hojas.forEach((s, i) => {
         const ls = lineasDe(s);
         const dm = s.dims ?? { w: 1, h: 1 };
-        for (const c of campos.filter((x) => x.estrategia === 'ancla_relacional' && x.ancla?.rect && x.zona_busqueda)) {
+        for (const c of campos.filter((x) => x.estrategia === 'ancla_relacional'
+          // `linea_del_rotulo` NO necesita `ancla.rect` para resolver (la banda la cota la
+          // línea leída). Ex incluirla aquí es dejar sin auditar la estrategia nueva.
+          && (x.ancla?.rect || x.relacion?.que === 'linea_del_rotulo') && x.zona_busqueda)) {
           if (i === 0) revisados++;
-          const res = resolverRectRelacional(c, ls, dm.w, dm.h);
+          const res = resolverRectRelacional(c, ls, dm.w, dm.h, undefined, vocabDeRotulos(molde, c.pagina));
           if (i === 0) {
             for (const b of res?.banderasRelacionales ?? []) {
               if (b !== 'ancla_respaldo') banderas.push(`${c.id}: ${b}`);

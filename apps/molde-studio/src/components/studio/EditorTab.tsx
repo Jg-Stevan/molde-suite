@@ -91,6 +91,7 @@ import {
   lineasEnFaro,
   normTxt,
   rectEditor,
+  vocabDeRotulos,
 } from '@/lib/molde/universal-engine';
 import { ETIQUETA_OCR_MAX, TIPOS } from '@/lib/molde/tipos-campo';
 import { CLAMP, rectDeLineaOcr } from '@/lib/molde/geometria-editor';
@@ -309,6 +310,14 @@ export default function EditorTab() {
   // sidecar, solo enseña qué leyó el OCR para calibrar la receta (R8).
   const crudo = useOcrCrudo(imagenRef, pagina);
 
+  // FASE F3a: vocabulario de rótulos DECLARADOS de la página (regla 6 — lo que el
+  // dueño escribió, nunca texto del papel). Es la cota derecha de las bandas
+  // `linea_del_rotulo`; se recalcula al editar un rótulo, no en cada render.
+  const rotulosVivos = useMemo(
+    () => (molde ? vocabDeRotulos(molde, pagina) : undefined),
+    [molde, pagina],
+  );
+
   // ---- FASE 2 (v3.2.0 — faro): previsualización del rect relacional ---- → hooks/useRectRelacional.ts
   const { pruebaRelacional, probarFaroRelacional } = useRectRelacional(
     campoSel,
@@ -316,6 +325,7 @@ export default function EditorTab() {
     ocrExcluidasVigentes,
     imagenRef,
     campoSeleccionadoId,
+    rotulosVivos,
   );
 
   // ---- Fase 2.1 + Fase 8: sugerir umbral desde TODAS las corridas ---- → hooks/useUmbralSugerido.ts

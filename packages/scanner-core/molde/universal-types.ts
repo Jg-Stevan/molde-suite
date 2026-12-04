@@ -52,8 +52,17 @@ export interface RelacionAncla {
    *  - 'caja': un recuadro impreso hueco detectado dentro del faro (cuyo
    *    centro cae en la dirección pedida). Para cajas que CONTIENEN al ancla
    *    usa 'zona' con faro = la caja.
+   *  - 'linea_del_rotulo': la MISMA línea OCR donde cayó el rótulo, desde su
+   *    borde derecho hasta donde empieza OTRO rótulo declarado del molde (o el
+   *    borde de la línea si no hay ninguno). MEDIDO en el papel del dueño
+   *    (#47/#48): sobre 40 pares rótulo×hoja, 22 tienen el valor a la derecha
+   *    del rótulo y SOLO 1 es otro rótulo; de las 19 líneas inferiores
+   *    candidatas a «el valor va debajo», 18 empiezan antes de que termine el
+   *    rótulo (son otra columna de la misma fila). Es la única banda que
+   *    sobrevive al encuadre: su cota es el texto del papel, no un
+   *    `rect.absolute`. Solo admite `direccion: 'derecha'`.
    */
-  que: 'linea' | 'caja' | 'zona';
+  que: 'linea' | 'caja' | 'zona' | 'linea_del_rotulo';
   /** 'mas_cercano' (default) o 'indice' (el N-ésimo más cercano). */
   orden: 'mas_cercano' | 'indice';
   /** Índice 1-indexado del candidato cuando `orden` = 'indice'. Si excede los
@@ -1032,7 +1041,10 @@ function esRelacionValida(r: unknown): boolean {
   ) {
     return false;
   }
-  if (q.que !== 'linea' && q.que !== 'caja' && q.que !== 'zona') return false;
+  if (q.que !== 'linea' && q.que !== 'caja' && q.que !== 'zona' && q.que !== 'linea_del_rotulo') return false;
+  // `linea_del_rotulo` no admite otra dirección: la banda ES el resto de la línea del
+  // rótulo hacia la derecha; lo de arriba o abajo es otra relación ('linea' o 'zona').
+  if (q.que === 'linea_del_rotulo' && q.direccion !== 'derecha') return false;
   if (q.orden !== 'mas_cercano' && q.orden !== 'indice') return false;
   if (
     q.orden === 'indice' &&
@@ -1387,7 +1399,7 @@ export function erroresMolde(obj: unknown): string[] {
       }
       if (f.relacion !== undefined && !esRelacionValida(f.relacion)) {
         errores.push(
-          `${donde}: relacion inválida (direccion arriba|abajo|izquierda|derecha · que linea|caja|zona · orden mas_cercano|indice · indice >= 1)`,
+          `${donde}: relacion inválida (direccion arriba|abajo|izquierda|derecha · que linea|caja|zona|linea_del_rotulo —esta solo con direccion derecha— · orden mas_cercano|indice · indice >= 1)`,
         );
       }
     }
