@@ -1,0 +1,37 @@
+{
+  // Typecheck real de `scripts/` (hallazgo del auditor externo 2026-12: los
+  // scripts NO entraban en ningún tsconfig del repo, así que un TS2304 por un
+  // tipo sin importar era invisible — `bun run` los ejecuta sin comprobar nada).
+  //compilerOptions = las de packages/scanner-core/tsconfig.json, con las
+  // diferencias mínimas que exige el entorno:
+  //  - los tipos de Node/Bun no existen en el repo (sin @types, sin instalar
+  //    nada): se declaran lo mínimo en tipos-bun.d.ts, mismo criterio que
+  //    packages/scanner-core/tipos-entorno.d.ts (regla de dependencias del dueño).
+  //  - WebWorker fuera: ningún script lo necesita; DOM sí (fetch/WebSocket/Worker).
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": [],
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    // Varios scripts consumen fuente de las apps directamente (`verificar-impresos`
+    // importa política de Tamiz; `recetas/entrada-referencia` re-exporta
+    // `normalizar` de Studio). Esas fuentes usan el alias `@/` de SU app, que aquí
+    // no existe; la lista es la MISMA que `inventario.ts` pasa al compilador TS.
+    "baseUrl": "..",
+    "paths": {
+      "@/*": ["./apps/tamiz/src/*", "./apps/molde-studio/src/*"]
+    }
+  },
+  // Todo `scripts/**/*.ts`, tests incluidos — los tests se ejecutan con
+  // `bun test`, pero son código tipado que el gate debe ver (`bun:test` está
+  // declarado en tipos-bun.d.ts, no se instala nada).
+  "include": ["*.d.ts", "**/*.ts"],
+  "exclude": ["node_modules"]
+}

@@ -85,6 +85,29 @@ const CEDULAS_PROHIBIDAS = new Set([
   '032536b377e1d8aa376cc4883bb822f7b3ce080554eb0988cecec46f56a5dd1e',
 ]);
 
+// Candidatos de un texto: racha de dígitos suelta O grupo con puntos/espacios de miles,
+// siempre reducido a dígitos puros antes de hashear. Por qué (2026-12-03): el patrón
+// `(?<![\d.])\d{8,10}(?![\d.])` no ve NUNCA una cédula escrita `1.098.234.567` — los
+// puntos de miles rompen la racha y el lookbehind la descarta. Medido: así pasó la
+// guarda por encima de un documento impreso en un fixture durante semanas.
+//
+// LO QUE A PROPOSITO NO SE BLACKLISTEA: los valores del LOTE DE PRUEBAS del dueño
+// (nombre, documento, teléfono impresos en las hojas VAR A/B/C). Comprobado el 2026-12-03
+// contra los valores leídos por el motor: son datos DE MUESTRA inventados para el papel de
+// ensayo (prefijo 555, correlativo 1.023.456.789, nombre genérico), no datos de un
+// particular. Meterlos en la lista roja rompería el CI con los `gt-campos.mjs` y los tests
+// del arnés, que son precisamente sintéticos. La regla sigue siendo no transcribir lo que
+// dice el papel; la guarda solo castiga lo que se sabe real.
+function candidatosDe(texto) {
+  const out = new Set();
+  for (const m of texto.matchAll(/(?<![\d.])\d{8,10}(?![\d.])/g)) out.add(m[0]);
+  for (const m of texto.matchAll(/\d{1,3}(?:[ .]\d{2,4}){1,4}/g)) {
+    const d = m[0].replace(/[ .]/g, '');
+    if (d.length >= 7) out.add(d);
+  }
+  return out;
+}
+
 const TEXTO = /\.(md|json|jsonc|ts|tsx|js|jsx|mjs|cjs|txt|html|yml|yaml|css|py|sql|diff|csv)$/i;
 
 const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
@@ -113,14 +136,13 @@ for (const ruta of tracked) {
   if (!TEXTO.test(ruta)) continue;
   leidos++;
   const texto = buf.toString('utf8');
-  if (!/\d{8}/.test(texto)) continue;
   const encontradas = new Set();
-  for (const m of texto.matchAll(/(?<![\d.])\d{8,10}(?![\d.])/g)) {
-    const h = createHash('sha256').update(m[0]).digest('hex');
-    if (CEDULAS_PROHIBIDAS.has(h)) encontradas.add(m[0]);
+  for (const cand of candidatosDe(texto)) {
+    const h = createHash('sha256').update(cand).digest('hex');
+    if (CEDULAS_PROHIBIDAS.has(h)) encontradas.add(cand.length + ' dígitos');
   }
   for (const c of encontradas) {
-    fallos.push(`cédula real de un jurado publicada en ${ruta}`);
+    fallos.push(`cédula real de un jurado publicada en ${ruta} (${c})`);
   }
 }
 

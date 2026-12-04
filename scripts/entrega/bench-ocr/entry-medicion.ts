@@ -171,7 +171,10 @@ interface Estado {
     calentamientoMs: Record<string, number>;
     erroresMotor: Record<string, string>;
     escaleraPorMaestra: EscaleraMaestra[];
-    quads: Record<string, QuadPts | null>;
+    // El único productor es `detectarQuad` (línea ~802), que devuelve `Quad`: la
+    // caja suelta `QuadPts` era la declaración mentirosa (rompía el paso a
+    // `warpPerspectiva`, que exige las CUATRO esquinas TL/TR/BR/BL).
+    quads: Record<string, Quad | null>;
     deteccionMs: Record<string, number>;
     detectorError: string;
     tessFamilia?: Record<string, TessSpec>;
@@ -875,18 +878,25 @@ function resultado(): unknown {
   };
 }
 
+type ArnesMedicion = {
+  iniciar: () => Promise<void>;
+  estado: () => { listo: boolean; error: string; idx: number; total: number };
+  ejecutar: (n: number) => Promise<{ hechos: number; total: number; listo: boolean; errores: number; heapMB: number }>;
+  ruta: (o: { maestra: string; lado: number; reps: number; bloque: "tess" | "litert" }) => Promise<unknown>;
+  resultado: () => unknown;
+  inyectar: (previos: unknown) => void;
+  limpia: (id: string, lado: number) => Promise<string>;
+  detectar: (id: string, lado?: number) => Promise<unknown>;
+};
+
 declare global {
   interface Window {
-    __ARNES: {
-      iniciar: () => Promise<void>;
-      estado: () => { listo: boolean; error: string; idx: number; total: number };
-      ejecutar: (n: number) => Promise<{ hechos: number; total: number; listo: boolean; errores: number; heapMB: number }>;
-      ruta: (o: { maestra: string; lado: number; reps: number; bloque: "tess" | "litert" }) => Promise<unknown>;
-      resultado: () => unknown;
-      inyectar: (previos: unknown) => void;
-      limpia: (id: string, lado: number) => Promise<string>;
-      detectar: (id: string, lado?: number) => Promise<unknown>;
-    };
+    // Superficie REAL de este bundle. OJO: `entry.ts` expone el MISMO global
+    // `window.__ARNES` con otra superficie (sin `ruta`/`limpia`/`detectar` y sin
+    // `heapMB` en el retorno de `ejecutar`) y son dos bundles distintos que nunca
+    // conviven en la misma página: entry.ts se asevera a sí mismo y aquí la
+    // propiedad es opcional, para que ambos comparten un solo `declare global`.
+    __ARNES?: ArnesMedicion;
   }
 }
 

@@ -344,6 +344,27 @@ Para reabrir cualquiera hace falta una medición en contra, no una opinión.
   de escribir en docs números de cédula o nombres de particulares (ni como
   «ejemplo»). La guarda `scripts/verificar-dato-personal.mjs` corre en CI y rompe
   el build si reaparece una de esas rutas o un patrón de cédula.
+  **Límite MEDIDO de esa guarda (2026-12-03):** sólo conoce las cédulas y los blobs
+  que se le enumeraron; un dato libre (dirección, teléfono) no lo caza. La
+  alternativa probada —hash de ventanas de 3–6 tokens sobre los 563 archivos de
+  texto, sembrada con los valores del lote— costó 20 s y devolvió **840 falsos
+  golpes**, porque la semilla son líneas OCR con palabras comunes. No se publicó:
+  una guarda que grita 840 veces no es señal. Lo que sí se corrigió ese día: el
+  patrón de cédulas no veía NUNCA un número escrito con puntos de miles
+  (`1.098.234.567`) — los separadores rompen la racha que el lookbehind exige. Ahora
+  se hashean también los grupos punteados reducidos a dígitos; probado plantando un
+  número inventado con su hash: `✗ 1 infracción`, y `✓ 0` al revertirlo.
+  Lo que defiende el repo es la revisión de V6 y la costumbre de escribir FORMA, no
+  DATO: en docs, `nota` de molde y tests van el conteo y la estructura («par hifado
+  de 5», «pares de largo 7,7,2,2,1,1,5,5»), nunca el valor. Ese mismo día se coló
+  contenido transcrito del papel como «ejemplo de límite» en docs, tests y un
+  comentario; se reemplazó por valores inventados antes del commit y no lo detectó
+  ninguna guarda — eso es criterio humano, no automatizable. (Calibración honesta:
+  los identificadores impresos del lote de pruebas SON de muestra —documento
+  correlativo, teléfono 555, nombre genérico—, así que aquello no fue filtrar a un
+  particular; la regla sigue siendo no transcribir el papel, verificado por hash, ni
+  poner esos valores en la lista negra: castigarlos ponía el CI en rojo sobre fixtures
+  sintéticos por diseño.)
   Los moldes tampoco se siembran: la Biblioteca de Studio (IndexedDB) y el
   catálogo de Tamiz arrancan VACÍOS, y documentar el `e14` exige un acta
   sintética que todavía no está hecha (tarea abierta).
@@ -367,11 +388,57 @@ Para reabrir cualquiera hace falta una medición en contra, no una opinión.
   `@types/node`.
 - **No romper el contrato del molde** (ver invariante 2).
 
+## Autorizar el molde de un documento nuevo (no redescubrir la geometría)
+
+La receta completa vive en `docs/RECETA-MOLDE.md` — pipeline, primitivas, reglas R1–R12
+y auditor T1–T8. No se duplican aquí; se apunta lo que ya costó mediciones:
+
+- **R8** — el OCR de campo fusiona la fila impresa en UNA línea y `lineasEnFaro` filtra
+  por centro de línea: el faro se declara como FILA (`fila` en la spec) y la banda de
+  lectura es la COLUMNA, cerrada en el rótulo vecino MEDIDO. Con faro ancho, el rótulo se
+  mide sin hint de celda (`buscarAncla` penaliza la posición).
+- **R9** — todo rect de tinta se mide en el marco NORMALIZADO DE LA PÁGINA de la foto
+  (no la foto cruda, no el render CSS) y viaja como offset desde su rótulo.
+- **R10** — la hoja de referencia la mide el MOTOR DE CAMPO (Tesseract `4.0.0_fast` spa,
+  PSM 3, lado 1600; `scripts/recetas/entrada-referencia.ts`), nunca LiteRT ni el
+  navegador; y el auditor corre `--ref` con ese mismo sidecar.
+- **R11** — la altura de banda (`finura.h`) se **barre contra el lote** con
+  `scripts/recetas/cota-bandas.ts` (ancla medida por hoja, `bandaDeLectura`): se publica
+  una altura dentro de la meseta = tramo continuo sin rótulos declarados que conserva el
+  máximo de lecturas. Nunca el alto de la celda impresa ni una medida de una sola hoja.
+  Dos guardas de lote lo sostienen: `puntaje-fotos.ts` (`⚠ TRAMPA R11`) y
+  `validar-molde.ts --trampas --ref <página> --lote <glob>` (T4). OJO: el detector solo
+  conoce los rótulos DECLARADOS, así que la meseta se lee junto con los textos que imprime
+  — subir la cota para ganar una lectura puede ser comprar una etiqueta corrupta.
+- **R11 tiene eje x y solo se ve con píxeles.** El ancho lo cierra `faroDeFila` en el
+  rótulo vecino MEDIDO; si el generador avisa `rótulo(s) de la fila no medidos`, la
+  columna se abre hasta el borde de celda y el recorte con píxeles se traga ese rótulo
+  dentro del valor (visto con píxeles en V1: 2/10 hojas devolvían «… NRO. 21-43»; en el lote
+  headless con esa misma cota antigua son 5/10 con contenido ajeno, ninguna con la etiqueta
+  escrita). El sidecar de texto no lo ve —la etiqueta vive en la línea de rótulos, fuera de
+  la ventana `y`— y `valorEsRotulo` tampoco (mira el valor entero y el extremo). El aviso del
+  generador es una guarda, no un detalle, y se comprueba en V1 (con píxeles), no en el barrido.
+- **R12 — la columna se cierra con GEOMETRÍA declarada, no con texto.** `cotarColumna`
+  (`scripts/recetas/medir-anclas.ts`) toma `min(vecino medido, borde de la celda impresa
+  declarada)`: la cota **no puede depender** de que el OCR lea el rótulo vecino, porque ese
+  rótulo es justo el que el motor no lee, o lo devuelve degradado (`NRO.` → `HRO.` en a-01,
+  conf 0,20). El
+  recorte por `limpiar_valor` es la **última línea de defensa** y solo con grupo de
+  captura: usado para cortar «en el rótulo vecino» **destruye dato legítimo** (medido:
+  «Calle Piso Alto 123» → «Calle», y el resultado sale `ok` porque `valor_limpiado` no
+  degrada el veredicto). La forma se exige con `patron`; el token duplicado que entrega el
+  OCR del navegador se caza con la misma firma de segmentación, no con un recorte. Límite
+  honesto: `patron` no protege del corte a media sílaba — eso lo haría G-11
+  (`esFragmentoDeRotulo`), que exige `extraccion` y el generador no la emite.
+
 ## Antes y después de trabajar
 
 1. Antes de crear o modificar un molde: lee `docs/MOLDE-UNIVERSAL.md` (formato,
-   §5 referencia de claves y §6 trampas medidas) y
-   `apps/molde-studio/docs/FORMATO-MOLDE.md` (contrato completo). No existe ya
+   §5 referencia de claves y §6 trampas medidas),
+   `apps/molde-studio/docs/FORMATO-MOLDE.md` (contrato completo) y
+   `docs/RECETA-MOLDE.md` (cómo se autoriza un molde NUEVO desde una receta
+   ejecutable: hoja de referencia fotografiada, faro + `holgura`, banda
+   ancla-relativa con `finura`, auditor T1–T8). No existe ya
    un `MOLDE-SPEC.md`: se retiró el 2026-11-29 porque los moldes se rehacen
    desde cero, y una spec anticipada describiría moldes que no existen.
 2. Antes de probar un documento: busca en `lessons/` por tipo de documento.

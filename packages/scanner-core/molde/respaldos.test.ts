@@ -86,6 +86,38 @@ describe('importe_letras — respaldo del importe (recibo real)', () => {
     expect(traza[0].valor).toBeNull();
     expect(campos[1].valor).toBeNull();
   });
+
+  test('origen que el motor NO afirmó → el derivado queda en revisión, no en `ok`', () => {
+    // Medido en el lote del comprobante de entrega: `calle` en requiere_revision
+    // (conf 0,21) alimentaba `numero_direccion`, que salía `ok` sin evidencia propia.
+    const campos = [
+      fila('calle', { valor: 'CALLE MAYOR Nº 15, 2ºB', estado: 'requiere_revision', conf: 0.21 }),
+      fila('numero', { estado: 'no_encontrado', valor: null, conf: null }),
+    ];
+    const rb: RespaldoMolde = {
+      id: 'nro', origen: ['calle'], destino: 'numero',
+      transformacion: 'nro_desde_calle', modo: 'sustituir_si_falta', obligatorio: true,
+    };
+    aplicarRespaldos([rb], campos);
+    expect(campos[1].valor).toBe('15');
+    expect(campos[1].estado).toBe('requiere_revision');
+    expect(campos[1].banderas).toContain('valor_de_respaldos');
+  });
+
+  test('origen `ok` → el derivado sí se afirma y NO carga la bandera de inferencia', () => {
+    const campos = [
+      fila('calle', { valor: 'CALLE MAYOR Nº 15, 2ºB', estado: 'ok', conf: 0.93 }),
+      fila('numero', { estado: 'no_encontrado', valor: null, conf: null }),
+    ];
+    const rb: RespaldoMolde = {
+      id: 'nro', origen: ['calle'], destino: 'numero',
+      transformacion: 'nro_desde_calle', modo: 'sustituir_si_falta', obligatorio: true,
+    };
+    aplicarRespaldos([rb], campos);
+    expect(campos[1].estado).toBe('ok');
+    expect(campos[1].banderas).toContain('respaldo_sustituye');
+    expect(campos[1].banderas).not.toContain('valor_de_respaldos');
+  });
 });
 
 describe('modo corroborar — discrepancia jamás se resuelve en silencio', () => {
@@ -140,6 +172,17 @@ describe('transformaciones del contrato', () => {
 
   test('nro_desde_calle: «CALLE MAYOR Nº 15, 2ºB» → 15', () => {
     expect(aplicar('nro_desde_calle', ['CALLE MAYOR Nº 15, 2ºB'])).toBe('15');
+  });
+
+  test('nro_desde_calle: el par hifado es UN número (no la mitad)', () => {
+    // «34» a secas es dato inventado: la mitad de la casa, presentada como valor.
+    expect(aplicar('nro_desde_calle', ['Carrera 99 # 40-51'])).toBe('40-51');
+    expect(aplicar('nro_desde_calle', ['Calle 7 B # 21-43'])).toBe('21-43');
+    expect(aplicar('nro_desde_calle', ['CALLE 7 B NRO. 21-43'])).toBe('21-43');
+  });
+
+  test('nro_desde_calle: una fecha no se toma por número de casa', () => {
+    expect(aplicar('nro_desde_calle', ['Calle 12 de 2026-01'])).toBe('12');
   });
 
   test('identidad_alterna: DNI con letra correcta sí, letra corrupta no', () => {
