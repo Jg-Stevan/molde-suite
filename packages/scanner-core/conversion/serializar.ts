@@ -94,8 +94,6 @@ function asignarLineas(
       asignadas.set(r, r.lineas);
       continue;
     }
-    const tipo = tipoDeRegion(r);
-    const esTabla = tipo === 'Table' || tipo === 'Form';
     const dentro = [...libres].filter((l) => {
       const [cx, cy] = centro(l.bbox);
       return cx >= r.bbox[0] && cx <= r.bbox[2] && cy >= r.bbox[1] && cy <= r.bbox[3];

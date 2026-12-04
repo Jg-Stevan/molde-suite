@@ -29,50 +29,40 @@ import { useModoDev } from "./dev/puente";
 // Retirable borrando esta línea y el JSX del bloque.
 import { BotonConversionDev } from "./dev/BotonConversionDev";
 
-/** D1: estilo por estado — palabra + colores del mock vinculante.
+/** D1: estilo por estado — SOLO lo que el consumidor lee (`pill`, `dot`,
+ *  `ping`). Limpieza 2026-12-03: caían los campos `palabra` y `score`, que
+ *  ningún sitio leía — la píldora de arriba muestra el NOMBRE del documento
+ *  (`textoDelBanner`), no una palabra de veredicto ni el score (decisión del
+ *  dueño). Quitarlos libera también el parámetro `score` de la firma: mismo
+ *  render, una fuente menos de escala de score (0-10 vs 0-100).
  *  C-26 — dead code fuera: el case «DUPLICADA» se retiró (SOLO lo estampaba
  *  el runner MASIVA retirado — en el flujo del móvil el status es
  *  inalcanzable); sin caso la función devuelve undefined y PillEstado no
  *  pinta píldora. */
-function estiloTopBar(status: ActaStatus, score: number) {
+function estiloTopBar(status: ActaStatus) {
   switch (status) {
     case "ENVIADA":
     case "OPTIMA":
-      // Misma regla del consumidor canónico (ReviewView ENVIADA): ≥8 ÓPTIMA,
-      // <8 ENVIADA CON ADVERTENCIA (envío observado).
       return {
-        palabra: score >= 8 ? "ÓPTIMA" : "ENVIADA CON ADVERTENCIA",
         pill: "bg-ink-2 border border-marca/30 shadow-[0_0_12px_color-mix(in_srgb,_var(--color-ok)_15%,_transparent)]",
         dot: "bg-marca",
         ping: true,
-        score: "text-marca",
       };
     case "ADVERTENCIA":
-      // Mock 4: píldora ámbar con glow (bg amber-950/60).
+    case "EN_REVISION_HUMANA":
+      // Mock 4: ámbar con glow. UNIFICADO (limpieza 2026-12-03): las dos
+      // ramas devolvían objetos byte a byte idénticos.
       return {
-        palabra: "ADVERTENCIA",
         pill:
           "bg-alerta/60 border border-alerta shadow-[0_0_12px_color-mix(in srgb, var(--color-alerta) 25%, transparent)]",
         dot: "bg-alerta",
         ping: false,
-        score: "text-alerta",
       };
     case "RECHAZADA":
       return {
-        palabra: "RECHAZADA",
         pill: "bg-ink-2 border border-rechazo/40 shadow-sm",
         dot: "bg-rechazo",
         ping: true,
-        score: "text-rechazo",
-      };
-    case "EN_REVISION_HUMANA":
-      return {
-        palabra: "REVISIÓN HUMANA",
-        pill:
-          "bg-alerta/60 border border-alerta shadow-[0_0_12px_color-mix(in srgb, var(--color-alerta) 25%, transparent)]",
-        dot: "bg-alerta",
-        ping: false,
-        score: "text-alerta",
       };
     default:
       // C-26 — «DUPLICADA» inalcanzable en el móvil: sin píldora (no se
@@ -98,7 +88,7 @@ function nubeTransmision(status: ActaStatus, online: boolean) {
 function PillEstado({ acta }: { acta: Acta }) {
   // C-26 — estiloTopBar devuelve undefined para estados no producidos por el
   // móvil (DUPLICADA): sin píldora, sin fabricar estilos muertos.
-  const est = estiloTopBar(acta.status, acta.score);
+  const est = estiloTopBar(acta.status);
   if (!est) return null;
   const nombre = textoDelBanner(acta);
   return (

@@ -11,7 +11,6 @@ import type {
   Acta,
   ActaStatus,
   EstructuraActa,
-  ProgresoAnalisis,
 } from "@molde-suite/scanner-core/dominio/types";
 import type { OpcionesEscaneo } from "@molde-suite/scanner-core/dominio/bridge";
 import type {

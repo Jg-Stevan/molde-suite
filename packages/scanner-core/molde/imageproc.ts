@@ -395,7 +395,7 @@ export function canvasRealce(src: HTMLCanvasElement, escala = 3): HTMLCanvasElem
   const hist = new Uint32Array(256);
   const n = gray.width * gray.height;
   for (let i = 0, p = 0; i < n; i++, p += 4) hist[d[p]]++;
-  const { p5, p95, span } = percentilesP5P95(hist, n);
+  const { p5, span } = percentilesP5P95(hist, n);
   const px = new Uint8ClampedArray(d.length);
   for (let p = 0; p < d.length; p += 4) {
     const v = Math.min(255, Math.max(0, ((d[p] - p5) * 255) / span));

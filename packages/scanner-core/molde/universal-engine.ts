@@ -4169,7 +4169,6 @@ export async function evaluarDocumentoUniversal(
 ): Promise<ResultadoUniversal> {
   const previews = opts?.previews ?? true;
   const medicionBruta = opts?.medicionBruta !== false;
-  const t0 = performance.now();
   const paginas: ResultadoPaginaUniversal[] = [];
   let ocrMs = 0;
   /** ms de OCR GASTADOS EN EL SONDEO de orientación (sub-métrica de `ocr_ms`:

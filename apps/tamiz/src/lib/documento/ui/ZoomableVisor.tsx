@@ -661,7 +661,7 @@ export function ZoomableVisor({
             className={
               esCard
                 ? "max-h-full max-w-full touch-none select-none object-contain"
-                : "max-h-full max-w-full touch-none select-none rounded-[6px] object-contain shadow-[0_18px_60px_rgba(0,0,0,0.65)]"
+                : "max-h-full max-w-full touch-none select-none rounded-[6px] object-contain shadow-[0_18px_60px_var(--color-sombra)]"
             }
           />
           {/* ADICIÓN Tamiz — capa del consumidor SOBRE el rectángulo exacto
@@ -697,7 +697,7 @@ export function ZoomableVisor({
                   draggable={false}
                   /* FIX v6 (6.3): mismo touch-none — al comparar, ESTE img
                    * cubre al del visor y el toque nace en él. */
-                  className="max-h-full max-w-full touch-none select-none rounded-[6px] object-contain shadow-[0_18px_60px_rgba(0,0,0,0.65)]"
+                  className="max-h-full max-w-full touch-none select-none rounded-[6px] object-contain shadow-[0_18px_60px_var(--color-sombra)]"
                 />
                 {/* Pill del original — estética universal del lab. */}
                 <span className="absolute left-1/2 top-3 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-s3 font-bold uppercase tracking-[0.08em] text-ink-3 shadow-[0_2px_10px_rgba(0,0,0,0.35)] backdrop-blur-md">

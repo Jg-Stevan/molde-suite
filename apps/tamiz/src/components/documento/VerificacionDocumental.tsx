@@ -43,6 +43,7 @@ import {
   textoDelBanner,
 } from '@/lib/documento/ui/banner';
 import { StitchEyeIcon } from './icons';
+import { CirculoTono } from './primitives';
 import {
   construirChecklist,
   tonoDeStatus,
@@ -58,22 +59,21 @@ const PALABRA_TONO: Record<TonoChecklist, string> = {
   crit: 'RECHAZADO',
 };
 
-/** Paleta de la fila-resumen por tono del gate. */
-const TONO_TARJETA: Record<TonoChecklist, { borde: string; texto: string; icono: string }> = {
+/** Paleta de la fila-resumen por tono del gate. Limpieza 2026-12-03: salió el
+ *  campo `icono` — la única consumidora era `IconoGate`, que ahora toma la
+ *  paleta del círculo de `CirculoTono` (primitives). */
+const TONO_TARJETA: Record<TonoChecklist, { borde: string; texto: string }> = {
   ok: {
     borde: 'border-marca/40',
     texto: 'text-marca border-marca/40 bg-marca/10',
-    icono: 'bg-marca/15 text-marca border-marca/40',
   },
   warn: {
     borde: 'border-alerta/60',
     texto: 'text-alerta border-alerta/50 bg-alerta/10',
-    icono: 'bg-alerta/15 text-alerta border-alerta/40',
   },
   crit: {
     borde: 'border-rechazo/60',
     texto: 'text-rechazo border-rechazo/50 bg-rechazo/10',
-    icono: 'bg-rechazo/15 text-rechazo border-rechazo/40',
   },
 };
 
@@ -111,17 +111,13 @@ function FilaDato({ item }: { item: ItemChecklist }) {
 }
 
 
-/** Icono circular del header por tono (mock: ✓ / ⚠ / ✗ dentro de un chip). */
+/** Icono circular del header por tono (mock: ✓ / ⚠ / ✗ dentro de un chip).
+ *  Limpieza 2026-12-03: la paleta del círculo estaba escrita A MANO aquí y
+ *  repetida en `ReviewView` y en el aviso de abajo; ahora las tres viven en
+ *  `CirculoTono` (primitives). Mismo render. */
 function IconoGate({ tono }: { tono: TonoChecklist }) {
   const glifo = tono === 'ok' ? '✓' : tono === 'warn' ? '!' : '✗';
-  return (
-    <span
-      aria-hidden
-      className={`shrink-0 w-7 h-7 rounded-full border flex items-center justify-center font-mono text-s5 font-black ${TONO_TARJETA[tono].icono}`}
-    >
-      {glifo}
-    </span>
-  );
+  return <CirculoTono tono={tono} tamano={7} glifo={glifo} />;
 }
 
 /** Utilidad: fusiona los items de una lista de grupos en UNA lista. */
@@ -442,12 +438,7 @@ export function VerificacionDocumental({
             /* Sin molde identificado y sin clasificación no hay datos que
                listar: el panel dice qué pasó y qué hacer (regla 7 de AGENTS.md). */
             <div className="min-h-[110px] flex flex-col items-center justify-center gap-1.5 text-center py-3">
-              <span
-                aria-hidden
-                className="shrink-0 w-9 h-9 rounded-full border border-rechazo/40 bg-rechazo/15 text-rechazo flex items-center justify-center font-mono text-s5 font-black"
-              >
-                ⚠
-              </span>
+              <CirculoTono tono="crit" tamano={9} glifo="⚠" />
               <p className="text-s3 font-extrabold tracking-widest text-rechazo uppercase">
                 Documento no reconocido
               </p>

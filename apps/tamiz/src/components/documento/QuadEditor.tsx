@@ -535,7 +535,7 @@ export function QuadEditor({
             </div>
           ) : (
             <div
-              className="relative shrink-0 rounded-lg shadow-[0_18px_60px_rgba(0,0,0,0.65)]"
+              className="relative shrink-0 rounded-lg shadow-[0_18px_60px_var(--color-sombra)]"
               style={{ width: fit.w, height: fit.h }}
             >
               {/* Retículas de esquina AR del visor (globals scanner-corner-*,

@@ -18,7 +18,7 @@
 import type { ReglaLayout } from '@molde-suite/scanner-core/molde/universal-types';
 import { normalizarClase } from './clases';
 import { area, clamp01, iou as iouDe } from './geom';
-import { nmsClaseAgnostico, type CajaConScore } from './nms';
+import { nmsClaseAgnostico } from './nms';
 import type {
   CajaLayout,
   ModeloLayout,
@@ -32,10 +32,6 @@ export const DEFAULT_MARGEN = 0.02;
 export const DEFAULT_NMS_INTERNO = 0.5;
 export const DEFAULT_MIN_SCORE = 0.2;
 export const BANDA_BAJA = 0.05;
-
-interface Candidato extends CajaConScore {
-  caja: CajaLayout;
-}
 
 /** ¿La caja (px) cae COMPLETA dentro de la zona normalizada agrandada? */
 function dentroZona(

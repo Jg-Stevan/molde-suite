@@ -10,7 +10,7 @@
  *    #ccc; padding: 10px;"></div>`.
  */
 
-import type { BBox, LineaOcr, RecorteImagen } from './types';
+import type { LineaOcr, RecorteImagen } from './types';
 
 export function escapar(texto: string): string {
   return texto
