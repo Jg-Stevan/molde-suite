@@ -595,10 +595,14 @@ export function ReviewView() {
   // la foto PROCESADA (filtro BW/binarizada). Para poder pintarlos en la
   // imagen hay que mostrar ESA foto — también cuando el acta salió RECHAZADA
   // por el veredicto del molde: la cruda tiene otra geometría (sin recorte) y
-  // verificaría una posición falsa. La cruda solo manda sin overlay que pintar.
+  // verificaría una posición falsa.
+  // Dueño 2026-12-03: la cruda deja de mandar POR SER RECHAZO. Antes
+  // `esRechazo` solo bastaba para tirar la foto cruda, así que un acta NO
+  // RECONOCIDA mostraba el papel entero, oscuro y torcido, cuando el core SÍ
+  // había producido recorte. La cruda queda solo para lo que no tiene
+  // alternativa: `fotoSinTinta` (el procesado salió vacío o no existe).
   const hayCamposOverlay = cajasCampos.length > 0 && !fotoSinTinta;
-  const mostrarCruda =
-    Boolean(acta.fotoOriginal) && (esRechazo || fotoSinTinta) && !hayCamposOverlay;
+  const mostrarCruda = Boolean(acta.fotoOriginal) && fotoSinTinta && !hayCamposOverlay;
   const fotoVisible = mostrarCruda ? acta.fotoOriginal : acta.fotoProcesada;
   const mostrandoOriginal = mostrarCruda;
   // §D8.4/AC4/AC14 (SPEC-e14-score-ocr Rev. 3) + SERIE 1 (sync-visor
@@ -1045,44 +1049,59 @@ export function ReviewView() {
       )}
 
       {/* L5 §7.5 — EDITOR DE RECORTE (overlay a pantalla completa).
-          Puro por props (D19). INTACTO — solo re-vestido por QuadEditor. */}
-      {editando && acta.fotoOriginal ? (
-        <QuadEditor
-          fotoOriginal={acta.fotoOriginal}
-          // El punto de partida es el quad DETECTADO (heurística memoizada
-          // arriba): RECHAZADA ya no fuerza el marco completo — el operador
-          // corrige sobre lo que vio en el visor. Detección fallida llega
-          // identidad por sí sola.
-          quadInicial={quadInicialEditor}
-          rotation={acta.rotation ?? 0}
-          aplicando={recortando}
-          onCancelar={() => setEditando(false)}
-          onAplicar={(quad, rotacion) => {
-            // KIT e14-recorte-manual-v1 (T2): el editor SOLO se cierra si el
-            // recorte resolvió (éxito o timeout-controlado → `true`). En
-            // error duro queda ABIERTO — la píldora avisa y el mantenedor
-            // reintenta SIN perder su quad (antes el .then cerraba SIEMPRE).
-            void aplicarRecorte(quad, rotacion).then((ok) => {
-              if (ok) setEditando(false);
-            });
-          }}
-        />
-      ) : null}
+          Puro por props (D19). INTACTO — solo re-vestido por QuadEditor.
+          PORTAL AL BODY (dueño 2026-12-03, mismo motivo que el visor de
+          abajo): colgado dentro del envoltorio `animate-view-enter` de
+          page.tsx, su `transform` ≠ none lo convertía en bloque de
+          contención del `fixed inset-0` → el editor medía 0,67 491x733
+          sobre un viewport de 491x946 y dejaban ver el CTA rojo y el
+          BottomNav. Con el portal el editor ocupa la ventana real y la
+          foto gana ~160 px de alto. */}
+      {editando && acta.fotoOriginal
+        ? createPortal(
+            <QuadEditor
+              fotoOriginal={acta.fotoOriginal}
+              // El punto de partida es el quad DETECTADO (heurística memoizada
+              // arriba): RECHAZADA ya no fuerza el marco completo — el operador
+              // corrige sobre lo que vio en el visor. Detección fallida llega
+              // identidad por sí sola.
+              quadInicial={quadInicialEditor}
+              rotation={acta.rotation ?? 0}
+              aplicando={recortando}
+              onCancelar={() => setEditando(false)}
+              onAplicar={(quad, rotacion) => {
+                // KIT e14-recorte-manual-v1 (T2): el editor SOLO se cierra si el
+                // recorte resolvió (éxito o timeout-controlado → `true`). En
+                // error duro queda ABIERTO — la píldora avisa y el mantenedor
+                // reintenta SIN perder su quad (antes el .then cerraba SIEMPRE).
+                void aplicarRecorte(quad, rotacion).then((ok) => {
+                  if (ok) setEditando(false);
+                });
+              }}
+            />,
+            document.body,
+          )
+        : null}
 
       {/* KIT e14-recorte-manual-v1 (T2): el fallo del recorte DEJA DE SER
           SILENCIOSO — píldora del estilo existente (tono crit), fija SOBRE
           el overlay del editor (z-[60] > z-50 del QuadEditor) porque el
           editor NO se cierra en error duro. Se limpia sola (~6 s) o al
-          reintentar. role=alert para screen readers. */}
-      {errorRecorte && (
-        <div
-          role="alert"
-          data-testid="error-recorte"
-          className="fixed top-24 left-1/2 z-[60] -translate-x-1/2 animate-editor-enter font-extrabold text-s1 uppercase tracking-wider px-2.5 py-1.5 rounded bg-rechazo text-white shadow-xl whitespace-nowrap max-w-[92%] truncate"
-        >
-          {errorRecorte}
-        </div>
-      )}
+          reintentar. role=alert para screen readers. Va en el MISMO portal
+          que el editor: colgada del envoltorio animado quedaría pintada
+          DEBAJO del editor. */}
+      {errorRecorte
+        ? createPortal(
+            <div
+              role="alert"
+              data-testid="error-recorte"
+              className="fixed top-24 left-1/2 z-[60] -translate-x-1/2 animate-editor-enter font-extrabold text-s1 uppercase tracking-wider px-2.5 py-1.5 rounded bg-rechazo text-white shadow-xl whitespace-nowrap max-w-[92%] truncate"
+            >
+              {errorRecorte}
+            </div>,
+            document.body,
+          )
+        : null}
 
       {/* L5 §7 — PANTALLA COMPLETA: visor modal con F-ZOOM (SERIE 1
           e14-sync-visor §4 — COPIA del stage del lab): pinza 1×–6×
