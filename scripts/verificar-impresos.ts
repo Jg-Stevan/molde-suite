@@ -67,7 +67,7 @@ import {
   lineaDelAncla,
   valorRelacionalDe,
 } from '@molde-suite/scanner-core/molde/valor-relacional';
-import { binarizeNoLines, fraccionNegro, inkRatio, otsuThreshold } from '@molde-suite/scanner-core/molde/imageproc';
+import { binarizeNoLines, fraccionNegro, inkRatio, otsuThreshold, PISO_NO_PAPEL } from '@molde-suite/scanner-core/molde/imageproc';
 import { aplicarRespaldos } from '@molde-suite/scanner-core/molde/respaldos';
 import {
   dictaminarCampo,
@@ -333,13 +333,12 @@ function tintaEnZona(img: RGBA, r: RectNorm): number | null {
   return inkRatio(bin, [0, 0, z.w, z.h], { fraccion_ancho: 0.5, grosor_max: 6 });
 }
 
-/** Corte «el fondo de esta caja no es papel», medido (2026-12-04) sobre las 13 cajas de
- *  firma del corpus con `fraccionNegro` de la banda: 0,000–0,081 en foto y 0,007–0,041 en
- *  escaneado, frente a 0,553–1,000 donde la caja cayó sobre sombra o escritorio. Es OTSU
- *  local, no un umbral de tinta: el binarizador adaptativo llama «trazo» a todo lo oscuro
- *  cuando media caja es sombra, y ahí la densidad deja de medir rúbrica. El valor decide
- *  geometría del recorte, no calibra ningún documento; 0,5 deja 6,8× de margen por abajo. */
-const PISO_NO_PAPEL = 0.5;
+/** Corte «el fondo de esta caja no es papel»: `PISO_NO_PAPEL`, declarado en el motor
+ *  (`imageproc`, junto a `fraccionNegro`) y medido sobre las 13 cajas de firma del corpus
+ *  (0,000–0,081 en foto y 0,007–0,041 en escaneado, frente a 0,553–1,000 sobre sombra). El
+ *  arnés importa el MISMO número que ejecuta el producto: si el motor lo mueve, el gate se
+ *  re-mide solo. Es un corte ABSOLUTO de negro (píxeles < 128), no un umbral de tinta: el
+ *  binarizador adaptativo llama «trazo» a todo lo oscuro cuando media caja es sombra. */
 
 /** Luminancia MEDIANA del rect (0–255): el FONDO sobre el que se midió la tinta. */
 function medianaEnZona(img: RGBA, r: RectNorm): number | null {

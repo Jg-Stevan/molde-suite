@@ -360,4 +360,9 @@ recorre **todos los tipos de campo**, y lo que NO sirve queda escrito — la caj
 papel por Otsu (`fuera` 1,00 en una hoja y −0,00 en las que fallaban) y descontar el
 rótulo impreso (cero efecto, el rótulo cae debajo del rect).
 
+Desde `MOLDE_UNIVERSAL_VERSION 3.6.0` la guarda **no es del instrumento**: `PISO_NO_PAPEL`
+vive en `molde/imageproc.ts`, `medirFondoZona` la aplica en los tres caminos que cierran una
+firma en `ok` (presencia, posición proyectada y escalón de tinta) y `negro_banda` viaja motor →
+acta → tarjeta. Un veredicto corregido solo en el arnés deja el producto exactamente como estaba.
+
 **Lecciones:** recibo_pago/2026-12-04-tinta-fuera-de-papel-niega-ok.md

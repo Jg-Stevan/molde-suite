@@ -739,7 +739,13 @@ export interface MoldeUniversal {
  *  ningún molde publicado lo declara y, cuando falta la clave, el motor corre EXACTO
  *  como antes (`ancla_fuera_de_zona` + fallback de referencia). SCHEMA_VERSION_MOLDE
  *  no cambia: es una clave nueva, no una redefinición de las viejas. */
-export const MOLDE_UNIVERSAL_VERSION = '3.5.0';
+/** v3.6.0 (ronda #35, 2026-12-04): GUARDA DE FONDO en firmas — el motor niega el `ok`
+ *  cuando el negro crudo de la banda medida pasa `PISO_NO_PAPEL` (bandera
+ *  `firma_fuera_de_papel` + clave de medición `negro_banda`). NO añade clave declarable al
+ *  molde: es una decisión nueva sobre medición que ya existía, así que los moldes v3.0…3.5
+ *  corren igual y solo cambian de veredicto los casos que hoy mienten (caja sobre sombra).
+ *  SCHEMA_VERSION_MOLDE no cambia. */
+export const MOLDE_UNIVERSAL_VERSION = '3.6.0';
 
 /** Colores por tipo de campo (Tailwind) — ontología de visión del diseño Stitch. */
 export const COLOR_TIPO: Record<TipoCampo, string> = {
@@ -793,6 +799,19 @@ export interface ResultadoCampoUniversal {
    *  ni umbral adaptativo: el «cuánto negro hay aquí» crudo. Corte absoluto ⇒ una foto
    *  oscura lo infla. Diagnóstico, nunca veredicto. */
   negro_rect?: number | null;
+  /**
+   * Ronda #35 (2026-12-04) — negro CRUDO (<128) de la BANDA QUE SE MIDIÓ, es decir el
+   * `rect` ya descontada la franja del rótulo (`rectTintaEfectivo`). A diferencia de
+   * `negro_rect`, este SÍ decide: es la señal con la que el motor niega el `ok` de una
+   * firma cuyo FONDO no es papel (bandera `firma_fuera_de_papel`, corte
+   * `PISO_NO_PAPEL`). Por qué la banda y no el rect: el binarizador umbraliza contra la
+   * propia zona, así que media caja de papel + media caja de sombra sale con «trazo»
+   * denso; el negro crudo de ESA zona es lo que delata que la densidad es fondo.
+   * La clave se emite solo con `medicionBruta` prendida (contrato #34: apagada, las
+   * claves de medición están AUSENTES), pero la guarda corre SIEMPRE — apagar el
+   * diagnóstico no puede mover un veredicto.
+   */
+  negro_banda?: number | null;
   /** Confianza 0-1 (null = el OCR no reportó confianza: "sin confianza reportada"). */
   conf: number | null;
   /** Rectángulo resuelto final (normalizado) — para el overlay. */

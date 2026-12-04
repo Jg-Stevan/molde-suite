@@ -29,6 +29,7 @@ import {
   canvasRealce,
   fraccionNegro,
   inkRatio,
+  PISO_NO_PAPEL,
   type BinImage,
 } from './imageproc';
 import { canvasJpeg, proveedorOcr, type LineaOcr } from './ocr-tipos';
@@ -1557,6 +1558,19 @@ function medirRectCompleto(
 const TINTA_ANCLA_MARGEN = 0.003;
 
 /**
+ * Ronda #35 (2026-12-04) — negro CRUDO de la ZONA QUE SE MIDIÓ, es decir el rect ya
+ * descontada la franja del rótulo (`rectTintaEfectivo`), y si pasa el piso de «esto no es
+ * papel». El corte y su porqué viven con la primitiva: `PISO_NO_PAPEL` en `imageproc`.
+ * `negro === null` = zona degenerada: la guarda NO dispara (no se afirma nada en ningún
+ * sentido) y `zona_invalida`/el veredicto de tinta siguen su camino.
+ */
+function medirFondoZona(crop: HTMLCanvasElement): { negro: number | null; fueraDePapel: boolean } {
+  const gr = grisesDe(crop);
+  const negro = gr ? fraccionNegro(gr.g) : null;
+  return { negro, fueraDePapel: negro !== null && negro > PISO_NO_PAPEL };
+}
+
+/**
  * Rect efectivo para MEDIR tinta cuando el recuadro de una firma contiene su
  * propio rótulo impreso («Firma»): el recuadro se conserva como lo dibujó el
  * dueño (overlay y recorte forense con la palabra dentro), pero la medición
@@ -2272,7 +2286,17 @@ async function evaluarCampo(
     // ratio ≥ 0.001 (≈20 px de tinta en la canónica): evita disparar la
     // bandera por 1-2 specks de polvo (trazos aislados sin tinta real).
     let firmaDudosa = false;
+    // Ronda #35: ¿la zona medida está SOBRE PAPEL? La guarda corre SIEMPRE —no depende del
+    // kill-switch `medicionBruta`, que apaga DIAGNÓSTICO, no decisiones— y jamás convierte un
+    // `no_encontrado` en ok: solo quita el `ok` (regla 7, misma bandera nombrada que el arnés).
+    let fondoNoEsPapel = false;
     if (esFirma) {
+      const fondo = medirFondoZona(rec.crop);
+      if (fondo.negro !== null && medicionBruta !== false) base.negro_banda = fondo.negro;
+      if (fondo.fueraDePapel) {
+        base.banderas.push('firma_fuera_de_papel');
+        fondoNoEsPapel = true;
+      }
       const mf = metricasFirma(rec.crop);
       base.firma = { trazos: mf.trazos, densidad: mf.densidad, extension: mf.extension };
       if (mf.trazos === 0) {
@@ -2298,7 +2322,8 @@ async function evaluarCampo(
       enBandaBaja ||
       formaDiscrepa ||
       trazosInsuficientes ||
-      firmaDudosa
+      firmaDudosa ||
+      fondoNoEsPapel
     ) {
       base.estado = 'requiere_revision';
     } else if (diligenciado) {
@@ -4069,6 +4094,14 @@ export function proyectarPorArnes(
     // exigencia `min_trazos` del molde. Una firma obligatoria sin trazos es
     // «falta firma» (advertencia archivable), no un ok silencioso.
     if (campo.tipo === 'firma' || campo.firma_esperada === true) {
+      // Ronda #35 — la MISMA guarda de fondo que la pasada normal: la posición vino
+      // proyectada, pero el negro se mide sobre el bitmap de ESTA imagen.
+      const fondo = medirFondoZona(rec.crop);
+      if (fondo.negro !== null && opts?.medicionBruta !== false) r.negro_banda = fondo.negro;
+      if (fondo.fueraDePapel) {
+        if (!r.banderas.includes('firma_fuera_de_papel')) r.banderas.push('firma_fuera_de_papel');
+        r.estado = 'requiere_revision';
+      }
       const mf = metricasFirma(rec.crop);
       r.firma = { trazos: mf.trazos, densidad: mf.densidad, extension: mf.extension };
       if (mf.trazos === 0 && !r.banderas.includes('firma_ausente')) {
@@ -4201,6 +4234,10 @@ export function aplicarEscalonTinta(
     }
     const ratio = medirTinta(rec.crop);
     const mf = metricasFirma(rec.crop);
+    // Ronda #35 — negro crudo de la ZONA DEL TRAZO: el escalón agrupa píxeles oscuros, y
+    // una sombra de hoja agrupa tantos como una rúbrica. Si el fondo de la zona no es
+    // papel, el «ok por tinta» no afirma nada (regla 7).
+    const fondo = medirFondoZona(rec.crop);
     const umbral = umbralEfectivo(campo, opts?.herencia);
     // `min_trazos` del molde manda; si no lo declaró, el piso de la casa es DOS
     // (una rúbrica no es un palo: decisión del dueño 2026-11-30). El detector publica
@@ -4214,7 +4251,8 @@ export function aplicarEscalonTinta(
       mf.trazos < trazosMin ||
       ratio < umbral ||
       ratio <= umbral * 1.4 ||
-      elegido.aislamiento < RUBRICA_AISLAMIENTO_MIN;
+      elegido.aislamiento < RUBRICA_AISLAMIENTO_MIN ||
+      fondo.fueraDePapel;
     if (bloqueado) {
       if (opts?.sinAnclas) r.banderas.push('rubrica_sin_anclas');
       if (elegido.trazos < trazosMin || mf.trazos < trazosMin) {
@@ -4226,6 +4264,10 @@ export function aplicarEscalonTinta(
       if (elegido.aislamiento < RUBRICA_AISLAMIENTO_MIN) {
         if (!r.banderas.includes('rubrica_poco_aislada')) r.banderas.push('rubrica_poco_aislada');
       }
+      if (fondo.fueraDePapel && !r.banderas.includes('firma_fuera_de_papel')) {
+        r.banderas.push('firma_fuera_de_papel');
+      }
+      if (fondo.negro !== null && opts?.medicionBruta !== false) r.negro_banda = fondo.negro;
       r.ratio = ratio;
       r.estado = 'requiere_revision';
       continue;
@@ -4245,6 +4287,7 @@ export function aplicarEscalonTinta(
         r.ratio_rect = bruto.ratio_rect;
         r.negro_rect = bruto.negro_rect;
       }
+      if (fondo.negro !== null) r.negro_banda = fondo.negro;
     }
     r.conf = confPresencia(ratio, umbral);
     r.firma = { trazos: mf.trazos, densidad: mf.densidad, extension: mf.extension };

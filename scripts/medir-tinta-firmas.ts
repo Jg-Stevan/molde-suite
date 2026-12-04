@@ -24,6 +24,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PISO_NO_PAPEL } from '@molde-suite/scanner-core/molde/imageproc';
 import type { ResultadoCampoUniversal } from '@molde-suite/scanner-core/molde/universal-types';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -102,16 +103,15 @@ function grupoDe(archivo: string, s: Sonda): Grupo {
   if (CON.some((p) => a.includes(p.toLowerCase()))) return 'con-firma';
   if (SIN.some((p) => a.includes(p.toLowerCase()))) return 'sin-firma';
   if ((s.banderas ?? []).includes('firma_fuera_de_papel')) return 'fuera-de-papel';
-  if (s.negro !== null && s.negro <= PISO_NO_PAPEL_REF) return 'sobre-papel';
+  if (s.negro !== null && s.negro <= PISO_NO_PAPEL) return 'sobre-papel';
   // Caja sin veredicto y con el fondo oscuro (sombra de hoja o escritorio): no es papel ni
   // tampoco una firma — queda fuera del cálculo del corte, que se decide con las medidas.
   return 'indeterminado';
 }
 
-/** Referencia del corte que aplica el arnés. No se importa de `verificar-impresos.ts` porque
- *  ese módulo EJECUTA al cargar; si el corte del arnés cambia, este número debe cambiar con
- *  él (y el informe lo delata: `banderas` dirá otra cosa). */
-const PISO_NO_PAPEL_REF = 0.5;
+/** El corte que ejecuta el producto: se IMPORTA de `imageproc` (misma fuente que usa el motor
+ *  y el arnés) para que este informe mida contra el número vigente y no contra una copia. Si
+ *  mañana el corte sube o baja, lo que cambia aquí es la etiqueta «vigente», no la medición. */
 
 interface Medicion {
   campo: string;
@@ -253,12 +253,12 @@ for (const campoId of porCampo) {
   const margen = arriba !== null && abajo !== null && abajo > 0 ? arriba / abajo : null;
   console.log(
     `  → CORTE del fondo: papel ≤ ${f3(abajo).trim()} · no-papel ≥ ${f3(arriba).trim()}` +
-      ` · margen ${margen === null ? '—' : `${margen.toFixed(1)}×`} (vigente ${fmt(PISO_NO_PAPEL_REF)})`,
+      ` · margen ${margen === null ? '—' : `${margen.toFixed(1)}×`} (vigente ${fmt(PISO_NO_PAPEL)})`,
   );
   if (arriba !== null && abajo !== null && arriba <= abajo) {
     console.log('  OJO: los grupos se SOLAPAN en el negro del fondo: el corte no separa, no lo uses de guarda.');
   }
-  (informe.cortes as Record<string, unknown>)[campoId] = { papel_max: abajo, no_papel_min: arriba, margen: margen, vigente: PISO_NO_PAPEL_REF };
+  (informe.cortes as Record<string, unknown>)[campoId] = { papel_max: abajo, no_papel_min: arriba, margen: margen, vigente: PISO_NO_PAPEL };
   (informe.grupos as Record<string, unknown>)[campoId] = grupos;
 }
 

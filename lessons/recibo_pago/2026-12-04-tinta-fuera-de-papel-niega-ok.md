@@ -3,9 +3,9 @@ id: "recibo_pago-tinta-2026-12-04"
 plantilla: "recibo_pago (receta v2.4.0)"
 tipo_documento: "recibo_pago"
 condicion: "foto real de hoja SIN rúbrica (rotulada «firmas vacías»), con la sombra del escritorio entrando en el pie de página"
-herramientas_usadas: ["rectTintaEfectivo", "fraccionNegro", "otsuThreshold", "bboxPapel (Temp)", "medir-tinta-firmas.ts"]
-version_motor: "MOLDE_UNIVERSAL 3.5.0 · arnés scripts/verificar-impresos.ts"
-resultado: "fallo_precision corregido en el arnés"
+herramientas_usadas: ["rectTintaEfectivo", "fraccionNegro", "otsuThreshold", "bboxPapel (Temp)", "medir-tinta-firmas.ts", "medirFondoZona (motor)"]
+version_motor: "detectado en MOLDE_UNIVERSAL 3.5.0 · corregido en 3.6.0 (arnés scripts/verificar-impresos.ts + motor)"
+resultado: "fallo_precision corregido en el arnés y LLEVADO AL PRODUCTO (motor, UI y acta)"
 campos_fallidos: ["firma_emisor", "firma_pagador"]
 metrica: { ok_antes: "2 cajas con firma_con_tinta", ok_despues: "0", negro_papel: "0,000–0,081 fotos · 0,007–0,041 escaneados", negro_sombra: "0,553–1,000", corte: "PISO_NO_PAPEL 0,5 · margen 6,8×", lote: "18 ok → 16 ok · 0 falsos ok" }
 ---
@@ -60,7 +60,33 @@ positivo era del instrumento con el que se aprueba.
   cae DEBAJO del rect, sin solape en Y, así que la banda efectiva es el rect entero. La corrección
   es buena (coincide con el motor) pero no era la causa.
 
+## Dónde quedó la guarda (el día siguiente, en el producto)
+
+Medido en el arnés, decidido en el arnés: mientras `evaluarCampoFirma` del script fuera lo único
+que negaba el `ok`, Tamiz podía afirmar la misma firma sobre la misma sombra. La misma regla vive
+ahora en `packages/scanner-core`:
+
+- `PISO_NO_PAPEL` se declara **una vez** en `molde/imageproc.ts` y lo importan motor, arnés y el
+  agregado de medición. Una constante copiada en dos lados es dos constantes.
+- `medirFondoZona(crop)` se aplica en los **tres** caminos que pueden cerrar una firma en `ok`:
+  presencia en `evaluarCampo`, la posición proyectada y `aplicarEscalonTinta` — este último es el
+  que MUEVE la caja al trazo, y una sombra también agrupa píxeles oscuros.
+- La señal viaja: `negro_banda` en `ResultadoCampoUniversal` → `dominio/types.ts` → puente de
+  Tamiz (`evaluacion.ts`) → fila «Fondo de la banda» en `presentacion.ts`. Sin el puente el número
+  se queda en el motor y nadie lo puede leer (ronda #36 perdió así `fuente:'tinta'`).
+- La guarda es **independiente del kill-switch**: `medicionBruta:false` borra la clave del acta pero
+  NO cambia el veredicto. Un interruptor de diagnóstico no puede tener bajo el pie una decisión.
+- Fijado con fixture SINTÉTICO (`molde/fondo-papel.test.ts`, regla V6): papel+trazo cierra `ok`,
+  sombra+trazo afirma densidad (`ratio ≥ umbral`) y niega veredicto. Esa disparidad es la prueba de
+  que la guarda está mirando el fondo y no la tinta.
+- Coste de escribir el fixture, medido con sonda: una rúbrica sintética tiene que dar **dos
+  componentes separados** y un clúster de ≥`anchoClusterFrac 0,18` del ancho de RASTREO (la página
+  entera, no la banda), o `buscarRubrica` no publica candidato y el escalón no cierra nada. Con un
+  solo trazo el cierre se frena por `trazos_insuficientes` (`RUBRICA_FIRMA_MIN_TRAZOS = 2`).
+
 ## Recomendación para próximas plantillas
+
+
 
 1. Antes de aprobar una firma, preguntar **si la caja está sobre papel**, no solo si tiene trazo:
    el negro crudo del fondo de la banda es la señal. Si pasa de ~0,5, la caja no afirma nada y va a

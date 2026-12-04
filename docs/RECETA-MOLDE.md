@@ -509,7 +509,7 @@ inferior arranca con gap −0,105…−0,135 y abre en otro rótulo declarado. U
 vacío porque el papel no tiene dato ahí es la salida correcta, no un fallo a reparar.
 
 **R15 — Un veredicto se niega con bandera NOMBRADA, y la densidad de tinta no afirma si el
-fondo de la caja no es papel (arnés del recibo, 2026-12-04).** Dos cosas del mismo cuerpo:
+fondo de la caja no es papel (motor v3.6.0 + arnés del recibo, 2026-12-04).** Dos cosas del mismo cuerpo:
 
 1. **La guarda de banderas no puede filtrar por tipo.** `falsosOk()` del arnés revisaba solo
    `tipo === 'texto'`, así que una firma en `ok` con cualquier bandera negadora pasaba verde: el
@@ -523,7 +523,15 @@ fondo de la caja no es papel (arnés del recibo, 2026-12-04).** Dos cosas del mi
    binarizador adaptativo llama «trazo» a todo lo oscuro cuando media caja es sombra de hoja o
    escritorio: fuera de papel, la densidad no mide rúbrica. La salida es
    `requiere_revision [firma_fuera_de_papel]`, jamás `ok` (regla 7), y el corte
-   (`PISO_NO_PAPEL = 0.5`) se publica con su margen medido (6,8×), no como calibración.
+   (`PISO_NO_PAPEL = 0.5`) se publica con su margen medido (6,8× por debajo, 0,053 por encima),
+   no como calibración.
+   **Para quien arma un molde no hay nada que declarar**: la guarda vive en el motor
+   (`medirFondoZona`, importada por los tres caminos que pueden cerrar una firma en `ok` —
+   presencia, posición proyectada y escalón de tinta) y corre sola sobre cualquier campo
+   `tipo:'firma'`. Lo que la receta sí exige es leerla: la caja sale `requiere_revision` con la
+   bandera nombrada y la tarjeta muestra «Fondo de la banda» (`negro_banda`), así que un `ok`
+   ausente en una hoja con pie sobre la mesa NO es un regresión del molde sino la guarda diciendo
+   que ahí no hay papel que afirmar.
 
 Lo que NO sirve, medido en la misma tanda: la geometría contra la caja de papel detectada por
 Otsu (`fuera`) — vale 1,00 en la hoja 01 y −0,00 en las 02/03, justo donde está el falso ok, porque
