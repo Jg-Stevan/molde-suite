@@ -112,6 +112,31 @@ describe('línea forense de la fila', () => {
     expect(l).not.toContain('Mismos filtros');
     expect(l).not.toContain('Píxeles < 128');
   });
+
+  // Ronda #35 llevada al producto (fila #55 de CAMBIOS): la cifra que NEGÓ el `ok` tiene
+  // que leerse en la fila del teléfono. Si el puente dejara de traer `negro_banda`, esta
+  // línea pierde el número y se cae — el mismo agujero que cegó el `fuente:'tinta'`.
+  test('el fondo de la banda se nombra y sale con su número cuando negó la firma', () => {
+    const l = detalleForense(
+      fila({
+        id: 'firma_pagador',
+        estado: 'requiere_revision',
+        fuente: 'tinta',
+        ratio: 0.063,
+        umbral: 0.02,
+        negro_banda: 0.971,
+        banderas: ['firma_fuera_de_papel'],
+      }),
+    );
+    expect(l).toContain('fondo de la banda 97.1%');
+    expect(l).toContain('la caja no cayó sobre papel');
+    // Sobre papel la misma fila dice lo contrario y sin bandera: el número acusa o absuelve.
+    const papel = detalleForense(
+      fila({ id: 'firma_emisor', fuente: 'tinta', ratio: 0.047, negro_banda: 0.041 }),
+    );
+    expect(papel).toContain('fondo de la banda 4.1%');
+    expect(papel).not.toContain('sombra');
+  });
 });
 
 describe('franja de geometría de la página', () => {

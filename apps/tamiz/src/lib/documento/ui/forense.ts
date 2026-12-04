@@ -101,6 +101,14 @@ const BANDERA_LEIBLE: Record<string, string> = {
   realce_retry: 'valor del releído tras realce',
   rescate_fallido: 'el rescate no encontró nada',
   desambiguacion_fallida: 'no se pudo desambiguar el ancla',
+  // Ronda #44 (banda de la fila) y F2d (v3.5.0): las cuatro se emitían desde el
+  // 2026-12-03 y salían crudas a la pantalla. El escáner de `forense-fila.test.ts`
+  // las tenía que haber cazado el día que se escribieron; no lo hizo porque la
+  // suite de Tamiz no estaba en el gate que se corría (fila #55 de `docs/CAMBIOS.md`).
+  ancla_sin_geometria: 'el ancla es solo texto: no hay caja que respalde el trazo',
+  banda_de_linea_vacia: 'la fila del rótulo está vacía a su derecha: ahí no se lee el valor',
+  banda_recortada_a_la_fila: 'la holgura declarada salía de la fila y se recortó a su ancho',
+  lectura_degenerada: 'lectura de uno o dos caracteres: ruido de OCR, no un valor',
   encuadre_ajustado: 'caja ajustada al encuadre',
   arnes_escala_por_recorte: 'escala del arnés estimada por recorte',
   trazos_insuficientes: 'menos trazo del que pide la firma',
