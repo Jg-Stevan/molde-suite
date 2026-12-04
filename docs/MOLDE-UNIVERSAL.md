@@ -337,10 +337,15 @@ aditivas, SOLO en campos `tipo:'firma'` con rect medible):
 | --- | --- | --- |
 | `ratio_rect` | La densidad del **recuadro completo** (`rect`, con la palabra «Firma» y sus líneas dentro) con la MISMA cadena de filtros que `ratio`: B/W de `processImageDual` → `canvasGrayscale` → `binarizeNoLines(0.083)` → `inkRatio({fraccion_ancho:0.5, grosor_max:6})`. | Separar cuánto aporta la imprenta de la caja. Donde `rectTintaEfectivo` no descuenta nada (sin ancla o sin solape) es **idéntico** a `ratio`; no es un número nuevo que contradiga al viejo. |
 | `negro_rect` | Fracción de píxeles con gris < 128 del recuadro completo, **sin** umbral adaptativo ni filtro de líneas (`fraccionNegro`). | El negro crudo. Es un corte ABSOLUTO: una foto oscura lo infla todo. |
+| `negro_banda` | Fracción de píxeles con gris < 128 de la **banda que deja el rótulo** (`rectTintaEfectivo`), o sea la zona donde realmente se midió `ratio` (ronda #35). | **Sí decide**, y solo para negar: sobre `PISO_NO_PAPEL` la caja no afirma firma. |
 
-**Ninguna de las dos toca el veredicto** (decisión del dueño: «informativa, veredicto
-intacto»): `diligenciado` sigue siendo `ratio >= umbralEfectivo`. Se apagan con
+**`ratio_rect` y `negro_rect` no tocan el veredicto** (decisión del dueño: «informativa,
+veredicto intacto»): `diligenciado` sigue siendo `ratio >= umbralEfectivo`. Se apagan con
 `opts.medicionBruta:false` y entonces las claves quedan **ausentes**, no `null`.
+`negro_banda` comparte el apagado de la CLAVE, no el de la DECISIÓN: con
+`medicionBruta:false` el número desaparece del acta pero `firma_fuera_de_papel` y su
+`requiere_revision` siguen dictándose — una señal de veredicto no puede depender de un
+interruptor de diagnóstico (lo fija `packages/scanner-core/molde/fondo-papel.test.ts`).
 En la tarjeta, el recorte B/W ahora se enseña también en rojo (`recorteVisible`) con ambas
 cifras, para poder validar que efectivamente no hay nada firmado donde el motor recorta.
 
@@ -369,13 +374,23 @@ patrón manda la GEOMETRÍA medida (`firma_fuera_de_papel`), nunca el estado del
 circular: el umbral decide el estado y el estado sugeriría el umbral. El agregado NO se escribe
 en el repo (V6): solo con `--salida "<ruta en Temp>"`.
 
-Lo que midió la ronda #53 sobre las 13 cajas de firma del corpus (9 hojas, 2026-12-04): el
-negro CRUDO del fondo de la banda separa 7× lo que es papel de lo que es sombra — sobre papel
-`0.000–0.081` en fotos y `0.007–0.041` en escaneados, fuera de papel `0.553–1.000`. Con ese
-corte (`PISO_NO_PAPEL = 0.5` en el arnés) las dos cajas que cerraban `firma_con_tinta` sobre la
-sombra del escritorio pasan a `requiere_revision [firma_fuera_de_papel]`; la densidad de trazo
-no significa nada si el fondo no es papel, porque el binarizador adaptativo llama «trazo» a
-cualquier cosa oscura cuando media caja es sombra.
+Lo que midió la ronda #35 —publicada como fila #53 de `CAMBIOS.md`— sobre las 13 cajas de
+firma del corpus (9 hojas, 2026-12-04): el negro CRUDO del fondo de la banda separa **6,8×** lo
+que es papel de lo que es sombra — sobre papel `0.000–0.081` en fotos y `0.007–0.041` en
+escaneados, fuera de papel `0.553–1.000`. Con ese corte (`PISO_NO_PAPEL = 0.5`) las dos cajas que
+cerraban `firma_con_tinta` sobre la sombra del escritorio pasan a `requiere_revision
+[firma_fuera_de_papel]`; la densidad de trazo no significa nada si el fondo no es papel, porque el
+binarizador adaptativo llama «trazo» a cualquier cosa oscura cuando media caja es sombra.
+
+**La guarda vive en el motor desde la ronda #35**, no solo en el arnés: `PISO_NO_PAPEL` se declara
+una sola vez en `packages/scanner-core/molde/imageproc.ts` y lo importan el motor
+(`medirFondoZona`, aplicado en los tres sitios donde una caja de firma puede cerrar `ok` —
+`evaluarCampo`, la posición proyectada y `aplicarEscalonTinta`), el arnés
+(`scripts/verificar-impresos.ts`, que sigue midiendo el fondo POR SU CUENTA sobre el papel
+decodificado: dos caminos independientes sobre el mismo corte, si divergen el gate lo ve) y el
+agregado `scripts/medir-tinta-firmas.ts`, que lee la constante vigente en vez de copiarla. Es
+guarda NEGATIVA: niega `ok` y dicta `requiere_revision`, jamás convierte un vacío en firma. Versión
+del contrato: `MOLDE_UNIVERSAL_VERSION 3.6.0` (aditiva; `SCHEMA_VERSION_MOLDE` no cambia).
 
 El detalle del «no identificado» vive en el total, no en la página: `res.motivo` =
 `{paginas, buscadas[], rotaciones_probadas[], anclas_lectoras:{declaradas,encontradas}}`
