@@ -37,7 +37,7 @@ import { downloadBlob } from "@/lib/documento/core/pdf-export";
 import { nombreExportacion } from "@/lib/documento/fachada";
 import { QuadEditor } from "../QuadEditor";
 import { ZoomableVisor } from "@/lib/documento/ui/ZoomableVisor";
-import { notaDelBanner, tituloDelAviso } from "@/lib/documento/ui/banner";
+import { DOCUMENTO_NO_RECONOCIDO, notaDelBanner, tituloDelAviso } from "@/lib/documento/ui/banner";
 import { PanelClasificacion } from "../PanelClasificacion";
 // VERIFICACIÓN DOCUMENTAL (mock del mantenedor, 2026-11-16) — P4 del plan
 // PLAN-AJUSTES-VISUALES (adaptación E-14 del zip): overlay sobre la foto con
@@ -746,8 +746,10 @@ export function ReviewView() {
         return { texto: `${scoreTxt} · SCORE BAJO${acta.rechazo.detalle ? ` · ${acta.rechazo.detalle}` : ""}`, tono: "crit" as const };
       // KIT e14-gate-v2 (G2): marcador obligatorio de votos fallido — copy
       // CORTO y descriptivo (decisión del mantenedor: SIN guía de cámara).
+      // Dueño 2026-12-03: `DOCUMENTO SIN DATOS` fuera — era un SINÓNIMO de la
+      // píldora de arriba y la regla 7 no admite sinónimos.
       if (acta.rechazo?.tipo === "SIN_VOTOS")
-        return { texto: `${scoreTxt} · DOCUMENTO SIN DATOS`, tono: "crit" as const };
+        return { texto: `${scoreTxt} · ${DOCUMENTO_NO_RECONOCIDO}`, tono: "crit" as const };
       if (acta.rechazo?.tipo === "MOLDE") {
         const faltan = acta.evaluacionMolde?.obligatoriosFaltantes ?? [];
         return {
@@ -786,11 +788,22 @@ export function ReviewView() {
     }
     return null;
   })();
-  // OPTIMA/ENVIADA conservan el chip de score flotando sobre la tarjeta.
-  const mostrarPillEnTarjeta = status === "OPTIMA" || status === "ENVIADA";
+  // El marcador del veredicto flota SOBRE la imagen en los tres estados que
+  // quedan (dueño 2026-12-03): `RECHAZADA` ya no duplica su texto en una barra
+  // de la zona fija — la barra y la píldora imprimían literalmente la misma
+  // cadena, y la de abajo decía además el sinónimo prohibido por la regla 7.
+  const mostrarPillEnTarjeta =
+    status === "OPTIMA" || status === "ENVIADA" || status === "RECHAZADA";
   const pillEnTarjeta = mostrarPillEnTarjeta ? pillFlotante : null;
-  const pillEnZonaFija =
-    status === "RECHAZADA" || status === "ADVERTENCIA" ? pillFlotante : null;
+  const pillEnZonaFija = status === "ADVERTENCIA" ? pillFlotante : null;
+  // La píldora flotante estaba pintada con `bg-marca` literal: si RECHAZADA
+  // empieza a usarla, un acta NO RECONOCIDO habría salido en VERDE (regla 8,
+  // 0 falsos `ok`). El fondo ahora sigue el tono del veredicto.
+  const PILDORA_TONO = {
+    ok: { clases: "bg-marca text-ink-1", halo: "--color-marca" },
+    warn: { clases: "bg-alerta text-ink-1", halo: "--color-alerta" },
+    crit: { clases: "bg-rechazo text-white", halo: "--color-rechazo" },
+  } as const;
   // El aviso ámbar de la zona fija: `ADVERTENCIA` aporta una sola línea (la
   // señal culpable del medidor) y `EN_REVISION_HUMANA` título + detalle de los
   // obligatorios sin lectura. Es la MISMA pieza para los dos: antes había dos
@@ -842,21 +855,12 @@ export function ReviewView() {
         />
         </div>
         {/* Motivo del estado, último bulto de la zona fija: queda pegado
-            ENCIMA del CTA que lo resuelve (REPETIR FOTO / REPETIR CAPTURA /
-            OBLIGATORIO REPETIR FOTO), no arriba del todo peleando con «Datos
-            extraídos» (dueño 2026-12-04). RECHAZADA conserva su barra roja
-            sólida de una línea; ADVERTENCIA y EN_REVISION_HUMANA comparten la
-            superficie ámbar oscura — con `bg-alerta/60` + tinta clara las
-            palabras medían 1.98:1 y eran invisibles. */}
-        {status === "RECHAZADA" && pillEnZonaFija && (
-          <div
-            role="status"
-            data-testid="barra-rechazo"
-            className="font-bold text-s3 px-3 py-1.5 rounded-lg uppercase tracking-wider text-center leading-snug break-words shadow-md bg-rechazo text-white shadow-[0_4px_18px_color-mix(in_srgb,_var(--color-rechazo)_45%,_transparent)]"
-          >
-            {pillEnZonaFija.texto}
-          </div>
-        )}
+            ENCIMA del CTA que lo resuelve (REPETIR CAPTURA / REPETIR FOTO), no
+            arriba del todo peleando con «Datos extraídos». Solo vive acá el
+            bloque ámbar de ADVERTENCIA y EN_REVISION_HUMANA —con `bg-alerta/60`
+            + tinta clara las palabras medían 1.98:1 y eran invisibles—. El
+            marcador de `RECHAZADA` ya no se repite acá: flota sobre la imagen
+            como el de ENVIADA (dueño 2026-12-03). */}
         {avisoAmbar && (
           <div
             role="status"
@@ -993,7 +997,10 @@ export function ReviewView() {
               <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 max-w-[96%]">
                 <span
                   data-testid="banner-revision"
-                  className="font-bold text-s3 px-3.5 py-1.5 rounded-full uppercase tracking-wider whitespace-nowrap truncate min-w-0 shadow-md bg-marca text-ink-1 shadow-[0_4px_18px_color-mix(in_srgb,_var(--color-marca)_50%,_transparent)] font-extrabold"
+                  className={`font-bold text-s3 px-3.5 py-1.5 rounded-full uppercase tracking-wider whitespace-nowrap truncate min-w-0 font-extrabold ${PILDORA_TONO[pillEnTarjeta.tono].clases}`}
+                  style={{
+                    boxShadow: `0 4px 18px color-mix(in srgb, var(${PILDORA_TONO[pillEnTarjeta.tono].halo}) 50%, transparent)`,
+                  }}
                 >
                   {pillEnTarjeta.texto}
                 </span>
