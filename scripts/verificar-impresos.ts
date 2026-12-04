@@ -646,6 +646,19 @@ async function verificarImagen(
     salida.ocrMs = elegido.ocr.ms;
     salida.confOcr = elegido.ocr.conf;
     salida.lineas = elegido.ocr.lineas.length;
+    // `--volcar <dir>`: las líneas OCR QUE EL ArnÉS VE, junto a su canvas. Sin esto,
+    // calibrar contra los sidecars de la app y medir contra el arnés son dos mundos
+    // distintos (medido 2026-12-04: `importe` ancla en los sidecars y `ancla_no_encontrada`
+    // en el arnés). El volcado va a Temp y nunca al repo (regla V6).
+    const volcar = arg('--volcar');
+    if (volcar) {
+      fs.mkdirSync(String(volcar), { recursive: true });
+      const nombre = `${carpeta}-${path.basename(archivo).replace(/\.[a-z]+$/i, '')}.ocr.json`;
+      fs.writeFileSync(
+        path.join(String(volcar), nombre),
+        JSON.stringify({ dims: { w: elegido.img.w, h: elegido.img.h }, lineas: elegido.ocr.lineas }, null, 2),
+      );
+    }
     salida.hit = elegido.hit;
     salida.otro = elegido.otro;
     salida.identificado = elegido.hit?.identificado ? molde.nombre : null;

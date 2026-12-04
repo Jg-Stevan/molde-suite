@@ -213,21 +213,36 @@ export function crear(): Database {
   const DOC_REAL: Record<string, [string, string, string]> = {
     '01-RECIBO-DE-PAGO/escaneado/pag-01': ['recibo_pago', 'GT-REC-ESC', 'banco-escaneado'],
     '01-RECIBO-DE-PAGO/real/recibo-a-impreso-firmas-vacias-01': ['recibo_pago', 'GT-REC-REAL-01', 'foto-real'],
+    '01-RECIBO-DE-PAGO/real/recibo-a-impreso-firmas-vacias-02': ['recibo_pago', 'GT-REC-REAL-02', 'foto-real'],
+    '01-RECIBO-DE-PAGO/real/recibo-a-impreso-firmas-vacias-03': ['recibo_pago', 'GT-REC-REAL-03', 'foto-real'],
     '02-RECIBO-DE-ENTREGA/escaneado/pag-01': ['comprobante_entrega', 'GT-COMP-ESC', 'banco-escaneado'],
     '02-RECIBO-DE-ENTREGA/real/comprobante-a-impreso-firmas-vacias-01': ['comprobante_entrega', 'GT-COMP-REAL-01', 'foto-real'],
   };
+  // A-02 y A-03 son el MISMO papel fotografiado dos veces más (medido 2026-12-04 con el
+  // arnés sobre el corpus: `numero_recibo` REC-2026-0157, `fecha_emision` 02/02/2026 y
+  // `fecha_pago` 05/02/2026 idénticos en las tres hojas). El GT curado solo tiene la fila
+  // de a-01, y sin alias el cotejo devolvía «sin documento» para las otras dos: la verdad
+  // compartida no inventa dato, declara que las tres fotos tienen el mismo papel delante.
+  const GT_ALIAS: Record<string, string[]> = {
+    '01-RECIBO-DE-PAGO/real/recibo-a-impreso-firmas-vacias-01': [
+      '01-RECIBO-DE-PAGO/real/recibo-a-impreso-firmas-vacias-02',
+      '01-RECIBO-DE-PAGO/real/recibo-a-impreso-firmas-vacias-03',
+    ],
+  };
   for (const [clave, esperado] of Object.entries(GT_CAMPOS as Record<string, Record<string, string | null>>)) {
-    const meta = DOC_REAL[clave];
-    if (!meta) continue;
-    const [tipo, id, origen] = meta;
-    insDoc.run(id, tipo, null, `${clave}.jpg`, esperado.variante ?? null, origen);
-    for (const [campo, valor] of Object.entries(esperado)) {
-      if (campo === 'variante') continue;
-      // H3 otra vez: antes esta fila entraba con `obligatorio = 1` fijo, que es una
-      // afirmación sobre el papel que el molde no respalda (medido: `telefono`, `piso`,
-      // `dpto` y `descripcion` son OPCIONALES en el molde del comprobante, y `iban` no
-      // lo declara el molde del recibo → no es exigible, es un extra de la verdad).
-      insCampo.run(id, campo, valor, esObligatorio(campo, tipo) ? 1 : 0, tipo === 'recibo_pago' ? (MATCH_POR_CAMPO[campo] ?? 'contiene') : (campo === 'fecha_entrega' ? 'fecha' : 'contiene'));
+    for (const hoja of [clave, ...(GT_ALIAS[clave] ?? [])]) {
+      const meta = DOC_REAL[hoja];
+      if (!meta) continue;
+      const [tipo, id, origen] = meta;
+      insDoc.run(id, tipo, null, `${hoja}.jpg`, esperado.variante ?? null, origen);
+      for (const [campo, valor] of Object.entries(esperado)) {
+        if (campo === 'variante') continue;
+        // H3 otra vez: antes esta fila entraba con `obligatorio = 1` fijo, que es una
+        // afirmación sobre el papel que el molde no respalda (medido: `telefono`, `piso`,
+        // `dpto` y `descripcion` son OPCIONALES en el molde del comprobante, y `iban` no
+        // lo declara el molde del recibo → no es exigible, es un extra de la verdad).
+        insCampo.run(id, campo, valor, esObligatorio(campo, tipo) ? 1 : 0, tipo === 'recibo_pago' ? (MATCH_POR_CAMPO[campo] ?? 'contiene') : (campo === 'fecha_entrega' ? 'fecha' : 'contiene'));
+      }
     }
   }
 

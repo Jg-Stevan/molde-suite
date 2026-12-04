@@ -63,6 +63,33 @@ describe('contrato del molde .json (golden fixtures)', () => {
     expect(votos.filter((v) => !vocab.includes(v.texto)).map((v) => v.texto)).toEqual([]);
   });
 
+  // El recibo publicado hasta el 2026-12-04 era v1.5.0 dibujado a mano; la receta
+  // v2.3.0 lo genera `scripts/nuevo-molde.ts` desde
+  // `scripts/recetas/recibo-pago.spec.json`. Estos dos asertos son la parte del
+  // contrato comprobable sin sidecar: el mismo criterio que blinda al comprobante y
+  // la decisión de `paginasRef` (votos declarados SÍ, punteros de la hoja del dueño NO).
+  test('fixture recibo_pago (receta v2.x) pasa el contrato y viaja en sobre', async () => {
+    const molde = fixture('recibo_pago.molde.json') as MoldeUniversal;
+    expect(esMoldeUniversal(molde)).toBe(true);
+    expect(erroresContrato(molde)).toEqual([]);
+    const sobre = await crearSobreMolde(molde);
+    expect((await verificarSobreMolde(sobre!)).ok).toBe(true);
+    expect(sobre?.checksum).toBe('3496ddcf4eecafc67b483f689e50d82f17a84f8334dfbe941c0c9c4e7483d485');
+  });
+
+  test('fixture recibo_pago: cero memoria de documento (regla 6) y cero procedencia (V6)', () => {
+    const molde = fixture('recibo_pago.molde.json') as MoldeUniversal;
+    const vocab = vocabDeRotulos(molde, 1);
+    expect(vocab.filter((t) => sospechaDeDatoVariable(t))).toEqual([]);
+    const ref = (molde.paginasRef as Record<string, unknown>[])[0];
+    const votos = (ref?.votosRef as { texto: string }[] | undefined) ?? [];
+    expect(votos.length).toBeGreaterThan(0);
+    expect(votos.filter((v) => !vocab.includes(v.texto)).map((v) => v.texto)).toEqual([]);
+    // `sin_punteros` en la receta: la referencia viaja como rótulos, nunca como imagen,
+    // hash ni nombre del papel — eso es procedencia de una máquina concreta (regla 6 y V6).
+    expect(Object.keys(ref ?? {}).sort()).toEqual(['pagina', 'votosRef']);
+  });
+
   test('MOLDE_UNIVERSAL_VERSION es semver y las claves del contrato están documentadas', () => {
     expect(MOLDE_UNIVERSAL_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     expect(CLAVES_TOP_LEVEL).toContain('campos');

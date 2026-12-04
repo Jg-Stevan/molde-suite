@@ -441,6 +441,38 @@ pasan de un dato inventado en `ok` a vacío.
 | R12-a | la columna de una fila con rótulo NO medido no pasa del borde de la celda | `cotarColumna` con vecino en 0,670 → debe dar 0,56366 y quedar < 0,573; vecino más acá del techo → manda el vecino; rótulo a la izquierda del ancla → nunca es «el siguiente» |
 | R12-b | `calle` no carga corte por texto (destroys dato legítimo) y su `patron` rechaza el token repetido pegado | `expect(calle.limpiar_valor).toBeUndefined()` + las 6 direcciones honestas que deben seguir siendo válidas y la línea duplicada de c-03 |
 
+**R13 — El faro cotiza por el CENTRO DE LA LÍNEA, y un `ok` de la fila vecina lo caza el
+cotejo, no T4 (receta v2.4 del recibo, 2026-12-04).** Dos mitades, ambas medidas hoja por hoja:
+
+1. **El centro de la línea manda.** `lineasEnFaro` (`universal-engine.ts:781`) descarta una
+   línea OCR cuyo CENTRO cae fuera del faro (+`FARO_MARGEN` 0,01). Con el OCR de campo fusionando
+   la fila (R8), el centro no es el del rótulo: medido en el arnés, la línea fusionada del concepto
+   está en cx 0,469 (a-03) y 0,483 (a-02), y la de `forma_pago` en 0,435, contra faros que cerraban
+   en 0,29. Resultado: `candidatosDeAncla` encuentra el rótulo (score textual 0,857, holgadamente
+   sobre el corte 0,72) y el campo sale `ancla_no_encontrada` igual — el diagnóstico miente, porque
+   no es que el rótulo no esté, es que su FILA no entró. Ya estaba documentado para `datos_emisor`;
+   la cota de la regla es: **abre el faro en X hasta cubrir el centro de la fila fusionada, y
+   comprueba el centro medido, no el rect del rótulo.** Para `forma_pago` la salida buena fue otra:
+   `que:'linea_del_rotulo'` (R2/F3a) hace que el faro solo desambigúe y la banda sea la fila.
+2. **`que:'zona'` puede dar `ok` leyendo la fila de abajo, y T4 lo deja pasar.** La banda de
+   `forma_pago` (y 0,744..0,766) rozaba la fila de la fecha (0,761..0,773): en 2 de las 3 fotos el
+   campo cerró `ok` con conf 90 % / 89 % y el valor era LA FECHA precedida de la raya de firmar.
+   Geométricamente la banda era impecable — tamaño, sin su rótulo, sin el del vecino —, así que
+   T4 dijo **PASS con 10 campos relacionales × 5 hojas auditadas** (no fue un verde vacío: la
+   guarda corrió y no tiene manera de saber que el texto de abajo no es el valor de arriba).
+   Lo denunció `scripts/empresa/verificar.ts` contra la verdad de terreno:
+   `REGLA 7 — inventados: 2`, precisión 81,8 %. Con la relación de fila: 0 inventados, 100 %.
+   De ahí la parte de la regla que no es geometría: **la receta se audita en las dos direcciones**
+   — `validar-molde --trampas` para el mapa y el cotejo contra la verdad para la lectura. Un `ok`
+   sin verdad operativa se cuenta como «ok sin verdad» y tampoco aprueba.
+
+Y la condicionante que obliga a medir dos veces: **el arnés y los sidecars de la app son mundos de
+lectura distintos** (el arnés es PSM 3 sin warp ni OCR por recorte). Medido el mismo lote: la fila de
+«La suma de» produce **0 candidatos** fuzzy en el arnés sobre las tres fotos y casa con score **1,000**
+en los sidecars de la app. Para no calibrar una cota contra geometría que el gate no va a ver,
+`verificar-impresos.ts` acepta `--volcar <dir>` y vuelca SUS líneas. Regla práctica: cota ajustada
+contra sidecar de la app = cota a re-medir con `--volcar` antes de publicarla.
+
 **T5 no cae por tinta leída como texto (consecuencia de R8/R9).** Con el faro ancho de
 R8, la caja de una firma puede cubrir una línea que el OCR de campo reporta con
 confianza — medido en la referencia de campo: «AS Fecha de entrega» llega con conf de

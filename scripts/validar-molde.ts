@@ -24,10 +24,11 @@
  * `PARCIAL` = la guarda corrió pero no en todas sus direcciones: cuenta como probado a
  * medias y se lista aparte (no aprueba ni rompe el build).
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { erroresContrato, esMoldeUniversal } from '../packages/scanner-core/src/contract/contrato';
 import { checksumDeMolde } from '../packages/scanner-core/src/contract/sobre';
 import {
+  lineaQueContiene,
   normTxt,
   resolverRectRelacional,
   sospechaDeDatoVariable,
@@ -263,6 +264,7 @@ export function trampas(
     else {
       const fallos: string[] = [];
       const banderas: string[] = [];
+      const notas: string[] = [];
       let revisados = 0;
       const rel = (i: number) => (hojas.length === 1 ? '' : `${i === 0 ? 'REF' : `H${i}`} · `);
       hojas.forEach((s, i) => {
@@ -276,7 +278,11 @@ export function trampas(
           const res = resolverRectRelacional(c, ls, dm.w, dm.h, undefined, vocabDeRotulos(molde, c.pagina));
           if (i === 0) {
             for (const b of res?.banderasRelacionales ?? []) {
-              if (b !== 'ancla_respaldo') banderas.push(`${c.id}: ${b}`);
+              // `banda_recortada_a_la_fila` es el CONTRATO de `linea_del_rotulo` cumplido
+              // (la holgura declarada no puede cruzar el corte ni bajar de la fila), no un
+              // defecto de autoría: se reporta, no decide el veredicto.
+              if (b === 'banda_recortada_a_la_fila') notas.push(`${c.id}: ${b}`);
+              else if (b !== 'ancla_respaldo') banderas.push(`${c.id}: ${b}`);
             }
             if (res?.ambiguo) banderas.push(`${c.id}: relacion_ambigua`);
           }
@@ -285,8 +291,26 @@ export function trampas(
           // hoja, faro) + aplicarFinura(zona) + clampRect`. No se redrawaja aquí — se audita
           // la geometría real de la corrida, ancla medida incluida.
           const banda = res.rect as RectNorm;
-          if (!(banda.w > 0.01) || !(banda.h > 0.008)) {
-            fallos.push(`${rel(i)}${c.id}: banda ${r4(banda.w)}×${r4(banda.h)} — el faro no deja hueco donde leer`);
+          // `linea_del_rotulo` cotiza contra la LÍNEA LEÍDA: su alto ES el alto del cuerpo
+          // de letra impreso (medido: 0,008 en a-02 para «N.º Recibo»). Exigirle el mínimo
+          // absoluto de las bandas por faro castiga al molde por el tamaño de la fuente del
+          // papel, así que aquí la comparación es contra la fila que la originó: la banda
+          // tiene que cubrirla, no superar una cota inventada.
+          const esCotaDeLinea = c.relacion?.que === 'linea_del_rotulo';
+          const idxFila = esCotaDeLinea ? lineaQueContiene(res.ancla_rect ?? banda, ls, dm.h) : -1;
+          const fila = idxFila >= 0 ? ls[idxFila] : undefined;
+          const altoFila = fila ? (fila.bbox[3] - fila.bbox[1]) / dm.h : 0;
+          // Solo tiene sentido comparar contra la fila cuando la banda SALIÓ de la fila:
+          // si el ancla no está en esta hoja (`fuente:'referencia'`), la banda es la holgura
+          // declarada y se juzga con la cota absoluta de siempre.
+          const cotaDeLinea = esCotaDeLinea && res.fuente === 'ancla' && altoFila > 0;
+          const altoSuficiente = cotaDeLinea ? banda.h >= altoFila * 0.8 : banda.h > 0.008;
+          if (!(banda.w > 0.01) || !altoSuficiente) {
+            fallos.push(
+              `${rel(i)}${c.id}: banda ${r4(banda.w)}×${r4(banda.h)}${
+                cotaDeLinea ? ` (fila impresa ${r4(altoFila)})` : ''
+              } — el faro no deja hueco donde leer`,
+            );
           }
           for (const l of ls) {
             const c2 = rect(l.bbox[0] / dm.w, l.bbox[1] / dm.h, (l.bbox[2] - l.bbox[0]) / dm.w, (l.bbox[3] - l.bbox[1]) / dm.h);
@@ -317,6 +341,7 @@ export function trampas(
         `${revisados} campos relacionales × ${hojas.length} hoja(s)`,
         ...fallos.slice(0, 8),
         ...banderas.slice(0, 8),
+        ...(notas.length ? [`notas: ${notas.slice(0, 6).join(', ')}`] : []),
         ...leyenda,
       ]);
     }
@@ -531,7 +556,7 @@ if (process.argv.includes('--trampas')) {
       rutas = readdirSync(base)
         .filter((f) => new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$').test(f))
         .map((f) => `${base}/${f}`);
-    } else if (statSync(val).isDirectory()) {
+    } else if (existsSync(val) && statSync(val).isDirectory()) {
       rutas = readdirSync(val)
         .filter((f) => f.endsWith('.ocr.json'))
         .map((f) => `${val}/${f}`);

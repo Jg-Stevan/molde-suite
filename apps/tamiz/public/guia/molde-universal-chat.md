@@ -77,8 +77,8 @@ formato son la clave: **lo que se repite es fijo** (ancla / identificación) y
     0-0.15, cuerpo 0.15-0.6, pie/firmas 0.6-1. **Las dos fotos mandan**: si el
     mismo rótulo cae en bandas distintas (una foto más girada o con una línea
     extra), el faro debe cubrir las dos posiciones, no solo la de la primera.
-15. El OCR de un impreso pega el valor a ruido del formulario (`_05/02/2026`,
-    `ZONA: 05`, `1.250,00 €`). Para limpiarlo usa `limpiar_valor` con **un grupo
+15. El OCR de un impreso pega el valor a ruido del formulario (`_31/12/2024`,
+    `ZONA: 05`, `2.345,67 €`). Para limpiarlo usa `limpiar_valor` con **un grupo
     de captura** — Tamiz aplica `limpiar_valor` ANTES de `patron`, así que el
     `patron` se escribe sobre el valor ya limpio: `"limpiar_valor":
     "([0-9]{2}/[0-9]{2}/[0-9]{4})", "patron": "[0-9]{2}/[0-9]{2}/[0-9]{4}"`.
