@@ -26,10 +26,11 @@ import {
 } from '../jornada';
 import { ErrorRescateHeic } from '@molde-suite/scanner-core/core/image-processor';
 import { reiniciarWorkerTesseractSiInactivo } from '../bridge/ocr-worker';
+import { DETALLE_TIMEOUT } from '../bridge/protocolo';
 import { leerFlags } from '../flags';
 import { decidirAutoGuardado, procedeArchivadoAutomatico } from '../politica/auto-guardado';
 import { editarCampoActa } from './edicion';
-import type { E14Get, E14Store } from './tipos';
+import type { E14Get, E14Set, E14Store } from './tipos';
 
 export type { ActaArchivada, PuestoActual, E14Store } from './tipos';
 
@@ -57,6 +58,67 @@ function tituloDeArchivo(get: E14Get, respaldo?: string | null): string {
     moldeActivo()?.nombre ||
     tituloPaginaActual(get)
   );
+}
+
+/** §4 TRAS UNA EDICIÓN DE LA CAPTURA en REVISIÓN (recorte manual, upgrade de la
+ *  foto): la MISMA decisión pura y el MISMO registro de envío del flujo de
+ *  captura — un documento que quedó legible gracias a la edición del operador se
+ *  guarda SOLO, sin botón (decisión del dueño 2026-12-04: nada queda manual).
+ *  NO es `analisisCompletado`: una edición no acumula página (la captura ya está
+ *  en su sesión multipágina) ni mueve el contador de rechazos (la captura ya
+ *  tuvo su desenlace). `capturaArchivada` viaja por el spread del bridge: la fila
+ *  de evidencia de la captura ANTERIOR es el MISMO documento, así que pasa al
+ *  veredicto real (si termina en envío, se retira) — una sola fila por documento
+ *  (doctrina §5). */
+export async function reevaluarTrasEdicionDeCaptura(
+  set: E14Set,
+  get: E14Get,
+  marca: string,
+): Promise<void> {
+  const acta = get().actaActual;
+  if (!acta || acta.status === 'ENVIADA') return;
+  const decision = decidirAutoGuardado(acta, leerFlags().autoGuardado);
+  const filaPrev = acta.capturaArchivada ? (acta.historialFilaId ?? null) : null;
+  if (!decision.autoEnviar) {
+    // Sin envío: la fila de evidencia de la captura previa pasa al veredicto
+    // RE-EVALUADO (la misma foto, mejor recorte) — ACTAS no puede mostrar un
+    // rechazo que el operador ya corrigió.
+    if (filaPrev) {
+      const nota = `${marca} · VEREDICTO ${acta.status} — NO GUARDADO`;
+      set({
+        historial: get().historial.map((h) =>
+          h.id === filaPrev ? { ...h, estado: acta.status, nota } : h,
+        ),
+        pdfLibro: get().pdfLibro.map((p) => (p.id === filaPrev ? { ...p, estado: acta.status } : p)),
+      });
+    }
+    logger.info('[store] edición re-evaluada sin auto-guardado', {
+      motivo: decision.motivo,
+      status: acta.status,
+      marca,
+    });
+    return;
+  }
+  try {
+    const { hora } = await registrarEnvio(set, get, tituloDeArchivo(get));
+    const actual = get().actaActual;
+    if (actual) {
+      set({ actaActual: { ...actual, status: 'ENVIADA', enviadoAutomaticamente: hora } });
+    }
+    // El envío estampa SU fila: la de la captura previa (ya sin efecto) se retira.
+    const nuevaFila = get().actaActual?.historialFilaId ?? null;
+    if (filaPrev && nuevaFila !== filaPrev) {
+      set({
+        historial: get().historial.filter((h) => h.id !== filaPrev),
+        pdfLibro: get().pdfLibro.filter((p) => p.id !== filaPrev),
+      });
+    }
+    logger.info('[store] auto-guardado tras la edición del operador', { hora, marca });
+  } catch (e) {
+    // La edición jamás se rompe por el registro: el acta queda legible en
+    // REVISIÓN y el motivo sale en log (registrarEnvio es no-lanzable hoy).
+    logger.warn('[store] auto-guardado tras la edición falló', { mensaje: (e as Error).message });
+  }
 }
 
 /** F4 — reciclado best-effort del worker Tesseract tras el veredicto. Libera
@@ -165,6 +227,13 @@ function crearCaptura(
         avisoVisor: null,
       });
       const bridge = getBridge();
+      // e67 cambio B — CABLEADO del rescate post-timeout (2026-12-04). El
+      // vínculo disparo→acta vive en ESTE cierre (cada disparo tiene el suyo):
+      // el bridge entrega solo el acta tardía, y el `id` del acta cambia entre
+      // el watchdog y el pipeline (construirActa usa Date.now + contador), así
+      // que la identidad se fija aquí y no por referencia — archivar la captura
+      // reemplaza el objeto en el store (espejo del guard de mejorarFotoActa).
+      let vencidaDeEsteDisparo: Acta | null = null;
       const opciones: Parameters<typeof bridge.escanearActa>[0] = {
         archivo: archivo ?? undefined,
         fuente,
@@ -174,6 +243,17 @@ function crearCaptura(
         objetivo: get().paginaObjetivo,
         imagenSimulada: sim?.imagenSimulada,
         onProgreso: (p: ProgresoAnalisis) => set({ progresoAnalisis: p }),
+        onRescateTardio: (real, tiempoRealMs) => {
+          const enPantalla = get().actaActual;
+          // Identidad del DISPARO: el bridge entrega solo el acta tardía, así que
+          // el cierre es el único que sabe a qué captura pertenece. Las guardas
+          // de PANTALLA (otra captura en vuelo, operador fuera de REVISIÓN) las
+          // pone el receptor — valen también si mañana llama otro camino.
+          if (!vencidaDeEsteDisparo || !enPantalla) return;
+          if (enPantalla.id !== vencidaDeEsteDisparo.id) return;
+          if (vencidaDeEsteDisparo.rechazo?.detalle !== DETALLE_TIMEOUT) return;
+          void get().rescatarActaPostTimeout(vencidaDeEsteDisparo, real, tiempoRealMs);
+        },
       };
       try {
         // A4 (remediación móvil): el fallo de sesión del motor OCR (familia
@@ -195,6 +275,7 @@ function crearCaptura(
             return await bridge.escanearActa(opciones);
           }
         })();
+        vencidaDeEsteDisparo = acta;
         set({ actaActual: acta, analisisResuelto: true, archivoPendiente: null, framePendiente: null });
       } catch (e) {
         logger.warn('[store] escaneo falló', { mensaje: (e as Error).message });
@@ -475,11 +556,65 @@ function crearCaptura(
       reciclarWorkersPostEscaneo();
     },
 
-    rescatarActaPostTimeout: (vencida, real, tiempoRealMs) => {
-      // Solo actas válidas rescatan el rechazo por tiempo (e67 cambio B).
-      if (real.status === 'OPTIMA' || real.status === 'ADVERTENCIA') {
-        logger.info('[store] rescate post-timeout', { ms: tiempoRealMs, id: vencida.id });
-        set({ actaActual: real });
+    rescatarActaPostTimeout: async (vencida, real, tiempoRealMs) => {
+      // Solo actas válidas rescatan el rechazo por tiempo (e67 cambio B): el
+      // gate ya decidió DENTRO del pipeline, aquí no se inventa veredicto.
+      if (real.status !== 'OPTIMA' && real.status !== 'ADVERTENCIA') return;
+      const enPantalla = get().actaActual;
+      // Guardas de pantalla: con otro escaneo en vuelo, con el operador fuera de
+      // REVISIÓN o con otra captura arriba, el resultado tardío se TIRA y la
+      // vencida queda RECHAZADA (nunca se pisa un trabajo más nuevo — Regla 5).
+      if (get().analisisEnVuelo || get().vista !== 'revision') return;
+      if (!enPantalla || enPantalla.id !== vencida.id) return;
+      const ms = Math.round(tiempoRealMs);
+      logger.info('[store] rescate post-timeout', { ms, id: vencida.id, status: real.status });
+      // La vencida YA archivó su evidencia como RECHAZADA (regla 2026-11-26).
+      // La lectura tardía la SUSTITUYE: la fila pasa al veredicto real — un
+      // rechazo que se sabe falso no puede quedar en el historial — y se
+      // heredan sus marcas para que el desenlace NO archive la misma foto dos
+      // veces. Fuera de ese caso (sin fila, o fila GUARDADO_CRUDO/ENVIADO) no
+      // se toca nada: el flujo normal archive lo suyo.
+      const filaId = vencida.historialFilaId ?? null;
+      const sustituye =
+        filaId != null && get().historial.some((h) => h.id === filaId && h.estado === 'RECHAZADA');
+      if (sustituye && filaId) {
+        const nota = `LECTURA TARDÍA · ${real.status} — llegó en ${(ms / 1000).toFixed(1)} s`;
+        set({
+          historial: get().historial.map((h) =>
+            h.id === filaId ? { ...h, estado: real.status, nota } : h,
+          ),
+          pdfLibro: get().pdfLibro.map((p) => (p.id === filaId ? { ...p, estado: real.status } : p)),
+        });
+      }
+      set({
+        actaActual: {
+          ...real,
+          ...(sustituye
+            ? {
+                capturaArchivada: true,
+                hashSha256: vencida.hashSha256,
+                historialFilaId: filaId ?? undefined,
+              }
+            : {}),
+        },
+        analisisResuelto: true,
+        progresoAnalisis: null,
+        avisoVisor: null,
+      });
+      // EL DESENLACE VA POR LA MISMA RUTA del flujo normal: decidirAutoGuardado
+      // §4, el auto-guardado, el archivado de evidencia y el contador de
+      // rechazos. Antes el rescate hacía solo `set({ actaActual })` y dejaba un
+      // documento legible colgado en REVISIÓN sin guardar (decisión duplicada).
+      await get().analisisCompletado();
+      // Una sola fila por documento (doctrina §5 de la edición): si el rescate
+      // terminó en envío, registrarEnvio estampa SU fila y la del timeout se
+      // retira — quedó un documento guardado, no un rechazo fantasma.
+      const final = get().actaActual;
+      if (sustituye && filaId && final?.status === 'ENVIADA' && final.historialFilaId !== filaId) {
+        set({
+          historial: get().historial.filter((h) => h.id !== filaId),
+          pdfLibro: get().pdfLibro.filter((p) => p.id !== filaId),
+        });
       }
     },
 
@@ -547,6 +682,9 @@ function crearCaptura(
           true,
         );
         set({ actaActual: actaNueva, progresoAnalisis: null, recortando: false });
+        // §4 también tras el recorte a mano: si enderezar el papel completó la
+        // lectura, el documento SE GUARDA SOLO — no existe botón de envío.
+        await reevaluarTrasEdicionDeCaptura(set, get, 'RECORTE MANUAL');
         return true;
       } catch (e) {
         // Upstream T2: el fallo DEJA DE SER SILENCIOSO — píldora con copy fijo
@@ -675,6 +813,9 @@ function crearCaptura(
         // el acta SIGUE siendo la misma (identidad por referencia).
         if (get().actaActual !== objetivo) return;
         set({ actaActual: actaNueva, progresoAnalisis: null });
+        // Misma regla que el recorte (tipos.ts lo prometía desde gate-v2): la
+        // foto mejorada que resulta legible se auto-guarda, sin intervención.
+        await reevaluarTrasEdicionDeCaptura(set, get, 'FOTO MEJORADA');
       } catch (e) {
         logger.debug('[store] upgrade silencioso falló — el acta queda como está', {
           mensaje: (e as Error).message,
