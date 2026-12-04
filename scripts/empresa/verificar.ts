@@ -26,6 +26,8 @@ type LecturaArn = {
 };
 type ImagenArn = {
   carpeta: string;
+  /** Ruta del directorio relativa al corpus (arnés ≥ carpetaRel). */
+  carpeta_rel?: string;
   archivo: string;
   identificado?: boolean;
   hits?: number | null;
@@ -44,6 +46,9 @@ const norm = (s: string | null | undefined): string =>
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+
+/** `documento.archivo` dice `.jpg` y el escaneo real es `.png`: se casa sin extensión. */
+const sinExt = (s: string): string => s.replace(/\.(jpe?g|png|webp)$/i, '');
 
 /** Solo los dígitos: «1.250,00 €» y «1250.00» son el mismo numero. */
 const soloDigitos = (s: string | null | undefined): string => (s ?? '').replace(/[^\d]/g, '');
@@ -96,8 +101,7 @@ function numeroDentro(esperado: string, obtenido: string): boolean {
 }
 
 function claveDe(r: ImagenArn): string {
-  const sinExt = (r.archivo ?? '').replace(/\.(jpe?g|png|webp)$/i, '');
-  return `${r.carpeta}/${sinExt}`;
+  return `${r.carpeta_rel ?? r.carpeta}/${sinExt(r.archivo ?? '')}`;
 }
 
 const arg = (nombre: string): string | undefined => {
@@ -120,9 +124,11 @@ const docPorClave = new Map<string, { id: string; tipo: string }>();
 // que `pag-01` (que existe en los dos formatos) no se adjudique a ciegas.
 const docPorNombre = new Map<string, { id: string; tipo: string } | null>();
 for (const d of db.query('SELECT id, tipo, archivo FROM documento').all() as { id: string; tipo: string; archivo: string }[]) {
-  docPorClave.set(d.archivo.replace(/\.jpg$/i, ''), { id: d.id, tipo: d.tipo });
+  docPorClave.set(sinExt(d.archivo), { id: d.id, tipo: d.tipo });
   docPorClave.set(d.archivo, { id: d.id, tipo: d.tipo });
-  const nombre = d.archivo.split('/').pop()!;
+  // La clave es el nombre sin extensión: `documento.archivo` dice `.jpg` y el
+  // escaneo real es `.png`, y casarlos por cadena exacta perdía la hoja escaneada.
+  const nombre = sinExt(d.archivo.split('/').pop()!);
   docPorNombre.set(nombre, docPorNombre.has(nombre) ? null : { id: d.id, tipo: d.tipo });
 }
 const esperadosDe = db.prepare('SELECT campo_id, valor, match FROM campo_esperado WHERE documento_id = ?');
@@ -134,7 +140,7 @@ const porCampo = new Map<string, { ok: number; mal: number; vacio: number }>();
 const sinDocumento: string[] = [];
 
 for (const r of datos.imagenes) {
-  const doc = docPorClave.get(claveDe(r)) ?? docPorNombre.get(r.archivo);
+  const doc = docPorClave.get(claveDe(r)) ?? docPorNombre.get(sinExt(r.archivo ?? ''));
   if (!doc) {
     sinDocumento.push(claveDe(r));
     continue;
