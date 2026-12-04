@@ -336,7 +336,7 @@ export function rescatarAnclaPorTexto(
   canvasW: number,
   canvasH: number,
   rectEsperado?: RectNorm,
-): { hit: HitAncla; garantia: 'texto_unico' | 'columna'; apariciones: number } | null {
+): { hit: HitAncla; linea: number; garantia: 'texto_unico' | 'columna'; apariciones: number } | null {
   const perfectas = new Map<string, CandidatoAncla>();
   for (const c of candidatosDeAncla(texto, lineas, canvasW, canvasH, rectEsperado)) {
     if (c.scoreTextual < ANCLA_TEXUAL_PERFECTO_MIN) continue;
@@ -348,6 +348,10 @@ export function rescatarAnclaPorTexto(
   if (!apariciones.length) return null;
   const elegir = (c: CandidatoAncla, garantia: 'texto_unico' | 'columna') => ({
     hit: { ...c.hit, score: c.scoreTextual, solo_textual: true } as HitAncla,
+    /** Línea de la página donde apareció el rótulo recuperado: es la única pista de
+     *  qué fila es LA SUYA cuando el `rect` declarado ya no vale (#48 C9: la banda
+     *  escalada leyó la fila vecina y `fecha_pago` cerró `ok` con la fecha de emisión). */
+    linea: c.linea,
     garantia,
     apariciones: apariciones.length,
   });
@@ -500,6 +504,18 @@ export const ANCLA_TEXUAL_PERFECTO_MIN = 0.999;
  * el campo JAMÁS cierra `ok` — ver `endurecerFallbackNoVerificado`.
  */
 export const BANDERA_RESCATE_ANCLA = 'ancla_rescatada_fuera_de_faro';
+/** La banda del ancla rescatada cayó FUERA de la línea donde está el rótulo. Con el
+ *  `rect` abandonado (#45) ya no hay cota que garantice la fila, así que el valor puede
+ *  ser el de un vecino. Refutación C9 del auditor (2026-12-04): en papel sintético con
+ *  `dy` declarado 0,16 y k > 1, `fecha_pago` cerró `ok` con la fecha de emisión de la
+ *  fila de arriba y la validación de rango la corroboró — la evidencia no era
+ *  independiente del error de banda. Esta bandera anula la corroboración. */
+export const BANDERA_RESCATE_FUERA_DE_FILA = 'rescate_banda_fuera_de_fila';
+/** Holgura, en ALTO de línea del rótulo, con la que se acepta la banda de un ancla
+ *  rescatada. Una fila entera de distancia (1,0) ya es la fila del vecino, así que el
+ *  corte va por debajo: 0,75 deja pasar la banda centrada en su propio rótulo con el
+ *  sesgo normal del ajuste fino y topa la que saltó de fila. */
+export const RESCATE_FILA_HOLGURA = 0.75;
 
 /**
  * Desplazamiento máximo (|dx|+|dy| normalizado) que tolera el bypass textual
@@ -988,8 +1004,29 @@ export function resolverRectRelacional(
    *  faro declarado. El ajuste fino (`zona`) se escala con ella SOLO en el camino del
    *  rescate: son cotas del fotograma de referencia (ver `aplicarFinuraEscalada`). */
   let rescateK: [number, number] | null = null;
-  const finura = (candidato: RectNorm): RectNorm =>
-    rescateK ? aplicarFinuraEscalada(candidato, campo.zona, rescateK[0], rescateK[1]) : aplicarFinura(candidato, campo.zona);
+  /** Línea de la página donde apareció el rótulo recuperado (null si el ancla cayó en el
+   *  faro declarado). Es la referencia de FILA que queda cuando el `rect` se abandonó. */
+  let lineaDelRotulo: number | null = null;
+  const finura = (candidato: RectNorm): RectNorm => {
+    const salida = rescateK
+      ? aplicarFinuraEscalada(candidato, campo.zona, rescateK[0], rescateK[1])
+      : aplicarFinura(candidato, campo.zona);
+    // FASE F2d / refutación C9: un ancla rescatada trae VALOR pero no FILA. Si la banda
+    // resuelta cae fuera de la línea donde está el rótulo, lo que se leyó puede ser de un
+    // vecino — y entonces NINGUNA corroboración cuenta, porque la validación que la apoya
+    // se alimenta de esa misma banda. Coste cero en el camino normal: sin rescate,
+    // `lineaDelRotulo` es null.
+    if (lineaDelRotulo === null || !salida.h) return salida;
+    const l = lineas[lineaDelRotulo];
+    if (!l) return salida;
+    const centro = (l.bbox[1] + l.bbox[3]) / 2 / canvasH;
+    const alto = (l.bbox[3] - l.bbox[1]) / canvasH;
+    const bandaCentro = salida.y + salida.h / 2;
+    if (Math.abs(bandaCentro - centro) > RESCATE_FILA_HOLGURA * alto) {
+      banderas.push(BANDERA_RESCATE_FUERA_DE_FILA);
+    }
+    return salida;
+  };
 
   /** Fallback de referencia (la posición guardada del escaneo de referencia).
    *  Con que='zona' la banda ES computable desde la referencia (geometría del
@@ -1072,6 +1109,7 @@ export function resolverRectRelacional(
     const kx = escalarRescate(anclaRef.w, rescate.hit.rect.w);
     const ky = escalarRescate(anclaRef.h, rescate.hit.rect.h);
     rescateK = [kx, ky];
+    lineaDelRotulo = rescate.linea;
     faroEfectivo = {
       x: rescate.hit.rect.x + (faro.x - anclaRef.x) * kx,
       y: rescate.hit.rect.y + (faro.y - anclaRef.y) * ky,
@@ -2834,6 +2872,11 @@ export function endurecerFallbackNoVerificado(
  * o una `validacion` que cierre `ok === true` sobre el campo. Sin una de las dos, el
  * campo rescatado va a revisión CON su lectura intacta (se ve y se corrige, no se pierde).
  *
+ * Y la evidencia solo cuenta si la banda NO se salió de la fila del rótulo: probado por el
+ * auditor (C9), una validación de rango corrobora la fecha de la fila de arriba «con tal
+ * de que caiga en rango», o sea que se alimenta del mismo error de banda que se quería
+ * descartar. Eso es `rescate_banda_fuera_de_fila` y anula ambas vías de corroboración.
+ *
  * Aditivo y de coste cero hoy: ningún molde versionado declara `rescate_ancla` (medido:
  * `grep -l rescate_ancla packages/**` = 0), así que ningún veredicto actual cambia.
  */
@@ -2844,7 +2887,11 @@ export function endurecerRescateSinCorroborar(
   let endurecidos = 0;
   for (const r of resultados) {
     if (r.estado !== 'ok' || !r.banderas.includes(BANDERA_RESCATE_ANCLA)) continue;
-    if (r.banderas.includes('respaldo_corroborado') || corroborados.has(r.id)) continue;
+    // C9: con la banda fuera de la fila del rótulo, la validación que «corrobora» leyó
+    // esa misma banda — no es evidencia independiente. Va a revisión aunque cuadre, y la
+    // razón ya la dice `rescate_banda_fuera_de_fila`.
+    const fueraDeFila = r.banderas.includes(BANDERA_RESCATE_FUERA_DE_FILA);
+    if (!fueraDeFila && (r.banderas.includes('respaldo_corroborado') || corroborados.has(r.id))) continue;
     r.banderas.push('rescate_sin_corroborar');
     r.estado = 'requiere_revision';
     endurecidos++;

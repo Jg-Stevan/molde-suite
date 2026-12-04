@@ -83,6 +83,7 @@ const BANDERA_LEIBLE: Record<string, string> = {
   // en `pag-01`: `forma_pago` = «05/12/2026» (el valor de la fila vecina) a conf 0,96.
   ancla_rescatada_fuera_de_faro: 'rótulo recuperado fuera del faro: lectura sin posición confirmada',
   rescate_sin_corroborar: 'el valor rescatado no lo corrobora nada: podría ser el de la fila vecina',
+  rescate_banda_fuera_de_fila: 'la banda del rótulo rescatado cayó en otra fila: la corroboración no vale aquí',
   ancla_consensuada: 'ancla acordada por votación',
   anclas_discrepantes: 'las anclas no coinciden entre sí',
   anclas_de_la_pagina_ausentes: 'faltan las anclas de esta página',

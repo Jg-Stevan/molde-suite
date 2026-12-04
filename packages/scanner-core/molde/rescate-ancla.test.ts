@@ -29,6 +29,7 @@ import {
   ANCLA_COLUMNA_DX_MAX,
   ANCLA_SCORE_MIN,
   BANDERA_RESCATE_ANCLA,
+  BANDERA_RESCATE_FUERA_DE_FILA,
   RESCATE_ESCALA_MAX,
   buscarAncla,
   endurecerFallbackNoVerificado,
@@ -298,6 +299,43 @@ describe('resolverRectRelacional — el rescate promotado desde ancla_fuera_de_z
     expect(r!.fuente).toBe('ancla');
     expect(r!.banderasRelacionales).toContain(BANDERA_RESCATE_ANCLA);
   });
+
+  test('REFUTACIÓN C9 del auditor: banda rescatada que cae en OTRA fila se nominaliza', () => {
+    // El error medido: `fecha_pago` cerró `ok` con la fecha de la fila de arriba porque
+    // la banda escalada se salió de la fila del rótulo, y la validación de rango —que se
+    // alimenta de esa misma banda— lo corroboró. Sin la bandera no hay forma de anular la
+    // evidencia aguas abajo, así que la salida de fila tiene que nombrarse AQUÍ.
+    const abajo = campo({
+      zona_busqueda: { x: 0.08, y: 0.2, w: 0.86, h: 0.15 },
+      relacion: { direccion: 'abajo', que: 'zona', orden: 'mas_cercano' },
+      rescate_ancla: { causa: 'x', veredicto: 'ok_si_corroborado' },
+    });
+    const hoja = [fila('EN CONCEPTO DE', 0.13, 0.55), valor('SERVICIO-4242', 0.6, 0.63)];
+    const r = resolverRectRelacional(abajo, hoja, W, H);
+    expect(r!.fuente).toBe('ancla');
+    expect(r!.banderasRelacionales).toContain(BANDERA_RESCATE_ANCLA);
+    expect(r!.banderasRelacionales).toContain(BANDERA_RESCATE_FUERA_DE_FILA);
+    // La banda quedó a más de media fila de su rótulo: es el vecino, no una lectura propia.
+    const centroBanda = r!.rect.y + r!.rect.h / 2;
+    expect(Math.abs(centroBanda - 0.55)).toBeGreaterThan(0.75 * (36 / H));
+  });
+
+  test('sin salir de fila NO se sobrerrevisa: la banda derecha del rótulo es su propia fila', () => {
+    // El caso bueno (el de arriba): el rótulo manda y la banda es su línea. Si esta
+    // bandera saltara aquí, el rescate declarado no serviría para nada.
+    const cerca = [fila('EN CONCEPTO DE', 0.13, 0.45), valor('SERVICIO-4242', 0.6, 0.45)];
+    const r = resolverRectRelacional(campo({ rescate_ancla: { causa: 'x' } }), cerca, W, H);
+    expect(r!.banderasRelacionales).toContain(BANDERA_RESCATE_ANCLA);
+    expect(r!.banderasRelacionales).not.toContain(BANDERA_RESCATE_FUERA_DE_FILA);
+  });
+
+  test('camino normal (ancla dentro del faro): la bandera de fila no aparece nunca', () => {
+    // Sin rescate no hay fila que controlar: coste cero para los moldes publicados.
+    const dentro = [fila('EN CONCEPTO DE', 0.13, 0.22), valor('SERVICIO-4242', 0.6, 0.22)];
+    const r = resolverRectRelacional(campo({}), dentro, W, H);
+    expect(r!.fuente).toBe('ancla');
+    expect(r!.banderasRelacionales ?? []).not.toContain(BANDERA_RESCATE_FUERA_DE_FILA);
+  });
 });
 
 // ── 5. El endurecedor: quién puede cerrar ok ───────────────────────────────
@@ -395,6 +433,25 @@ describe('endurecerRescateSinCorroborar — la autorización no sustituye la evi
     const r = res({});
     expect(endurecerRescateSinCorroborar([r], new Set(['concepto']))).toBe(0);
     expect(r.estado).toBe('ok');
+  });
+
+  test('REFUTACIÓN C9: con la banda fuera de la fila, la corroboración queda anulada', () => {
+    // Lo que el auditor logró refutar: `fecha_pago` en papel sintético cerró `ok` con la
+    // fecha de EMISIÓN porque la validación de rango se alimenta de la misma banda que se
+    // quiso rescatar. No es evidencia independiente: anula las dos vías.
+    const conRespaldo = res({
+      banderas: [BANDERA_RESCATE_ANCLA, BANDERA_RESCATE_FUERA_DE_FILA, 'respaldo_corroborado'],
+    });
+    const conValidacion = res({
+      id: 'fecha_pago',
+      banderas: [BANDERA_RESCATE_ANCLA, BANDERA_RESCATE_FUERA_DE_FILA],
+    });
+    expect(endurecerRescateSinCorroborar([conRespaldo, conValidacion], new Set(['fecha_pago']))).toBe(2);
+    expect(conRespaldo.estado).toBe('requiere_revision');
+    expect(conValidacion.estado).toBe('requiere_revision');
+    // Regla 7: se revisa con lo que dice el papel, no se descarta la lectura.
+    expect(conValidacion.valor).toContain('SERVICIO-4242');
+    expect(conValidacion.banderas).toContain('rescate_sin_corroborar');
   });
 
   test('INARIANTE: sin la bandera de rescate el barrido no toca nada (coste cero hoy)', () => {
