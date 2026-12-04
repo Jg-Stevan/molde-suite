@@ -74,6 +74,9 @@ declare module 'node:fs' {
   export function appendFileSync(path: string, data: string | Uint8Array, options?: string | { encoding?: string }): void;
   export function existsSync(path: string): boolean;
   export function mkdirSync(path: string, options?: { recursive?: boolean }): void;
+  /** Lo que usa `scripts/gestor/ciclo.test.ts` para sacar las bases de prueba fuera
+   *  del repo (regla del dueño: cero artefactos versionados). */
+  export function mkdtempSync(prefix: string): string;
   /** Con `withFileTypes` (agent-map, inventario, analyze-exports) el runtime devuelve
    *  entradas, no nombres: se tipa el `Dirent` mínimo que esos scripts usan. */
   export interface Dirent {
@@ -88,6 +91,11 @@ declare module 'node:fs' {
 }
 declare module 'node:zlib' {
   export function inflateSync(data: Uint8Array): Buffer;
+}
+declare module 'node:os' {
+  /** Carpeta temporal del sistema: el destino de las bases de prueba de
+   *  `scripts/gestor/ciclo.test.ts` (no se escribe dentro del repo). */
+  export function tmpdir(): string;
 }
 declare module 'node:path' {
   export function join(...parts: string[]): string;
@@ -133,7 +141,7 @@ declare module 'node:child_process' {
   };
 }
 
-// ── bun:sqlite (medir-tinta-firmas.ts, resultados/export-sobre.ts) ──────────
+// ── bun:sqlite (scripts/empresa/*, scripts/gestor/*, resultados/export-sobre.ts) ──
 declare module 'bun:sqlite' {
   // `prepare` faltaba declarado y `run` tampoco existía: scripts/empresa/base.ts
   // ya los usaba (el typecheck de scripts lo denunciaba rojo desde siempre).
@@ -178,10 +186,12 @@ declare module 'bun:test' {
   }
   function expect(actual: unknown, mensaje?: string): Expectacion;
   function describe(nombre: string, fn: () => void): void;
-  function test(nombre: string, fn: () => void | Promise<void>): void;
+  // `timeout` (ms) es lo que separa un test de script-hijo — cada pasada de `ciclo.ts`
+  // arranca Bun + shim + REST, ~3 s por pasada — del corte por defecto de `bun test`.
+  function test(nombre: string, fn: () => void | Promise<void>, timeout?: number): void;
   const it: typeof test;
   function beforeAll(fn: () => void | Promise<void>): void;
-  function afterAll(fn: () => void | Promise<void>): void;
+  function afterAll(fn: () => void | Promise<void>, timeout?: number): void;
   function beforeEach(fn: () => void | Promise<void>): void;
   export { beforeAll, afterAll, beforeEach, describe, expect, it, test };
 }

@@ -28,7 +28,7 @@ import {
   GRUPO_FINO, MAPA_ID_GT_A_MOLDE, MOLDE_POR_TIPO, controlDeTipo, destinoDeCampo,
   esObligatorio, leerMolde, moldeDeTipo, obligatoriosDelMolde, resumenMapa,
 } from './molde.ts';
-import type { Match } from './cotejo.ts';
+import { ORIGEN_FOTO_REPETIDA, type Match } from './cotejo.ts';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 // Ruta alternativa: `--db <ruta>` (para no tener que exportar nada al medir) o `EMPRESA_DB`.
@@ -234,7 +234,13 @@ export function crear(): Database {
       const meta = DOC_REAL[hoja];
       if (!meta) continue;
       const [tipo, id, origen] = meta;
-      insDoc.run(id, tipo, null, `${hoja}.jpg`, esperado.variante ?? null, origen);
+      // La fila del ALIAS entra con origen propio (`ORIGEN_FOTO_REPETIDA`), no con el de
+      // `DOC_REAL`: medido 2026-12-04, ponerle `'foto-real'` la dejaba idéntica a la hoja
+      // original y el cotejo no podía distinguir *papel nuevo* de *otra foto del mismo
+      // papel*, así que contaba 4 hechos tres veces. La columna `documento.origen` ya
+      // existe desde el esquema original (verificado con `pragma_table_info` sobre una
+      // copia de la base viva): no hace falta migración, solo sembrar de nuevo.
+      insDoc.run(id, tipo, null, `${hoja}.jpg`, esperado.variante ?? null, origenDeFilaGT(hoja, clave, origen));
       for (const [campo, valor] of Object.entries(esperado)) {
         if (campo === 'variante') continue;
         // H3 otra vez: antes esta fila entraba con `obligatorio = 1` fijo, que es una
@@ -253,6 +259,16 @@ export function crear(): Database {
     'demo', 'base sembrada por scripts/empresa/base.ts --crear (clientes A1..A5, documentos 9100)',
   );
   return db;
+}
+
+/** Qué `origen` le toca a una fila del GT real. La hoja declarada en `GT_CAMPOS` lleva el
+ *  suyo (el que dice `DOC_REAL`); las que entran por `GT_ALIAS` NO son un papel nuevo: son
+ *  otra foto del mismo, y se marcan con `ORIGEN_FOTO_REPETIDA` para que `verificar.ts`
+ *  pueda deduplicar los hechos por papel en vez de contar fotos. Fijado en
+ *  `scripts/empresa/cotejo.test.ts`: si esto vuelve a devolver el origen de `DOC_REAL` para
+ *  un alias, el denominador publicable se infla en silencio (otra foto sumó tres veces). */
+export function origenDeFilaGT(hoja: string, clave: string, origenDocReal: string): string {
+  return hoja === clave ? origenDocReal : ORIGEN_FOTO_REPETIDA;
 }
 
 function info(db: Database): void {

@@ -107,6 +107,13 @@ const BANDERA_LEIBLE: Record<string, string> = {
   rubrica_sin_anclas: 'sin anclas para ubicar la rúbrica',
   rubrica_poco_aislada: 'la rúbrica no está aislada',
   // ---- Firmas y formas (medición de tinta)
+  firma_con_tinta: 'la caja tiene trazo por encima del umbral',
+  firma_pendiente: 'firma obligatoria aún sin firmar',
+  firma_ausente_opcional: 'firma opcional ausente',
+  // Medido 2026-12-04: las dos cajas que cerraban `firma_con_tinta` estaban sobre sombra de
+  // hoja y escritorio (negro del fondo 0,55 y 0,97), no sobre papel. La densidad de tinta no
+  // significa nada si el fondo no es papel, así que la caja va a revisión y se nombra aquí.
+  firma_fuera_de_papel: 'la caja no cayó sobre papel: la «tinta» es sombra o fondo',
   rubrica_fuera_de_banda: 'la rúbrica cayó fuera de su banda',
   forma_borrosa: 'trazo borroso, no decide firma',
   forma_sin_caja: 'trazo sin recuadro que lo acote',

@@ -90,6 +90,118 @@ export function numeroDentro(esperado: string | number, obtenido: string | numbe
 
 export type Match = 'exacto' | 'contiene' | 'numero' | 'fecha' | 'firma';
 
+// ── hoja ≠ papel: el denominador publicable ──────────────────────────────────────
+// `cotejados` cuenta LECTURAS, y el corpus fotografía el MISMO papel varias veces.
+// Medido 2026-12-04 sobre el lote real: las tres fotos del recibo comparten la fila
+// del GT curado (`GT_ALIAS` en `scripts/empresa/base.ts`), así que cuatro pares
+// (`titulo`, `fecha_emision`, `numero_recibo`, `fecha_pago`) se votan tres veces
+// contra la MISMA verdad: el numerador contaba fotos, no hechos. Estas funciones
+// devuelven el conteo que sí se puede publicar: cuántos HECHOS distintos hay, sobre
+// cuántos PAPELES independientes, y cuántas de las hojas eran otra foto del mismo.
+// Va aquí y no en `verificar.ts` para ser testeable sin base ni papel.
+
+/** Valor de `documento.origen` que `base.ts` pone a las filas sembradas por `GT_ALIAS`.
+ *  No es un papel nuevo: es OTRA FOTO de un papel ya declarado en la verdad. La columna
+ *  existe desde el esquema original (`origen TEXT NOT NULL`), así que no hace migración. */
+export const ORIGEN_FOTO_REPETIDA = 'foto-repetida';
+
+export type Hoja = { doc: string; tipo: string; variante: string | null; origen: string | null };
+
+/** Agrupación hoja→papel. `ambiguo` nombra las claves (tipo, variante) donde hay MÁS de
+ *  una hoja independiente: la verdad las describe igual pero son hojas distintas, así que
+ *  fusionarlas sería inventar un papel. `sinVariante` nombra las fotos repetidas cuya fila
+ *  no trae variante: se cuentan como papel propio y el recuento queda inflado. Se informa
+ *  en vez de decidir a ciegas. */
+export type Agrupacion = { papel: Map<string, string>; ambiguo: string[]; sinVariante: string[] };
+
+const clavePapel = (h: Hoja): string => `${h.tipo}|${(h.variante ?? '').trim()}`;
+
+/** Dos hojas son el mismo papel SOLO si alguna de ellas está marcada como foto repetida y
+ *  comparten (tipo, variante) — la variante es lo que `base.ts` hereda de la fila del GT,
+ *  y por construccion es identica entre el original y sus alias (ambas filas nacen de la
+ *  misma entrada de `GT_CAMPOS`). Las hojas independientes
+ *  NUNCA se fusionan entre sí: cada una es su propio papel, aunque se parezcan. */
+export function papelPorHoja(hojas: Hoja[]): Agrupacion {
+  const porDoc = new Map<string, Hoja>();
+  for (const h of hojas) if (!porDoc.has(h.doc)) porDoc.set(h.doc, h);
+  const orden = [...porDoc.values()].sort((a, b) => (a.doc < b.doc ? -1 : 1));
+  const independientes = orden.filter((h) => h.origen !== ORIGEN_FOTO_REPETIDA);
+  const repetidas = orden.filter((h) => h.origen === ORIGEN_FOTO_REPETIDA);
+  const papel = new Map<string, string>();
+  const ambiguo: string[] = [];
+  const sinVariante: string[] = [];
+  for (const rep of repetidas) {
+    const k = clavePapel(rep);
+    if (!rep.variante?.trim()) {
+      // Sin variante no hay con qué casar la fila alias con su original: la hoja cuenta
+      // como papel propio y se avisa, porque el recuento de papeles queda inflado.
+      papel.set(rep.doc, rep.doc);
+      sinVariante.push(rep.doc);
+      continue;
+    }
+    const mismasIndependientes = independientes.filter((ind) => clavePapel(ind) === k);
+    if (mismasIndependientes.length > 1) {
+      ambiguo.push(`${k} — ${mismasIndependientes.length} hojas independientes comparten variante`);
+    }
+    const otrasRepetidas = repetidas.filter((o) => clavePapel(o) === k);
+    // Representante: la primera hoja independiente; si la corrida no vio ninguna, la
+    // primera repetida (las alias se agrupan entre sí: siguen siendo el mismo papel
+    // aunque el original no esté en el lote).
+    const jefe = mismasIndependientes[0] ?? otrasRepetidas[0];
+    papel.set(rep.doc, jefe ? jefe.doc : rep.doc);
+  }
+  for (const ind of independientes) papel.set(ind.doc, ind.doc);
+  return { papel, ambiguo, sinVariante };
+}
+
+/** Una lectura cotejada (`match !== null`) sobre un papel y un campo: el hecho atómico. */
+export type Voto = { papel: string; campo: string; acierto: boolean };
+
+export type ResumenHechos = {
+  /** Votos emitidos: lo que hoy cuenta `cotejados` (hojas, no hechos). */
+  votos: number;
+  /** Pares (papel, campo) distintos: el denominador publicable. */
+  hechos: number;
+  /** Hechos donde TODAS las fotos acertaron. Uno leido a medias no es un acierto limpio. */
+  hechosCorrectos: number;
+  /** Hechos votados distinto en dos fotos del mismo papel: lectura inestable, no redondeo. */
+  desacuerdos: number;
+  /** Papeles independientes que aportaron al menos un hecho. */
+  papeles: number;
+};
+
+export function resumenHechos(votos: Voto[]): ResumenHechos {
+  const hechos = new Map<string, Map<string, { ok: number; mal: number }>>();
+  for (const v of votos) {
+    const porCampo = hechos.get(v.papel) ?? new Map<string, { ok: number; mal: number }>();
+    const h = porCampo.get(v.campo) ?? { ok: 0, mal: 0 };
+    if (v.acierto) h.ok += 1;
+    else h.mal += 1;
+    porCampo.set(v.campo, h);
+    hechos.set(v.papel, porCampo);
+  }
+  let correctos = 0;
+  let desacuerdos = 0;
+  let n = 0;
+  for (const porCampo of hechos.values()) {
+    for (const h of porCampo.values()) {
+      n += 1;
+      if (h.mal === 0) correctos += 1;
+      if (h.ok > 0 && h.mal > 0) desacuerdos += 1;
+    }
+  }
+  return { votos: votos.length, hechos: n, hechosCorrectos: correctos, desacuerdos, papeles: hechos.size };
+}
+
+/** La línea del denominador publicable, tal como se imprime (y como la fija el test). */
+export function lineaDenominador(r: ResumenHechos, fotosRepetidas: number): string {
+  const plural = (n: number, uno: string, otros: string) => (n === 1 ? uno : otros);
+  const hechos = `${r.hechos} hecho${plural(r.hechos, '', 's')} cotejado${plural(r.hechos, '', 's')}`;
+  const papeles = `${r.papeles} papel${plural(r.papeles, '', 'es')} independiente${plural(r.papeles, '', 's')}`;
+  const fotos = `${fotosRepetidas} foto${plural(fotosRepetidas, '', 's')} repetida${plural(fotosRepetidas, '', 's')} del mismo papel`;
+  return `${hechos} sobre ${papeles} (${fotos})`;
+}
+
 /** `null` = no hay nada que exigir (verdad en blanco a propósito, o verdad que no se
  *  puede parsear con esta regla). Es distinto de `false`, que es lectura fallada. */
 export function coincide(match: Match | string, esperado: string | null, obtenido: string | null | undefined): boolean | null {

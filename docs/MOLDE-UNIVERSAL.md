@@ -358,12 +358,24 @@ que el delta (`ratio_rect − ratio`, que la tarjeta pinta **con signo**) es pos
 y NEGATIVO cuando hay trazo: la caja completa diluye la densidad. Ese signo es la lectura útil de
 la señal — sin él, una firma real y un papel en blanco daban el mismo `delta 0.0%`.
 
-Las constantes del set se agregan con `bun run medir:tintas` (`scripts/medir-tinta-firmas.ts`):
-lee la BD del Studio, tabla por campo y archivo, media/σ/p50/p95 por grupo, el delta
-con-firma menos sin-firma y dos cortes sugeridos (`min(p95, media+3σ)` y
-`sugerirUmbralClustering`). Grupo «sin firma» = `--sin=<patrón del archivo>`; sin patrón
-mandan los estados del motor, y eso es circular (el umbral decide el grupo y el grupo
-sugiere el umbral). Salida JSON: `scripts/resultados/medicion-tinta-firmas/resumen.json`.
+Las constantes del set se agregan con `bun scripts/medir-tinta-firmas.ts --informe <json>` —o
+`bun run medir:tintas` si el informe está en el Temp por defecto— sobre el `--json` que vuelca
+`scripts/verificar-impresos.ts`: tabla por campo y hoja, media/σ/p50/p95 por grupo, y el CORTE
+del fondo con su margen (papel máximo frente a no-papel mínimo). Antes leía la BD del Studio,
+que ya no existe; leer corridas persistidas tampoco calibraba nada, porque lo que hay que mirar
+es lo que mide el papel de hoy con el motor de hoy. Grupo «sin/con firma» =
+`--sin=<patrón>`/`--con=<patrón>` sobre el NOMBRE DEL ARCHIVO (lo que el dueño controla); sin
+patrón manda la GEOMETRÍA medida (`firma_fuera_de_papel`), nunca el estado del motor, que es
+circular: el umbral decide el estado y el estado sugeriría el umbral. El agregado NO se escribe
+en el repo (V6): solo con `--salida "<ruta en Temp>"`.
+
+Lo que midió la ronda #53 sobre las 13 cajas de firma del corpus (9 hojas, 2026-12-04): el
+negro CRUDO del fondo de la banda separa 7× lo que es papel de lo que es sombra — sobre papel
+`0.000–0.081` en fotos y `0.007–0.041` en escaneados, fuera de papel `0.553–1.000`. Con ese
+corte (`PISO_NO_PAPEL = 0.5` en el arnés) las dos cajas que cerraban `firma_con_tinta` sobre la
+sombra del escritorio pasan a `requiere_revision [firma_fuera_de_papel]`; la densidad de trazo
+no significa nada si el fondo no es papel, porque el binarizador adaptativo llama «trazo» a
+cualquier cosa oscura cuando media caja es sombra.
 
 El detalle del «no identificado» vive en el total, no en la página: `res.motivo` =
 `{paginas, buscadas[], rotaciones_probadas[], anclas_lectoras:{declaradas,encontradas}}`

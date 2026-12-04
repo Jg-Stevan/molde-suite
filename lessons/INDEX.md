@@ -333,3 +333,31 @@ test: dos fotos del mismo formato con datos distintos tienen que dar **los mismo
 pares de votos**.
 
 **Lecciones:** recibo_pago/2026-12-03-votos-arnes-memoria-papel.md
+
+## P17 — La tinta se mide fuera del papel y el `ok` afirma una firma que no existe
+
+**Patrón:** el veredicto de firma vivía solo en el arnés y se apoyaba en una
+densidad de trazo. `binarizeNoLines` umbraliza **contra la propia zona recortada**
+(deSauvo/local), así que una caja a mitad de papel y mitad de sombra tiene dos
+modos oscuros, el corte cae en medio y todo lo más oscuro que el papel sale como
+«trazo». La densidad pasa a ser propiedad del fondo, no de la tinta: el instrumento
+con el que se aprueba declaraba `firma_con_tinta` sobre una hoja sin rúbrica.
+
+**Síntomas:** densidades «imposibles» (medido 2026-12-04: 0,0632 y 0,0474 contra
+umbral 0,020) acompañadas de negro crudo de banda 0,553–1,000; el falso ok aparece
+en la foto cuyo archivo se autodenomina `firmas-vacias`; y las hojas hermanas del
+mismo papel tenían el mismo fondo pero `no_encontrado` — por casualidad, no por
+guarda. Un gate que filtra `falsosOk()` por `tipo === 'texto'` no lo ve.
+
+**Mitigación (regla 7, sin re-bajar el umbral de tinta):** medir el **negro crudo
+de la banda descontando el rótulo** (`fraccionNegro` sobre `rectTintaEfectivo`) y,
+si pasa el corte, mandar la caja a `requiere_revision` con bandera nominal
+`firma_fuera_de_papel` en vez de ajustar `umbral`: bajar el umbral convierte las
+hojas en `no_encontrado` por otro motivo y no nombra la causa. El corte se publica
+con su margen medido (6,8× por debajo, 0,053 por encima ⇒ umbral defensivo sobre 2
+cajas, no constante del documento). Dos guardas acompañantes: el gate por banderas
+recorre **todos los tipos de campo**, y lo que NO sirve queda escrito — la caja de
+papel por Otsu (`fuera` 1,00 en una hoja y −0,00 en las que fallaban) y descontar el
+rótulo impreso (cero efecto, el rótulo cae debajo del rect).
+
+**Lecciones:** recibo_pago/2026-12-04-tinta-fuera-de-papel-niega-ok.md

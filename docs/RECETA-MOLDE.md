@@ -508,6 +508,28 @@ las hojas honestamente vacías (A-01, A-03, a-01, a-03) dan **0** líneas pasant
 inferior arranca con gap −0,105…−0,135 y abre en otro rótulo declarado. Un campo que se declara
 vacío porque el papel no tiene dato ahí es la salida correcta, no un fallo a reparar.
 
+**R15 — Un veredicto se niega con bandera NOMBRADA, y la densidad de tinta no afirma si el
+fondo de la caja no es papel (arnés del recibo, 2026-12-04).** Dos cosas del mismo cuerpo:
+
+1. **La guarda de banderas no puede filtrar por tipo.** `falsosOk()` del arnés revisaba solo
+   `tipo === 'texto'`, así que una firma en `ok` con cualquier bandera negadora pasaba verde: el
+   gate de #49 tenía la puerta abierta por el lado que no miró. Hoy la comprobación de banderas
+   corre para CUALQUIER tipo, y el conteo separa campos de hojas (`N campos en M hoja(s)`) con
+   detalle `carpeta/archivo → campo[banderas]` — un solo número tapaba cuál.
+2. **La tinta se mide sobre la banda que deja el rótulo y se cree solo si el fondo es papel.**
+   Medido en las 13 cajas de firma del banco: densidad de banda 0,047–0,063 sobre `ok` en un papel
+   rotulado «firmas vacías», y el negro crudo del fondo de ESA banda es 0,553 y 0,971 — frente a
+   0,000–0,081 en las cajas que sí caen sobre papel (fotos) y 0,007–0,041 (escaneados). El
+   binarizador adaptativo llama «trazo» a todo lo oscuro cuando media caja es sombra de hoja o
+   escritorio: fuera de papel, la densidad no mide rúbrica. La salida es
+   `requiere_revision [firma_fuera_de_papel]`, jamás `ok` (regla 7), y el corte
+   (`PISO_NO_PAPEL = 0.5`) se publica con su margen medido (6,8×), no como calibración.
+
+Lo que NO sirve, medido en la misma tanda: la geometría contra la caja de papel detectada por
+Otsu (`fuera`) — vale 1,00 en la hoja 01 y −0,00 en las 02/03, justo donde está el falso ok, porque
+Otsu fusiona escritorio claro con papel. Antes de escribir una guarda de posición hay que
+comprobar que el detector de papel distingue en el LOTE, no en la hoja que motivó la duda.
+
 **T5 no cae por tinta leída como texto (consecuencia de R8/R9).** Con el faro ancho de
 R8, la caja de una firma puede cubrir una línea que el OCR de campo reporta con
 confianza — medido en la referencia de campo: «AS Fecha de entrega» llega con conf de
