@@ -1,7 +1,7 @@
 // Fachada de la librería e14: LO ÚNICO que importan los componentes de UI.
 // Re-exporta el contrato (scanner-core) + los helpers de presentación.
 
-import type { Acta, ActaStatus, EtapaAnalisis, FuenteCaptura, HistorialRow, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
+import type { Acta, ActaStatus, EtapaAnalisis, FuenteCaptura, HistorialRow } from '@molde-suite/scanner-core/dominio/types';
 import type { ClasificacionE14, DivipolRef } from '@molde-suite/scanner-core/dominio/clasificador';
 import type { Quad } from '@molde-suite/scanner-core/core/types';
 import { loadImageMemo } from '@molde-suite/scanner-core/dominio/image-utils';
@@ -13,7 +13,7 @@ import {
 } from '@molde-suite/scanner-core/core/image-processor';
 import { detectarQuadDeFoto } from './bridge/deteccion-quad';
 
-export type { Acta, ActaStatus, EtapaAnalisis, FuenteCaptura, HistorialRow, ProgresoAnalisis, ClasificacionE14, Quad };
+export type { Acta, ActaStatus, EtapaAnalisis, FuenteCaptura, HistorialRow, ClasificacionE14, Quad };
 
 export type TipoCopia = 'TRANSMISION' | 'DELEGADOS';
 

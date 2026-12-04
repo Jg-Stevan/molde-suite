@@ -25,7 +25,8 @@
  * Lo TÉCNICO (geometría de la página, confianza por campo, diagnóstico para el
  * chat que autoró el molde) salió del panel y tiene que aterrizar en el visor
  * «VER LO LEÍDO» — PENDIENTE. Los módulos puros que lo calculan
- * (`ui/forense.ts`, `molde/diagnostico-chat.ts`) siguen vivos y probados.
+ * (`ui/forense.ts`, `molde/diagnostico-chat.ts`) están probados por tests pero
+ * hoy NO los consume ninguna pantalla: siguen a la espera de ese pendiente.
  *
  * Los datos siguen siendo los MISMOS data-driven de lib/documento/checklist.ts
  * (cero lógica nueva en el motor, solo la piel del mock).

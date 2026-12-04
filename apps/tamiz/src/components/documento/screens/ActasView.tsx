@@ -209,7 +209,7 @@ function TarjetaDoc({
 }
 
 /** Tarjeta REAL derivada de una fila de envíos (sin datos inventados). */
-function docDeFila(fila: HistorialRow, indice: number): DocHistorial {
+function docDeFila(fila: HistorialRow): DocHistorial {
   // Fase 2: GUARDADO_LOCAL también es desenlace bueno (verde — bug: caía en
   // «crit» por el else); GUARDADO_CRUDO es evidencia SIN verificar (ámbar).
   // 2026-11-26: las capturas archivadas automáticamente llevan el veredicto
@@ -259,8 +259,6 @@ function docDeFila(fila: HistorialRow, indice: number): DocHistorial {
     aviso: { ...aviso, hora: fila.hora ?? undefined },
     repetir: fila.estado !== "ENVIADO",
     grupo: "HOY",
-    // índice de estabilidad para las claves (los ids del core son únicos).
-    ...(indice === -1 ? {} : {}),
   };
 }
 
@@ -383,7 +381,7 @@ export function ActasView() {
 
   // Documentos: REAL (envíos de la sesión) + DEMO del SIM (encima, bandera).
   const docs = useMemo<DocHistorial[]>(() => {
-    const reales = historial.map((f, i) => docDeFila(f, i));
+    const reales = historial.map((f) => docDeFila(f));
     return modoSimulacion ? [...DEMO_SIM, ...reales] : reales;
   }, [historial, modoSimulacion]);
 
