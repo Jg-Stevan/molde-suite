@@ -77,10 +77,18 @@ const BANDERA_LEIBLE: Record<string, string> = {
   ancla_solo_textual: 'ubicado solo por texto, sin geometría',
   ancla_colision: 'dos anclas reclamaron la misma zona',
   ancla_fuera_de_zona: 'el ancla cayó fuera de su zona',
+  // FASE F2d (v3.5.0): rescate del ancla FUERA del faro. La primera la pone el resolver
+  // (hay lectura, no hay posición confirmada); la segunda la pone la pasada final que
+  // niega el `ok` cuando nada independente corrobora el valor — el falso positivo medido
+  // en `pag-01`: `forma_pago` devolvía el valor de la fila vecina (`<fecha_pago>`) a conf 0,96.
+  ancla_rescatada_fuera_de_faro: 'rótulo recuperado fuera del faro: lectura sin posición confirmada',
+  rescate_sin_corroborar: 'el valor rescatado no lo corrobora nada: podría ser el de la fila vecina',
+  rescate_banda_fuera_de_fila: 'la banda del rótulo rescatado cayó en otra fila: la corroboración no vale aquí',
   ancla_consensuada: 'ancla acordada por votación',
   anclas_discrepantes: 'las anclas no coinciden entre sí',
   anclas_de_la_pagina_ausentes: 'faltan las anclas de esta página',
   respaldo_sustituye: 'el valor viene de un respaldo',
+  respaldo_sin_ancla_propia: 'el campo no encontró su propio rótulo: el valor llega derivado de otro y su posición no está confirmada',
   respaldo_obligatorio_ausente: 'falta el ancla de respaldo obligatoria',
   fallback_no_verificado: 'posición de plantilla sin verificar',
   sin_rect: 'no se pudo resolver la caja',
@@ -93,12 +101,27 @@ const BANDERA_LEIBLE: Record<string, string> = {
   realce_retry: 'valor del releído tras realce',
   rescate_fallido: 'el rescate no encontró nada',
   desambiguacion_fallida: 'no se pudo desambiguar el ancla',
+  // Ronda #44 (banda de la fila) y F2d (v3.5.0): las cuatro se emitían desde el
+  // 2026-12-03 y salían crudas a la pantalla. El escáner de `forense-fila.test.ts`
+  // las tenía que haber cazado el día que se escribieron; no lo hizo porque la
+  // suite de Tamiz no estaba en el gate que se corría (fila #55 de `docs/CAMBIOS.md`).
+  ancla_sin_geometria: 'el ancla es solo texto: no hay caja que respalde el trazo',
+  banda_de_linea_vacia: 'la fila del rótulo está vacía a su derecha: ahí no se lee el valor',
+  banda_recortada_a_la_fila: 'la holgura declarada salía de la fila y se recortó a su ancho',
+  lectura_degenerada: 'lectura de uno o dos caracteres: ruido de OCR, no un valor',
   encuadre_ajustado: 'caja ajustada al encuadre',
   arnes_escala_por_recorte: 'escala del arnés estimada por recorte',
   trazos_insuficientes: 'menos trazo del que pide la firma',
   rubrica_sin_anclas: 'sin anclas para ubicar la rúbrica',
   rubrica_poco_aislada: 'la rúbrica no está aislada',
   // ---- Firmas y formas (medición de tinta)
+  firma_con_tinta: 'la caja tiene trazo por encima del umbral',
+  firma_pendiente: 'firma obligatoria aún sin firmar',
+  firma_ausente_opcional: 'firma opcional ausente',
+  // Medido 2026-12-04: las dos cajas que cerraban `firma_con_tinta` estaban sobre sombra de
+  // hoja y escritorio (negro del fondo 0,55 y 0,97), no sobre papel. La densidad de tinta no
+  // significa nada si el fondo no es papel, así que la caja va a revisión y se nombra aquí.
+  firma_fuera_de_papel: 'la caja no cayó sobre papel: la «tinta» es sombra o fondo',
   rubrica_fuera_de_banda: 'la rúbrica cayó fuera de su banda',
   forma_borrosa: 'trazo borroso, no decide firma',
   forma_sin_caja: 'trazo sin recuadro que lo acote',

@@ -19,6 +19,14 @@ semántica exacta y siguen validando sin cambios.
   "nombre": "…",
   "documento": "acta_e14",           // informativo
   "idioma": "es",
+  "paginasRef": [                     // escaneos de referencia por página
+    { "pagina": 1, "imagen": "/uploads/…o idb:… o ruta pública" },
+    // Al guardar, Studio añade "ocrRef" (puntero al sidecar local) y "votosRef":
+    // los RÓTULOS QUE EL MOLDE DECLARA, colocados donde el OCR de esa hoja los
+    // leyó ({texto,x,y,senalada}). Jamás palabras del papel: un recibo de
+    // referencia ya viene impreso con nombres e importes de UN documento, y esos
+    // datos no pueden conducir la geometría de todos los papeles del formato.
+  ],
   "campos": [ /* CampoUniversal[] */ ],
   "validaciones": [ /* ValidacionMolde[] — opcional, cierre aritmético */ ],
   "meta": {                           // SOLO presentación de la tarjeta

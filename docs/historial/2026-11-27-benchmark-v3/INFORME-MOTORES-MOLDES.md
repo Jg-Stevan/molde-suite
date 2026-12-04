@@ -131,7 +131,7 @@ con `detCap 1280` (1.ª pasada del escalonado del repo, §6) — a 1920 nativo s
 ancla-recall de línea base es 0.481; (4) el subset mezcla escaneados limpios y
 fotos reales con sombra: el techo 0.73 de Tesseract refleja las páginas
 difíciles, no una limitación del escaneado (en el recibo escaneado solo, el
-texto sale completo: «RECIBO DE PAGO / Fecha: 03 de diciembre de 2026 / N.º
+texto sale completo: «RECIBO DE PAGO / Fecha: DD de diciembre de 202X / N.º
 Recibo: REC-2026-0314…»).
 
 ### 3.3 Barrido filtros §6 (nativo, subset de 6)

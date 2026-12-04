@@ -73,6 +73,7 @@ describe('proyección del puente: las cifras del motor sobreviven', () => {
         ratio: 0.047,
         ratio_rect: 0.031,
         negro_rect: 0.08,
+        negro_banda: 0.971,
         rect: { x: 0.095, y: 0.751, w: 0.8, h: 0.138 },
         rect_muestra: { x: 0.1, y: 0.76, w: 0.4, h: 0.12 },
         candidatos: [{ x: 0.2, y: 0.8, w: 0.1, h: 0.05, area: 0.001 }],
@@ -106,6 +107,9 @@ describe('proyección del puente: las cifras del motor sobreviven', () => {
   test('la medición bruta y la ubicación aproximada viajan al acta', () => {
     expect(fila(res, 'firma_izq')?.ratio_rect).toBe(0.031);
     expect(fila(res, 'firma_izq')?.negro_rect).toBe(0.08);
+    // Ronda #35: el negro de la BANDA es LA cifra que negó el `ok`. Si el puente la
+    // tira, en el teléfono solo se ve la bandera y no qué la superó (ronda #36, #74).
+    expect(fila(res, 'firma_izq')?.negro_banda).toBe(0.971);
     expect(fila(res, 'firma_izq')?.rect_muestra).toEqual({ x: 0.1, y: 0.76, w: 0.4, h: 0.12 });
     expect(fila(res, 'firma_der')?.aproximada).toBe(true);
   });
@@ -134,6 +138,7 @@ describe('proyección del puente: las cifras del motor sobreviven', () => {
     expect(concepto?.ratio).toBeUndefined();
     expect(concepto?.umbral).toBeUndefined();
     expect(concepto?.tinta).toBeUndefined();
+    expect(concepto?.negro_banda).toBeUndefined();
     // Y sin candidatos / sin rect_muestra la clave se OMITE (no se escribe un
     // `null` que la UI tendría que distinguir de «medido y salió cero»).
     expect(fila(res, 'firma_der')?.candidatos).toBeUndefined();

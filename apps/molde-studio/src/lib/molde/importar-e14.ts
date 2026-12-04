@@ -176,6 +176,9 @@ export function importarMoldeE14(m: MoldeE14): MoldeUniversal {
     documento: 'acta_e14',
     idioma: 'spa',
     campos,
+    // Lo que hace que el gate electoral de Tamiz mande sobre el veredicto del
+    // molde es esta declaración, no el nombre del documento.
+    meta: { electoral: true },
   };
 }
 

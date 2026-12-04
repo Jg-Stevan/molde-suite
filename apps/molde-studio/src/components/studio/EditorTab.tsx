@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 
 import ResumenCorridaPanel from '@/components/studio/ResumenCorridaPanel';
+import OcrCrudoDialog from '@/components/studio/OcrCrudoDialog';
 import DeclararDatoResumen from '@/components/studio/DeclararDatoResumen';
 import SearchIcon from '@/components/studio/SearchIcon';
 import TabDiag from '@/components/studio/TabDiag';
@@ -54,6 +55,7 @@ import TabOcr from '@/components/studio/TabOcr';
 import TabPropiedades from '@/components/studio/TabPropiedades';
 import ZonaCampo from '@/components/studio/ZonaCampo';
 import { useCapaOcr } from '@/components/studio/hooks/useCapaOcr';
+import { useOcrCrudo } from '@/components/studio/hooks/useOcrCrudo';
 import { useArrastreZonas } from '@/components/studio/hooks/useArrastreZonas';
 import { useDiagnostico } from '@/components/studio/hooks/useDiagnostico';
 import { useRecorteCampo } from '@/components/studio/hooks/useRecorteCampo';
@@ -89,6 +91,7 @@ import {
   lineasEnFaro,
   normTxt,
   rectEditor,
+  vocabDeRotulos,
 } from '@/lib/molde/universal-engine';
 import { ETIQUETA_OCR_MAX, TIPOS } from '@/lib/molde/tipos-campo';
 import { CLAMP, rectDeLineaOcr } from '@/lib/molde/geometria-editor';
@@ -302,6 +305,19 @@ export default function EditorTab() {
     textoMarcado, alternarPalabra, reconocerTexto,
   } = useCapaOcr(imagenRef, pagina, moldeId);
 
+  // ---- OCR CRUDO del motor de campo (Tesseract fast · PSM 3) ---- → hooks/useOcrCrudo.ts
+  // Lectura independiente de la misma imagen: no alimenta el overlay ni el
+  // sidecar, solo enseña qué leyó el OCR para calibrar la receta (R8).
+  const crudo = useOcrCrudo(imagenRef, pagina);
+
+  // FASE F3a: vocabulario de rótulos DECLARADOS de la página (regla 6 — lo que el
+  // dueño escribió, nunca texto del papel). Es la cota derecha de las bandas
+  // `linea_del_rotulo`; se recalcula al editar un rótulo, no en cada render.
+  const rotulosVivos = useMemo(
+    () => (molde ? vocabDeRotulos(molde, pagina) : undefined),
+    [molde, pagina],
+  );
+
   // ---- FASE 2 (v3.2.0 — faro): previsualización del rect relacional ---- → hooks/useRectRelacional.ts
   const { pruebaRelacional, probarFaroRelacional } = useRectRelacional(
     campoSel,
@@ -309,6 +325,7 @@ export default function EditorTab() {
     ocrExcluidasVigentes,
     imagenRef,
     campoSeleccionadoId,
+    rotulosVivos,
   );
 
   // ---- Fase 2.1 + Fase 8: sugerir umbral desde TODAS las corridas ---- → hooks/useUmbralSugerido.ts
@@ -1373,6 +1390,26 @@ export default function EditorTab() {
                 )}
                 Reconocer texto
               </button>
+              {/* OCR CRUDO del motor de campo (Tesseract fast · PSM 3): otro motor
+                  que la capa de arriba (LiteRT). Se ve la fila tal como la fusiona
+                  el OCR, que es lo que hay que declarar en `fila`/`limpiar_valor`. */}
+              <button
+                type="button"
+                title="ver tesseract fast psm3 crudo: OCR de la página completa con el motor del verificador, sin el molde de por medio"
+                aria-label="ver tesseract fast psm3 crudo"
+                disabled={!imagenRef || crudo.estado === 'cargando'}
+                onClick={crudo.verCrudo}
+                className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium transition disabled:opacity-40 ${
+                  crudo.crudo && crudo.abierto ? 'bg-teal-600 text-white' : 'text-teal-300 hover:bg-slate-800'
+                }`}
+              >
+                {crudo.estado === 'cargando' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <ScanSearch className="h-3.5 w-3.5" aria-hidden />
+                )}
+                Tesseract fast psm3 crudo
+              </button>
               <label className="flex items-center gap-1.5 font-mono text-[11px] text-slate-300">
                 <Checkbox checked={verAnclas} onCheckedChange={(v) => setVerAnclas(Boolean(v))} aria-label="Ver anclas" className="border-slate-600" />
                 Anclas
@@ -2355,6 +2392,14 @@ export default function EditorTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <OcrCrudoDialog
+        abierto={crudo.abierto}
+        onAbierto={crudo.setAbierto}
+        estado={crudo.estado}
+        error={crudo.error}
+        crudo={crudo.crudo}
+        onReintentar={crudo.verCrudo}
+      />
     </div>
   );
 }

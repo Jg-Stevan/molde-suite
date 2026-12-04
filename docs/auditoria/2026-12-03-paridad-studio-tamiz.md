@@ -357,6 +357,14 @@ de ser neutro y pasa de 6.8 a 13.1 KB. Opciones sobre la mesa: empacar solo las 
 señaladas (43 de 103), filtrar por forma (¿es rótulo?), o aceptar el texto. Es decisión del
 dueño; hoy viajan todas.
 
+**CERRADO el mismo día (orden del dueño: «que voten las anclas»).** Se eligió la tercera
+opción, pero por construcción y no por filtro de forma: `votosAnclasRef` arma los votos
+desde `vocabDeRotulos` y `votosDeArnés` readmite por ese vocabulario tanto el JSON del
+molde como `opts.refPaginas`. Sobre la hoja medida quedan **7 rótulos y cero palabras del
+papel** (antes: 103, de los que 97 no eran ningún rótulo declarado), el JSON compacto baja
+de 13.1 a 7.4 KB y la verificación cruzada está fijada como test. Ficha:
+[`lessons/recibo_pago/2026-12-03-votos-arnes-memoria-papel.md`](../../lessons/recibo_pago/2026-12-03-votos-arnes-memoria-papel.md).
+
 ### 10.5 El guardado real de Studio (no una réplica)
 
 Medido en la app (`localhost:3200`, Editor → **Guardar Plantilla**): el JSON persistido de
