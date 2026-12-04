@@ -88,6 +88,12 @@ import {
   type DecisionAutoGuardado,
 } from '../apps/tamiz/src/lib/documento/politica/auto-guardado';
 import { clasificarDesenlace } from '../apps/tamiz/src/lib/documento/molde/desenlaces';
+// H3: el mapeo tipo → archivo de molde canónico vive en el puente de la empresa. Usar
+// aquí el nombre a mano dejaba el corpus contra `comprobante_entrega.molde.json` (1.3.1),
+// que no declara `identificacion`, y el gate salía rojo por un molde que ya no es control.
+import { MOLDE_POR_TIPO } from './empresa/molde.ts';
+
+const MOLDE_COMPROBANTE = MOLDE_POR_TIPO.comprobante_entrega.archivo;
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..');
@@ -792,7 +798,7 @@ async function principal(): Promise<void> {
       ? MOLDE_SIN_CONTROL
       : arg('--control')
         ? cargarMoldeRuta(String(arg('--control')))
-        : cargarMolde('comprobante_entrega.molde.json');
+        : cargarMolde(MOLDE_COMPROBANTE);
     trabajos.push({
       carpeta: 'agente',
       dir: path.resolve(dirImagenes),
@@ -801,7 +807,7 @@ async function principal(): Promise<void> {
     });
   } else {
     const moldeRecibo = cargarMolde('recibo_pago.molde.json');
-    const moldeComprobante = cargarMolde('comprobante_entrega.molde.json');
+    const moldeComprobante = cargarMolde(MOLDE_COMPROBANTE);
     trabajos.push(
       {
         carpeta: 'recibo',
