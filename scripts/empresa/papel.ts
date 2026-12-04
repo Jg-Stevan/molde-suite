@@ -139,7 +139,9 @@ function construirFilas(molde: Molde, valores: Map<string, string | null>, aviso
     const piezas: string[] = [];
     for (const c of grupo) {
       const crudo = valores.get(c.id);
-      if (crudo === undefined) {
+      // `null` es un campo declarado a propósito sin valor (el papel debe salir en
+      // blanco ahí para poder medir el `vacio`); `undefined` es que la base no lo lista.
+      if (crudo == null) {
         avisos.push(`${c.id}: la base no declara valor, la fila no se imprime`);
         continue;
       }
