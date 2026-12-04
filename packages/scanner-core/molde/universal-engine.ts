@@ -973,12 +973,76 @@ export function escalarRescate(declared: number, hallado: number): number {
  *
  * `canvas` (opcional) solo se necesita con relacion.que = 'caja'.
  */
+/**
+ * FASE F3a (#40 / #47): índice de la línea OCR que CONTIENE el rect dado — la línea del
+ * rótulo, que es la cota invariante del encuadre. Se elige por solape vertical del centro
+ * (un rótulo puede partirse en dos líneas con el mismo centro).
+ */
+export function lineaQueContiene(rect: RectNorm, lineas: LineaOcr[], canvasH: number): number {
+  const centro = (rect.y + rect.h / 2) * canvasH;
+  let mejor = -1;
+  let mejorSolape = -1;
+  for (let i = 0; i < lineas.length; i++) {
+    const l = lineas[i];
+    if (!l?.bbox) continue;
+    if (centro < l.bbox[1] || centro > l.bbox[3]) continue;
+    const solape = Math.min(l.bbox[3], (rect.y + rect.h) * canvasH) - Math.max(l.bbox[1], rect.y * canvasH);
+    if (solape > mejorSolape) {
+      mejorSolape = solape;
+      mejor = i;
+    }
+  }
+  return mejor;
+}
+
+/**
+ * FASE F3a: borde IZQUIERDO del siguiente rótulo declarado que empieza a la derecha de
+ * `desdeX` dentro de la línea, o el borde de la línea si no hay ninguno. Esa es la cota de
+ * `linea_del_rotulo`: la cierra el texto del papel, no un rect dibujado sobre un fotograma.
+ * Medido en el lote del dueño (#47): de 22 bandas con contenido a la derecha del rótulo, SOLO
+ * 1 tenía otro rótulo declarado pegado — y es precisamente la que esta función recorta.
+ * Compara por TOKENES normalizados (`normTxt`), no por palabras: un glifo inestable parte
+ * «N.º» en dos tokens, y el rótulo puede caer en una sola palabra del OCR o al revés.
+ */
+export function finBandaLineaDelRotulo(
+  linea: LineaOcr,
+  desdeX: number,
+  rotulos: string[],
+  propio: string,
+): number {
+  // Ordenadas por x: el corte es el primer rótulo que APARECE yendo hacia la derecha, y un
+  // OCR que entrega las palabras en otro orden no puede mover la cota.
+  const pals = (linea.palabras ?? [])
+    .filter((p) => p.bbox[2] > desdeX - 1 && p.bbox[0] >= desdeX - 1)
+    .sort((a, b) => a.bbox[0] - b.bbox[0]);
+  if (!pals.length) return linea.bbox[2];
+  const etiquetas = rotulos
+    .map((r) => normTxt(r).split(' ').filter(Boolean))
+    .filter((t) => t.length && t.join(' ') !== normTxt(propio).split(' ').filter(Boolean).join(' '));
+  const largoMax = Math.max(1, ...etiquetas.map((t) => t.length));
+  for (let i = 0; i < pals.length; i++) {
+    const ventana = normTxt(pals.slice(i, i + largoMax + 1).map((p) => p.texto).join(' '))
+      .split(' ')
+      .filter(Boolean);
+    if (etiquetas.some((t) => ventana.slice(0, t.length).join(' ') === t.join(' '))) {
+      return pals[i].bbox[0];
+    }
+  }
+  // Sin rótulo vecino: el borde de la línea (y el borde del último token si el bbox de la
+  // línea se queda corto, que pasa con líneas recortadas por el OCR).
+  return Math.max(linea.bbox[2], ...pals.map((p) => p.bbox[2]));
+}
+
 export function resolverRectRelacional(
   campo: CampoUniversal,
   lineas: LineaOcr[],
   canvasW: number,
   canvasH: number,
   canvas?: HTMLCanvasElement,
+  /** Vocabulario de rótulos DECLARADOS del molde (el texto de cada ancla). Lo consume
+   *  solo `relacion.que = 'linea_del_rotulo'`, que necesita saber dónde empieza el rótulo
+   *  siguiente para cerrar ahí la banda. Ausente = la banda llega al borde de la línea. */
+  rotulos?: string[],
 ): RectResuelto | null {
   const faro = campo.zona_busqueda;
   const ancla = campo.ancla;
@@ -1126,6 +1190,66 @@ export function resolverRectRelacional(
   // posición leída. Es lo que topa los campos de tinta en `ancla_sin_geometria`.
   const rescatada = banderas.includes(BANDERA_RESCATE_ANCLA) || undefined;
 
+  // 2b. FASE F3a (#40) — LA BANDA LA DERIVA EL RÓTULO, NO EL FARO. El valor vive en la
+  // MISMA línea OCR del rótulo, desde su borde derecho hasta donde empieza el siguiente
+  // rótulo declarado (o el borde de la línea). Es la única cota que sobrevive entre
+  // instancias del mismo documento: #47 midió 22 bandas con contenido a la derecha y 1
+  // contaminada por otro rótulo sobre 40 pares rótulo×hoja, y descartó la caída «una
+  // línea abajo» (18 de 19 líneas inferiores empiezan ANTES de que termine el rótulo, o
+  // sea son otra columna de la misma fila). Con `rect` abandonado (#45) ya no hay nada
+  // más que poder cotear.
+  if (relacion.que === 'linea_del_rotulo') {
+    const idx = lineaDelRotulo ?? lineaQueContiene(rectAncla, lineas, canvasH);
+    const l = idx >= 0 && idx < lineas.length ? lineas[idx] : null;
+    const x0px = (rectAncla.x + rectAncla.w) * canvasW;
+    const finPx = l ? finBandaLineaDelRotulo(l, x0px, rotulos ?? [], ancla.texto) : x0px;
+    if (!l || finPx - x0px <= 1) {
+      // Diagnóstico y regla 7 a la vez: si la línea del rótulo está vacía a la derecha,
+      // el valor NO es de esta banda (va manuscrito debajo, o no está). No se inventa:
+      // se cae a la referencia, que por contrato nunca cierra un obligatorio.
+      banderas.push('banda_de_linea_vacia');
+      return fallbackReferencia();
+    }
+    const cruda: RectNorm = {
+      x: rectAncla.x + rectAncla.w,
+      y: l.bbox[1] / canvasH,
+      w: (finPx - x0px) / canvasW,
+      h: (l.bbox[3] - l.bbox[1]) / canvasH,
+    };
+    const salida = clampRect(finura(cruda));
+    // La holgura declarada (`zona`) puede RECORTAR la banda de la fila — mover el corte a
+    // la izquierda o achicar— pero NUNCA sacarla de ella: cruzar el borde derecho es leer
+    // el rótulo vecino (trampa R12) y cruzar el borde inferior es la fila ajena del C9.
+    // La contención es lo que hace que `linea_del_rotulo` sobreviva entre fotogramas.
+    const x0n = rectAncla.x + rectAncla.w;
+    const x1n = finPx / canvasW;
+    const y0n = l.bbox[1] / canvasH;
+    const y1n = l.bbox[3] / canvasH;
+    const anchoMax = Math.max(0.002, x1n - x0n);
+    const w = Math.max(0.002, Math.min(salida.w, anchoMax));
+    const altoMax = Math.max(0.002, y1n - y0n);
+    const h = Math.max(0.002, Math.min(salida.h, altoMax));
+    const x = Math.min(Math.max(salida.x, x0n), x1n - w);
+    const y = Math.min(Math.max(salida.y, y0n), y1n - h);
+    if (x !== salida.x || y !== salida.y || w !== salida.w || h !== salida.h) {
+      // Auditable: el molde pidió holgura fuera de la fila y la relación la devolvió.
+      banderas.push('banda_recortada_a_la_fila');
+    }
+    salida.x = x;
+    salida.y = y;
+    salida.w = w;
+    salida.h = h;
+    return {
+      rect: salida,
+      ancla_rect: rectAncla,
+      fuente: fuenteAncla,
+      ancla_encontrada: true,
+      score,
+      banderasRelacionales: banderas.length ? [...banderas] : undefined,
+      ancla_solo_textual: rescatada,
+    };
+  }
+
   // 3. Candidatos SIEMPRE dentro del faro (efectivo: el declarado, o el que viajó
   // con el rótulo cuando el molde autorizó el rescate).
   if (relacion.que === 'zona') {
@@ -1217,12 +1341,14 @@ export function resolverRectCampo(
    * Los caminos existentes (zona_fija / ancla_relativa) NO lo tocan.
    */
   canvas?: HTMLCanvasElement,
+  /** FASE F3a: vocabulario de rótulos del molde (ver `resolverRectRelacional`). */
+  rotulos?: string[],
 ): RectResuelto | null {
   if (campo.estrategia === 'zona_fija') {
     return { rect: { ...campo.zona }, fuente: 'fija', ancla_encontrada: true };
   }
   if (campo.estrategia === 'ancla_relacional') {
-    return resolverRectRelacional(campo, lineas, canvasW, canvasH, canvas);
+    return resolverRectRelacional(campo, lineas, canvasW, canvasH, canvas, rotulos);
   }
   const ancla = campo.ancla;
   if (!ancla?.texto) return null;
@@ -1965,6 +2091,9 @@ async function evaluarCampo(
    *  al veredicto: `rectMedicion`, `ratio`, `estado`, `valor` y `score` son los
    *  mismos con el paso encendido que con él apagado. */
   medicionBruta?: boolean,
+  /** FASE F3a: vocabulario de rótulos declarados del molde, para las bandas
+   *  `linea_del_rotulo`. Ver `resolverRectRelacional`. */
+  rotulos?: string[],
 ): Promise<ResultadoCampoUniversal> {
   const base: ResultadoCampoUniversal = {
     id: campo.id,
@@ -1984,7 +2113,7 @@ async function evaluarCampo(
   // FASE 9 (herencia): umbral y patrón EFECTIVOS (campo → herencia del tipo).
   const umbralCampo = umbralEfectivo(campo, herencia);
   const patronRe = compilarPatron(patronEfectivo(campo, herencia), base.banderas);
-  let resuelto = resolverRectCampo(campo, lineas, canvas.width, canvas.height, canvas);
+  let resuelto = resolverRectCampo(campo, lineas, canvas.width, canvas.height, canvas, rotulos);
   let lineasRescate: LineaOcr[] | null = null;
   // CORRECCIÓN post-verificación: rescate de ANCLA sobre el mapa limpio. La
   // segmentación rota por tachones puede haber borrado del mapa primario la
@@ -1993,7 +2122,7 @@ async function evaluarCampo(
   // rescate; si encuentra, la bandera deja la historia auditable.
   if (rescateMapa && resuelto && !resuelto.ancla_encontrada && campo.estrategia !== 'zona_fija') {
     lineasRescate = await rescateMapa.obtenerLineas();
-    const resueltoRescate = resolverRectCampo(campo, lineasRescate, canvas.width, canvas.height, canvas);
+    const resueltoRescate = resolverRectCampo(campo, lineasRescate, canvas.width, canvas.height, canvas, rotulos);
     if (resueltoRescate && resueltoRescate.ancla_encontrada) {
       resuelto = resueltoRescate;
       base.banderas.push('ancla_rescate_anti_tachon');
@@ -3475,7 +3604,11 @@ export function proyectarPorArnes(
     if (r.fuente !== 'ancla' && r.fuente !== 'respaldo') continue;
     const campo = porId.get(r.id);
     if (!campo || campo.tipo === 'firma' || !campo.ancla?.rect || !r.ancla_rect) continue;
-    if (campo.anclas?.length || (campo.estrategia === 'ancla_relacional' && campo.relacion?.que === 'linea')) continue;
+    // Las bandas que cotean de la LÍNEA (`linea`, `linea_del_rotulo`) no dependen de la
+    // cota del faro para su geometría: votar con su ancla sería corregir el fotograma con
+    // un campo a quien el fotograma no le sirve de nada.
+    if (campo.anclas?.length || (campo.estrategia === 'ancla_relacional'
+      && (campo.relacion?.que === 'linea' || campo.relacion?.que === 'linea_del_rotulo'))) continue;
     if (r.banderas.some((b) => ['anclas_discrepantes', 'desambiguacion_fallida', 'ancla_colision'].includes(b))) continue;
     const ref = campo.ancla.rect;
     const real = r.ancla_rect;
@@ -4823,6 +4956,11 @@ export async function evaluarDocumentoUniversal(
       else if (p >= 1) paginasEquivocadas.push(p + 1);
     }
 
+    // FASE F3a: el vocabulario va a `evaluarCampo` tal cual lo produce el molde
+    // (rótulos ESCRITOS por el dueño, regla 6 — nunca texto del papel). Es la cota
+    // derecha de las bandas `linea_del_rotulo`; los moldes sin ninguna banda así lo
+    // pagan en tiempo de Set y nada más.
+    const rotulosPagina = vocabDeRotulos(molde, p + 1);
     const resultados: ResultadoCampoUniversal[] = [];
     // CORRECCIÓN post-verificación: mapa OCR de RESCATE (P4 del diagnóstico),
     // PEREZOSO y memoizado por página: solo se construye si algún campo pierde
@@ -4842,7 +4980,7 @@ export async function evaluarDocumentoUniversal(
       const r = await evaluarCampo(c, pageCanvas, ocr.lines, previews, {
         obtenerLineas: obtenerMapaRescate,
       }, molde.herencia, opts?.rescatePresupuesto, opts?.htrConfDictamen ?? null, pageTinta,
-        medicionBruta);
+        medicionBruta, rotulosPagina);
       // FASE 1b (plan extracción relacional): el fallback silencioso ya no
       // produce 'ok' en obligatorios (fin del falso positivo de firmas).
       endurecerFallbackNoVerificado(c, r);
@@ -4893,6 +5031,7 @@ export async function evaluarDocumentoUniversal(
                 opts?.htrConfDictamen ?? null,
                 pageTinta,
                 medicionBruta,
+                rotulosPagina,
               );
               endurecerFallbackNoVerificado(c, r);
               if (previos.get(c.id) !== 'ok' && r.estado === 'ok') r.banderas.push('segundo_pase_banda');

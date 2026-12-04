@@ -76,6 +76,7 @@ import {
   patronEfectivo,
   resolverRectCampo,
   umbralEfectivo,
+  vocabDeRotulos,
   type RectResuelto,
 } from '@molde-suite/scanner-core/molde/universal-engine';
 import type { ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
@@ -331,11 +332,11 @@ function esLecturaPorAncla(rr: RectResuelto | null): rr is RectResuelto & { ancl
   return rr != null && (rr.fuente === 'ancla' || rr.fuente === 'respaldo') && rr.ancla_rect != null;
 }
 
-function evaluarCampoTexto(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA): ResultadoCampoUniversal {
+function evaluarCampoTexto(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA, rotulos?: string[]): ResultadoCampoUniversal {
   const W = img.w;
   const H = img.h;
   const banderas: string[] = [];
-  const rr = resolverRectCampo(campo, lineas, W, H);
+  const rr = resolverRectCampo(campo, lineas, W, H, undefined, rotulos);
   if (!esLecturaPorAncla(rr)) {
     // Sin hit REAL del ancla: no se lee por la zona memorizada (regla del dueño).
     banderas.push('ancla_no_encontrada');
@@ -427,9 +428,9 @@ function evaluarCampoTexto(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA)
   };
 }
 
-function evaluarCampoFirma(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA): ResultadoCampoUniversal {
+function evaluarCampoFirma(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA, rotulos?: string[]): ResultadoCampoUniversal {
   const banderas: string[] = [];
-  const rr = resolverRectCampo(campo, lineas, img.w, img.h);
+  const rr = resolverRectCampo(campo, lineas, img.w, img.h, undefined, rotulos);
   if (!esLecturaPorAncla(rr)) {
     banderas.push('ancla_no_encontrada');
     return {
@@ -655,7 +656,9 @@ async function verificarImagen(
     // campos con el MISMO motor (sin canvas): respaldo → validaciones → democión
     const motorT0 = performance.now();
     const filas = molde.campos.map((c) =>
-      c.tipo === 'firma' ? evaluarCampoFirma(c, elegido.ocr.lineas, elegido.img) : evaluarCampoTexto(c, elegido.ocr.lineas, elegido.img),
+      c.tipo === 'firma'
+        ? evaluarCampoFirma(c, elegido.ocr.lineas, elegido.img, vocabDeRotulos(molde, c.pagina ?? 1))
+        : evaluarCampoTexto(c, elegido.ocr.lineas, elegido.img, vocabDeRotulos(molde, c.pagina ?? 1)),
     );
     aplicarRespaldos(molde.respaldos, filas);
     const porId = new Map(filas.map((f) => [f.id, f]));
