@@ -404,6 +404,7 @@ const BANDERAS_CLAVE = [
   'ancla_fuera_de_zona',
   'ancla_rescatada_fuera_de_faro',
   'rescate_sin_corroborar',
+  'rescate_banda_fuera_de_fila',
   'relacion_sin_candidato',
   'relacion_ambigua',
   'valor_limpiado',

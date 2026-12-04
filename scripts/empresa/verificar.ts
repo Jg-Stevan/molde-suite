@@ -88,7 +88,11 @@ const datos = JSON.parse(readFileSync(resolve(rutaJson), 'utf8')) as SalidaArn;
 // escritura por omisión fue el fallo que metió 10 corridas que nadie pidieron.
 const guardar = DESTINO_EXPLICITO || process.env.EMPRESA_ESCRIBIR === '1';
 console.log(`destino: ${RUTA_DB} · escritura: ${guardar ? 'sí' : 'NO (solo lectura: pasa --db <ruta> o EMPRESA_ESCRIBIR=1)'}`);
-const db = new Database(RUTA_DB, guardar ? {} : { readonly: true });
+// `new Database(p, {})` y `{ readonly: false }` revientan en Bun 1.4.2 con «bad parameter
+// or other API misuse» (medido en Temp, 2026-12-04): la ruta de escritura estaba muerta
+// desde que se agregó `--db`. `{ create: true }` abre en lectura+escritura sin tocar la
+// base del dueño, que sigue cayendo en la rama de solo lectura.
+const db = new Database(RUTA_DB, guardar ? { create: true } : { readonly: true });
 db.exec('PRAGMA foreign_keys = ON;');
 const docPorClave = new Map<string, { id: string; tipo: string }>();
 // `--imagenes` no conoce la ruta del corpus: su `carpeta` es una etiqueta del arnés.
@@ -213,7 +217,10 @@ for (const r of datos.imagenes) {
       if (match === true) aciertos += 1;
     }
     inventados += inventado;
-    insLectura.run(corridaId, c.id, dijo || null, c.estado, c.conf ?? null, (c.banderas ?? []).join('|'), match === null ? null : match ? 1 : 0, inventado);
+    // En solo lectura `insLectura` es null a propósito (no hay `corrida` donde colgar
+    // nada): el cotejo se imprime igual. Llamado sin el encadenado, `--json` sin `--db`
+    // reventaba con «null is not an object» justo al registrar la primera lectura.
+    insLectura?.run(corridaId, c.id, dijo || null, c.estado, c.conf ?? null, (c.banderas ?? []).join('|'), match === null ? null : match ? 1 : 0, inventado);
   }
   console.log(
     `${claveDe(r)} -> ${doc.id} · identificada=${r.identificado ? 'si' : 'NO'} (${r.hits ?? '—'}/${r.minimo ?? '—'}) · ${r.veredicto ?? '—'}`,

@@ -99,7 +99,11 @@ export interface RelacionAncla {
  * Sin corroboración va a revisión CON la lectura intacta. Medido por qué hace falta: con
  * esta opción puesta, `forma_pago` cerró `ok` a conf 0,96 con «05/12/2026» en el escaneo
  * plano del dueño — era el valor de `fecha_pago`, la banda escalada había caído en la fila
- * de al lado. Los campos de TINTA siguen topados por `ancla_sin_geometria` en ambos casos.
+ * de al lado. Y NO BASTA CON LA VALIDACIÓN: probado por el auditor (C9), `fecha_pago` cerró
+ * `ok` en papel sintético con la fecha de emisión porque la validación de rango se alimenta
+ * de esa misma banda. Si la banda cayó fuera de la línea del rótulo (`
+ * `rescate_banda_fuera_de_fila`) la corroboración queda anulada. Los campos de TINTA siguen
+ * topados por `ancla_sin_geometria` en ambos casos.
  * Si el rótulo no está en la página no se rescata NADA.
  */
 export interface RescateAnclaDeclarado {
