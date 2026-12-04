@@ -193,6 +193,11 @@ cd apps/molde-studio && bun run typecheck && bun run lint && bun test
 # quality.yml). Hasta 2026-11-29 CI NO corría `bun test`: se podía fundir un
 # veredicto del motor en verde. Si cambias el motor, los golden fixtures son la
 # única red — coríelos antes de proponer nada.
+# EL GATE ES LA UNIÓN de todos los comandos de esta lista, no un atajo con los
+# paths de `scripts/` y `packages/`. Medido 2026-12-04 (fila #55 de
+# docs/CAMBIOS.md): correr solo `bun test packages/scanner-core scripts/…` deja
+# fuera 365 tests de las dos apps, y así vivió un día entero un fallo que el
+# escáner de banderas de Tamiz ya estaba cazando.
 # Build de studio (checkout fresco): ANTES corre `bun run db:generate` en
 # apps/molde-studio — sin el cliente Prisma generado, `next build` falla al
 # recolectar las rutas /api/* (Cannot find module '.prisma/client/default').

@@ -366,3 +366,26 @@ firma en `ok` (presencia, posición proyectada y escalón de tinta) y `negro_ban
 acta → tarjeta. Un veredicto corregido solo en el arnés deja el producto exactamente como estaba.
 
 **Lecciones:** recibo_pago/2026-12-04-tinta-fuera-de-papel-niega-ok.md
+
+## P18 — El instrumento de guarda existía; el comando del gate no lo corría
+
+**Patrón:** se escribe una guarda cuya única red es una prueba que vive en un paquete
+que el comando del gate no incluye. El fallo queda vivo y verde: la métrica publicada
+(«415 pass · 0 fail») es cierta para el subset ejecutado y vacía como afirmación sobre
+el repo. `AGENTS.md:187-191` documenta el gate como la UNIÓN de los comandos de cada
+paquete y app; el atajo con paths de `scripts/` + `packages/` deja fuera 365 tests.
+
+**Síntomas:** una suite que estaba verde en la última entrega y ahora tiene 1 fallo que
+no se menciona en ningún lado; banderas que salen en `snake_case` a la pantalla (el
+escáner de `forense-fila.test.ts` las caza y nadie lo ejecutó); y una cifra llevada al
+producto (#54: `negro_banda`) cuyo viaje motor → acta → tarjeta no tiene aserción, o sea
+puede volver a perderse como `fuente:'tinta'` en la ronda #36.
+
+**Mitigación:** publicable = **el comando, no el número**. Cada fila de `docs/CAMBIOS.md`
+que dice «suites» lista los tres comandos con sus conteos (415 · 269 · 96). Cuando una
+señal se lleva al producto se ancla en el test del puente (`proyeccion-forense.test.ts`:
+viaja, no se inventa, y la tarjeta la nombra), no solo en el test del motor. Y antes de
+cerrar una auditoría externa, se re-corre su verificación con el JSON del día: el caso C9
+se cerró midiendo (15 · 4 sin-verdad → **0 · 0**), y la hipótesis del auditor —«las 11
+casan columnas de la base, son actas»— cayó con `select count(*)`: 9 documentos de 2 tipos,
+cero actas, ninguna tabla `acta`.

@@ -538,6 +538,21 @@ Otsu (`fuera`) — vale 1,00 en la hoja 01 y −0,00 en las 02/03, justo donde e
 Otsu fusiona escritorio claro con papel. Antes de escribir una guarda de posición hay que
 comprobar que el detector de papel distingue en el LOTE, no en la hoja que motivó la duda.
 
+**R16 — Una firma se ancla al RÓTULO DE ROL, nunca al nombre del firmante (medido en las actas
+del corpus, 2026-12-04).** El molde E26 del banco del dueño ancla **18 campos de firma** en **3
+nombres de persona** (`$.campos[24..41].ancla.texto`, seis rutas por nombre); el E14 tiene **1**
+ancla con nombre y **falta en 1 de las 3 hojas de su página** — es dato de ese acta, no rótulo del
+formato. Dos fallos en un solo gesto: viola la regla 6 (el día que firma otra persona, 18 campos
+se quedan sin ancla) y viola V6 (un nombre particular escrito en un archivo versionado, «ni como
+ejemplo»). Por eso ese molde **no se puede llevar a `__fixtures__` tal cual**: vive fuera del repo
+y el censo de `git ls-files` no lo ve.
+
+La alternativa existe y está medida en las mismas hojas: los rótulos de rol son anclas exclusivas y
+estables — `SECRETARIO S DE LA` aparece en las **6** páginas de E26 con σ≈0, `MESA`, `ZONA`,
+`LUGAR`, `PAIS` y `CONSULADO` en las de E14. Lo que hay que declarar es eso: el campo `firma_*`
+ancla en el rol impreso (o en la estructura de la fila) y el nombre pasa a ser VALOR leído, no
+faro. Una ancla que solo aparece cuando el papel ya está diligenciado no es una ancla del molde.
+
 **T5 no cae por tinta leída como texto (consecuencia de R8/R9).** Con el faro ancho de
 R8, la caja de una firma puede cubrir una línea que el OCR de campo reporta con
 confianza — medido en la referencia de campo: «AS Fecha de entrega» llega con conf de
