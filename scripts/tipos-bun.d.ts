@@ -123,12 +123,21 @@ declare module 'node:child_process' {
 
 // ── bun:sqlite (medir-tinta-firmas.ts, resultados/export-sobre.ts) ──────────
 declare module 'bun:sqlite' {
+  // `prepare` faltaba declarado y `run` tampoco existía: scripts/empresa/base.ts
+  // ya los usaba (el typecheck de scripts lo denunciaba rojo desde siempre).
+  interface Statement<Row = unknown> {
+    all(...params: unknown[]): Row[];
+    get(...params: unknown[]): Row | null;
+    run(...params: unknown[]): { changes: number };
+    finalize(): void;
+  }
   export class Database {
     constructor(path: string, opts?: { readonly?: boolean; create?: boolean });
     exec(sql: string): void;
     query<Row = unknown, Params extends unknown[] = unknown[]>(
       sql: string,
     ): { all(...params: Params): Row[]; get(...params: Params): Row | null };
+    prepare<Row = any>(sql: string): Statement<Row>;
     close(): void;
   }
 }
@@ -159,5 +168,8 @@ declare module 'bun:test' {
   function describe(nombre: string, fn: () => void): void;
   function test(nombre: string, fn: () => void | Promise<void>): void;
   const it: typeof test;
-  export { describe, expect, it, test };
+  function beforeAll(fn: () => void | Promise<void>): void;
+  function afterAll(fn: () => void | Promise<void>): void;
+  function beforeEach(fn: () => void | Promise<void>): void;
+  export { beforeAll, afterAll, beforeEach, describe, expect, it, test };
 }
