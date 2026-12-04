@@ -114,6 +114,10 @@ declare module 'node:url' {
 declare module 'node:module' {
   export function createRequire(filename: string | URL): (id: string) => any;
 }
+declare module 'node:crypto' {
+  /** Lo que usa `scripts/empresa/generar.ts` para fijar el digest de cada hoja del banco. */
+  export function createHash(algoritmo: string): { update(d: string | Uint8Array): ReturnType<typeof createHash>; digest(codificacion: string): string };
+}
 declare module 'node:child_process' {
   /** Superficie usada por bench-ocr.ts (arrancar Chrome con stdio pipe). */
   export function spawn(

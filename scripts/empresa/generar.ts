@@ -1,0 +1,420 @@
+// Banco de papel GENERADO desde las plantillas del banco (tarea #60).
+//
+//   bun scripts/empresa/generar.ts                          2 tipos × 3 variantes × 4 hojas
+//   bun scripts/empresa/generar.ts --n 2 --variantes A,C    lote pequeño
+//   bun scripts/empresa/generar.ts --sin-png                solo HTML + base (Chrome no entra)
+//   bun scripts/empresa/generar.ts --tipos comprobante --firmas vacias --semilla lote2
+//   bun scripts/empresa/generar.ts --db <ruta>              sembrar en otra base
+//
+// Qué se hace con la plantilla del banco y qué NO: se leen sus huecos (`plantilla.ts`),
+// se rellenan con datos ficticios (`ficcion.ts`) y se rasteriza con Chrome headless. El
+// CSS, la caja, los márgenes y los RÓTULOS siguen siendo los del papel del banco — no se
+// reescribe el documento, se diligencia. Lo único que se toca fuera de los huecos es el
+// envoltorio del raster (`.aviso` y el fondo gris de mesa se ocultan, y se quita el
+// comentario `saved from url` con la ruta local del dueño); todo queda anotado en el
+// manifiesto.
+//
+// Dónde cae: `BANCO-IMAGENES/03-GENERADOS/**`, FUERA del repo (regla V6: ningún raster
+// versionado). Cada hoja deja cuatro cosas:
+//   .html   la plantilla diligenciada
+//   .png    la hoja rasterizada (1632×2112: carta a 96dpi × escala 2)
+//   fila `documento` + `campo_esperado` con los ids del GT curado (verdad de terreno)
+//   fila del `MANIFIESTO.json` (semilla, huecos, manuscrito, digest)
+//
+// La semilla lo es todo: la misma `--semilla` reproduce el mismo papel byte a byte, así
+// que el PNG, el manifiesto y las filas `campo_esperado` hablan siempre de la misma hoja.
+
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { Database } from 'bun:sqlite';
+
+import { MATCH_POR_CAMPO, RUTA_DB, abrir, esBaseDemo } from './base.ts';
+import { esObligatorio } from './molde.ts';
+import {
+  comprobanteFicticio, reciboFicticio, rngDe, trazoDeFirma,
+  type ComprobanteFicticio, type ReciboFicticio,
+} from './ficcion.ts';
+import {
+  firmasDe, manuscritoDe, rellenar, rotuloVariante, slotsDeHoja, sobrevivientesDePlantilla,
+  valoresDelComprobante, valoresDelRecibo, type Slot, type Tipo, type Variante,
+} from './plantilla.ts';
+
+const RAIZ = resolve(import.meta.dir, '../..');
+/** El banco vive JUNTO al repo (no dentro): es dato de documento, no código (V6). */
+const BANCO = resolve(bandera('banco') ?? process.env.BANCO_IMAGENES ?? join(RAIZ, '..', 'BANCO-IMAGENES'));
+const SALIDA = join(BANCO, '03-GENERADOS');
+const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+// Perfil de Chrome aparte: compartir el perfil del dueño cuelga el modo headless.
+const PERFIL = join(process.env.TEMP ?? 'C:/Users/JG/AppData/Local/Temp', 'qoder-banco-perfil');
+
+/** Las dos plantillas canónicas del banco (directiva §9c: el `.html` ES el activo). */
+const PLANTILLA: Record<Tipo, string> = {
+  recibo_pago: join(BANCO, '01-RECIBO-DE-PAGO/escaneado/entrega de dinero/Editor pagina.html'),
+  comprobante_entrega: join(BANCO, '02-RECIBO-DE-ENTREGA/escaneado/comprobante entrega/Comprobante de entrega molde.html'),
+};
+const ID_DOC: Record<Tipo, string> = { recibo_pago: 'REC', comprobante_entrega: 'CMP' };
+/** Formas cortas de `--tipos` (`recibo`, `comprobante`) además del id canónico. */
+const ALIAS_TIPO: Record<string, Tipo> = {
+  recibo: 'recibo_pago', recibo_pago: 'recibo_pago',
+  comprobante: 'comprobante_entrega', comprobante_entrega: 'comprobante_entrega',
+};
+
+// Carta 8,5×11in a 96dpi = 816×1056 css; con escala 2 el PNG sale 1632×2112. El arnés de
+// medición reduce al lado mayor a 1600 y NUNCA inventa píxeles, así que hay que renderizar
+// grande (mismo criterio que `papel.ts`, que bajaba a 760×1080 porque su hoja era sintética).
+const ANCHO = 816;
+const ALTO = 1056;
+const ESCALA = 2;
+const LADO_MINIMO = 700;
+
+/** Fuentes manuscritas INSTALADAS en la máquina (nada de descargar): se sortea por
+ *  semilla para que el banco no tenga 24 hojas con la misma letra. */
+const FUENTES = ['Ink Free', 'Segoe Script', 'Lucida Handwriting', 'French Script MT', 'Script MT Bold'];
+
+const ORIGEN_BANCO = 'generado-banco';
+
+function bandera(nombre: string): string | null {
+  const i = process.argv.indexOf(`--${nombre}`);
+  return i >= 0 ? (process.argv[i + 1] ?? '').trim() : null;
+}
+
+const tiene = (nombre: string): boolean => process.argv.includes(`--${nombre}`);
+
+function listar<T extends string>(valor: string | null, todos: readonly T[], nombres: Record<string, string>): T[] {
+  if (!valor) return [...todos];
+  const out: T[] = [];
+  for (const crudo of valor.split(',')) {
+    const k = crudo.trim().toLowerCase();
+    if (!k) continue;
+    const encontrado = todos.find((t) => t.toLowerCase() === k) ?? (nombres[k] as T | undefined);
+    if (!encontrado) throw new Error(`--valores: «${crudo}» no existe (opciones: ${todos.join(', ')})`);
+    if (!out.includes(encontrado)) out.push(encontrado);
+  }
+  if (!out.length) throw new Error('lista vacía en el flag');
+  return out;
+}
+
+// ── raster ──────────────────────────────────────────────────────────────────────
+/** Dimensiones del PNG leídas del IHDR (sin librería nueva). */
+function pxPng(ruta: string): { w: number; h: number } | null {
+  const b = readFileSync(ruta);
+  if (b.length < 24 || b.readUInt32BE(0) !== 0x89504e47) return null;
+  return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+}
+
+function rasterizar(html: string, png: string): { ok: boolean; salida: string } {
+  const r = spawnSync(
+    CHROME,
+    [
+      '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+      '--disable-extensions', '--disable-background-networking', '--no-crash-upload',
+      `--user-data-dir=${PERFIL}`,
+      `--force-device-scale-factor=${ESCALA}`, `--window-size=${ANCHO},${ALTO}`,
+      '--virtual-time-budget=2500',
+      `--screenshot=${png}`, `file:///${html.replace(/\\/g, '/')}`,
+    ],
+    { encoding: 'utf8', timeout: 90_000 },
+  );
+  const texto = [r.status === null ? 'sin codigo de salida' : `exit ${r.status}`, r.stdout, r.stderr, r.error?.message]
+    .filter(Boolean)
+    .join('\n');
+  return { ok: r.status === 0 && existsSync(png), salida: texto.trim() };
+}
+
+/** Lo que se cambia FUERA de los huecos, y solo para el raster: la barra de aviso sobre
+ *  fondo gris y el comentario que guarda la ruta local del dueño. El papel en sí no se toca. */
+function envoltorio(doc: string): string {
+  let out = doc.replace(/<!--\s*saved from url[\s\S]*?-->\s*/gi, '');
+  const extra = `<style>/* 03-GENERADOS: el raster es SOLO la hoja */
+.aviso{display:none!important}
+html,body{background:#fff!important}
+.hoja{margin:0!important;box-shadow:none!important}
+</style>`;
+  return out.includes('</head>') ? out.replace('</head>', `${extra}\n</head>`) : `${out}\n${extra}`;
+}
+
+// ── verdad de terreno (ids del GT curado, no ids de hueco) ──────────────────────
+/** El hueco se llama `emisor_documento`; la verdad, `emisor_dni` (como `gt-campos.mjs`).
+ *  Son nombres distintos a propósito y `molde.ts` es el puente: si aquí se pusieran los
+ *  ids del hueco, el cotejo del banco no diría nada del cotejo del papel real. */
+function verdadDe(x: ReciboFicticio | ComprobanteFicticio): Record<string, string | null> {
+  if (x.tipo === 'recibo_pago') {
+    const parte = (p: ReciboFicticio['emisor'], k: 'emisor' | 'pagador'): Record<string, string> => ({
+      [`${k}_nombre`]: p.nombre,
+      [`${k}_dni`]: p.documento,
+      [`${k}_cargo`]: p.cargo,
+      [`${k}_empresa`]: p.empresa,
+      [`${k}_cif`]: p.cif,
+    });
+    return {
+      titulo: x.titulo,
+      numero_recibo: x.numero_recibo,
+      fecha_emision: x.fecha.largo,
+      ...parte(x.emisor, 'emisor'),
+      ...parte(x.pagador, 'pagador'),
+      importe: x.importe.texto,
+      importe_letras: x.importe.letras,
+      concepto: x.concepto,
+      forma_pago: x.forma_pago,
+      fecha_pago: x.fecha_pago.corta,
+      // `iban`: NO se siembra. La plantilla del banco no tiene hueco de IBAN, y una fila
+      // de verdad sin papel detrás exigiría un dato que ninguna hoja puede dar.
+      // La firma no es un valor: `match: 'firma'` nunca afirma (ver `cotejo.ts`), y la
+      // presencia de tinta se mide en el estado de la lectura, no en la verdad.
+      firma_emisor: null,
+      firma_pagador: null,
+    };
+  }
+  return {
+    titulo: x.titulo,
+    nombre_comprador: x.comprador.nombre,
+    documento_comprador: `${x.docEtiqueta} ${x.comprador.documento}`,
+    telefono: x.comprador.telefono,
+    calle: x.direccion.calle,
+    nro: x.direccion.nro,
+    piso: x.direccion.piso,
+    dpto: x.direccion.dpto,
+    articulo: x.articulo,
+    numero_operacion: x.numero_operacion,
+    descripcion: x.descripcion,
+    fecha_entrega: x.fecha_entrega.largo,
+    firma_comprador: null,
+  };
+}
+
+const matchDe = (tipo: Tipo, campo: string): string =>
+  MATCH_POR_CAMPO[campo] ?? (tipo === 'recibo_pago' ? 'contiene' : campo === 'fecha_entrega' ? 'fecha' : 'contiene');
+
+// ── una hoja ────────────────────────────────────────────────────────────────────
+type FilaManifiesto = {
+  documento_id: string;
+  tipo: Tipo;
+  variante: Variante;
+  rotulo: string;
+  semilla: string;
+  fuente: string;
+  html: string;
+  png: string;
+  px: string;
+  bytes: number | null;
+  md5_html: string;
+  huecos: number;
+  rellenos: number;
+  manuscrito: string[];
+  con_tinta: string[];
+  verdad: Record<string, string | null>;
+};
+
+function nuevaHoja(
+  tipo: Tipo,
+  variante: Variante,
+  n: number,
+  plantilla: string,
+  slots: readonly Slot[],
+  semillaBase: string,
+  tinta: boolean,
+): { fila: FilaManifiesto } {
+  const sufijo = String(n).padStart(2, '0');
+  const semilla = `${semillaBase}|${tipo}|${variante}|${sufijo}`;
+  const id = `GEN-${ID_DOC[tipo]}-${variante}-${sufijo}`;
+  const fuente = FUENTES[Math.floor(rngDe(`${semilla}|fuente`)() * FUENTES.length) % FUENTES.length];
+
+  const papel: ReciboFicticio | ComprobanteFicticio =
+    tipo === 'recibo_pago' ? reciboFicticio(semilla) : comprobanteFicticio(semilla);
+  const fecha = papel.tipo === 'recibo_pago' ? papel.fecha : papel.fecha_entrega;
+  const valores = papel.tipo === 'recibo_pago' ? valoresDelRecibo(papel) : valoresDelComprobante(papel);
+  const manuscrito = manuscritoDe(tipo, variante);
+  // VAR A = firmas vacías (el papel que hoy fotografía el banco); B y C llevan tinta.
+  // `--firmas vacias` desactiva la tinta en todas: sirve para medir el «sin firma» sin
+  // cambiar de variante.
+  const conTinta = tinta ? firmasDe(variante) : [];
+  const trazos: Record<string, string> = {};
+  for (const f of conTinta) trazos[f] = trazoDeFirma(`${semilla}|${f}`, 200, 62);
+
+  const { hoja, aplicados } = rellenar(plantilla, slots, valores, {
+    manuscrito,
+    fuente,
+    trazos,
+    fechaEntrega: papel.tipo === 'comprobante_entrega' ? papel.fecha_entrega.largo : undefined,
+  });
+
+  // Guarda V6: ni un valor de la muestra puede sobrevivir al relleno. Si uno queda, el
+  // hueco estaba mal clasificado o la plantilla tiene dato fuera de hueco — en los dos
+  // casos hay que parar, no publicar la hoja.
+  const vivos = sobrevivientesDePlantilla(slots, hoja, Object.values(valores));
+  if (vivos.length) throw new Error(`${id}: datos de la plantilla sobrevivieron → ${vivos.join(' · ')}`);
+
+  const doc = envoltorio(hoja);
+  const carpeta = join(SALIDA, tipo, variante);
+  mkdirSync(carpeta, { recursive: true });
+  const rutaHtml = join(carpeta, `${id}.html`);
+  writeFileSync(rutaHtml, doc, 'utf8');
+
+  return {
+    fila: {
+      documento_id: id,
+      tipo,
+      variante,
+      rotulo: rotuloVariante(tipo, variante, fecha),
+      semilla,
+      fuente,
+      html: rutaHtml,
+      png: join(carpeta, `${id}.png`),
+      px: '—',
+      bytes: null,
+      md5_html: createHash('md5').update(doc).digest('hex'),
+      huecos: slots.length,
+      rellenos: aplicados.length,
+      manuscrito: slots.filter((s) => manuscrito.has(s.id)).map((s) => s.id),
+      con_tinta: conTinta.filter((f) => aplicados.includes(f)),
+      verdad: verdadDe(papel),
+    },
+  };
+}
+
+// ── base de datos ───────────────────────────────────────────────────────────────
+function sembrar(db: Database, filas: FilaManifiesto[], tipos: Tipo[], variantes: Variante[]): void {
+  const insDoc = db.prepare('INSERT OR REPLACE INTO documento (id,tipo,cliente_id,archivo,variante,origen) VALUES (?,?,?,?,?,?)');
+  const insCampo = db.prepare('INSERT OR REPLACE INTO campo_esperado VALUES (?,?,?,?,?)');
+  // Se barren solo las hojas de los (tipo, variante) que se acaban de generar: un lote
+  // parcial no borra lo que generó otro.
+  for (const t of tipos) {
+    for (const v of variantes) {
+      const viejas = db
+        .prepare("SELECT id FROM documento WHERE origen = ? AND tipo = ? AND variante LIKE ?")
+        .all(ORIGEN_BANCO, t, `${v} —%`) as { id: string }[];
+      for (const vieja of viejas) {
+        db.prepare('DELETE FROM campo_esperado WHERE documento_id = ?').run(vieja.id);
+        db.prepare('DELETE FROM documento WHERE id = ?').run(vieja.id);
+      }
+    }
+  }
+  for (const f of filas) {
+    const archivo = `03-GENERADOS/${f.tipo}/${f.variante}/${f.documento_id}.png`;
+    insDoc.run(f.documento_id, f.tipo, null, archivo, f.rotulo, ORIGEN_BANCO);
+    for (const [campo, valor] of Object.entries(f.verdad)) {
+      insCampo.run(f.documento_id, campo, valor, esObligatorio(campo, f.tipo) ? 1 : 0, matchDe(f.tipo, campo));
+    }
+  }
+}
+
+/** Barrido de huérfanos en disco: si el lote anterior era más grande, no quedan hojas
+ *  sin fila en la base. Solo toca las carpetas de este lote. */
+function barrer(filas: FilaManifiesto[], tipos: Tipo[], variantes: Variante[]): string[] {
+  const vigentes = new Set(filas.flatMap((f) => [f.html, f.png]));
+  const borrados: string[] = [];
+  for (const t of tipos) {
+    for (const v of variantes) {
+      const carpeta = join(SALIDA, t, v);
+      if (!existsSync(carpeta)) continue;
+      for (const f of readdirSync(carpeta)) {
+        const abs = join(carpeta, f);
+        if (/\.(html|png)$/.test(f) && !vigentes.has(abs)) {
+          rmSync(abs);
+          borrados.push(abs);
+        }
+      }
+    }
+  }
+  return borrados;
+}
+
+function principal(): void {
+  const tipos = listar<Tipo>(bandera('tipos'), ['recibo_pago', 'comprobante_entrega'], ALIAS_TIPO);
+  const variantes = listar<Variante>(bandera('variantes'), ['A', 'B', 'C'], {});
+  const n = Number(bandera('n') ?? '4');
+  if (!Number.isInteger(n) || n < 1 || n > 99) throw new Error(`--n tiene que ser 1..99 (llegó «${bandera('n')}»)`);
+  const semillaBase = bandera('semilla') ?? 'banco-2026-12';
+  const sinPng = tiene('sin-png') || tiene('solo-html');
+  const tinta = !tiene('firmas') || bandera('firmas') !== 'vacias';
+
+  const leidas = new Map<Tipo, { plantilla: string; slots: Slot[] }>();
+  for (const t of tipos) {
+    const ruta = PLANTILLA[t];
+    if (!existsSync(ruta)) throw new Error(`falta la plantilla del banco: ${ruta}`);
+    const plantilla = readFileSync(ruta, 'utf8');
+    const slots = slotsDeHoja(t, plantilla);
+    leidas.set(t, { plantilla, slots });
+    console.log(`${t}: ${plantilla.length} chars, ${slots.length} huecos clasificados por rótulo impreso`);
+  }
+
+  mkdirSync(SALIDA, { recursive: true });
+  if (!sinPng) {
+    if (!existsSync(CHROME)) throw new Error(`no hay Chrome en ${CHROME} (o pon CHROME=<ruta>, o corre con --sin-png)`);
+    mkdirSync(PERFIL, { recursive: true });
+  }
+
+  const filas: FilaManifiesto[] = [];
+  for (const t of tipos) {
+    const { plantilla, slots } = leidas.get(t)!;
+    for (const v of variantes) {
+      for (let i = 1; i <= n; i += 1) {
+        const { fila } = nuevaHoja(t, v, i, plantilla, slots, semillaBase, tinta);
+        if (!sinPng) {
+          if (existsSync(fila.png)) rmSync(fila.png);
+          const r = rasterizar(fila.html, fila.png);
+          if (!r.ok) {
+            console.error(`Chrome NO produjo ${fila.png}\n${r.salida || '(sin salida)'}`);
+            throw new Error('rasterizacion fallida (se reporta la salida literal de Chrome)');
+          }
+          const dims = pxPng(fila.png);
+          if (!dims) throw new Error(`${fila.png} no es un PNG legible`);
+          const mayor = Math.max(dims.w, dims.h);
+          if (mayor < LADO_MINIMO) throw new Error(`${fila.png}: lado mayor ${mayor}px < ${LADO_MINIMO}px — el arnés no inventa píxeles`);
+          fila.px = `${dims.w}x${dims.h}`;
+          fila.bytes = statSync(fila.png).size;
+        }
+        filas.push(fila);
+        console.log(`  ${fila.documento_id} · ${fila.rotulo} · ${fila.rellenos}/${fila.huecos} huecos · ${fila.px}${fila.bytes ? ` · ${(fila.bytes / 1024).toFixed(0)} KB` : ''}`);
+      }
+    }
+  }
+
+  const db = abrir();
+  if (!esBaseDemo(db)) {
+    db.close();
+    throw new Error(`${RUTA_DB} no lleva el sello de DEMO: no se siembra el banco aquí (usa --db con una base de demo)`);
+  }
+  const antes = (db.prepare('SELECT COUNT(*) n FROM campo_esperado').get() as { n: number }).n;
+  sembrar(db, filas, tipos, variantes);
+  const despues = (db.prepare('SELECT COUNT(*) n FROM campo_esperado').get() as { n: number }).n;
+  const docs = (db.prepare("SELECT COUNT(*) n FROM documento WHERE origen = ?").get(ORIGEN_BANCO) as { n: number }).n;
+  db.close();
+
+  const borrados = barrer(filas, tipos, variantes);
+  const manifiesto = {
+    generado: new Date().toISOString(),
+    banco: BANCO,
+    origen: ORIGEN_BANCO,
+    semilla_base: semillaBase,
+    hoja_por: { tipos, variantes, n },
+    raster: sinPng ? 'no (solo HTML)' : `Chrome headless ${ANCHO}x${ALTO} css × ${ESCALA}`,
+    depurado_de_la_plantilla: ['comentario <!-- saved from url -->', '.aviso y fondo de mesa (solo para el raster)'],
+    no_sembrado: {
+      iban: 'la plantilla del recibo no tiene hueco de IBAN: el respaldo cruzado (regla 4 de la especificación) no se ejercita en el papel generado',
+      firma: 'la tinta no es un valor: `match: firma` nunca afirma; se mide por estado de la lectura',
+    },
+    totales: {
+      hojas: filas.length,
+      huecos: filas.reduce((a, f) => a + f.huecos, 0),
+      rellenos: filas.reduce((a, f) => a + f.rellenos, 0),
+      png: filas.filter((f) => f.bytes).length,
+      filas_campo_esperado: despues - antes,
+      documentos_banco: docs,
+      huerfanos_borrados: borrados.length,
+    },
+    filas,
+  };
+  const rutaManifiesto = join(SALIDA, 'MANIFIESTO.json');
+  writeFileSync(rutaManifiesto, `${JSON.stringify(manifiesto, null, 2)}\n`, 'utf8');
+  console.log(`\n${filas.length} hojas · ${manifiesto.totales.rellenos} huecos rellenados · V6: cero valor de plantilla sobreviviente`);
+  console.log(`base: ${RUTA_DB} (+${despues - antes} filas campo_esperado, ${docs} documentos «${ORIGEN_BANCO}»)${borrados.length ? ` · ${borrados.length} hojas huérfanas borradas` : ''}`);
+  console.log(`manifiesto: ${rutaManifiesto}`);
+  if (!sinPng) {
+    try { rmSync(PERFIL, { recursive: true, force: true }); } catch { /* Chrome aún lo tiene: no es un fallo del papel */ }
+  }
+}
+
+if (import.meta.main) principal();

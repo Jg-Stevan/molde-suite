@@ -4,6 +4,7 @@
 //
 // Uso:
 //   bun scripts/empresa/base.ts --crear          (re)crea la base de DEMO
+//   bun scripts/empresa/base.ts --sellar         pone el sello a una base ya de demo
 //   bun scripts/empresa/base.ts --info           resume el contenido (SIN escribir)
 //   bun scripts/empresa/base.ts --mapa           puente verdad↔molde (H3/H4)
 //   bun scripts/empresa/base.ts --info --db <ruta>
@@ -54,8 +55,10 @@ export const CAMPOS_RECIBO = [
 
 /** Cómo se compara cada campo esperado contra lo que devuelve el motor.
  *  `contiene` porque el molde agrupa (un solo `datos_emisor` lleva nombre, DNI,
- *  cargo, empresa y CIF): el GT es más fino que el molde a propósito. */
-const MATCH_POR_CAMPO: Record<string, Match> = {
+ *  cargo, empresa y CIF): el GT es más fino que el molde a propósito. Exportado porque
+ *  `generar.ts` siembra el banco con las MISMAS reglas de cotejo que `--crear`: dos
+ *  tablas de `match` serían dos verdades del mismo hecho. */
+export const MATCH_POR_CAMPO: Record<string, Match> = {
   titulo: 'exacto',
   importe: 'numero',
   importe_texto: 'contiene',
@@ -271,6 +274,34 @@ export function origenDeFilaGT(hoja: string, clave: string, origenDocReal: strin
   return hoja === clave ? origenDocReal : ORIGEN_FOTO_REPETIDA;
 }
 
+/** #60 — `scripts/empresa/generar.ts` se niega a escribir donde no hay sello, y esta base
+ *  se sembró ANTES de que `sello_demo` existiera: contenido de demo, papeleta de demo.
+ *  `--sellar` no siembra ni borra nada; comprueba la HUELLA (empresa E1, clientes con el
+ *  token «Demo», documentos reconocibles de esta semilla) y solo entonces escribe el sello.
+ *  Si la huella no cuadra se niega: un sello regalado sería peor que ninguno, porque es lo
+ *  que autoriza a `ciclo.ts` y a `generar.ts` a escribir dentro. */
+export function sellar(db: Database): string[] {
+  const fallos: string[] = [];
+  const empresa = db.prepare("SELECT nombre FROM empresa WHERE id = 'E1'").get() as { nombre: string } | null;
+  if (empresa?.nombre !== 'Grupo Demo Corporativo S.A.') {
+    fallos.push(`empresa E1 no es la de demo (${JSON.stringify(empresa?.nombre ?? null)})`);
+  }
+  const ajenos = (db
+    .prepare("SELECT COUNT(*) n FROM cliente WHERE ficticio = 0 OR nombre NOT LIKE '% Demo %'")
+    .get() as { n: number }).n;
+  if (ajenos) fallos.push(`${ajenos} clientes sin el token «Demo» o marcados como reales`);
+  const sueltos = (db
+    .prepare("SELECT COUNT(*) n FROM documento WHERE id NOT LIKE 'DEMO-%' AND id NOT LIKE 'GT-%' AND id NOT LIKE 'GEN-%'")
+    .get() as { n: number }).n;
+  if (sueltos) fallos.push(`${sueltos} documentos que no salen de esta semilla (DEMO-*/GT-*/GEN-*)`);
+  if (fallos.length) return fallos;
+  db.exec(SELLO);
+  db.prepare('INSERT OR REPLACE INTO sello_demo (origen,nota) VALUES (?,?)').run(
+    'demo', 'sello añadido con `base.ts --sellar` sobre la base ya sembrada (huella verificada: E1, clientes Demo, documentos DEMO/GT/GEN)',
+  );
+  return [];
+}
+
 function info(db: Database): void {
   const uno = (sql: string): unknown => db.prepare(sql).get();
   console.log(`empresa: ${JSON.stringify(uno('SELECT nombre FROM empresa'))}`);
@@ -328,12 +359,19 @@ if (import.meta.main) {
   // `--info`/`--mapa` NO abren en escritura: leer la base del dueño no debe crear
   // tablas ni columnas (era un efecto lateral del `abrir()` sin opciones).
   const crearPrimero = process.argv.includes('--crear');
-  const db = crearPrimero ? abrir() : abrir({ soloLectura: existsSync(RUTA_DB) });
+  const sellarPrimero = process.argv.includes('--sellar');
+  const db = crearPrimero || sellarPrimero ? abrir() : abrir({ soloLectura: existsSync(RUTA_DB) });
   if (crearPrimero) {
     const nuevo = crear();
     info(nuevo);
     mapa(nuevo);
     console.log(`DB escrita en ${RUTA_DB}`);
+  } else if (sellarPrimero) {
+    const fallos = sellar(db);
+    for (const f of fallos) console.log(`no se sella: ${f}`);
+    if (fallos.length) process.exitCode = 2;
+    info(db);
+    console.log(`DB en ${RUTA_DB}${fallos.length ? '' : ' · sello de demo escrito'}`);
   } else {
     info(db);
     if (process.argv.includes('--mapa')) mapa(db);
