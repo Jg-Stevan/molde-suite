@@ -782,7 +782,8 @@ export function ReviewView() {
   })();
   // RECHAZADA/ADVERTENCIA → el motivo vive en la ZONA FIJA (banner completo,
   // sin truncar, encima de Recortar/Rotar/Imagen). OPTIMA/ENVIADA conservan
-  // el chip de score flotando sobre la tarjeta.
+  // el chip de score flotando sobre la tarjeta. EN_REVISION_HUMANA no usa esta
+  // píldora: su aviso es el bloque ámbar de abajo, pegado encima del CTA.
   const mostrarPillEnTarjeta = status === "OPTIMA" || status === "ENVIADA";
   const pillEnTarjeta = mostrarPillEnTarjeta ? pillFlotante : null;
   const pillEnZonaFija =
@@ -844,6 +845,26 @@ export function ReviewView() {
           }
         />
         </div>
+        {/* EN_REVISION_HUMANA: el motivo del aviso, último bulto de la zona
+            fija — queda pegado encima del CTA que lo resuelve (REPETIR CAPTURA /
+            VOLVER AL ESCÁNER), no arriba del todo peleando con «Datos extraídos». */}
+        {status === "EN_REVISION_HUMANA" && (
+          <div
+            role="status"
+            data-testid="banner-revision"
+            className="rounded-xl bg-alerta/60 border border-alerta px-3.5 py-2.5 flex items-center gap-2.5"
+          >
+            <WarnTriangleIcon className="w-4 h-4 text-alerta shrink-0" />
+            <div className="flex flex-col min-w-0">
+              <span className="text-s3 font-bold tracking-wide uppercase text-white">
+                {tituloDelAviso(acta)}
+              </span>
+              {notaBanner && (
+                <span className="text-s2 text-tinta-2">{notaBanner}</span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     ) : (
       <div
@@ -903,26 +924,10 @@ export function ReviewView() {
         {/* EN_RH (no cubierto por mocks — §2) — AUTO (2026-11-27): el bloque
             habla del DOCUMENTO, no de la clasificación electoral. «CLASIFICACIÓN
             PENDIENTE · INTENTO x DE y» salió: para un recibo era ruido, y
-            repetir la foto no cambia una biblioteca sin plantilla para ese papel. */}
-        {status === "EN_REVISION_HUMANA" && (
-          <div
-            role="status"
-            data-testid="banner-revision"
-            className="rounded-xl bg-alerta/60 border border-alerta px-3.5 py-2.5 flex items-center gap-2.5"
-          >
-            <WarnTriangleIcon className="w-4 h-4 text-alerta shrink-0" />
-            <div className="flex flex-col min-w-0">
-              <span className="text-s3 font-bold tracking-wide uppercase text-white">
-                {tituloDelAviso(acta)}
-              </span>
-              {notaBanner && (
-                <span className="text-s2 text-tinta-2">
-                  {notaBanner}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
+            repetir la foto no cambia una biblioteca sin plantilla para ese papel.
+            El aviso en sí se fue a la ZONA FIJA, pegado encima del CTA (dueño
+            2026-12-04): arriba del todo competía con «Datos extraídos» y dejaba
+            el motivo lejos del botón que lo resuelve. */}
 
         {/* Fase 3 (multipágina): documento en curso con páginas PENDIENTES —
             bloque de progreso (mock «paginas faltantes») ARRIBA de todo. */}
