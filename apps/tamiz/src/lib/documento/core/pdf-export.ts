@@ -3,7 +3,6 @@
 // Las fotos viajan como dataURL (JPEG/PNG detectado del prefijo); A4 vertical.
 
 import { jsPDF } from "jspdf";
-import type { ActaStatus } from "@molde-suite/scanner-core/dominio/types";
 
 /** Descarga de blobs (flujos "guardar como"). */
 export function downloadBlob(blob: Blob, nombre: string): void {
@@ -109,5 +108,3 @@ export function nombrePdf(n: number, titulo: string): string {
   const base = (titulo || "documentos").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 24);
   return n === 1 ? `${base}.pdf` : `${base}-${n}-paginas.pdf`;
 }
-
-export type { ActaStatus };

@@ -31,7 +31,7 @@ import { decidirAutoGuardado, procedeArchivadoAutomatico } from '../politica/aut
 import { editarCampoActa } from './edicion';
 import type { E14Get, E14Store } from './tipos';
 
-export type { Vista, ActaArchivada, PuestoActual, HuecoArchivado, E14Store } from './tipos';
+export type { ActaArchivada, PuestoActual, E14Store } from './tipos';
 
 // ---------------------------------------------------------------------------
 // Slice de CAPTURA + ANÁLISIS + EDICIÓN (la parte que faltaba del store).

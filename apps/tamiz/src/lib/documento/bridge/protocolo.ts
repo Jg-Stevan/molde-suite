@@ -292,9 +292,3 @@ export type PasosPipelineL2 =
   PasosGate &
   PasosMolde &
   PasosEstructura;
-
-// PLAN-AGENTE-LAYOUT F4: la forma de `EstructuraActa` vive en scanner-core
-// (ÚNICA fuente de verdad — `Acta.estructura` y este contrato la comparten);
-// se re-exporta aquí para que los consumidores del protocolo la resuelvan
-// desde el mismo módulo que `CamposActa`/`PasosEstructura`.
-export type { EstructuraActa };
