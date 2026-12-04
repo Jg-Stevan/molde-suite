@@ -640,6 +640,10 @@ export interface MoldeUniversal {
     /** Configuración del resumen «Lo importante» del Studio (rótulos de fila y
      *  filas ocultas). Solo presentación; el motor la ignora. */
     resumen?: ConfigResumen;
+    /** El documento tiene un clasificador ESTRUCTURAL propio fuera del molde
+     *  (hoy el gate electoral de Tamiz). Declararlo aquí es lo que hace que su
+     *  veredicto mande sobre el del molde: sin la marca, ningún papel cede. */
+    electoral?: boolean;
   };
 }
 

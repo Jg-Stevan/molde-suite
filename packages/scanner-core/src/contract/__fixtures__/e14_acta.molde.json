@@ -575,6 +575,7 @@
     "docs": 3,
     "unidadDocs": "actas de prueba",
     "estado": "validando",
+    "electoral": true,
     "validacion": "Nairobi (plantilla) + Barcelona (transmisión) + El Cairo (foto con flash)",
     "etiquetas": {
       "texto": "Divipol y suma",
