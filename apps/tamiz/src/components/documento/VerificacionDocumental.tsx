@@ -35,7 +35,13 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Acta } from '@/lib/documento/fachada';
 import type { ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
-import { INSTRUCCION_NO_RECONOCIDO, mandaElMolde, textoDelBanner } from '@/lib/documento/ui/banner';
+import {
+  INSTRUCCION_NO_RECONOCIDO,
+  estaClasificado,
+  estaIdentificado,
+  mandaElMolde,
+  textoDelBanner,
+} from '@/lib/documento/ui/banner';
 import { StitchEyeIcon } from './icons';
 import {
   construirChecklist,
@@ -229,15 +235,18 @@ export function VerificacionDocumental({
     return filas.filter((c) => (c.pagina ?? 1) === filtroPagina);
   }, [molde, filtroPagina]);
 
-  // ── P4 — SIN PLANTILLA: rechazada sin clasificación NI molde identificado
-  // (ILEGIBLE: ni código de barras ni cabecera detectados, y la biblioteca no
-  // reconoció el papel → nada que verificar). Con molde identificado la
-  // plantilla SIEMPRE manda (`molde` arriba), rechazada o no.
+  // ── P4 — NADA QUE LISTAR: la biblioteca no reconoció el papel y la
+  // clasificación no trae ni un dato real. Se decide con los MISMOS predicados
+  // que eligen el nombre de la píldora (`textoDelBanner`), así el rótulo y el
+  // cuerpo de la tarjeta no pueden contradecirse (regla 7 de AGENTS.md).
+  // Dueño 2026-12-03: *«en el desplegable de datos extraídos no debería mostrar
+  // datos que aparezcan vacíos en documento no reconocido»*. Antes la condición
+  // pedía `molde == null` y rechazo `ILEGIBLE`, así que con la plantilla de
+  // recibo cargada la tarjeta escupía 11 filas «Sin lectura» debajo de un rótulo
+  // que ya decía «DOCUMENTO NO RECONOCIDO» — y el chip sumaba un `18% RECHAZADO`
+  // imposible de cuadrar con el `0.0/10` de la píldora (regla 5, un solo cuadro).
   const sinPlantilla =
-    acta.status === 'RECHAZADA' &&
-    acta.clasificacion == null &&
-    molde == null &&
-    (acta.rechazo == null || acta.rechazo.tipo === 'ILEGIBLE');
+    !estaIdentificado(acta.evaluacionMolde) && !estaClasificado(acta.clasificacion);
 
   // Dos listas del mock: bloqueantes (huellas + obligatorios) e informativos
   // (integridad + variables). Los grupos ausentes no aportan items.

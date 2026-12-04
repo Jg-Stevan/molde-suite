@@ -21,7 +21,7 @@ export const DOCUMENTO_NO_RECONOCIDO = 'DOCUMENTO NO RECONOCIDO';
 /** Qué hacer con esa frase en pantalla: la tarjeta no puede dejar al operador sin
  *  siguiente paso. Va debajo del rótulo, no sustituye al rótulo. */
 export const INSTRUCCION_NO_RECONOCIDO =
-  'Ninguna etiqueta de la biblioteca se leyó en esta hoja · acerca el papel, enderézalo y repite la foto';
+  'Ninguna etiqueta de la biblioteca se leyó en esta hoja · acerca el papel, enderezalo y repite la foto';
 
 /**
  * ¿La clasificación electoral trae algo REAL? `pipeline` inyecta una
