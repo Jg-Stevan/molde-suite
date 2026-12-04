@@ -4,7 +4,6 @@
 // motor por app: el OCR de bandas del pipeline y el OCR de líneas/palabras
 // del motor universal comparten sesión). Sin cambios de comportamiento.
 
-import { logger } from '../../logger';
 import { BASE_PATH } from '../../rutas';
 
 export type TesseractWorkerLike = {

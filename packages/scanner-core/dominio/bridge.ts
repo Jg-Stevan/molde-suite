@@ -4,8 +4,6 @@
 
 import type {
   Acta,
-  ActaFirma,
-  ActaStatus,
   FuenteCaptura,
   ProgresoAnalisis,
 } from './types';

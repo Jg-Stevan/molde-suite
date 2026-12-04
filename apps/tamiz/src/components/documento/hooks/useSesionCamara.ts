@@ -177,8 +177,6 @@ export function useSesionCamara(config: Config): {
     capturarRef,
     setLive,
     mostrarAviso,
-    setFramePendiente,
-    flashRef,
     aplicarLinternaGuardada,
     setTorchDisponible,
     sensorProfileRef,

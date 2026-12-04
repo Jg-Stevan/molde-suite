@@ -37,7 +37,8 @@ import { downloadBlob } from "@/lib/documento/core/pdf-export";
 import { nombreExportacion } from "@/lib/documento/fachada";
 import { QuadEditor } from "../QuadEditor";
 import { ZoomableVisor } from "@/lib/documento/ui/ZoomableVisor";
-import { DOCUMENTO_NO_RECONOCIDO, notaDelBanner, tituloDelAviso } from "@/lib/documento/ui/banner";
+import { DOCUMENTO_NO_RECONOCIDO, clasificacionAuto, notaDelBanner, tituloDelAviso } from "@/lib/documento/ui/banner";
+import { tonoDeStatus } from "@/lib/documento/checklist";
 import { PanelClasificacion } from "../PanelClasificacion";
 // VERIFICACIÓN DOCUMENTAL (mock del mantenedor, 2026-11-16) — P4 del plan
 // PLAN-AJUSTES-VISUALES (adaptación E-14 del zip): overlay sobre la foto con
@@ -46,7 +47,7 @@ import { VerificacionDocumental } from "../VerificacionDocumental";
 // FitScale (P5 del plan): la FOTO es el único elemento flexible — se escala
 // para caber completa sin scroll ni recortes.
 import { FitScale } from "../fit-scale";
-import { PrimaryBtn, ToolbarBtn } from "../primitives";
+import { CirculoTono, PrimaryBtn, ToolbarBtn } from "../primitives";
 import {
   DownloadIcon,
   WarnTriangleIcon,
@@ -345,12 +346,7 @@ function ProgresoDocumento({ doc }: { doc: DocumentoEnCurso }) {
     >
       <div className="flex items-center justify-between gap-2 min-w-0">
         <span className="flex items-center gap-1.5 min-w-0">
-          <span
-            aria-hidden
-            className="shrink-0 w-5 h-5 rounded-full border border-alerta/40 bg-alerta/15 text-alerta flex items-center justify-center text-s2 font-black"
-          >
-            !
-          </span>
+          <CirculoTono tono="warn" tamano={5} glifo="!" />
           <span
             className="text-s2 font-bold tracking-widest text-alerta uppercase truncate"
           >
@@ -537,10 +533,8 @@ export function ReviewView() {
     const foto = acta?.fotoProcesada;
     if (!foto) return;
     try {
-      const clave =
-        acta.clasificacion && acta.clasificacion.nivel === "AUTO"
-          ? nombreExportacion(acta.clasificacion)
-          : null;
+      const claveAuto = clasificacionAuto(acta.clasificacion);
+      const clave = claveAuto ? nombreExportacion(claveAuto) : null;
       const hora = new Date()
         .toTimeString()
         .slice(0, 8)
@@ -565,7 +559,7 @@ export function ReviewView() {
   // (grupo «Campos Obligatorios»: QR, cabecera, tipo, mesa, página) y
   // duplicarla sobre la tarjeta robaba una fila al acta. Del banner de
   // ubicación queda solo el nombre, y ese se fue a la TopBar (ver abajo).
-  const clasifAuto = acta.clasificacion?.nivel === "AUTO" ? acta.clasificacion : null;
+  const clasifAuto = clasificacionAuto(acta.clasificacion);
   const status = acta.status;
   // Dueño 2026-12-03: el BANNER DE UBICACIÓN salió de esta columna. El nombre
   // del documento lo muestra ahora la píldora de la TopBar (la MISMA
@@ -728,13 +722,16 @@ export function ReviewView() {
   // (llave opaca — red line 10).
 
   // ── Esquinas AR (mock §3.3): verdes (óptima/enviada) · rojas (rechazada)
-  // · ámbar (advertencia/EN_RH) — mismo predicado del tono de estado.
-  const cornerColor =
-    status === "RECHAZADA"
-      ? "var(--color-rechazo)"
-      : status === "ADVERTENCIA" || status === "EN_REVISION_HUMANA"
-        ? "var(--color-alerta)"
-        : undefined; // verde (default del CSS del ZIP)
+  // · ámbar (advertencia/EN_RH). Limpieza 2026-12-03: el ternario a mano hacía
+  // LITERALMENTE lo mismo que `tonoDeStatus` (el predicado canónico del gate,
+  // checklist.ts:322), así que se deriva de él — si el status canónico cambia
+  // de grupo, la esquina AR se mueve sola y no puede discrepar del chip.
+  const CORNER_TONO = {
+    crit: "var(--color-rechazo)",
+    warn: "var(--color-alerta)",
+    ok: undefined as string | undefined, // verde (default del CSS del ZIP)
+  } as const;
+  const cornerColor = CORNER_TONO[tonoDeStatus(status)];
 
   // ── PÍLDORA FLOTANTE de la tarjeta (mock §3.2.4/§3.3): el MOTIVO REAL
   // (rechazo D1/PR #33 · parcial de Rev. 2 · razón de advertencia).

@@ -23,6 +23,16 @@ export const DOCUMENTO_NO_RECONOCIDO = 'DOCUMENTO NO RECONOCIDO';
 export const INSTRUCCION_NO_RECONOCIDO =
   'Ninguna etiqueta de la biblioteca se leyó en esta hoja · acerca el papel, enderezalo y repite la foto';
 
+/** ¿La clasificación trae un veredicto CERTO (`nivel === 'AUTO'`) o solo una
+ *  sugerencia? Solo la AUTO autoriza a hablar de puesto/mesa en pantalla.
+ *  Limpieza 2026-12-03: la expresión estaba escrita a mano en tres sitios
+ *  (`ReviewView` ×2 y `checklist` ×1); ahora hay una sola. */
+export function clasificacionAuto(
+  clasif: ClasificacionE14 | null | undefined,
+): ClasificacionE14 | null {
+  return clasif?.nivel === 'AUTO' ? clasif : null;
+}
+
 /**
  * ¿La clasificación electoral trae algo REAL? `pipeline` inyecta una
  * clasificación `SUGERIDA` aunque el OCR no lea cabecera — con ella por

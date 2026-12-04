@@ -27,7 +27,6 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import type { Acta } from "@/lib/documento/fachada";
 import { useE14Store } from "@/lib/documento/store";
 import { downloadBlob, nombrePdf, pdfConsolidadoDeActas, type DocPdf } from "@/lib/documento/core/pdf-export";

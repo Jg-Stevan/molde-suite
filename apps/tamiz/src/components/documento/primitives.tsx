@@ -53,3 +53,46 @@ export function ToolbarBtn({ icon, label, onClick, ...rest }: ToolbarBtnProps) {
     </button>
   );
 }
+
+export type TonoUI = 'ok' | 'warn' | 'crit';
+
+/** Paleta del círculo por tono — la MISMA expresión `bg-X/15 text-X
+ *  border-X/40` que estaba escrita a mano en tres sitios. */
+const CIRCULO_TONO: Record<TonoUI, string> = {
+  ok: 'bg-marca/15 text-marca border-marca/40',
+  warn: 'bg-alerta/15 text-alerta border-alerta/40',
+  crit: 'bg-rechazo/15 text-rechazo border-rechazo/40',
+};
+
+/** Tamaño → caja + rampa tipográfica. El de 20 px (`w-5`, «Progreso de
+ *  digitalización») va en SANS y los dos de la ficha (28 y 36 px) en MONO,
+ *  que es como estaban ya pintados. */
+const CIRCULO_TAMANO = {
+  5: 'w-5 h-5 text-s2',
+  7: 'w-7 h-7 text-s5 font-mono',
+  9: 'w-9 h-9 text-s5 font-mono',
+} as const;
+
+/** CÍRCULO DE TONO (limpieza 2026-12-03). Recicla las tres copias que
+ *  repetían la paleta con glifo y tamaño propios: `ReviewView` (aviso ámbar
+ *  de progreso, `!` en 5), `VerificacionDocumental` (chip del checklist,
+ *  ✓/!/✗ en 7) y el aviso «Documento no reconocido» (`⚠` en 9). Mismo
+ *  render: las clases resultantes son el mismo conjunto. */
+export function CirculoTono({
+  tono,
+  tamano = 7,
+  glifo,
+}: {
+  tono: TonoUI;
+  tamano?: keyof typeof CIRCULO_TAMANO;
+  glifo: ReactNode;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={`shrink-0 rounded-full border flex items-center justify-center font-black ${CIRCULO_TAMANO[tamano]} ${CIRCULO_TONO[tono]}`}
+    >
+      {glifo}
+    </span>
+  );
+}

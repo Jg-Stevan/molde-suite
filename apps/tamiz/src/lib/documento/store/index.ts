@@ -2,10 +2,8 @@
 // captura/análisis/edición y expone useE14Store + tipos.
 
 import { create } from 'zustand';
-import type { PaginaObjetivo } from '@molde-suite/scanner-core/dominio/bridge';
 import type { Acta, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
-import type { PageFilter, Quad } from '@molde-suite/scanner-core/core/types';
-import type { ClasificacionE14 } from '@molde-suite/scanner-core/dominio/clasificador';
+import type { PageFilter } from '@molde-suite/scanner-core/core/types';
 import { getBridge } from '../get-bridge';
 import { rotarDataUrl90 } from '@molde-suite/scanner-core/core/canvas-imagen';
 import { rotarRect } from '@molde-suite/scanner-core/core/cuadre';
@@ -31,7 +29,7 @@ import { reiniciarWorkerTesseractSiInactivo } from '../bridge/ocr-worker';
 import { leerFlags } from '../flags';
 import { decidirAutoGuardado, procedeArchivadoAutomatico } from '../politica/auto-guardado';
 import { editarCampoActa } from './edicion';
-import type { E14Get, E14Store, Vista } from './tipos';
+import type { E14Get, E14Store } from './tipos';
 
 export type { Vista, ActaArchivada, PuestoActual, HuecoArchivado, E14Store } from './tipos';
 

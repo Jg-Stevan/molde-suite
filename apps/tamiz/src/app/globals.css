@@ -30,6 +30,11 @@
   --color-rechazo: #e52222;
   --color-info: #007aff;
 
+  /* Sombra de elevación de la foto (visor modal + editor de recorte). Las
+     tres copias de `rgba(0,0,0,0.65)` vivían escritas a mano en la clase;
+     el token las reemplaza SIN cambiar el render (dueño 2026-12-03). */
+  --color-sombra: rgba(0, 0, 0, 0.65);
+
   --text-s1: 9px;
   --text-s2: 10px;
   --text-s3: 11px;

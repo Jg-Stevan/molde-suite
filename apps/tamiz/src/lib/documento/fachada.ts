@@ -12,7 +12,6 @@ import {
   jpegDimensionsFromBlob,
 } from '@molde-suite/scanner-core/core/image-processor';
 import { detectarQuadDeFoto } from './bridge/deteccion-quad';
-import { esperarWorkerCaliente } from './bridge/captura';
 
 export type { Acta, ActaStatus, EtapaAnalisis, FuenteCaptura, HistorialRow, ProgresoAnalisis, ClasificacionE14, Quad };
 

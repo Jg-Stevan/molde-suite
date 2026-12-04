@@ -77,7 +77,7 @@ export function estirarContrasteEnCanvas(c: HTMLCanvasElement): void {
   for (let i = 0; i < px.length; i += 4) {
     hist[(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) | 0]++;
   }
-  const { p5, p95, span } = percentilesP5P95(hist, px.length / 4);
+  const { p5, span } = percentilesP5P95(hist, px.length / 4);
   for (let i = 0; i < px.length; i += 4) {
     const v = Math.min(255, Math.max(0, ((0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2] - p5) * 255) / span));
     px[i] = px[i + 1] = px[i + 2] = v;

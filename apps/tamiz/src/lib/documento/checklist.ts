@@ -24,6 +24,7 @@
 
 import type { Acta } from "@molde-suite/scanner-core/dominio/types";
 import { tipoDeBanda } from "@molde-suite/scanner-core/dominio/clasificador";
+import { clasificacionAuto } from "./ui/banner";
 
 /** Estado de UN item del checklist (semáforo del mock). */
 export type EstadoChecklist = "ok" | "alerta" | "fallo";
@@ -120,7 +121,7 @@ function grupoFirmas(acta: Acta): GrupoChecklist | null {
 /** G2 del mock — datos que la plantilla EXIGE leer (su ausencia bloquea). */
 function grupoObligatorios(acta: Acta): GrupoChecklist {
   const clasif = acta.clasificacion ?? null;
-  const clasifAuto = clasif?.nivel === "AUTO" ? clasif : null;
+  const clasifAuto = clasificacionAuto(clasif);
   const tipoBanda = tipoDeBanda(acta.ocrTexto ?? "");
   const items: ItemChecklist[] = [];
 
