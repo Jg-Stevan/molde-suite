@@ -22,7 +22,8 @@ type LecturaArn = {
   estado: string;
   conf: number | null;
   banderas?: string[];
-  valor?: string | null;
+  /** Los campos `firma` no devuelven texto sino tinta: `false`/`true`. */
+  valor?: string | number | boolean | null;
 };
 type ImagenArn = {
   carpeta: string;
@@ -158,7 +159,9 @@ for (const r of datos.imagenes) {
 
   for (const c of r.campos ?? []) {
     const exp = esperado.get(c.id);
-    const dijo = (c.valor ?? '').trim();
+    // `firma_*` no trae texto sino tinta (booleano): se serializa para poder
+    // registrar la lectura, y nunca se coteja (su `match` es `firma` → null).
+    const dijo = typeof c.valor === 'string' ? c.valor.trim() : c.valor === null || c.valor === undefined ? '' : String(c.valor);
     const finos = exp === undefined ? (GRUPO_FINO[c.id] ?? []).map((f) => esperado.get(f)) : [];
     const declarados = finos.filter((e): e is { valor: string | null; match: string } => e !== undefined);
     const declarado = exp !== undefined || declarados.length > 0;
