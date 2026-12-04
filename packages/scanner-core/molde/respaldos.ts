@@ -238,6 +238,13 @@ export function aplicarRespaldos(
         textoValor(destino) === null;
       if (destino && falta) {
         const origenFiable = fuentes.every((f) => f.estado === 'ok');
+        // El otro extremo, que la nota de abajo no cubría: si el DESTINO perdió su
+        // ancla, no hay lectura de ESTE campo — lo que llega es un valor derivado de
+        // otro rótulo, y afirmarlo sería inventar la posición en el papel. Medido en
+        // el corpus 2026-12-04: `numero_direccion` cerraba `ok` (conf 0,74) con
+        // `ancla_no_encontrada` + `respaldo_sustituye`. La lectura se conserva intacta;
+        // lo que no se concede es el `ok` (regla 7 del dueño: sin lectura fiable, revisión).
+        const sinAnclaPropia = destino.banderas.includes('ancla_no_encontrada');
         destino.valor = valor;
         // Un respaldo NO lava una lectura que el motor ya rechazó: si el origen
         // está en revisión (o ausente), el valor derivado es una inferencia y se
@@ -245,7 +252,8 @@ export function aplicarRespaldos(
         // `calle` en `requiere_revision` conf 0,21 dejaba `numero_direccion` en `ok`.
         // (`endurecerLecturaInferida` corre en :4645, ANTES de `aplicarRespaldos`
         // en :4718, así que el barrido de durezas ya no alcanza a este campo.)
-        destino.estado = origenFiable ? 'ok' : 'requiere_revision';
+        destino.estado = origenFiable && !sinAnclaPropia ? 'ok' : 'requiere_revision';
+        if (sinAnclaPropia) destino.banderas.push('respaldo_sin_ancla_propia');
         destino.origen = 'respaldo';
         destino.respaldo_de = [...rb.origen];
         const confs = fuentes

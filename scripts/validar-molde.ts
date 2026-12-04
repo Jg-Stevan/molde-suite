@@ -102,7 +102,10 @@ export function pareceTextoImpreso(l: LineaOcr): boolean {
 }
 
 export interface Sidecar {
-  imagen: string;
+  /** Opcional: los sidecars que vuelca `verificar-impresos.ts --volcar` no llevan nombre
+   *  de raster (son líneas de su propio OCR, no la lectura de la app). Sin el `?` el tipo
+   *  mentía y la leyenda de T4 reventaba con `s.imagen.replace` sobre `undefined`. */
+  imagen?: string;
   imagenHash?: string;
   dims: { w: number; h: number };
   lineas: { texto: string; bbox: [number, number, number, number]; palabras?: unknown[]; conf?: number }[];
@@ -334,7 +337,7 @@ export function trampas(
       });
       const leyenda = fallos.length
         ? hojas
-            .map((s, i) => `${i === 0 ? 'REF' : `H${i}`}=${s.imagen.replace(/^.*[\\/]/, '')}`)
+            .map((s, i) => `${i === 0 ? 'REF' : `H${i}`}=${(s.imagen ?? 'sin raster').replace(/^.*[\\/]/, '')}`)
             .filter((x) => fallos.some((f) => f.startsWith(`${x.split('=')[0]} · `)))
         : [];
       push('T4', 'banda de lectura limpia y con tamaño', fallos.length || banderas.length ? 'FALLO' : 'PASS', [
