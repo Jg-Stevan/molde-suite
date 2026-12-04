@@ -347,6 +347,13 @@ la guarda no debe blacklistear esas cadenas (pondría el CI en rojo sobre fixtur
 dos archivos de `main` que las contienen no son deuda de privacidad; deuda sería cualquier valor que
 no esté ya en ese fixture.
 
+Consecuencia operativa: el valor llegó a escribirse en los dos commits previos de la rama
+(`18ae417`, `48fa15a`), así que la rama se **reescribió** —`git reset --soft f3b8f74` y un commit
+nuevo `97e5d53`— antes de que existiera ningún push. Comprobado sobre el árbol del commit final con
+`git grep`: cero ocurrencias de la cadena retirada (lo único que Casa `12-34` es un hash de
+`bun.lock`). La orden del dueño es «que no quede ni un píxel de documento en la historia», y eso
+aplica igual a una rama local que va a PR.
+
 ## Qué queda por refutar
 
 
