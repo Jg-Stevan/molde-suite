@@ -31,7 +31,9 @@
   },
   // Todo `scripts/**/*.ts`, tests incluidos — los tests se ejecutan con
   // `bun test`, pero son código tipado que el gate debe ver (`bun:test` está
-  // declarado en tipos-bun.d.ts, no se instala nada).
-  "include": ["*.d.ts", "**/*.ts"],
+  // declarado en tipos-bun.d.ts, no se instala nada). `**/*.d.mts` es la pareja de
+  // declaración de los `.mjs` del repo (gt-campos): sin ella el `include` la deja
+  // fuera y el import cae en `any` implícito (TS7016).
+  "include": ["*.d.ts", "**/*.ts", "**/*.d.mts"],
   "exclude": ["node_modules"]
 }

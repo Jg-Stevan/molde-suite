@@ -119,6 +119,18 @@ declare module 'node:child_process' {
     on(ev: 'exit', cb: (code: number | null) => void): void;
     exitCode: number | null;
   };
+  /** Superficie usada por `empresa/papel.ts`: rasterizar una hoja con Chrome y esperar. */
+  export function spawnSync(
+    command: string,
+    args?: string[],
+    options?: { encoding?: string; timeout?: number },
+  ): {
+    status: number | null;
+    signal: string | null;
+    stdout: string;
+    stderr: string;
+    error?: Error;
+  };
 }
 
 // ── bun:sqlite (medir-tinta-firmas.ts, resultados/export-sobre.ts) ──────────
