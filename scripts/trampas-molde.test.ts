@@ -130,18 +130,17 @@ describe('auditor de recetas: el molde autorado pasa las ocho trampas', () => {
     }
   });
 
-  test('T6 exclusividad contra el recibo del repo (solo la dirección que ese molde permite probar)', () => {
+  test('T6 exclusividad contra el recibo del repo: las dos direcciones ya son ejecutables', () => {
     const sidecarRecibo = sidecarDe(recibo);
     const c = ok(base, { refOtro: sidecarRecibo, contra: recibo });
-    // PARCIAL, no PASS: solo se midió una de las dos direcciones que define la exclusividad.
-    // Antes esta aserción pedía PASS y el auditor lo daba —la trampa #31: una guarda a medias
-    // que se reportaba como entera. La vuelta se prueba en el test siguiente.
-    expect(c.T6.estado, c.T6.detalle.join(' · ')).toBe('PARCIAL');
-    // Asimetría MEDIDA, no olvido: `recibo_pago.molde.json` no declara `identificacion.anclas`
-    // (es anterior a esa clave), así que la VUELTA —que el recibo no se identifique en ESTE
-    // papel— no se puede ejecutar contra él. T6 aprueba por la dirección avanzada (el
-    // comprobante NO se identifica en el papel del recibo) y lo dice en el detalle.
-    expect(c.T6.detalle.join(' · ')).toContain('la vuelta NO se probó');
+    // El recibo declaraba 0 anclas (era anterior a la clave), así que esta aserción
+    // era PARCIAL: la vuelta no se podía ejecutar. Con `identificacion` medida en las
+    // cuatro hojas del lote, el auditor prueba los dos sentidos y puede decir PASS.
+    expect(c.T6.estado, c.T6.detalle.join(' · ')).toBe('PASS');
+    expect(c.T6.detalle.join(' · ')).not.toContain('la vuelta NO se probó');
+    // Y PASS sigue exigiendo las dos direcciones: si el recibo se identificara en el
+    // papel del comprobante, la exclusividad se rompería sola (trampa #31 al revés).
+    expect(c.T6.detalle.join(' · ')).toContain('el molde contra (--contra) en ESTA referencia');
   });
 
   test('T6 sí prueba la vuelta cuando el otro molde declara anclas', () => {

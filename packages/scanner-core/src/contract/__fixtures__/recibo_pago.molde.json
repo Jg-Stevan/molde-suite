@@ -1,6 +1,6 @@
 {
   "tipo": "universal",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "nombre": "Recibo de pago",
   "descripcion": "Recalibrado (1.3.0) contra la plantilla HTML vigente (VAR 1-6 de variantes-prueba): título y cabecera centrados, bloques D./Recibí de/La suma de/En concepto de/Forma de pago/Fecha de pago en el tercio medio y ambas firmas al ~62% de la página. Datos impresos: los obligatorios de texto ya no usan htr. 1.3.2 (plan extracción relacional): validación de rango fecha_pago >= fecha_emision (gate honesto de fechas). 1.3.3: numero_recibo deja de colisionar con el título y datos_emisor deja de ser zona fija (último campo no relativo del molde). 1.4.0: huella de cascada (FASE 6) para la identificación barata del documento.",
   "documento": "generico/recibo_pago",
@@ -96,7 +96,7 @@
       "estrategia": "ancla_relativa",
       "zona": {
         "x": 0.07,
-        "y": 0.0,
+        "y": 0,
         "w": 0.86,
         "h": 0.024
       },
@@ -359,5 +359,40 @@
       "h": 0.5
     },
     "minFrases": 2
+  },
+  "identificacion": {
+    "anclas": [
+      {
+        "texto": "En concepto de:"
+      },
+      {
+        "texto": "Forma de pago:"
+      },
+      {
+        "texto": "Fecha de pago:"
+      },
+      {
+        "texto": "N.º Recibo:",
+        "variantes": [
+          "N.* Recibo",
+          "N.? Recibo",
+          "N.9 Recibo"
+        ]
+      },
+      {
+        "texto": "Recibí de:",
+        "variantes": [
+          "Recibi de"
+        ]
+      },
+      {
+        "texto": "La suma de:"
+      },
+      {
+        "texto": "RECIBO DE PAGO"
+      }
+    ],
+    "minimo": 3,
+    "pagina": 1
   }
 }
