@@ -2774,3 +2774,180 @@ Gate: `bunx tsc -p scripts/tsconfig.json --noEmit` 0 · `bun test scripts` **119
 los cuales **45/0** son `scripts/empresa` (24 nuevos en `plantilla.test.ts`) · V6 **650 rastreados /
 615 de texto / 0 infracciones** (los 4 archivos entran en la guarda al stagearse: la lista sale de
 `git ls-files`, así que hasta commitear no están vigilados).
+
+## Ronda #38 — el arnés leía GIRADO el papel generado: 0 aciertos que no eran del molde
+
+La ronda #37 terminó con una contradicción: **24/24 hojas identificadas y exclusivas, 0 errores,
+0 falsos ok**, y al mismo tiempo el cotejo contra la verdad de terreno daba **0 aciertos** con
+**11 de 12 campos del recibo nunca cotejados**. Un lote así no puede ser las dos cosas, así que se
+midió la causa antes de publicar nada.
+
+**La causa estaba en el arnés, no en el banco ni en el molde.** `scripts/verificar-impresos.ts`
+probaba orientaciones en orden `[90, 270, 0, 180]` y **cortaba en cuanto una orientación identificaba
+con ≥3 anclas**. Ese orden venía del corpus fotográfico (hojas apaisadas), pero las hojas generadas
+son **verticales**: a 90° el papel sale girado y, sin embargo, **las anclas se encuentran igual** —
+porque las anclas son rótulos preimpuestos (`RECIBO DE PAGO`, `Fecha:`, `N.º Recibo:`) y sobreviven al
+giro, mientras que los VALORES no. Prueba directa, la misma hoja (`GEN-REC-A-01`) con la orientación
+ya en pié: de **`0/12 ok`** a **`4-6 ok` con confianza 91-97 %**.
+
+**El arreglo tuvo dos mitades medidas entonces y una tercera que salió de la auditoría de más abajo.**
+(1) `ORIENTACIONES = [0, 90, 270, 180]`: se prueba la
+orientación natural del papel ANTES de sentenciar; si a 0° no identifica, se sigue girando, así que el
+papel apaisado no pierde nada. (2) El corte temprano ahora exige **texto legible**, no solo anclas:
+`bastaParaCortar = exclusivo && hits ≥ 3 && conf ≥ 0,7`, con `conf = null` (regla N-9: Tesseract no
+reportó confianza) valiendo 0 y no ganando nunca. Las dos reglas salieron **exportadas y con test**
+porque la ausencia de test ES el defecto: nadie había escrito qué orientación gana. El JSON del arnés
+vuelca además `orientaciones_probadas` por hoja (`orientacion` y `confOcr` ya estaban), para que esta
+clase de bug se vea sin volver a correr nada.
+
+Ese `conf ≥ 0,7` **no es el umbral de dictamen**: producción dictamina con `CONF_MIN = 0,5`
+(`packages/scanner-core/molde/veredicto-campo.ts:31`); el 0,7 es la barra de legibilidad de página del
+arnés (la misma que `ARNES_TEXTO_CONF_MIN`) y solo decide cuándo dejar de girar. El comentario del
+código decía «solo diagnóstico; el umbral real lo aplica dictaminarCampo» y era falso desde que la
+constante pasó a gobernar el flujo: corregido aquí, no en silencio.
+
+### La verificación delegada encontró un segundo bug: el arreglo era incompleto
+
+El arreglo anterior se audita fuera de esta sesión (agente independiente, sin contexto compartido).
+Confirmó lo medido —el banco sí es autoconsistente: **0 de 12, 0 de 18 y 0 de 18 valores sembrados
+no aparecen impresos en su propio `.html`** (chequeo directo `campo_esperado` ⊂ texto del `.html`,
+hojas `GEN-CMP-A-01`, `GEN-REC-A-01`, `GEN-REC-B-01`)— y encontró que **el orden de giro no era el
+bug entero**:
+
+`mejor` exigía `exclusivo` y comparaba **por anclas**. Así que una orientación 0° legible
+(confianza 0,9) que no cerraba la exclusividad NO entraba en `mejor`, y la primera orientación girada
+que sí era exclusiva —aunque leyera fatal, con 3 anclas y confianza 0,35— se quedaba el dictamen por
+`mejor ?? mejorParcial`. El `0/12 ok` del banco generado volvía por otra puerta, y con las 24 hojas del
+banco no se veía porque ahí 0° cortaba y `break`aba antes del plan B.
+
+El criterio quedó en una función pura y con test: `decidirOrientacion(vistas)` — primer candidato que
+pasa `bastaParaCortar` sentencia y corta; si ninguno pasa, gana `ganaLectura` (**reconocimiento del
+molde primero, luego legibilidad de página, y las anclas solo para desempatar**). El bucle de OCR ahora
+no decide nada: acumula señales, llama a la función y mira si puede dejar de girar.
+
+El orden interno del plan B se fijó **midiendo**, no razonando. Con legibilidad a secas (la primera
+versión que escribí) el corpus real bajó de **21/21 a 20/21 identificadas**: en
+`comprobante-a-impreso-firmas-vacias-04.jpg` una orientación 180° con **1 ancla** y confianza 0,90
+descalificaba a la 90° con **2 anclas** y confianza 0,87 — la hoja dejaba de reconocerse por tres
+centésimas de estadística de página. Por eso `reconocido` entra antes que `conf`: la ancla dice *qué*
+papel es, la confianza dice *cuán legible* salió la página, y perder el reconocimiento por leer un poco
+mejor no es ganar nada. `scripts/orientacion-arnes.test.ts` fija los dos
+extremos: el caso del banco (`0° conf 0,9 no exclusiva` contra `90° conf 0,35 exclusiva` ⇒ dicta la 0° y
+queda `fallos: exclusividad`, que es REVISAR, no un valor leído de papel girado) y el caso del corpus
+de arriba (dicta la 90° y no la rechaza).
+
+**El arreglo dejó código muerto y el auditor lo señaló**: `ganaOrientacion` (anclas primero) se quedó
+**sin ningún llamador** al introducir `decidirOrientacion`, y 4 de sus tests cubrían una función que no
+ejecuta nada. Se borró la función y esos 4 tests; el archivo queda en **13 tests sobre las reglas que
+sí corren**. El auditor también advirtió que el plan B ya no pide `exclusivo` y afirmó que «no mordió»
+porque banco y corpus seguían dando 24/24 y 21/21 exclusivas — **eso era falso y mordió**: con la
+versión de legibilidad-pura el corpus perdió una identificación (21/21 → 20/21, la hoja de arriba). La
+regla quedó corregida con ese dato, no con la intuición, y va escrita como cambio de semántica: una
+orientación no exclusiva pero más legible puede dictar, y entonces la hoja sale con
+`fallos: exclusividad` (REVISAR) en vez de valores leídos de papel girado.
+
+**Un defecto del generador que el auditor midió y es real**: `scripts/empresa/generar.ts` anotaba en
+`MANIFIESTO.json` `totales.filas_campo_esperado = despues - antes`, y sobre `INSERT OR REPLACE` ese
+delta **siempre es 0** en una re-siembra. El manifiesto publicado dice 0 filas sembradas y la base tiene
+**396**. Corregido a contar por `documento.origen = 'generado-banco'`; el `MANIFIESTO.json` en disco
+sigue con el 0 hasta la próxima corrida del generador (no se re-corrió ahora para no tocar la base del
+dueño a mitad de mediciones). Lo demás del banco sí cerró: los 24 `md5_html` del manifiesto casan
+**24/24** con los `.html` en disco, y la guarda V6 del generador no inventa datos reales (`ficcion.ts`
+semilla con « Demo »). Agujero abierto que anoto como tarea: la guarda V6 de `plantilla.ts:300-319` solo
+mira las `muestra` de los **huecos** — el texto fijo de la plantilla no se revisa, así que un nombre o
+cédula preimpuestos fuera de hueco pasarían al generado sin que la verdad ficticia los describa.
+
+Una cosa que el auditor afirmó y **no se sostiene**: que el cotejo comparaba contra documentos de
+otros ids (`ficha_cliente`) y que por tanto los 26 inventados eran artefacto. No hay ninguna cadena
+`ficha_cliente` en `scripts/empresa` (grep = 0), el `--json` del arnés casa cada hoja con su documento
+por nombre de archivo — `comprobante_entrega/A/GEN-CMP-A-01 -> GEN-CMP-A-01` en la cabecera del
+informe, `hojas con documento en la base: 4`—, y el chequeo de aquí arriba muestra que la verdad
+sembrada está impresa literalmente en la hoja. El auditor midió con **otro denominador** (su script
+compara solo los campos que él extrae del `.html`: 18 y 11 en vez de 33 y 8) y le salió otra cifra;
+eso no invalida el cotejo publicado, pero sí obliga a decir qué se dejó fuera, que es lo siguiente.
+
+**Lo que el porcentaje NO cuenta** (va en la tabla, no en el pie de página). Recibo VAR A, el `100 %`:
+de los 12 campos del molde, **5 nunca se cotejan** — `titulo`, `datos_emisor` y `concepto` salen
+`0 ok / 4 vacío` (el arnés no los lee y el cotejo los declara «sin lectura utilizable») y `firma_emisor`
+/ `firma_pagador` son `match=firma` (la verdad no afirma texto). Quedan 7 campos × 4 hojas = 28 lecturas
+posibles, el arnés declaró `ok` en 22 y acertó las 22. Un `100 %` sobre 22 hechos convive con 6 lecturas
+que el motor no pudo responder. En VAR B es peor y por eso el número bajo es el honesto: **5 de 12**
+campos nunca se cotejan (`concepto`, `datos_emisor`, `datos_pagador`, `fecha_pago`, `importe_texto`:
+4 lecturas y ninguna en estado `ok`), más los 2 de firma.
+
+### Cifras NUEVAS del banco generado (24 hojas, arnés corregido) — estas son las citables
+
+| lote | hechos cotejados | aciertos | precisión | **inventados (regla 7)** |
+|---|---|---|---|---|
+| recibo VAR A (todo impreso) | 22 | 22 | **100,0 %** | **0** |
+| recibo VAR B (todo a mano) | 8 | 2 | 25,0 % | 6 |
+| recibo VAR C (mixta) | 16 | 13 | 81,3 % | 3 |
+| comprobante VAR A (impreso) | 33 | 32 | **97,0 %** | 1 |
+| comprobante VAR B (a mano) | 32 | 20 | 62,5 % | 12 |
+| comprobante VAR C (mixta) | 32 | 28 | 87,5 % | 4 |
+| **total** | **143** | **117** | **81,8 %** | **26** |
+
+Identificación: **24/24 hojas identificadas y exclusivas, 0 rechazos, 0 errores**, orientación elegida
+**0° en las 24** y `orientaciones_probadas = [0]` en las 24 — con el papel a pié el giro no cuesta
+nada, las pasadas extra solo aparecen cuando 0° no llega a la barra de legibilidad. El desglose por
+campo lo dice con más claridad que el promedio: en **comprobante VAR A** `calle`, `piso`,
+`departamento`, `articulo`, `numero_operacion`, `documento_comprador` y `telefono` salen **4/4 ok cada
+uno** (el único fallo de ese lote es un `nombre_comprador`); en **recibo VAR A** no hay ni un valor
+inventado.
+
+Estas cifras son de la corrida **con el criterio ya corregido** (con `decidirOrientacion`), no del
+arreglo intermedio: re-medidas las 6 carpetas, los seis renglones salieron **idénticos** a la corrida
+previa, y el auditor independiente reprodujo el primero por su cuenta corriendo `recibo VAR A` desde
+cero (4/4 identificadas, orientación 0, **22 hechos / 22 aciertos / 0 inventados**). Y no pueden mover
+las cifras los cambios posteriores del plan B: en el banco generado **ninguna hoja llega al plan B**
+(`orientaciones_probadas = [0]` en las 24, todas cortan por `bastaParaCortar`).
+
+**Qué separa esas dos columnas es la tinta, no el molde.** Los 26 inventados caen todos en VAR B/C,
+donde el valor está ESCRITO A MANO: Tesseract lee mal una cursiva, el resultado pasa el patrón del
+campo (una fecha sigue siendo `\d{2}/\d{2}/\d{4}` aunque la cifra sea otra) y `dictaminarCampo` lo
+declara `ok`. Es la prueba medida de dos cosas que estaban declaradas pero no medidas: **el HTR del
+banco no existe todavía** y **la deuda #62 es real** — un `ok` con valor que nadie leyó fiablemente
+del papel debería ser `requiere_revision`, no `ok`. Aquí se ve porque ahora hay verdad conocida para
+cada hoja: con papel ajeno no se puede.
+
+### Cifras VIEJAS (arnés con corte por anclas y 90° primero) — NO citar, solo para el contraste
+
+Lo que **sí** queda respaldado por el lote archivado en `Temp/arnes-viejo-orient90/` (los `cotejo-*.log`
+de esa tanda fueron sobrescritos por la re-medición, así que de aquí no se vuelve a comprobar):
+
+| lote | lo que decía | nota |
+|---|---|---|
+| recibo VAR A/B/C | `4/4 identificadas` pero **0 aciertos** en el cotejo | `campos que NUNCA se cotejan: 11 de 12 declarados`, con `sin lectura utilizable: 10 / 9 / 10` por variante en el log del arnés |
+| `rechazos` | **4** en recibo VAR B y **4** en VAR C | RECHAZADA sobre papel generado válido, que el propio criterio del informe declara imposible |
+| tiempo | 14,0-17,0 s por carpeta de 4 hojas | el lote nuevo tarda 17,1-20,7 s **sobre el mismo papel** |
+
+**El coste, medido, no es el que temía.** En el banco generado las 24 hojas cortan en la primera
+orientación (`orientaciones_probadas = [0]`) y las carpetas tardan **17,1-20,7 s** por 4 hojas: el mismo
+orden de magnitud que las 13-17 s del lote anterior. Las cuatro pasadas solo se pagan cuando 0° no
+llega a la barra de legibilidad, y eso es papel torcido o girado — justo el caso para el que el arnés
+estaba equivocándose. El corpus real (21 fotos) es donde sí se nota: abajo.
+
+### Corpus real (21 fotos del dueño, `3-DOCUMENTOS-IMPRESOS - copia`) re-medido con el arnés final
+
+**Cifras NUEVAS (`Temp/corpus-final2.{json,md,log}` + `Temp/cotejo-corpus-final.log`)**:
+**21/21 hojas identificadas y exclusivas · 0 rechazos · 0 falsos ok · 0 errores · 195 campos `ok` ·
+207,6 s**. Orientación dictada: **13 hojas a 0° y 8 a 90°**; pasado OCR: `probadas = [0]` en 13,
+`[0,90]` en 6 y las cuatro en 2. Ninguna hoja quedó con `fallos`.
+
+Cotejo de VALORES contra la base: **13 hechos cotejados, 12 aciertos (92,3 %), 1 inventado (regla 7),
+3 lecturas `ok` sin verdad**. Hay que leerlo con su alcance, que es la parte incómoda: de las 21 fotos
+**solo 4 tienen documento con verdad en la base** (`GT-REC-REAL-01`, `GT-REC-ESC`, `GT-COMP-REAL-01`,
+`GT-COMP-ESC`) y sobre esos 4 papeles independientes, **9 de los 17 campos cotejables salen `0 ok / 2
+vacío`** (`titulo`, `fecha_emision`, `datos_emisor`, `datos_pagador`, `importe_texto`, `concepto`,
+`calle`, `numero_direccion`, `fecha_entrega`). El 92,3 % es 12 de 13, no 12 de 26.
+
+**Cifras VIEJAS (arnés con 90° primero y corte por anclas)**: 21/21 identificadas, 0 rechazos,
+0 falsos ok, **146,7 s**. La identificación no cambia —el corpus es fotográfico y ahí las anclas sí
+coincidían— y **lo que sube es el tiempo: +61 s (+41 %)**, porque 8 hojas ahora prueban 0° antes de
+llegar a la 90° que las resuelve y 2 agotan las cuatro pasadas. Es el precio de no sentenciar sobre una
+orientación no verificada; se paga, y queda medido.
+
+Gates tras el arreglo: `bunx tsc -p scripts/tsconfig.json --noEmit` 0 · `bun test scripts`
+**144/0 (824 asserts, 9 archivos)** · V6 **652 rastreados / 617 de texto / 0 infracciones**. Commit
+local `c1e7d88` (sin empujar). **Errata del propio mensaje de commit**: anuncia «131/0 → 145/0» y lo
+medido es **144/0**; se corrige aquí y no en el historial, que ya está hecho.
