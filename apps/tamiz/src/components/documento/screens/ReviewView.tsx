@@ -78,11 +78,17 @@ function razonDeAdvertencia(acta: Acta): string | null {
   if (!d) {
     const m = acta.metricas;
     if (!m) return null;
-    return m.sharpness <= m.contrast && m.sharpness <= m.brightness
-      ? "LEVE DESFOQUE"
-      : m.contrast <= m.brightness
-        ? "CONTRASTE"
-        : "LUMINOSIDAD";
+    // Mismo decisión de siempre (el heurístico histórico), pero con el
+    // VOCABULARIO y la FORMA de la rama con diagnóstico. Antes devolvía la
+    // palabra suelta del medidor — en el A56 el frente de un acta SIM decía
+    // «CONTRASTE» a secas: un rótulo de gráfico, no un aviso accionable.
+    const culpable =
+      m.sharpness <= m.contrast && m.sharpness <= m.brightness
+        ? { texto: "LEVE DESFOQUE", valor: m.sharpness }
+        : m.contrast <= m.brightness
+          ? { texto: "CONTRASTE BAJO", valor: m.contrast }
+          : { texto: "LUZ BAJA", valor: m.brightness };
+    return `${culpable.texto} · ${Math.round(culpable.valor)}/100`;
   }
   // El escudo anti-fondo D10 capa a 7.9 sin importar las métricas: el
   // defecto es el BORDE (sombra/fondo en el warp), no la luz del acta.
@@ -780,14 +786,22 @@ export function ReviewView() {
     }
     return null;
   })();
-  // RECHAZADA/ADVERTENCIA → el motivo vive en la ZONA FIJA (banner completo,
-  // sin truncar, encima de Recortar/Rotar/Imagen). OPTIMA/ENVIADA conservan
-  // el chip de score flotando sobre la tarjeta. EN_REVISION_HUMANA no usa esta
-  // píldora: su aviso es el bloque ámbar de abajo, pegado encima del CTA.
+  // OPTIMA/ENVIADA conservan el chip de score flotando sobre la tarjeta.
   const mostrarPillEnTarjeta = status === "OPTIMA" || status === "ENVIADA";
   const pillEnTarjeta = mostrarPillEnTarjeta ? pillFlotante : null;
   const pillEnZonaFija =
     status === "RECHAZADA" || status === "ADVERTENCIA" ? pillFlotante : null;
+  // El aviso ámbar de la zona fija: `ADVERTENCIA` aporta una sola línea (la
+  // señal culpable del medidor) y `EN_REVISION_HUMANA` título + detalle de los
+  // obligatorios sin lectura. Es la MISMA pieza para los dos: antes había dos
+  // bloques con dos paletas distintas y el de ADVERTENCIA se pintaba sólido
+  // sobre el CTA sólido, fundiéndose.
+  const avisoAmbar =
+    status === "ADVERTENCIA" && pillEnZonaFija?.tono === "warn"
+      ? { titulo: pillEnZonaFija.texto, nota: null as string | null }
+      : status === "EN_REVISION_HUMANA"
+        ? { titulo: tituloDelAviso(acta), nota: notaBanner }
+        : null;
 
   // KIT visor-accion-score-v1 (FASE A+B) — fila de acciones calculada FUERA
   // del flujo: vive en la ZONA FIJA de abajo (nunca scrollea; pegada a los
@@ -805,24 +819,6 @@ export function ReviewView() {
       // y el grid-cols-4 condicional — el botón manual del paquete ZIP muere
       // con el sistema de informes; grid-cols-3 como toda la barra).
       <div className="w-full flex flex-col gap-2">
-        {/* Motivo del estado SIEMPRE visible y completo: banner en la zona
-            fija, encima de la fila de acciones (antes flotaba sobre la foto y
-            se truncaba; con el acta recortada el motivo es largo). */}
-        {pillEnZonaFija && (
-          <div
-            role="status"
-            data-testid={status === "RECHAZADA" ? "barra-rechazo" : "banner-revision"}
-            className={`font-bold text-s3 px-3 py-1.5 rounded-lg uppercase tracking-wider text-center leading-snug break-words shadow-md ${
-              pillEnZonaFija.tono === "crit"
-                ? "bg-rechazo text-white shadow-[0_4px_18px_color-mix(in_srgb,_var(--color-rechazo)_45%,_transparent)]"
-                : pillEnZonaFija.tono === "ok"
-                  ? "bg-marca text-ink-1"
-                  : "bg-alerta text-ink-1 shadow-[0_4px_18px_color-mix(in_srgb,_var(--color-alerta)_40%,_transparent)]"
-            }`}
-          >
-            {pillEnZonaFija.texto}
-          </div>
-        )}
         <div className="grid grid-cols-3 gap-2 lg:gap-3 w-full select-none">
         <ToolbarBtn
           icon={<StitchCropIcon />}
@@ -845,14 +841,23 @@ export function ReviewView() {
           }
         />
         </div>
-        {/* EN_REVISION_HUMANA: el motivo del aviso, último bulto de la zona
-            fija — queda pegado encima del CTA que lo resuelve (REPETIR CAPTURA /
-            VOLVER AL ESCÁNER), no arriba del todo peleando con «Datos extraídos».
-            Dueño (2026-12-04): con `bg-alerta/60` + tinta clara las palabras
-            desaparecían (1.9:1). Ahora es superficie oscura con el texto en
-            `alerta`, igual que el aviso verde de ENVIADA; el CTA de abajo queda
-            sólido, así los dos se distinguen en vez de fundirse en un bloque. */}
-        {status === "EN_REVISION_HUMANA" && (
+        {/* Motivo del estado, último bulto de la zona fija: queda pegado
+            ENCIMA del CTA que lo resuelve (REPETIR FOTO / REPETIR CAPTURA /
+            OBLIGATORIO REPETIR FOTO), no arriba del todo peleando con «Datos
+            extraídos» (dueño 2026-12-04). RECHAZADA conserva su barra roja
+            sólida de una línea; ADVERTENCIA y EN_REVISION_HUMANA comparten la
+            superficie ámbar oscura — con `bg-alerta/60` + tinta clara las
+            palabras medían 1.98:1 y eran invisibles. */}
+        {status === "RECHAZADA" && pillEnZonaFija && (
+          <div
+            role="status"
+            data-testid="barra-rechazo"
+            className="font-bold text-s3 px-3 py-1.5 rounded-lg uppercase tracking-wider text-center leading-snug break-words shadow-md bg-rechazo text-white shadow-[0_4px_18px_color-mix(in_srgb,_var(--color-rechazo)_45%,_transparent)]"
+          >
+            {pillEnZonaFija.texto}
+          </div>
+        )}
+        {avisoAmbar && (
           <div
             role="status"
             data-testid="banner-revision"
@@ -861,10 +866,10 @@ export function ReviewView() {
             <WarnTriangleIcon className="w-4 h-4 text-alerta shrink-0" />
             <div className="flex flex-col min-w-0">
               <span className="text-s3 font-black tracking-wide uppercase text-alerta">
-                {tituloDelAviso(acta)}
+                {avisoAmbar.titulo}
               </span>
-              {notaBanner && (
-                <span className="text-s2 text-tinta-1">{notaBanner}</span>
+              {avisoAmbar.nota && (
+                <span className="text-s2 text-tinta-1">{avisoAmbar.nota}</span>
               )}
             </div>
           </div>
@@ -1352,31 +1357,26 @@ export function ReviewCtas() {
   }
 
   if (status === "ADVERTENCIA") {
-    // Mock 4/5 (§2): CTA único ámbar «REPETIR FOTO» (outline ámbar mono);
-    // con candado → par [REPETIR FOTO] + [REVISIÓN HUMANA surface].
+    // Dueño (2026-12-04): el CTA de ADVERTENCIA se viste igual que el de
+    // REVISIÓN — ámbar sólido, centrado, una talla arriba. Antes era outline
+    // sobre `ink-2` a 10 px: se leía como un botón desactivado y competía con
+    // el aviso de al lado. Con candado abierto sigue el par [REPETIR] +
+    // [REVISIÓN HUMANA], pero el primario manda por relleno, no por borde.
+    const ctaRepetir =
+      "flex-1 min-w-0 bg-alerta text-ink-1 hover:brightness-110 font-black uppercase tracking-wider leading-tight text-center py-3.5 px-3 rounded-2xl shadow-[0_4px_20px_color-mix(in_srgb,var(--color-alerta)_40%,_transparent)] flex items-center justify-center gap-2 tap-action transition active:scale-[0.98]";
     return puedeEscalar ? (
       <div className="flex gap-2.5 w-full">
-        <button
-          type="button"
-          onClick={repetirFoto}
-          className="flex-1 min-w-0 w-full py-2.5 px-2 rounded-xl bg-ink-2 border border-alerta/80 hover:bg-ink-3 text-alerta font-bold text-s2 leading-tight uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm tap-action transition-all text-center"
-        >
-          <StitchRotateIcon className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">REPETIR FOTO</span>
+        <button type="button" onClick={repetirFoto} className={ctaRepetir}>
+          <StitchRotateIcon className="w-4 h-4 shrink-0" />
+          <span className="truncate text-s4">REPETIR FOTO</span>
         </button>
         <BtnRevisionHumana onClick={escalarRevisionHumana} />
       </div>
     ) : (
-      <div className="flex w-full">
-        <button
-          type="button"
-          onClick={repetirFoto}
-          className="w-full py-2.5 px-2 rounded-xl bg-ink-2 border border-alerta/80 hover:bg-ink-3 text-alerta font-bold text-s2 leading-tight uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm tap-action transition-all text-center"
-        >
-          <StitchRotateIcon className="w-3.5 h-3.5 shrink-0" />
-          <span>REPETIR FOTO</span>
-        </button>
-      </div>
+      <button type="button" onClick={repetirFoto} className={`${ctaRepetir} w-full`}>
+        <StitchRotateIcon className="w-4 h-4 shrink-0" />
+        <span className="text-s5">REPETIR FOTO</span>
+      </button>
     );
   }
 
