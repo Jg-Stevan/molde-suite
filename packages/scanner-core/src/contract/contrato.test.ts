@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLAVES_TOP_LEVEL, erroresContrato, esMoldeUniversal, MOLDE_UNIVERSAL_VERSION } from './contrato';
 import { crearSobreMolde, esSobreConMolde, verificarSobreMolde, type SobreMolde } from './sobre';
+import { sospechaDeDatoVariable, vocabDeRotulos } from '../../molde/universal-engine';
+import type { MoldeUniversal } from '../../molde/universal-types';
 
 function fixture(nombre: string): unknown {
   return JSON.parse(readFileSync(join(import.meta.dir, '__fixtures__', nombre), 'utf8'));
@@ -24,6 +26,30 @@ describe('contrato del molde .json (golden fixtures)', () => {
     const molde = fixture('comprobante_entrega.molde.json');
     expect(esMoldeUniversal(molde)).toBe(true);
     expect(erroresContrato(molde)).toEqual([]);
+  });
+
+  // El molde del comprobante ya no se dibuja a mano: lo produce
+  // `scripts/nuevo-molde.ts` desde `scripts/recetas/comprobante-entrega.spec.json`
+  // midiendo la hoja de referencia. Este test es la parte del contrato que puede
+  // comprobarse sin el sidecar OCR (T1/T8 viven en scripts/trampas-molde.test.ts).
+  test('fixture comprobante_entrega_v2 (autorado por receta) pasa el contrato y viaja en sobre', async () => {
+    const molde = fixture('comprobante_entrega_v2.molde.json') as MoldeUniversal;
+    expect(esMoldeUniversal(molde)).toBe(true);
+    expect(erroresContrato(molde)).toEqual([]);
+    const sobre = await crearSobreMolde(molde);
+    expect(esSobreConMolde(sobre)).toBe(true);
+    const v = await verificarSobreMolde(sobre!);
+    expect(v.ok).toBe(true);
+  });
+
+  test('fixture comprobante_entrega_v2: cero memoria de documento (regla 6)', () => {
+    const molde = fixture('comprobante_entrega_v2.molde.json') as MoldeUniversal;
+    const vocab = vocabDeRotulos(molde, 1);
+    const variables = vocab.filter((t) => sospechaDeDatoVariable(t));
+    expect(variables).toEqual([]);
+    const votos = (molde.paginasRef as { pagina: number; votosRef?: { texto: string }[] }[])[0]?.votosRef ?? [];
+    expect(votos.length).toBeGreaterThan(0);
+    expect(votos.filter((v) => !vocab.includes(v.texto)).map((v) => v.texto)).toEqual([]);
   });
 
   test('MOLDE_UNIVERSAL_VERSION es semver y las claves del contrato están documentadas', () => {

@@ -137,7 +137,9 @@ interface SalidaImagen {
 
 function depsArnes(): {
   jpeg: { decode: (b: Buffer, o?: Record<string, unknown>) => RGBA };
-  png: { PNG: new (o: { width: number; height: number }) => { data: Buffer }; sync: { write: (p: unknown) => Buffer } };
+  // `sync.write` es ESTÁTICO de PNG (pngjs.PNG.sync.write, ~línea 241), no miembro
+  // del objeto construido: declararlo al revés era el error de tipos.
+  png: { PNG: { new (o: { width: number; height: number }): { data: Buffer }; sync: { write: (p: unknown) => Buffer } } };
   createWorker: (lang: string, oem: number, opts: Record<string, unknown>) => Promise<WorkerTess>;
 } {
   const req = createRequire(path.join(RAIZ, 'scripts', 'entrega', 'bench-ocr', 'package.json'));
@@ -687,9 +689,12 @@ function cargarMoldeRuta(ruta: string): MoldeUniversal {
 /**
  * Control de exclusividad vacío: sin `identificacion` el motor nunca se
  * identifica con él, así que la competencia se anula (útil para medir UN molde
- * aislado, sin el catálogo de referencia interfiriendo).
+ * aislado, sin el catálogo de referencia interfiriendo). Es un sentinel, no un
+ * molde publicable: le falta `version` (obligatoria en el contrato) a propósito y
+ * jamás pasa por `erroresContrato`. Aseverado, no anotado, para que el typecheck
+ * no obligue a inventar metadatos.
  */
-const MOLDE_SIN_CONTROL: MoldeUniversal = { tipo: 'universal', nombre: '(sin control)', campos: [] };
+const MOLDE_SIN_CONTROL = { tipo: 'universal', nombre: '(sin control)', campos: [] } as unknown as MoldeUniversal;
 
 function fmtConf(c: number | null): string {
   return c == null ? '  ·  ' : `${(c * 100).toFixed(0).padStart(3)}%`;

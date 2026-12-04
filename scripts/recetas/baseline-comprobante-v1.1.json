@@ -1,0 +1,9 @@
+{
+  "_nota": "Baseline medido con el molde v1.1 (sin la primitiva de fila) sobre las fotos reales del banco del dueño, por el verificador de Molde Studio (motor de campo completo, con píxeles). Son PUNTAJES, no contenido del papel. B y C solo se registraron como rango por foto, así que van null: el runner deja el Δ en — en vez de inventar una cifra. Comparar contra este archivo exige saber que el runner headless no tiene píxeles: los campos de tinta y las relecturas de recorte cuentan como no-leídos.",
+  "_rango_B": "0–25",
+  "_rango_C": "33.3–41.7",
+  "comprobante-a-impreso-firmas-vacias-01.jpg": 41.7,
+  "comprobante-a-impreso-firmas-vacias-02.jpg": 33.3,
+  "comprobante-a-impreso-firmas-vacias-03.jpg": 33.3,
+  "comprobante-a-impreso-firmas-vacias-04.jpg": 25
+}

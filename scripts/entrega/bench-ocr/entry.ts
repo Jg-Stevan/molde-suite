@@ -670,7 +670,7 @@ interface TessResultado { texto: string; conf: number; palabras: TessPalabra[]; 
 
 async function tessReconocer(worker: TessWorker, img: HTMLCanvasElement, variante: string, psm = "3", whitelist?: string): Promise<TessResultado> {
   const t0 = performance.now();
-  await worker.setParameters({ tessedit_pageseg_mode: psm as PSM, ...(whitelist ? { tessedit_char_whitelist: whitelist } : {}) });
+  await worker.setParameters({ tessedit_pageseg_mode: psm as unknown as PSM, ...(whitelist ? { tessedit_char_whitelist: whitelist } : {}) });
   const { data } = await worker.recognize(img, {}, { text: true, blocks: true });
   const palabras: TessPalabra[] = [];
   for (const bloque of data.blocks ?? []) {
@@ -1609,19 +1609,20 @@ function resultado(): unknown {
   return { meta: { agente: 1, plan: "PLAN-BENCHMARK-V3", rama: "bench/agente-1-arnes-motores", fecha: new Date().toISOString(), motores: { tesseract: "7.0.0 (spa 4.0.0_fast + 4.0.0_best)", rapidocr: "PP-OCRv4 det/cls/rec onnxruntime-web 1.31.1 WASM", zxing: "@zxing/library 0.23.0" }, ua: navigator.userAgent, hilos: ortGlobal?.env.wasm.numThreads ?? null, crossOriginIsolated }, corridas: estado.corridas.length, resultados: estado.resultados };
 }
 
-declare global {
-  interface Window {
-    __ARNES: {
-      iniciar: () => Promise<void>;
-      estado: () => { listo: boolean; error: string; idx: number; total: number };
-      ejecutar: (n: number) => Promise<{ hechos: number; total: number; listo: boolean; errores: number }>;
-      resultado: () => unknown;
-      inyectar: (previos: unknown) => void;
-    };
-  }
+// Este bundle y `entry-medicion.ts` exponen el MISMO global `window.__ARNES` con
+// superficies distintas (nunca conviven en la página: se inyecta un bundle u otro).
+// El `declare global` completo lo tiene entry-medicion (con `__ARNES?`); aquí la
+// forma vive en una interfaz local y la asignación se asevera — ni TS2717 ni
+// TS2322, y cero cambio de runtime.
+interface ArnesEntrada {
+  iniciar: () => Promise<void>;
+  estado: () => { listo: boolean; error: string; idx: number; total: number };
+  ejecutar: (n: number) => Promise<{ hechos: number; total: number; listo: boolean; errores: number }>;
+  resultado: () => unknown;
+  inyectar: (previos: unknown) => void;
 }
 
-window.__ARNES = {
+(window as unknown as { __ARNES: ArnesEntrada }).__ARNES = {
   iniciar,
   estado: () => ({ listo: estado.listo, error: estado.error, idx: estado.idx, total: estado.corridas.length }),
   ejecutar: ejecutarLote,
