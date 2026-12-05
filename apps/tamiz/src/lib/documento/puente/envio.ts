@@ -70,9 +70,16 @@ export async function sincronizarAhora(): Promise<{ detalle: string; enviadas: n
   }
 }
 
-/** Supervisión del puente: reconecta el hub al volver online (idempotente). */
+let supervisionInstalada = false;
+
+/** Supervisión del puente: reconecta el hub al volver online.
+ *  AUTO (ref/logica-3 C4): EL COMENTARIO PROMETÍA «idempotente» y no lo era —
+ *  cada llamada apilaba un listener `online` más, así que tras N aperturas del
+ *  acta un solo evento disparaba N `sincronizarAhora()` (N fetch de ping).
+ *  Guarda por flag, el patrón de la casa (`obs/sensores.ts:64-70`). */
 export function iniciarPuenteSupervision(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || supervisionInstalada) return;
+  supervisionInstalada = true;
   window.addEventListener('online', () => {
     void sincronizarAhora();
   });

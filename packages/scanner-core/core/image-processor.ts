@@ -231,7 +231,9 @@ const UMBRAL_PICO = 0.4;
 const SPAN_INTERNA = 0.15;
 const LATERAL_VIVO = 0.35;
 
-function clamp01(v: number): number {
+/** NO es un clamp a [0,1] (el nombre `clamp01` mentía — Fase F-2): deja 2% de
+ *  margen por cada lado, así ningún vértice del encuadre cae en el borde mismo. */
+function clampMargen(v: number): number {
   return Math.min(0.98, Math.max(0.02, v));
 }
 
@@ -371,10 +373,10 @@ async function detectSobel(foto: string): Promise<Quad> {
     const bottom = findEdgeYBottom(Math.ceil(H * 0.55), H - 1, m, W - m, left, right);
 
     return [
-      { x: clamp01(left), y: clamp01(top) },
-      { x: clamp01(right), y: clamp01(top) },
-      { x: clamp01(right), y: clamp01(bottom) },
-      { x: clamp01(left), y: clamp01(bottom) },
+      { x: clampMargen(left), y: clampMargen(top) },
+      { x: clampMargen(right), y: clampMargen(top) },
+      { x: clampMargen(right), y: clampMargen(bottom) },
+      { x: clampMargen(left), y: clampMargen(bottom) },
     ];
   } catch {
     // Contrato del fallback «siempre devuelve algo»: el flujo sigue.

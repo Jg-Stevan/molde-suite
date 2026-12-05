@@ -405,7 +405,7 @@ export async function leerActaEnRevision(): Promise<Acta | null> {
  * si el parseo falla el registro NO se escribe: jamás una cruda sin foto).
  * `null` = fallo (cuota / IDB caída — ya notificado por el callback §6.10).
  */
-export interface CrudaGuardada {
+ interface CrudaGuardada {
   id: number;
   titulo: string;
   hora: string | null;

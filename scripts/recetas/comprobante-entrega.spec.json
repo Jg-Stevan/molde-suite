@@ -1,0 +1,456 @@
+{
+  "_comentario": "Spec del molde «Comprobante de entrega del producto». Los rects de `faro` son GEOMETRÍA IMPRESA del formato, medida sobre la plantilla imprimible (getBoundingClientRect de la hoja 8,5x11 in → comprobante-blanco.dom.json). Los `valor_rect` NO: son caja medida sobre la HOJA FOTOGRAFIADA normalizada (a-04), que es el marco en el que vota el motor (R10). Ejemplo con `firma_comprador`: DOM-celda [0.09411, 0.46412, 0.40589, 0.06718] vs papel [0.115, 0.445, 0.4, 0.055] → Δx +0,021, Δy −0,019, que es el corrimiento impreso-vs-render documentado en R9 (~0,02) y lo que el generador convierte en offset contra el rótulo medido (`nuevo-molde.ts:410`). Los `rect` del ancla NO están aquí: los mide `scripts/nuevo-molde.ts` sobre el sidecar OCR de la hoja de referencia (cero coordenadas dibujadas a mano). Ningún valor de documento aparece en este archivo.",
+  "_reglas": [
+    "REFERENCIA = papel impreso FOTOGRAFIADO, jamás un render CSS: el Δ vertical medido entre la hoja impresa y el navegador es ~0,02 y con un render la autoría calibra contra una geometría que ninguna foto va a reproducir.",
+    "`faro` = celda impresa medida. `holgura` = tolerancia de corrimiento del papel fotografiado (medida en V1: el pliego cayó ~0,019 más abajo que la referencia); `nuevo-molde.ts` la añade al faro en el sentido de lectura, así que el rótulo sigue dentro aunque el papel se corra.",
+    "`finura` = el `zona` del molde aplicado DESPUÉS de la banda (x/y offset, w/h tamaño FINAL, 0 = hereda). Sin `finura.h` la banda mide `borde del faro − rótulo medido`: al correrse el papel, ese resto se come y la banda colapsa a ~0 (fallo medido en V1: score ~12%). Con la altura fija, la banda nace del rótulo y viaja con él.",
+    "La altura de banda se elige para NO tocar la etiqueta de la fila siguiente: el auditor (T4) comprueba contra la referencia que ningún rótulo declarado cae dentro de la banda de otro campo.",
+    "R8 — el OCR DE CAMPO fusiona la fila impresa en UNA línea (medido: «Número de Documento: Teléfono:», «CALLE NRO. PISO DPTO.», «Artículo: N.* Operación:», «AS Fecha de entrega»). Como `lineasEnFaro` filtra por CENTRO de línea, un faro recortado a la columna nunca ve el rótulo: el ancla cae al arnés y el motor la pasa a revisión por diseño. `fila` = los rótulos impresos de la fila; el generador ensancha el faro a la fila MEDIDA (celda ∪ rótulos ∪ la línea OCR que los contiene) y cierra la banda de lectura en el rótulo siguiente (o el borde de la celda si es la última columna). Con un solo miembro, `fila` solo ensancha el faro y respeta la `finura` declarada. `limpiar_valor` extrae el valor con grupo de captura cuando la línea fusionada arrastra basura (prefijo «CC», las rayas «|» del cuadro).",
+    "R11 — la altura de banda se dimensona al HUECO IMPRESO, no a la celda. Cuando el valor escrito repite la palabra del rótulo («CALLE» / «Calle N…» (dirección anonimizada), `buscarAncla` decide por posición y el lote (±0,02 de corrimiento) a veces pone el valor más cerca del rect plantilla que el rótulo: el ancla aterriza en el valor. Consecuencia medida en a-02: con `finura.h` 0,03 la banda se comía la línea impresa siguiente y el campo devolvía `“DATOS` en `ok`. Prueba de la casa: la banda debe tomar el centro de la línea del valor (≤0,011 medido) y quedar por debajo de la siguiente etiqueta (≥0,042 medido). Ningún `patron` con flag `i`, ni `desambiguadores` con radio 0,3, separan rótulo y valor a 0,014: lo que separa es la altura de la banda.",
+    "R10 — la referencia se mide en el marco de la PÁGINA NORMALIZADA, no en el de la foto. El motor OCR-ear un canvas de ~1000 px de ancho salido de `normalizarPagina` (eje por perfil de proyección + quad + deskew), y `ocrLinesTesseract` devuelve las bboxes en ESE marco (`apps/molde-studio/src/lib/ocr/ocr-tesseract.ts:19`). Un sidecar del marco de la foto es otro sistema de coordenadas: medido sobre el lote real, el pliego ocupa desde 0,58 del ancho del cuadro según la foto, así que todas las `x` y `y` normalizadas andan corridas y el ancla nunca cae dentro del faro. Con la referencia en el marco de la página, los 83 rótulos legibles del lote (10 hojas) caen el 100 % dentro de su faro. El arnés que lo mide empaqueta las funciones reales del repo: `scripts/recetas/entrada-referencia.ts`."
+  ],
+  "molde": {
+    "nombre": "Comprobante de entrega del producto",
+    "documento": "generico/comprobante_entrega",
+    "version": "1.4.0",
+    "idioma": "es",
+    "descripcion": "Molde autorado midiendo papel FOTOGRAFIADO con la cadena REAL del motor de campo y en el marco de la PÁGINA NORMALIZADA (eje + quad + deskew, 1000 px): el OCR de campo fusiona la fila impresa en una línea, así que el faro es la fila y la banda la columna. Estrategia ancla_relacional con faro de FILA (R8) y banda de COLUMNA cerrada en el rótulo vecino; las firmas van SOBRE su rótulo y la fecha bajo el suyo. Cero memoria de documento: los votos del arnés son rótulos declarados colocados donde el OCR los midió."
+  },
+  "referencia": {
+    "sidecar": "C:/Users/JG/AppData/Local/Temp/qoder-molde-comprobante/campo-comprobante-a-impreso-firmas-vacias-04.jpg.ocr.json",
+    "sidecar_sha256": "fc7766e84971f4362a34d5484cbf588e09f20304d4da6339554a4ff5b9da2606",
+    "sin_punteros": true
+  },
+  "identificacion": {
+    "minimo": 2,
+    "anclas": [
+      {
+        "texto": "COMPROBANTE DE ENTREGA DEL PRODUCTO"
+      },
+      {
+        "texto": "DATOS DE LA COMPRA"
+      },
+      {
+        "texto": "N.º Operación",
+        "variantes": [
+          "No. Operacion",
+          "N° Operación",
+          "N.9 Operación"
+        ]
+      },
+      {
+        "texto": "Firma del comprador o autorizado"
+      },
+      {
+        "texto": "Dirección de entrega"
+      }
+    ]
+  },
+  "huella": {
+    "frasesClave": [
+      "COMPROBANTE DE ENTREGA DEL PRODUCTO",
+      "DATOS DEL COMPRADOR",
+      "Dirección de entrega",
+      "DATOS DE LA COMPRA"
+    ],
+    "paginas": 1,
+    "franja": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 0.32
+    },
+    "minFrases": 2
+  },
+  "herencia": {
+    "texto": {
+      "umbral": 0.03
+    },
+    "firma": {
+      "umbral": 0.03
+    }
+  },
+  "respaldos": [
+    {
+      "id": "nro_desde_calle",
+      "origen": [
+        "calle"
+      ],
+      "destino": "numero_direccion",
+      "transformacion": "nro_desde_calle",
+      "modo": "sustituir_si_falta",
+      "obligatorio": true
+    }
+  ],
+  "campos": [
+    {
+      "id": "nombre_comprador",
+      "etiqueta": "Nombre y apellido",
+      "rotulo": "Nombre y apellido:",
+      "tipo": "texto",
+      "direccion": "abajo",
+      "que": "zona",
+      "faro": {
+        "x": 0.09446,
+        "y": 0.12922,
+        "w": 0.81108,
+        "h": 0.0372
+      },
+      "fila": [
+        "Nombre y apellido:"
+      ],
+      "holgura": 0.02,
+      "finura": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0.019
+      },
+      "patron": ".{5,}",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Datos del comprador",
+      "nota": "El rótulo es bloque y el valor va en la línea de abajo dentro de la misma celda. La banda NO llega al borde del faro (colapsa si el papel se corre): mide 0,019 desde el pie del rótulo medido, que es justo el hueco impreso hasta «Número de Documento:» (0,0219)."
+    },
+    {
+      "id": "documento_comprador",
+      "etiqueta": "Número de Documento",
+      "rotulo": "Número de Documento:",
+      "tipo": "texto",
+      "direccion": "abajo",
+      "que": "zona",
+      "faro": {
+        "x": 0.09446,
+        "y": 0.16642,
+        "w": 0.40554,
+        "h": 0.0372
+      },
+      "fila": [
+        "Número de Documento:",
+        "Teléfono:"
+      ],
+      "holgura": 0.02,
+      "finura": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0.021
+      },
+      "limpiar_valor": "([0-9][0-9.]{5,14}[0-9])",
+      "patron": "[0-9][0-9.]{4,}[0-9]",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Datos del comprador",
+      "nota": "CRÍTICO: acredita la identidad del receptor. El OCR de campo entrega «Número de Documento: Teléfono:» en UNA línea, así que el faro es la fila (R8) y la columna la cierra el rótulo vecino: `textoEnRect` recorta por centro de PALABRA, así que el teléfono queda fuera de la lectura. `limpiar_valor` quita el prefijo de tipo de documento (CC/TP/NIT) que viaja pegado al número en la misma línea de datos."
+    },
+    {
+      "id": "telefono",
+      "etiqueta": "Teléfono",
+      "rotulo": "Teléfono:",
+      "tipo": "texto",
+      "direccion": "abajo",
+      "que": "zona",
+      "faro": {
+        "x": 0.5,
+        "y": 0.16642,
+        "w": 0.40554,
+        "h": 0.0372
+      },
+      "fila": [
+        "Número de Documento:",
+        "Teléfono:"
+      ],
+      "holgura": 0.02,
+      "finura": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0.021
+      },
+      "patron": "[+0-9][0-9\\s-]{5,}",
+      "obligatorio": false,
+      "grupo": "Datos del comprador",
+      "nota": "Complementario: su ausencia no anula la prueba de entrega. Es la ÚLTIMA columna de su fila, así que la banda cierra en el borde de la celda impresa (no en el de la línea: el OCR incluye el borde del cuadro como palabra «|»). COTA MEDIDA (R11, `cota-bandas.ts`): con `h` 0,021 leen 7/10 hojas. La altura que llega a 8 lecturas sin trampa es 0,05, y la lectura extra NO es un teléfono: es la línea impresa de cabecera «Piso DPTO.» que el OCR devuelve corrupta («oOPTO.»). El detector de lote solo conoce los rótulos DECLARADOS del molde, así que una etiqueta no declarada se cuela como valor. Se publica 0,021: ninguna lectura falsa vale una lectura más."
+    },
+    {
+      "id": "calle",
+      "etiqueta": "CALLE",
+      "rotulo": "CALLE",
+      "tipo": "texto",
+      "direccion": "abajo",
+      "que": "zona",
+      "faro": {
+        "x": 0.10216,
+        "y": 0.22635,
+        "w": 0.4615,
+        "h": 0.03666
+      },
+      "fila": [
+        "CALLE",
+        "NRO.",
+        "PISO",
+        "DPTO."
+      ],
+      "holgura": 0.03,
+      "finura": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0.022
+      },
+      "patron": "^(?!(?:.*)(\\S{3,})[ \\t]+\\1(?:[ \\t]|$)).{4,}$",
+      "obligatorio": true,
+      "grupo": "Dirección de entrega",
+      "nota": "TRAMPA MEDIDA y CAZADA POR EL DETECTOR DE LOTE (`puntaje-fotos.ts`, línea `⚠ TRAMPA R11`). OJO: T4 NO la caza — T4 audita solo la hoja de referencia, y allí «CALLE» aparece una vez; el duplicado lo produce el papel corrido de otra hoja. El mini-rótulo «CALLE» y el valor escrito empiezan con la MISMA palabra, y `normTxt` compara sin mayúsculas → `buscarAncla` tiene dos candidatos perfectos y decide la posición. Como el hueco impreso rótulo→raya es ~0,014 y el lote se corre ±0,02, hay hojas (a-02) en que el valor cae MÁS cerca del rect plantilla que el propio rótulo y el ancla ateriza sobre el valor. Eso no se arregla con geometría del ancla; lo que sí se arregla es el daño: con `finura.h` 0,03 la banda alcanzaba el centro de la línea impresa «DATOS DE LA COMPRA» y el campo devolvía `“DATOS` con estado `ok` — dato inventado. BARRIDO MEDIDO con `scripts/recetas/cota-bandas.ts` sobre las 10 hojas del lote: h ≤ 0,008 corta lecturas; la meseta limpia va de 0,012 a 0,028 (8/10 hojas devuelven texto que no es rótulo, 0 trampas); a 0,03 vuelve la trampa en a-02, y el centro de la etiqueta siguiente cae entre pie+0,026 y pie+0,03 en la peor hoja. Se publica 0,022. Estados del motor con 0,022 en el lote: 6 `ok` + 2 `requiere_revision` + 2 `no_encontrado` (a-02 pasa de `ok` con dato inventado a vacío honesto). Regla: la banda de columna se dimensona al hueco impreso barrido contra el LOTE, NUNCA al alto de la celda ni a una sola hoja. R8: los cuatro mini-rótulos viven en la MISMA línea fusionada, por eso el faro es la fila y la columna cierra en «NRO.» (medido). TRAMPA HERMANA, CAZADA SOLO CON PÍXELES (V1 de Studio, 2026-12-03; R12): en la hoja de referencia (a-04) ese mini-rótulo NO está medido — el OCR de campo lo pierde (en a-01 lo devuelve como «HRO.»)— y el generador cerraba la columna en el SIGUIENTE RÓTULO MEDIDO, saltándose al vecino sin medir: cerraba en «PISO» (x 0,670) y la banda se tragaba la columna entera de «NRO.». Con píxeles se vio en el lote: 2/10 hojas devolvían el número de la vecina pegado al rótulo («… NRO. 21-43»). MEDIDO AHORA EN EL LOTE HEADLESS con la cota antigua (cierra en «PISO», x 0,670): **5 de 10 hojas** traen contenido de la columna vecina dentro de `calle`, pero **ninguna con la etiqueta escrita** — en el sidecar el centro de la fila de rótulos cae entre 0,0004 y 0,0111 SOBRE el borde `y0` de la banda, así que la etiqueta no entra; la etiqueta pegada y el duplicado de línea (c-03) son observación de V1 CON PÍXELES, donde el corrimiento sí los fusiona. (Atribución corregida tras el arbitraje: la versión anterior de esta nota decía «otras 2 sin etiqueta porque el OCR la leyó «BRO»» — «BRO» no existe en ninguna de las 10 hojas; la degradada real es «HRO.» en a-01, conf 0,20 — y contaba dentro del eje x el caso «DATOS DE LA COMPRA», que es de ALTURA: aparece con `finura.h` 0,03 y lo reproduce el mutante con cota estrecha.) El barrido headless no lo veía: en el sidecar de página la etiqueta vecina vive en la LÍNEA DE RÓTULOS, fuera de la ventana y. DOS remedios, y ninguno fija un valor (los dos son geometría del papel o forma del dato): (1) GEOMÉTRICO y de fondo — la columna NUNCA sale del faro declarado (`nuevo-molde.ts`, cota `hastaX = min(vecino medido, faro.x + faro.w)`); el borde de la celda impresa declarada (0,56366) cae 0,009 antes del centro del rótulo vecino (0,573 medido en la hoja), así que el número ajeno queda fuera pase lo que pase el OCR. (2) GUARDA DE FORMA — `patron` rechaza un valor con un token repetido pegado: en una hoja del lote el OCR del navegador entregó la línea de valor DUPLICADA (10 tokens en forma de pares 7,7,2,2,1,1,5,5) y el campo salía `ok` con la dirección entera escrita dos veces. Es última línea de defensa: en la re-verificación con píxeles de v1.4.0 esa hoja salió limpia y `ok` — la duplicación no es reproducible entre corridas, así que el `patron` puede no dispararse nunca sobre este lote; lo que cierra la columna es la geometría del remedio (1). \n\nLO QUE SE RETIRÓ Y POR QUÉ (auditoría externa, 2026-12-03): hubo un tercer remedio declarativo, `limpiar_valor = ^((?:(?!\\s*NRO\\b|\\s*PISO\\b|\\s*DPTO\\b)[\\s\\S]){4,})`, que cortaba el valor en el primer rótulo vecino. Destruye dato legítimo: «Calle Piso Alto 123» → «Calle», «Calle Nro. 15» → «Calle», «Calle El PISO» → «Calle El» — el recorte buscaba la PALABRA, y en una dirección de verdad esas palabras son parte del nombre de la calle. Con la cota geométrica cerrada, el barrido headless de las 10 hojas del lote sale IDÉNTICA con y sin el recorte (mismo valor, mismo estado, `valor_limpiado` en ninguna hoja), así que no defendía nada: solo podía dañar. Regla que deja: un corte por texto es la última línea de defensa, nunca la primera — y antes de publicarlo hay que escribir en un test la dirección honesta que rompe."
+    },
+    {
+      "id": "numero_direccion",
+      "etiqueta": "NRO.",
+      "rotulo": "NRO.",
+      "tipo": "texto",
+      "direccion": "abajo",
+      "que": "zona",
+      "faro": {
+        "x": 0.56366,
+        "y": 0.22635,
+        "w": 0.11139,
+        "h": 0.03666
+      },
+      "fila": [
+        "CALLE",
+        "NRO.",
+        "PISO",
+        "DPTO."
+      ],
+      "holgura": 0.03,
+      "finura": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0.03
+      },
+      "limpiar_valor": "([0-9][0-9A-Za-z/-]{0,8})",
+      "patron": "[0-9][0-9A-Za-z/-]{0,9}",
+      "obligatorio": true,
+      "grupo": "Dirección de entrega",
+      "nota": "Obligatorio (lugar base de la entrega). `respaldos.nro_desde_calle` lo completa desde la Calle cuando el OCR de esta celda angosta no lo lee (el respaldo toma el ÚLTIMO número de la línea, y un par hifado «21-43» es UN número: la versión anterior devolvía «34», mitad del dato, y lo marcaba `ok`). La columna va del faro de «NRO.» a su borde derecho — «PISO» no está medido en la referencia, así que R12 cota la banda al propio faro. El trazo del cuadro cae dentro de esa franja y el OCR lo devuelve como palabra, así que `limpiar_valor` se queda con el número."
+    },
+    {
+      "id": "piso",
+      "etiqueta": "PISO",
+      "rotulo": "PISO",
+      "tipo": "texto",
+      "direccion": "abajo",
+      "que": "zona",
+      "faro": {
+        "x": 0.67505,
+        "y": 0.22635,
+        "w": 0.11139,
+        "h": 0.03666
+      },
+      "fila": [
+        "CALLE",
+        "NRO.",
+        "PISO",
+        "DPTO."
+      ],
+      "holgura": 0.03,
+      "finura": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0.03
+      },
+      "limpiar_valor": "([0-9A-Za-z/-]{1,8})",
+      "patron": "[0-9A-Za-z/-]{1,10}",
+      "obligatorio": false,
+      "grupo": "Dirección de entrega",
+      "nota": "Condicional: en casas o predios sin interior queda vacío por diseño. Vacío NO es rechazo. Misma fila que CALLE/NRO./DPTO. (R8): la columna es la franja entre «PISO» y «DPTO.», medida."
+    },
+    {
+      "id": "departamento",
+      "etiqueta": "DPTO.",
+      "rotulo": "DPTO.",
+      "tipo": "texto",
+      "direccion": "abajo",
+      "que": "zona",
+      "faro": {
+        "x": 0.78644,
+        "y": 0.22635,
+        "w": 0.1114,
+        "h": 0.03666
+      },
+      "fila": [
+        "CALLE",
+        "NRO.",
+        "PISO",
+        "DPTO."
+      ],
+      "holgura": 0.03,
+      "finura": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0.03
+      },
+      "patron": "[0-9A-Za-z/-]{1,10}",
+      "obligatorio": false,
+      "grupo": "Dirección de entrega",
+      "nota": "Condicional igual que PISO. Última columna de la fila: la banda cierra en el borde derecho de la celda impresa, no en el de la línea OCR (el palito del cuadro entraría como palabra)."
+    },
+    {
+      "id": "articulo",
+      "etiqueta": "Artículo",
+      "rotulo": "Artículo:",
+      "tipo": "texto",
+      "direccion": "abajo",
+      "que": "zona",
+      "faro": {
+        "x": 0.09446,
+        "y": 0.299,
+        "w": 0.48664,
+        "h": 0.0372
+      },
+      "fila": [
+        "Artículo:",
+        "N.º Operación:"
+      ],
+      "holgura": 0.03,
+      "finura": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0.02
+      },
+      "patron": ".{4,}",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Datos de la compra",
+      "nota": "Individualiza el producto entregado. «Artículo:» y «N.º Operación:» salen fusionados en la misma línea del OCR de campo (R8): faro = fila, banda = columna hasta el rótulo vecino. COTA MEDIDA POR HOJA (R11): con `h` 0,03 la banda baja hasta la línea impresa «Descripción:» y en 3 hojas el valor devuelto ES esa etiqueta (a-04 y b-01 devuelven `\"Descripción:\"` exacto en `ok`; a-03 devuelve el artículo + la etiqueta pegada). La meseta limpia del lote va de 0,012 a 0,026 con las mismas 4 lecturas (`cota-bandas.ts`); se publica 0,02 (mitad de la meseta, margen a ambos lados)."
+    },
+    {
+      "id": "numero_operacion",
+      "etiqueta": "N.º Operación",
+      "rotulo": "N.º Operación:",
+      "tipo": "texto",
+      "direccion": "abajo",
+      "que": "zona",
+      "faro": {
+        "x": 0.5811,
+        "y": 0.299,
+        "w": 0.32444,
+        "h": 0.0372
+      },
+      "fila": [
+        "Artículo:",
+        "N.º Operación:"
+      ],
+      "holgura": 0.03,
+      "finura": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0.03
+      },
+      "ancla_respaldo": "Operación",
+      "patron": "[A-Za-z0-9][A-Za-z0-9./-]{3,}",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Datos de la compra",
+      "nota": "CRÍTICO: enlaza el papel con la transacción y el pago con tarjeta frente a un contracargo. El OCR lee «N.ºOperación:» pegado, «N.*» o «N.9»; la comparación normalizada casa las grafías y `ancla_respaldo` cubre el caso en que el prefijo se pierda. Última columna de la fila: la banda cierra en el borde de la celda."
+    },
+    {
+      "id": "descripcion",
+      "etiqueta": "Descripción",
+      "rotulo": "Descripción:",
+      "tipo": "texto",
+      "direccion": "abajo",
+      "que": "zona",
+      "faro": {
+        "x": 0.09446,
+        "y": 0.3362,
+        "w": 0.81108,
+        "h": 0.09545
+      },
+      "fila": [
+        "Descripción:"
+      ],
+      "holgura": 0.02,
+      "finura": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0.075
+      },
+      "obligatorio": false,
+      "grupo": "Datos de la compra",
+      "nota": "Descripción larga del producto (varias palabras). GUARDA DE FORMA: `patron` exige ≥12 caracteres y rechaza el token repetido pegado — la MISMA firma de segmentación medida en `calle` (c-03: el OCR del navegador duplicó la línea de valor). Limitación honesta y medida: no hay guarda de contenido para el corte a media sílaba, porque G-11 (`esFragmentoDeRotulo`, `molde/valor-relacional.ts:166`) solo se consulta cuando el campo declara `extraccion`, y ni este molde ni `recibo_pago` la declaran — el generador no la emite. Un valor truncado a media palabra sigue saliendo `ok`. Se documenta como límite de la receta, no se parchea dibujando cajas.",
+      "patron": "^(?!(?:.*)(\\S{3,})[ \\t]+\\1(?:[ \\t]|$)).{12,}$"
+    },
+    {
+      "id": "firma_comprador",
+      "etiqueta": "Firma del comprador o autorizado",
+      "rotulo": "Firma del comprador o autorizado",
+      "tipo": "firma",
+      "valor_rect": {
+        "x": 0.115,
+        "y": 0.445,
+        "w": 0.4,
+        "h": 0.055
+      },
+      "umbral": 0.02,
+      "obligatorio": true,
+      "grupo": "Cierre",
+      "nota": "CRÍTICO. El rótulo va DEBAJO de la raya (al revés que en el recibo). La caja está MEDIDA EN EL MARCO DE LA PÁGINA (R10): el lote real pone el rótulo de cierre en y 0,505..0,533, la firma manuscrita ocupa la franja que va del pie del cuadro (0,434) a la raya (~0,50) y la frase «Al firmar el comprobante…» arranca en 0,533. La caja toma 0,445..0,50 (publicada como offset desde el rótulo: `zona.y -0,0728`, `h 0,055`) y su pie queda ~0,008 POR ENCIMA de la raya impresa, así que el trazo de la raya ya no entra en la caja. La versión anterior (y 0,5435) venía del marco de la foto y caía ENCIMA de «Al firmar…» y de «IMPORTANTE:»: texto impreso dentro de la caja de tinta, la trampa R2 exacta que T5 existe para cazar. FALSADOR MEDIDO en las 10 hojas del lote con `buscarRubrica` sobre la caja proyectada desde el rótulo de cada hoja: las 7 sin firma (a-01..a-04, b-01, c-01, c-02) dan CERO candidatos dentro de la banda (trazos ≤0,038); las 3 firmadas (b-02, b-03, c-03) dan candidato en banda con trazos 2/2/1. c-03 con un solo trazo cae bajo el piso de la casa (RUBRICA_FIRMA_MIN_TRAZOS = 2) y queda en revisión humana, no en ok silencioso: es el comportamiento honesto para una firma de lazo continuo."
+    },
+    {
+      "id": "fecha_entrega",
+      "etiqueta": "Fecha de entrega",
+      "rotulo": "Fecha de entrega",
+      "tipo": "texto",
+      "direccion": "arriba",
+      "que": "zona",
+      "faro": {
+        "x": 0.5,
+        "y": 0.46412,
+        "w": 0.40589,
+        "h": 0.06718
+      },
+      "fila": [
+        "Firma del comprador o autorizado",
+        "Fecha de entrega"
+      ],
+      "holgura": 0.03,
+      "finura": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0
+      },
+      "patron": "\\d{1,2}\\s*[/.-]\\s*\\d{1,2}\\s*[/.-]\\s*\\d{2,4}|\\d{1,2}\\s+de\\s+[A-Za-zÁÉÍÓÚáéíóúñ]+\\s+de\\s+\\d{4}|\\d{1,2}\\s+[A-Za-zÁÉÍÓÚáéíóúñ]{3,}\\s*\\d{2,4}|[A-Za-zÁÉÍÓÚáéíóúñ]{3,}\\s*\\d{2,4}",
+      "htr": true,
+      "realce": true,
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Cierre",
+      "nota": "CRÍTICO y MANUSCRITO. SENTIDO MEDIDO EN PÁGINA (R10): la fecha se escribe SOBRE la raya, y la raya va DEBAJO del rótulo — o sea el valor vive ARRIBA del ancla. Evidencia: con `direccion` «abajo» la banda coincide con la frase impresa «Al firmar el comprobante…» y el lote entero lee cadena vacía (10/10); con «arriba» la banda va del techo de la celda impresa al pie del rótulo medido y lee la fecha manuscrita en 5/10 hojas (el resto: hueco o trazo que el OCR de impresión no transcribe — por eso `htr`, no por estética). `finura.h` = 0 a propósito: la banda nace del techo del faro y CIERRA en el techo del rótulo medido, así que nunca se traga su propio rótulo (con altura fija 0,052 la banda de a-02/b-01 se pasaba por debajo y leía «Fecha de entrega» como valor). El techo es absoluto — `bandaAdyacente` para «arriba» ancla en el faro, no en el ancla — y por eso la banda es alta (0,08) y tolera el corrimiento del lote (rótulo medido entre 0,5078 y 0,5233). `htr` por honestidad: el OCR de impresión no es motor de letra a mano, así que una lectura válida queda en revisión humana en vez de un ok silencioso."
+    }
+  ],
+  "meta": {
+    "origen": "operador",
+    "estado": "validando",
+    "etiquetaCampos": "Campos",
+    "resumen": {
+      "campos": [
+        "nombre_comprador",
+        "documento_comprador",
+        "numero_operacion",
+        "articulo",
+        "calle",
+        "numero_direccion",
+        "firma_comprador",
+        "fecha_entrega"
+      ]
+    }
+  }
+}

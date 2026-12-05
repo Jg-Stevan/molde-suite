@@ -8,12 +8,12 @@
 // DOS escalas deliberadamente distintas, y así deben quedarse:
 //   - `canvasDe`   → render de CALIBRACIÓN (1000 px): el sistema de coordenadas
 //                    en el que el usuario dibuja las zonas.
-//   - `canvasMotorDe` → render del MOTOR de OCR (lado mayor exacto 1600 px):
-//                    solo alimenta `ocrLines`, no al lienzo.
+//   - `canvasMotorDe` → render del MOTOR de OCR (lado mayor COMO MAXIMO 1600 px,
+//                    sin agrandar — Fase E-1): solo alimenta `ocrLines`, no al lienzo.
 // Las URLs de /uploads son UUID únicos e inmutables, y las claves `idb:`
 // tampoco cambian de bytes, por eso cachear por URL es seguro.
 
-import { canvasMotor1600 } from '@/lib/ocr/ocr-client';
+import { canvasMotor } from '@/lib/ocr/ocr-client';
 import { escalarCanvas } from '@/lib/ocr/pdf-client';
 import { repo } from '@/lib/repo';
 
@@ -47,10 +47,12 @@ export function canvasDe(url: string): Promise<HTMLCanvasElement> {
   return p;
 }
 
-// Render del MOTOR de OCR: se decodifica el ORIGINAL y se escala LITERALMENTE
-// a lado mayor = 1600 px (ancho ~1240 en papel vertical; agranda si el original
-// es menor, reduce si es mayor). El editor sigue calibrando sobre el render de
-// 1000 px; este canvas solo alimenta el motor OCR.
+// Render del MOTOR de OCR: se decodifica el ORIGINAL y se aplica la regla
+// compartida con Tamiz (`@molde-suite/scanner-core/molde/escala-ocr`): lado mayor
+// COMO MAXIMO 1600 px — reduce si es mayor, devuelve intacto si es menor. Antes
+// de E-1 AGRANDABA hasta 1600 exactos, así que el laboratorio OCRueaba píxeles
+// interpolados que la cámara del operador no produce. El editor sigue calibrando
+// sobre el render de 1000 px; este canvas solo alimenta el motor OCR.
 async function imagenACanvasMotor(url: string): Promise<HTMLCanvasElement> {
   const img = new Image();
   img.crossOrigin = 'anonymous';
@@ -60,7 +62,7 @@ async function imagenACanvasMotor(url: string): Promise<HTMLCanvasElement> {
   c.width = img.naturalWidth;
   c.height = img.naturalHeight;
   c.getContext('2d')!.drawImage(img, 0, 0);
-  return canvasMotor1600(c);
+  return canvasMotor(c);
 }
 
 const canvasMotorCache = new Map<string, Promise<HTMLCanvasElement>>();

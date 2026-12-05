@@ -17,6 +17,9 @@ import { useToast } from '@/hooks/use-toast';
 import { setOcrProgress } from '@/lib/ocr/ocr-client';
 import { terminarOcrTesseract } from '@/lib/ocr/ocr-tesseract';
 import { renderArchivos, renderDocumento } from '@/lib/ocr/pdf-client';
+// Fase E-3: Verificación evalúa sobre el techo del motor (1600, sin agrandar),
+// la imagen que Tamiz mide en campo. El editor sigue dibujando a 1000 px.
+import { LADO_OCR_MOTOR } from '@molde-suite/scanner-core/molde/escala-ocr';
 import { evaluarDocumentoUniversal } from '@/lib/molde/universal-engine';
 import type { OrigenQuad } from '@molde-suite/scanner-core/core/image-processor';
 import { canvasDesdeDataUrl, rotarCanvas90 } from '@molde-suite/scanner-core/core/canvas-imagen';
@@ -339,7 +342,7 @@ export default function VerificacionTab() {
       for (let i = 0; i < canvases.length; i++) {
         setProgresoMsg(`Normalizando página ${i + 1}/${canvases.length} (warp + deskew)...`);
         try {
-          const n = await normalizarPagina(canvases[i]);
+          const n = await normalizarPagina(canvases[i], { lado: LADO_OCR_MOTOR });
           salida.push(n.canvas);
           recortes.push(n.recorte);
           deskew.push(n.deskewGrados);
@@ -776,7 +779,7 @@ export default function VerificacionTab() {
           // recorte de firmas/manuscritos (toggle `tinta bw`).
           const norm = await normalizarCorrida(doc.canvases);
           const canvasesNorm = norm.canvases;
-          const refPaginas = await votosDeReferencia(molde.paginasRef, canvasesNorm.length);
+          const refPaginas = await votosDeReferencia(molde, canvasesNorm.length);
           const nombreCorrida = `${ordenados[0].name} (+${ordenados.length - 1})`;
           const res = await evaluarDocumentoUniversal(
             canvasesNorm,
@@ -845,7 +848,7 @@ export default function VerificacionTab() {
             // firmas/manuscritos del motor (toggle `tinta bw`).
             const norm = await normalizarCorrida(doc.canvases);
             const canvasesNorm = norm.canvases;
-            const refPaginas = await votosDeReferencia(molde.paginasRef, canvasesNorm.length);
+            const refPaginas = await votosDeReferencia(molde, canvasesNorm.length);
             const res = await evaluarDocumentoUniversal(
               canvasesNorm,
               molde,
@@ -992,7 +995,7 @@ export default function VerificacionTab() {
             archivos.push(new File([blob], `pagina-${i + 1}.${ext}`, { type: tipo }));
           }
           setProgresoMsg(`Renderizando ${archivos.length} páginas...`);
-          doc = await renderArchivos(archivos);
+          doc = await renderArchivos(archivos, { lado: LADO_OCR_MOTOR });
         } else {
           setProgresoMsg('Recuperando archivo fuente guardado...');
           const urlFuente = await repo.resolverUrl(corrida.fuente_url as string);
@@ -1004,7 +1007,7 @@ export default function VerificacionTab() {
             (corrida.fuente_url!.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
           const f = new File([blob], corrida.archivo, { type: tipo });
           setProgresoMsg(`Renderizando ${f.name}...`);
-          doc = await renderDocumento(f);
+          doc = await renderDocumento(f, { lado: LADO_OCR_MOTOR });
         }
         // F3 (telemetría): el render YA se medía en renderMsPorPagina pero se
         // descartaba — ahora llega a tiempos.render_ms del reporte.
@@ -1014,7 +1017,7 @@ export default function VerificacionTab() {
         // firmas/manuscritos (toggle `tinta bw`), igual que en la corrida nueva.
         const norm = await normalizarCorrida(doc.canvases);
         const canvasesNorm = norm.canvases;
-        const refPaginas = await votosDeReferencia(molde.paginasRef, canvasesNorm.length);
+        const refPaginas = await votosDeReferencia(molde, canvasesNorm.length);
         const res = await evaluarDocumentoUniversal(
           canvasesNorm,
           molde,

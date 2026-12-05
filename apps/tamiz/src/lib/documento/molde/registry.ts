@@ -61,17 +61,24 @@ export function paginasEsperadas(): number {
   return paginasEsperadasDe(moldeActivo());
 }
 
-/** Defense-in-depth: `paginasRef` es autoría de Studio y nunca se persiste aquí.
- *  El importador ya la rechaza; esto cubre las otras rutas (biblioteca vieja,
- *  catálogo) para que el `localStorage` del dispositivo no pueda quedar con
- *  punteros a imágenes ni sidecars locales dentro. `geometriaRef` —los números que
- *  Studio derivó de esa hoja— SÍ se conserva: es dato del formato y es lo que hace
- *  que el arnés pueda reubicar la tinta en el teléfono. */
+/** Defense-in-depth: `paginasRef` puede venir en forma portable (`pagina` +
+ *  `votosRef`) o con los punteros locales de Studio. Aquí no se persiste ni un
+ *  puntero: se degrada el bloque a lo distribuible, y si no queda nada útil se
+ *  quita la clave. Un molde ya portable sale idéntico, clave por clave.
+ *  `geometriaRef` no se toca: son rótulos de plantilla ya sin punteros, y es lo
+ *  que alimenta `refPaginas` en el teléfono. */
 function sinAutoria(molde: MoldeUniversal): MoldeUniversal {
-  if (!('paginasRef' in molde)) return molde;
-  const copia = { ...molde } as MoldeUniversal & { paginasRef?: unknown };
-  delete copia.paginasRef;
-  return copia;
+  const entradas = (molde as { paginasRef?: Record<string, unknown>[] }).paginasRef;
+  if (!Array.isArray(entradas)) return molde;
+  const limpias = entradas
+    .map(({ imagen: _i, imagenHash: _h, ocrRef: _o, ...portable }) => portable)
+    .filter((e) => (e.votosRef as unknown[] | undefined)?.length);
+  if (!limpias.length) {
+    const { paginasRef: fuera, ...contrato } = molde as MoldeUniversal & { paginasRef?: unknown };
+    void fuera;
+    return contrato;
+  }
+  return { ...molde, paginasRef: limpias } as MoldeUniversal;
 }
 
 /** Activa un molde (valida estructura v3 — un molde malformado NO se activa). */

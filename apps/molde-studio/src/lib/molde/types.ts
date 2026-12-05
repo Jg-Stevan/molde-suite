@@ -4,12 +4,12 @@
 // Los tipos de RESULTADOS del motor ya no viven aquí: son los del paquete
 // (`@molde-suite/scanner-core/molde/universal-types`) y los consumen las dos apps.
 
-export interface AnclaLinea {
+ interface AnclaLinea {
   patron: string;
   filas_abajo?: number;
 }
 
-export interface ZonaFila {
+ interface ZonaFila {
   tipo: 'fila';
   columna_x0: number;
   columna_x1: number;
@@ -17,7 +17,7 @@ export interface ZonaFila {
   y1_rel: number;
 }
 
-export interface ZonaBanda {
+ interface ZonaBanda {
   tipo: 'banda';
   x0: number;
   x1: number;
@@ -25,7 +25,7 @@ export interface ZonaBanda {
   y1_rel: number;
 }
 
-export interface ZonaCasillaFirma {
+ interface ZonaCasillaFirma {
   tipo: 'casilla_firma';
   col_izq: [number, number];
   col_der: [number, number];
@@ -36,7 +36,7 @@ export interface ZonaCasillaFirma {
 
 export type Zona = ZonaFila | ZonaBanda | ZonaCasillaFirma | { tipo: string; [k: string]: unknown };
 
-export interface ZonaFija {
+ interface ZonaFija {
   x0: number;
   y0: number;
   x1: number;
@@ -64,7 +64,7 @@ export interface CampoMolde {
   nota?: string;
 }
 
-export interface MotorConfig {
+ interface MotorConfig {
   binarizacion?: string;
   kernel_linea_frac?: number;
   paso_fila?: number;

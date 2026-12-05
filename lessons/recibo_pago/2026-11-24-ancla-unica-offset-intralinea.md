@@ -40,7 +40,7 @@ recortada (el OCR seguía leyendo bien):
 2. **`datos_emisor` — el offset entre líneas no sobrevive a un recorte.** El
    primer intento de la Fase 1 fue colgarla de «Recibí de» (una línea más
    abajo) con `dy = -0.083`. En la imagen limpia funcionó; en el recorte al
-   60 % leyó la SEGUNDA línea del bloque (`"Logística Ibérica S.L., con CIF
+   60 % leyó la SEGUNDA línea del bloque (`"<emisor_empresa> S.L., con CIF
    ..."`) en vez de la primera (`"D. Fernando ..., con DNI ..."`). Causa: los
    offsets se declaran en unidades normalizadas de la PÁGINA DE REFERENCIA,
    pero al recortar, la altura normalizada cambia — el mismo dy físico en

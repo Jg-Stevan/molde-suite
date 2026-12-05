@@ -278,7 +278,9 @@ export function inkRatio(
  * y sobre papel mal iluminado; esto es el «cuánto negro hay aquí» crudo.
  *
  * Ojo con `piso`: es un corte ABSOLUTO, así que una foto oscura lo infla todo.
- * Es señal diagnóstica, nunca veredicto.
+ * Ronda #34 lo trataba como diagnóstico puro; desde la ronda #35 el negro de la
+ * BANDA MEDIDA sí sostiene una decisión —pero una decisión NEGATIVA: decir «esto no
+ * es papel» y quitar el `ok` (ver `PISO_NO_PAPEL`), nunca afirmar una firma.
  */
 export function fraccionNegro(gray: Uint8Array, piso = 128): number {
   if (!gray.length) return 0;
@@ -286,6 +288,23 @@ export function fraccionNegro(gray: Uint8Array, piso = 128): number {
   for (let i = 0; i < gray.length; i++) if (gray[i] < piso) oscuros++;
   return oscuros / gray.length;
 }
+
+/**
+ * Ronda #35 (2026-12-04) — piso de negro del FONDO por encima del cual la zona medida
+ * NO es papel. Por qué hace falta: `binarizeNoLines` umbraliza CONTRA LA PROPIA ZONA
+ * (adaptativo local). Si media caja es papel y media sombra de hoja o escritorio, el
+ * histograma tiene dos modos oscuros, el corte cae en medio y todo lo más oscuro que el
+ * papel sale como «trazo»: la densidad deja de medir rúbrica y pasa a medir fondo. El
+ * negro CRUDO (corte absoluto, sin adaptatividad) es el discriminante.
+ *
+ * MEDIDO en las 13 cajas de firma del banco de papel real: 0,000–0,081 (fotos) y
+ * 0,007–0,041 (escaneados) en las cajas que caen sobre papel, frente a 0,553–1,000 en las
+ * dos que cerraban un `ok` sobre sombra. 0,5 deja 6,8× de margen por abajo y 0,053 por
+ * encima: es un corte DEFENSIVO sobre dos cajas medidas, no una constante de documento
+ * (regla 6 — el motor no sabe qué papel está leyendo). Con más banco se re-mide con
+ * `scripts/medir-tinta-firmas.ts`, que publica los dos extremos y el margen.
+ */
+export const PISO_NO_PAPEL = 0.5;
 
 export interface MedidaComponentesCfg {
   area_min: number;

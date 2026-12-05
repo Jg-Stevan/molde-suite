@@ -40,7 +40,7 @@ import type {
 import type { LineaOcr } from '@/lib/molde/types';
 import { useStudio } from '@/lib/studio-store';
 
-export interface TabPropiedadesProps {
+ interface TabPropiedadesProps {
   campoSel: CampoUniversal | null;
   campoSelOtraPagina: boolean;
   dimsPx: string;
@@ -450,6 +450,9 @@ export default function TabPropiedades({
                           relacion: {
                             ...(campoSel.relacion ?? { direccion: 'arriba', orden: 'mas_cercano' }),
                             que: v as RelacionAncla['que'],
+                            // `linea_del_rotulo` no admite otra dirección: la banda ES el
+                            // trozo de la fila que queda a la derecha del rótulo.
+                            ...(v === 'linea_del_rotulo' ? { direccion: 'derecha' as const } : {}),
                           },
                         })
                       }
@@ -461,6 +464,7 @@ export default function TabPropiedades({
                         <SelectItem value="zona">zona (banda)</SelectItem>
                         <SelectItem value="linea">linea OCR</SelectItem>
                         <SelectItem value="caja">caja impresa</SelectItem>
+                        <SelectItem value="linea_del_rotulo">linea del rótulo</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

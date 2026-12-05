@@ -87,6 +87,30 @@ const CEDULAS_PROHIBIDAS = new Set([
   '032536b377e1d8aa376cc4883bb822f7b3ce080554eb0988cecec46f56a5dd1e',
 ]);
 
+// Candidatos de un texto: racha de dígitos suelta O grupo con puntos/espacios de miles,
+// siempre reducido a dígitos puros antes de hashear. Por qué (2026-12-03): el patrón
+// `(?<![\d.])\d{8,10}(?![\d.])` no ve NUNCA una cédula escrita `1.098.234.567` — los
+// puntos de miles rompen la racha y el lookbehind la descarta. Medido: así pasó la
+// guarda por encima de un documento impreso en un fixture durante semanas.
+//
+// LO QUE A PROPOSITO NO SE BLACKLISTEA: los valores del LOTE DE PRUEBAS del dueño
+// (nombre, documento, teléfono impresos en las hojas VAR A/B/C). Comprobado el 2026-12-03
+// contra los valores leídos por el motor: son datos DE MUESTRA inventados para el papel de
+// ensayo (documento correlativo de 10 dígitos, teléfono de prefijo reserva, nombre
+// genérico), no datos de un particular. Meterlos en la lista roja rompería el CI con los
+// `gt-campos.mjs` y los tests del arnés, que son precisamente sintéticos. La regla sigue
+// siendo no transcribir lo que dice el papel —por eso este comentario describe la FORMA y no
+// copia los números—; la guarda solo castiga lo que se sabe real.
+function candidatosDe(texto) {
+  const out = new Set();
+  for (const m of texto.matchAll(/(?<![\d.])\d{8,10}(?![\d.])/g)) out.add(m[0]);
+  for (const m of texto.matchAll(/\d{1,3}(?:[ .]\d{2,4}){1,4}/g)) {
+    const d = m[0].replace(/[ .]/g, '');
+    if (d.length >= 7) out.add(d);
+  }
+  return out;
+}
+
 const TEXTO = /\.(md|json|jsonc|ts|tsx|js|jsx|mjs|cjs|txt|html|yml|yaml|css|py|sql|diff|csv)$/i;
 
 const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
@@ -115,14 +139,13 @@ for (const ruta of tracked) {
   if (!TEXTO.test(ruta)) continue;
   leidos++;
   const texto = buf.toString('utf8');
-  if (!/\d{8}/.test(texto)) continue;
   const encontradas = new Set();
-  for (const m of texto.matchAll(/(?<![\d.])\d{8,10}(?![\d.])/g)) {
-    const h = createHash('sha256').update(m[0]).digest('hex');
-    if (CEDULAS_PROHIBIDAS.has(h)) encontradas.add(m[0]);
+  for (const cand of candidatosDe(texto)) {
+    const h = createHash('sha256').update(cand).digest('hex');
+    if (CEDULAS_PROHIBIDAS.has(h)) encontradas.add(cand.length + ' dígitos');
   }
   for (const c of encontradas) {
-    fallos.push(`cédula real de un jurado publicada en ${ruta}`);
+    fallos.push(`cédula real de un jurado publicada en ${ruta} (${c})`);
   }
 }
 
@@ -192,17 +215,17 @@ for (const ruta of tracked) {
   }
 }
 
-// --- 5. MOLDE DISTRIBUIDO, SIN PAPEL DENTRO (regla 6 del criterio) ---
-// `paginasRef` —y su `votosRef`— es autoría de Studio: punteros a imágenes del
-// documento, rutas a sidecars de OCR locales y palabras literales del papel.
-// No forma parte del contrato compartido, así que ningún `.molde.json` del
-// índice puede traerla. El criterio es ESTRUCTURAL (la clave presente), porque
-// ESCRITURA_LECTURAS casa solo contra identificadores `resumen|campos|lecturas?|ocr`
-// y un `JSON.stringify(molde)` genónico le pasa desapercibido. Mismo criterio que
-// `herramientas/validar_finales.ts` (`sinPaginasRef`) y `calibrar_finales.py`.
+// --- 5. MOLDE DISTRIBUIDO, SIN PUNTEROS DE LA MÁQUINA DE AUTORÍA (regla 6 y V6) ---
+// `paginasRef` viaja SOLO en su forma portable: `{pagina, votosRef}` de rótulos
+// declarados del propio molde. `imagen`, `imagenHash` y `ocrRef` atan el JSON a un
+// disco concreto y a la hoja del dueño, y Tamiz los rechaza al importar. El criterio
+// es ESTRUCTURAL (la clave presente), porque ESCRITURA_LECTURAS casa solo contra
+// identificadores `resumen|campos|lecturas?|ocr` y un `JSON.stringify(molde)`
+// genónico le pasa desapercibido. Mismo criterio que `importar.ts` (`traeAutoria`) y
+// `herramientas/validar_finales.ts` (`sinPaginasRef`).
 // Límite: se itera `git ls-files`; los moldes de `apps/tamiz/public/dev-fixtures/`
 // están gitignoreados (.gitignore:104,114) y quedan fuera de esta pata.
-const CLAVE_AUTORIA = /"(paginasRef|votosRef)"\s*:/;
+const PUNTERO_DE_AUTORIA = /"(imagen|imagenHash|ocrRef)"\s*:/;
 for (const ruta of tracked) {
   if (!/\.molde\.json$/.test(ruta)) continue;
   let texto;
@@ -211,7 +234,7 @@ for (const ruta of tracked) {
   } catch {
     continue;
   }
-  const m = CLAVE_AUTORIA.exec(texto);
+  const m = PUNTERO_DE_AUTORIA.exec(texto);
   if (m) {
     fallos.push(
       `molde distribuido con autoría de Studio ('${m[1]}' en ${ruta}): re-exporta el molde saneado desde Studio.`,
@@ -244,6 +267,96 @@ for (const ruta of tracked) {
       `molde commiteado con 'geometriaRef' (${ruta}): el OCR de la referencia solo viaja en moldes importados por el operario; si este archivo es plantilla limpia, añade la ruta a GEOMETRIA_REF_PERMITIDA con su causa.`,
     );
   }
+}
+// --- 6. MEMORIA DEL PAPEL EN PROSA Y MOLDES (medido 2026-12-04, auditoría #42) ---
+// La lista negra por sha256 solo castiga lo que YA se sabe real; el lote de pruebas del
+// dueño está excluido a propósito (comentario de `candidatosDe`). Pero la regla del dueño
+// es más estricta que la lista: «nada de escribir números de cédula ni nombres de
+// particulares, NI COMO EJEMPLO». Medido: un `nota` de molde con el documento impreso
+// («Acepta CC 1.098.234.567 / 79.884.120») y ocho líneas del log copiando lo que decía la
+// hoja pasaron por encima de la guarda durante semanas, porque ningún patrón de FORMA es
+// usable — 29 coincidencias en 96 markdown y casi todas eran sha, timestamps o bytes.
+//
+// La versión precisa cuesta cero falsos: el GT curado es la lista canónica de lo que dice
+// el papel, así que sus VALORES no pueden aparecer en un `.md` ni en un `.molde.json`. El
+// código y los tests sí pueden usarlos (son fixtures declarados), la prosa y la definición
+// de un molde no: ahí el valor se transcribe PARA que lo lea una persona, que es justo lo
+// prohibido. Los marcadores `<campo>` son la forma correcta de referirse al dato.
+const PROSA = /\.(md|markdown)$/i;
+const MOLDE = /(\.molde|\.spec)\.json$/i;
+try {
+  const { GT_CAMPOS } = await import(new URL('./entrega/estructura/src/gt-campos.mjs', import.meta.url).href);
+  const valores = new Set();
+  for (const campos of Object.values(GT_CAMPOS)) {
+    for (const v of Object.values(campos)) {
+      if (typeof v !== 'string') continue;
+      // Nombres de 2+ palabras y números de documento/IBAN: lo identificable. Los rótulos
+      // de plantilla («RECIBO DE PAGO») no son dato de una persona.
+      for (const m of v.matchAll(/[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}(?:\s+(?:de\s+|del\s+|la\s+)?[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}){1,4}/g)) {
+        if (m[0].length >= 6) valores.add(m[0]);
+      }
+      for (const m of v.matchAll(/\d{1,3}(?:[ .]\d{2,4}){1,4}|\d{7,11}\b/g)) {
+        const d = m[0].replace(/\D/g, '');
+        if (d.length < 7 || d.length > 12) continue;
+        // Secuencias triviales NO son dato identificante: `123456789` es el valor de relleno
+        // del lote y también lo que escribe cualquiera en una whitelist de dígitos. Medido:
+        // sin esta exclusión la guarda marcaba `"whitelist": "0123456789"` del acta y su
+        // mención en el plan, dos falsos positivos que enseñan a ignorar el gate.
+        if (/^(\d)\1+$/.test(d)) continue;
+        let asc = true; let desc = true;
+        for (let i = 1; i < d.length; i++) {
+          const a = +d[i - 1]; const b = +d[i];
+          if ((b - a + 10) % 10 !== 1) asc = false;
+          if ((a - b + 10) % 10 !== 1) desc = false;
+        }
+        if (asc || desc) continue;
+        valores.add(m[0]); valores.add(d);
+      }
+      for (const m of v.matchAll(/\bES\d{2}[ ]?\d{4}[ ]?\d{4}[ ]?\d{2}[ ]?\d{10}\b/gi)) {
+        valores.add(m[0]); valores.add(m[0].replace(/[ ]/g, ''));
+      }
+      // FORMAS que el corte de 7 dígitos NO ve y que son dato del papel (medido
+      // 2026-12-04): «1.250,00 €» son 6 dígitos y la cantidad en letras no tiene ningún
+      // dígito. Sin esto la guarda pasaba por encima del `nota` de un molde versionado y
+      // de cuatro `.md` que citaban el importe de la hoja.
+      for (const m of v.matchAll(/\d{1,3}(?:\.\d{3})+,\d{2}/g)) {
+        valores.add(m[0]); valores.add(m[0].replace(/\D/g, ''));
+      }
+      for (const m of v.matchAll(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g)) valores.add(m[0]);
+      for (const m of v.matchAll(/\b\d{1,2} de [A-Za-záéíóúñ]+ de \d{4}\b/gi)) valores.add(m[0]);
+      if (/\b(euros?|céntimos?|centavos?)\b/i.test(v)) {
+        // Ventanas de TRES palabras: «mil doscientos cincuenta» es la transcripción, y una
+        // ventana corta evita que un giro común del idioma («de la empresa») se cuele.
+        const pals = v.split(/\s+/).filter((p) => /^[A-Za-záéíóúñÁÉÍÓÚÑ]+$/.test(p));
+        for (let i = 0; i + 3 <= pals.length; i++) valores.add(pals.slice(i, i + 3).join(' '));
+      }
+    }
+  }
+  for (const ruta of tracked) {
+    if (!PROSA.test(ruta) && !MOLDE.test(ruta)) continue;
+    let textoArchivo;
+    try { textoArchivo = readFileSync(ruta, 'utf8'); } catch { continue; }
+    // Se cuenta y se clasifica, NUNCA se imprime el valor: una guarda que escribe el
+    // nombre en el log del CI replica la infracción que viene a cazar.
+    let nombres = 0; let numeros = 0; let texto = 0;
+    for (const v of valores) {
+      if (v.length < 6 || !textoArchivo.includes(v)) continue;
+      // Un IBAN tiene letras pero no es un nombre: se clasifica por la forma, no por el
+      // primer carácter. Y la cantidad en letras («mil doscientos cincuenta») no es ni lo
+      // uno ni lo otro: es TEXTO del papel, que es la clase que esta ronda se colaba.
+      if (/\d/.test(v) && !/[A-Za-z]{3}/.test(v)) numeros++;
+      else if (/^[a-záéíóúñ]/.test(v)) texto++;
+      else nombres++;
+    }
+    if (nombres || numeros || texto) {
+      fallos.push(
+        `dato del papel transcrito en ${ruta}: ${nombres} nombre(s), ${numeros} numero(s) y ${texto} fragmento(s) de texto del lote impreso. ` +
+        `Regla del dueño: ni cédulas ni nombres en docs «ni como ejemplo»; se describe la FORMA o se usa el marcador \`<id_de_campo>\`.`,
+      );
+    }
+  }
+} catch (e) {
+  fallos.push(`guarda de prosa no pudo cargar el GT curado (${e.message}) — el gate deja de ser señal, revisar ruta`);
 }
 
 if (fallos.length) {

@@ -254,6 +254,12 @@ export interface ResumenMoldeCampo {
    *  encima de 0,12 el motor añade `recorte_declarado_incoherente` y el campo no se
    *  certifica. */
   recorteDelta?: number;
+  /**
+   * Ronda #35 — fracción de píxeles <128 de la BANDA QUE SE MIDIÓ (el rect menos la franja
+   * del rótulo). Es la cifra que sostiene la guarda `firma_fuera_de_papel`: si el fondo no es
+   * papel, la densidad de «tinta» no afirma rúbrica y el campo no cierra `ok`.
+   */
+  negro_banda?: number | null;
   /** Rect del recorte QUE SE MUESTRA (ajustado por el encuadre de la hoja). */
   rect_muestra?: { x: number; y: number; w: number; h: number } | null;
   /**

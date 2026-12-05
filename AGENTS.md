@@ -100,9 +100,13 @@ Reglas de obligado cumplimiento para cualquier cambio en motor, molde o UI:
    El veredicto global solo es negativo si el documento está incompleto o
    ilegible, nunca por geometría de captura.
 2. **Prohibido el falso `ok`:** ningún campo se aprueba sin lectura verificada.
-   Bandera de no-lectura (`fallback_no_verificado`, `ancla_no_encontrada`,
-   `ocr_vacio`, `zona_vacia`, `lectura_degenerada`, `conf_baja`,
-   `ancla_sin_geometria`) ⇒ nunca `ok`.
+   La verdad ya no es esta prosa: son las **nueve** banderas de `BANDERAS_NO_LECTURA`
+   en `packages/scanner-core/molde/veredicto-campo.ts` — las siete históricas
+   (`fallback_no_verificado`, `ancla_no_encontrada`, `ocr_vacio`, `zona_vacia`,
+   `lectura_degenerada`, `conf_baja`, `ancla_sin_geometria`) más `sin_confianza_ocr`
+   y `forma_sin_caja`, que el motor emitía sin que la regla las nombrara. Se consulta
+   con `nuncaOk()` / `lecturaVerificada()` / `motivosContraOk()`. **Nadie mantiene su
+   propia lista de banderas**: había cuatro y ninguna coincidía con la regla.
 3. **Prohibido rechazar por coordenadas:** si el dato está presente en el OCR
    global, el motor debe resolverlo (etiqueta → valor) aunque la foto venga
    recortada, rotada o desplazada. La revisión se justifica por **contenido**
@@ -193,6 +197,11 @@ cd apps/molde-studio && bun run typecheck && bun run lint && bun test
 # quality.yml). Hasta 2026-11-29 CI NO corría `bun test`: se podía fundir un
 # veredicto del motor en verde. Si cambias el motor, los golden fixtures son la
 # única red — coríelos antes de proponer nada.
+# EL GATE ES LA UNIÓN de todos los comandos de esta lista, no un atajo con los
+# paths de `scripts/` y `packages/`. Medido 2026-12-04 (fila #55 de
+# docs/CAMBIOS.md): correr solo `bun test packages/scanner-core scripts/…` deja
+# fuera 365 tests de las dos apps, y así vivió un día entero un fallo que el
+# escáner de banderas de Tamiz ya estaba cazando.
 # Build de studio (checkout fresco): ANTES corre `bun run db:generate` en
 # apps/molde-studio — sin el cliente Prisma generado, `next build` falla al
 # recolectar las rutas /api/* (Cannot find module '.prisma/client/default').
@@ -224,6 +233,12 @@ Cuatro fases cerradas: ≈12.656 líneas versionadas fuera y 397 → 360 archivo
 (TS/TSX/JS). Lo de abajo está **medido el mismo día de tocar**, no inferido del grafo.
 Para reabrir cualquiera hace falta una medición en contra, no una opinión.
 
+Ronda siguiente (2026-11-30, fases A→G): **no sacó líneas**. Sustituyó verdades duplicadas por una
+sola — regla 2 (`molde/veredicto-campo.ts`), escalado (1600/2048 compartidos), descarga de blob,
+presentación de valores (`molde/valores-leidos.ts`) — y dejó el censo de superficie legible: de 68
+exports sin lector fuera de su archivo a 8, y los 8 son librería vendida. Lo que baja es el número
+de sitios donde el programa se contradice a sí mismo.
+
 - **Warp y rotación NO son gemelos fusionables.** `packages/scanner-core/workers/fallback-canvas.ts:144-149`
   toma el **máximo** de los lados opuestos; `molde/homografia.ts:119-124` toma el
   **promedio** (clampeado 16–4000). El muestreo de borde diverge (`u|0` con `x1=x0` frente a
@@ -239,10 +254,44 @@ Para reabrir cualquiera hace falta una medición en contra, no una opinión.
   **local** de abreviaturas de 3 letras indexadas por posición. Unificarlas altera qué fechas
   se parsean. Los parsers siguen siendo distintos a propósito (`transformarFechaMesAnio`
   exige «de» y acepta hasta 2200; `parsearFechaTexto` lo hace opcional y valida 1900–2100).
-- **Tres IoU, tres contratos**: `molde/banda-fina.ts:156` (tuplas normalizadas),
-  `packages/layout-core/src/geom.ts` (`RectXYXY` en píxeles) y `molde/universal-engine.ts:2126`
-  (`RectNorm`, que alimenta `IOU_COLISION = 0.8` en `:2139` y decide campos en `:2433`).
-  Ninguna fundición, y mover la del motor a `layout-core` crearía ciclo entre paquetes.
+- **Cuatro IoU, cuatro contratos (medido 2026-11-30, ya no tres)**: `molde/banda-fina.ts:159`
+  (tuplas normalizadas), `packages/layout-core/src/geom.ts:22` (`RectXYXY` en píxeles),
+  `molde/universal-engine.ts:2126` (`RectNorm`, que alimenta `IOU_COLISION = 0.8` y decide campos)
+  y `packages/dla-onnx/src/worker.ts:429` ( `{x,y,w,h}` en un worker que se carga por URL).
+  La única que se fundió fue la copia de `LayoutAssistant.tsx`, y en la dirección correcta: el
+  barrel ya exporta `iou` (simétrica) y la Fase F-2 le agregó `contenidoEn(a,b) = inter(a,b)/área(a)`
+  (directional). **`geom.contencion` NO es ese predicado**: divide por `Math.min(área)`, así que
+  puede dar > 1 y fundirlos cambiaba decisiones de layout. Paridad fijada en
+  `packages/layout-core/tests/geom.test.ts` (tolerancia 1e-14 por `x2-x1` vs `w*h`, más paridad de
+  *decisión*, que es lo que importa).
+- `apps/tamiz/.../conversion/chandra-bridge.ts:162` tiene un quinto predicado geométrico
+  (`lineaEnRect` sobre tuplas `BBox`, suelo `Math.max(1, área)` y corte 0.6) que **no es una IoU**:
+  decide si una línea de OCR cae dentro de una caja del molde. No se fusiona con nada.
+- **Los tres números de resolución ya no son tres reglas** (Fase E): **1600** es un techo compartido
+  (`scanner-core/molde/escala-ocr`: `LADO_OCR_MOTOR`, `escalaSinAgrandar`, `dimsSinAgrandar`) y
+  **nunca agranda**; **2048** es el techo de layout compartido (`core/canvas-imagen: LADO_LAYOUT`);
+  **1000** quedó solo como lienzo de dibujo del editor, donde las zonas se guardan normalizadas.
+  Consecuencia admitida: todo `umbral` calibrado antes del 2026-11-30 se midió sobre otra imagen.
+- **Dos `clamp` que parecían uno y no lo son** (Fase F-2, renombrados en vez de fundidos):
+  `clampHasta` (techo explícito; sus seis usos piden 0.999 para que una coordenada normalizada no
+  llegue a cerrar contra el borde) y `clampMargen` (recorta a [0.02, 0.98] para que ningún vértice
+  del encuadre caiga en el borde). El `clamp01` del barrel y el del worker sí son el mismo y siguen siendo dos, porque
+  fundirlos exige añadir `layout-core` como dependencia de `dla-onnx` y tocar un worker cargado por
+  URL. Renombrar quitó el falso positivo; la duplicación restante está acotada y es barata.
+- **Pares que el AST agrupa y no son duplicación real**: `pareceChandra` vs `pareceChandraPropio`,
+  `apps/tamiz/.../core/quality.ts` vs `core/calidad.ts`, `useArrastreZonas` vs `QuadEditor`,
+  `fechaDeTexto` (Tamiz, lee el .md) vs `fechaLegible` (Studio, formatea un valor), `veredictoDe`
+  (display de Studio) vs `clasificarDesenlace` (motor de Tamiz), y el cuarto `pedir`
+  (`almacen.ts:35-40`, 6 líneas, radio prohibido). Los tipos Chandra tampoco: `BloqueChandra` /
+  `ConversionChandra` del paquete describen lo que **Tamiz emite**; `BloqueChandra` /
+  `ChandraConvert` de `importar-chandra.ts` describen lo que **el parser del laboratorio acepta**
+  (aridades incompatibles: `number[][][]` vs `Punto[]`). Fundirlos obligaría a tipar como válido lo
+  que el runtime rechaza (Fase F-4).
+- **Falsos positivos del censo de exports (Fase G), para no re-medirlos**: los 8 exports residuales
+  de `apps/molde-studio/src/components/ui/*` son librería vendida por shadcn (`components.json` está
+  en el repo y la CLI regenera esos archivos), no superficie propia. Y `comoXYXY` aparece duplicada
+  entre `LayoutAssistant.tsx` y `packages/layout-core/tests/geom.test.ts` **a propósito**: la copia
+  del test es la fórmula original que fija la paridad de la fundición.
 - **`packages/dla-onnx/src/worker.ts` tiene que seguir sin dependencias**: su `nms` convive
   con `packages/layout-core/src/nms.ts` porque el worker se carga suelto en el navegador.
 - **`bridge/ocr.ts` vs `molde/ocr-proveedor.ts` no están duplicados**: el primero fija y
@@ -344,8 +393,42 @@ Para reabrir cualquiera hace falta una medición en contra, no una opinión.
   de escribir en docs números de cédula o nombres de particulares (ni como
   «ejemplo»). La guarda `scripts/verificar-dato-personal.mjs` corre en CI y rompe
   el build si reaparece una de esas rutas o un patrón de cédula.
-  Los moldes tampoco se siembran: la Biblioteca de Studio (IndexedDB) y el
-  catálogo de Tamiz arrancan VACÍOS, y documentar el `e14` exige un acta
+  **Límite MEDIDO de esa guarda (2026-12-03):** sólo conoce las cédulas y los blobs
+  que se le enumeraron; un dato libre (dirección, teléfono) no lo caza. La
+  alternativa probada —hash de ventanas de 3–6 tokens sobre los 563 archivos de
+  texto, sembrada con los valores del lote— costó 20 s y devolvió **840 falsos
+  golpes**, porque la semilla son líneas OCR con palabras comunes. No se publicó:
+  una guarda que grita 840 veces no es señal. Lo que sí se corrigió ese día: el
+  patrón de cédulas no veía NUNCA un número de documento escrito con puntos de
+  miles (grupo de 1–3 dígitos repetido con separador) — los separadores rompen la racha que el lookbehind exige. Ahora
+  se hashean también los grupos punteados reducidos a dígitos; probado plantando un
+  número inventado con su hash: `✗ 1 infracción`, y `✓ 0` al revertirlo.
+  Lo que defiende el repo es la revisión de V6 y la costumbre de escribir FORMA, no
+  DATO: en docs, `nota` de molde y tests van el conteo y la estructura («par hifado
+  de 5», «pares de largo 7,7,2,2,1,1,5,5»), nunca el valor. Ese mismo día se coló
+  contenido transcrito del papel como «ejemplo de límite» en docs, tests y un
+  comentario; se reemplazó por valores inventados antes del commit y no lo detectó
+  ninguna guarda — eso es criterio humano, no automatizable. (Calibración honesta:
+  los identificadores impresos del lote de pruebas SON de muestra —documento
+  correlativo, teléfono de prefijo reserva, nombre genérico—, así que aquello no fue filtrar a un
+  particular; la regla sigue siendo no transcribir el papel, verificado por hash, ni
+  poner esos valores en la lista negra: castigarlos ponía el CI en rojo sobre fixtures
+  sintéticos por diseño.)
+  **El límite que no estaba escrito: la guarda sólo mira archivos RASTREADOS.** Itera
+  `git ls-files` (`scripts/verificar-dato-personal.mjs`), así que un dato plantado en un
+  archivo sin `git add` es invisible para ella — y eso incluye todo lo que vive en
+  `apps/molde-studio/uploads/` y en `prisma/db/*.db` (los dos ignorados por `.gitignore`,
+  comprobado con `git check-ignore` el 2026-12-03). Es decir: **V6 protege la historia de
+  git, no la máquina.** La app puede tener papel con datos y el CI puede estar verde: pasó
+  de verdad, el PNG de referencia del molde `Recibo de pago` (`uploads/a438696c…png`) trae
+  datos impresos y ninguna guarda lo dijo. Por eso el barrido de contenido transcrito se
+  hace aparte, sobre el árbol de trabajo y sobre la BD (`/api/moldes`, `/api/pruebas`), no
+  solo sobre lo commiteado.
+  Lo que sí se corrigió ese día en la app: los moldes tampoco se siembran —la Biblioteca se
+  sirve de Prisma+SQLite (`apps/molde-studio/prisma/db/custom.db`, NO de IndexedDB como decía
+  esta regla) y arranca VACÍA, y además cada perfil de navegador guarda borradores locales
+  propios: medido con dos perfiles contra el MISMO servidor, cada uno listaba moldes
+  distintos—; el catálogo de Tamiz arranca igual de vacío, y documentar el `e14` exige un acta
   sintética que todavía no está hecha (tarea abierta).
 - **Corpus de verificación: SOLO fotos reales del dueño, nunca sintéticas.** Las
   pruebas de extremo a extremo que deciden si un cambio quedó bien se corren contra
@@ -367,11 +450,57 @@ Para reabrir cualquiera hace falta una medición en contra, no una opinión.
   `@types/node`.
 - **No romper el contrato del molde** (ver invariante 2).
 
+## Autorizar el molde de un documento nuevo (no redescubrir la geometría)
+
+La receta completa vive en `docs/RECETA-MOLDE.md` — pipeline, primitivas, reglas R1–R12
+y auditor T1–T8. No se duplican aquí; se apunta lo que ya costó mediciones:
+
+- **R8** — el OCR de campo fusiona la fila impresa en UNA línea y `lineasEnFaro` filtra
+  por centro de línea: el faro se declara como FILA (`fila` en la spec) y la banda de
+  lectura es la COLUMNA, cerrada en el rótulo vecino MEDIDO. Con faro ancho, el rótulo se
+  mide sin hint de celda (`buscarAncla` penaliza la posición).
+- **R9** — todo rect de tinta se mide en el marco NORMALIZADO DE LA PÁGINA de la foto
+  (no la foto cruda, no el render CSS) y viaja como offset desde su rótulo.
+- **R10** — la hoja de referencia la mide el MOTOR DE CAMPO (Tesseract `4.0.0_fast` spa,
+  PSM 3, lado 1600; `scripts/recetas/entrada-referencia.ts`), nunca LiteRT ni el
+  navegador; y el auditor corre `--ref` con ese mismo sidecar.
+- **R11** — la altura de banda (`finura.h`) se **barre contra el lote** con
+  `scripts/recetas/cota-bandas.ts` (ancla medida por hoja, `bandaDeLectura`): se publica
+  una altura dentro de la meseta = tramo continuo sin rótulos declarados que conserva el
+  máximo de lecturas. Nunca el alto de la celda impresa ni una medida de una sola hoja.
+  Dos guardas de lote lo sostienen: `puntaje-fotos.ts` (`⚠ TRAMPA R11`) y
+  `validar-molde.ts --trampas --ref <página> --lote <glob>` (T4). OJO: el detector solo
+  conoce los rótulos DECLARADOS, así que la meseta se lee junto con los textos que imprime
+  — subir la cota para ganar una lectura puede ser comprar una etiqueta corrupta.
+- **R11 tiene eje x y solo se ve con píxeles.** El ancho lo cierra `faroDeFila` en el
+  rótulo vecino MEDIDO; si el generador avisa `rótulo(s) de la fila no medidos`, la
+  columna se abre hasta el borde de celda y el recorte con píxeles se traga ese rótulo
+  dentro del valor (visto con píxeles en V1: 2/10 hojas devolvían «… NRO. 21-43»; en el lote
+  headless con esa misma cota antigua son 5/10 con contenido ajeno, ninguna con la etiqueta
+  escrita). El sidecar de texto no lo ve —la etiqueta vive en la línea de rótulos, fuera de
+  la ventana `y`— y `valorEsRotulo` tampoco (mira el valor entero y el extremo). El aviso del
+  generador es una guarda, no un detalle, y se comprueba en V1 (con píxeles), no en el barrido.
+- **R12 — la columna se cierra con GEOMETRÍA declarada, no con texto.** `cotarColumna`
+  (`scripts/recetas/medir-anclas.ts`) toma `min(vecino medido, borde de la celda impresa
+  declarada)`: la cota **no puede depender** de que el OCR lea el rótulo vecino, porque ese
+  rótulo es justo el que el motor no lee, o lo devuelve degradado (`NRO.` → `HRO.` en a-01,
+  conf 0,20). El
+  recorte por `limpiar_valor` es la **última línea de defensa** y solo con grupo de
+  captura: usado para cortar «en el rótulo vecino» **destruye dato legítimo** (medido:
+  «Calle Piso Alto 123» → «Calle», y el resultado sale `ok` porque `valor_limpiado` no
+  degrada el veredicto). La forma se exige con `patron`; el token duplicado que entrega el
+  OCR del navegador se caza con la misma firma de segmentación, no con un recorte. Límite
+  honesto: `patron` no protege del corte a media sílaba — eso lo haría G-11
+  (`esFragmentoDeRotulo`), que exige `extraccion` y el generador no la emite.
+
 ## Antes y después de trabajar
 
 1. Antes de crear o modificar un molde: lee `docs/MOLDE-UNIVERSAL.md` (formato,
-   §5 referencia de claves y §6 trampas medidas) y
-   `apps/molde-studio/docs/FORMATO-MOLDE.md` (contrato completo). No existe ya
+   §5 referencia de claves y §6 trampas medidas),
+   `apps/molde-studio/docs/FORMATO-MOLDE.md` (contrato completo) y
+   `docs/RECETA-MOLDE.md` (cómo se autoriza un molde NUEVO desde una receta
+   ejecutable: hoja de referencia fotografiada, faro + `holgura`, banda
+   ancla-relativa con `finura`, auditor T1–T8). No existe ya
    un `MOLDE-SPEC.md`: se retiró el 2026-11-29 porque los moldes se rehacen
    desde cero, y una spec anticipada describiría moldes que no existen.
 2. Antes de probar un documento: busca en `lessons/` por tipo de documento.
@@ -383,9 +512,15 @@ Para reabrir cualquiera hace falta una medición en contra, no una opinión.
    no tiene ficha ni entrada. `TEMPLATES.md` se retiró por describir plantillas
    que se van a rehacer; la receta ya medida del acta E-14 quedó en
    `lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md`.
-5. Molde único calibrado de referencia:
+5. Molde calibrado de referencia:
    `packages/scanner-core/src/contract/__fixtures__/e14_acta.molde.json`
-   (v3.0.0, 28 reglas de layout; el motor corre v3.2.0 — cambio aditivo).
+   (v4.0.0 saneado, 28 reglas de layout; el motor corre v3.6.0 — cambio aditivo) y su
+   hermana `e26_acta_parcial.molde.json` (v2.0.0, 42 campos). Ninguno de los dos se
+   dibujó a mano: los produjo `scripts/recetas/sanear-molde.ts` midiendo los sidecars OCR
+   del lote en Temp. Es la única forma versionable de un acta — el molde del corpus ancla
+   las firmas en el nombre del firmante, y eso no entra en la historia (regla 6 y V6).
+   El gate que lo sostiene es `scripts/recetas/sanear-molde.test.ts`: punto fijo del
+   saneador sobre lo versionado más rotularía en cada ancla.
    *(2026-11-29/30: esta regla apuntaba a `moldes-finales/e14_acta.molde.json`,
    ruta que ya no existe — salió del repo con el retiro total de biblioteca y
    catálogo. El fixture golden del paquete es hoy la fuente viva.)*

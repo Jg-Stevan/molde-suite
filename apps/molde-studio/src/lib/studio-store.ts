@@ -12,6 +12,7 @@ import {
 import { repo } from '@/lib/repo';
 import { empaquetarVotosRef, empaquetarRectsIdentificacion } from '@/lib/molde/votos-referencia';
 import type { MoldeDeAutoria } from '@/lib/molde/autoría';
+import { sospechaDeDatoVariable } from '@/lib/molde/universal-engine';
 import type { MoldeDB, PruebaDB } from '@/lib/repo-types';
 import { toast } from '@/hooks/use-toast';
 
@@ -146,6 +147,21 @@ export const useStudio = create<StudioState>((set, get) => ({
     // sostener la geometría del pie de página en Tamiz (sin `paginasRef`), y por lo
     // tanto el recorte de las firmas.
     const rects = await empaquetarRectsIdentificacion(conVotos);
+    // El arnés solo vota rótulos declarados, pero la autoría puede declarar un DATO
+    // como ancla (entonces vota, y eso es memoria de documento). Se avisa aquí, en
+    // el único momento en que aún se puede corregir: el guardado. No corta.
+    const sospechosos = (conVotos.paginasRef ?? [])
+      .flatMap((e) => e.votosRef ?? [])
+      .map((v) => [v.texto, sospechaDeDatoVariable(v.texto)] as const)
+      .filter((x): x is readonly [string, string] => typeof x[1] === 'string');
+    if (sospechosos.length) {
+      toast({
+        title: 'Anclas con pinta de dato del papel',
+        description:
+          sospechosos.slice(0, 3).map(([t, m]) => `«${t}» (${m})`).join(' · ') +
+          (sospechosos.length > 3 ? ` … (+${sospechosos.length - 3})` : ''),
+      });
+    }
     const r = await repo.actualizarMolde(moldeId, { json: rects.molde, nombre: molde.nombre });
     if (r.ok) {
       await get().cargarMoldes();

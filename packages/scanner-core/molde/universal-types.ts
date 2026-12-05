@@ -52,8 +52,17 @@ export interface RelacionAncla {
    *  - 'caja': un recuadro impreso hueco detectado dentro del faro (cuyo
    *    centro cae en la dirección pedida). Para cajas que CONTIENEN al ancla
    *    usa 'zona' con faro = la caja.
+   *  - 'linea_del_rotulo': la MISMA línea OCR donde cayó el rótulo, desde su
+   *    borde derecho hasta donde empieza OTRO rótulo declarado del molde (o el
+   *    borde de la línea si no hay ninguno). MEDIDO en el papel del dueño
+   *    (#47/#48): sobre 40 pares rótulo×hoja, 22 tienen el valor a la derecha
+   *    del rótulo y SOLO 1 es otro rótulo; de las 19 líneas inferiores
+   *    candidatas a «el valor va debajo», 18 empiezan antes de que termine el
+   *    rótulo (son otra columna de la misma fila). Es la única banda que
+   *    sobrevive al encuadre: su cota es el texto del papel, no un
+   *    `rect.absolute`. Solo admite `direccion: 'derecha'`.
    */
-  que: 'linea' | 'caja' | 'zona';
+  que: 'linea' | 'caja' | 'zona' | 'linea_del_rotulo';
   /** 'mas_cercano' (default) o 'indice' (el N-ésimo más cercano). */
   orden: 'mas_cercano' | 'indice';
   /** Índice 1-indexado del candidato cuando `orden` = 'indice'. Si excede los
@@ -61,6 +70,72 @@ export interface RelacionAncla {
    *  bandera `relacion_sin_candidato` (honesto, no se inventa). */
   indice?: number;
 }
+
+/**
+ * FASE F2d (v3.5.0 — «aquí el RÓTULO MANDA y el faro solo DESAMBIGUA»): rescate
+ * DECLARATIVO del ancla cuando NO cae dentro de `zona_busqueda`.
+ *
+ * Por qué existe (medido 2026-12-04, `docs/CAMBIOS.md` #44 y #45): dos capturas del
+ * MISMO papel no comparten fotograma — el hueco impreso entre «En concepto de» y
+ * «Forma de pago» mide 181 px en el escaneo y 660 px en la foto (3,6×), y la deriva
+ * normalizada del centro de un rótulo entre ambas llega a ~0,28 en y. Ninguna
+ * re-base de coordenadas (marco crudo, caja del OCR, resta del título, escala
+ * calibrada con anclas) baja la dispersión del lote por debajo del corte que usa el
+ * motor, así que un faro dibujado como COTA ABSOLUTA devuelve 0 campos leídos sobre
+ * el escaneo (`ancla_fuera_de_zona` → fallback de referencia). Lo único que sobrevive
+ * entre instancias del mismo documento es la RELACIÓN LOCAL: el valor vive en la misma
+ * línea que su rótulo o en la contigua.
+ *
+ * Lo que hace el motor con este flag (y SOLO esto): cuando la ancla no aparece dentro
+ * del faro, reintenta en TODA la página con las garantías que ya estaban cerradas —
+ * (1) match textual PERFECTO, (2) UNA sola aparición en la página, o DOS pero con una
+ * sola en la columna esperada (el desempate existente `ANCLA_COLUMNA_DX_MAX`), (3) los
+ * `desambiguadores` declarados presentes alrededor del hit — y, si lo recupera, MUEVE el
+ * faro CON EL RÓTULO: la misma forma trasladada a la posición leída y ESCALADA por el
+ * bbox del propio rótulo (topada a `RESCATE_ESCALA_MAX`), porque está medido que entre el
+ * escaneo y la foto cambia también el tamaño del rótulo (~1,3×), no solo su posición. La
+ * banda de lectura sigue saliendo de la geometría local declarada en el molde. Nunca abre
+ * una búsqueda global sin flag: sin `rescate_ancla` el comportamiento es exactamente el
+ * de v3.4.0 (`ancla_fuera_de_zona` + fallback de referencia).
+ *
+ * Honestidad (reglas 2, 4 y 7 del criterio): la recuperación se marca SIEMPRE con la
+ * bandera `ancla_rescatada_fuera_de_faro` y `ancla_solo_textual` (no hay confirmación
+ * geométrica del molde). Con `veredicto: 'revision'` (el default) el campo jamás cierra
+ * `ok`: va a `requiere_revision` con su recorte. Con `'ok_si_corroborado'` puede cerrar
+ * `ok` SOLO si algo INDEPENDIENTE corrobora que el valor está en su sitio — un `respaldo`
+ * del molde que cuadra (`respaldo_corroborado`) o una `validacion` que cierre `ok === true`
+ * sobre el campo (barrido `endurecerRescateSinCorroborar`, bandera `rescate_sin_corroborar`).
+ * Sin corroboración va a revisión CON la lectura intacta. Medido por qué hace falta: con
+ * esta opción puesta, `forma_pago` cerró `ok` a conf 0,96 con «05/12/2026» en el escaneo
+ * plano del dueño — era el valor de `fecha_pago`, la banda escalada había caído en la fila
+ * de al lado. Y NO BASTA CON LA VALIDACIÓN: probado por el auditor (C9), `fecha_pago` cerró
+ * `ok` en papel sintético con la fecha de emisión porque la validación de rango se alimenta
+ * de esa misma banda. Si la banda cayó fuera de la línea del rótulo (`
+ * `rescate_banda_fuera_de_fila`) la corroboración queda anulada. Los campos de TINTA siguen
+ * topados por `ancla_sin_geometria` en ambos casos.
+ * Si el rótulo no está en la página no se rescata NADA.
+ */
+export interface RescateAnclaDeclarado {
+  /**
+   * Causa legible de la autorización (obligatoria): por qué EN ESTE documento el
+   * rótulo manda y el faro solo desambigua. Es requisito de contrato porque un flag
+   * que amplía el radio de búsqueda sin causa escrita es exactamente cómo se cuela
+   * un falso positivo «porque sí».
+   */
+  causa: string;
+  /**
+   * Veredicto que puede producir el rescate. Default `'revision'` (el más estricto:
+   * toda recuperación fuera del faro va a revisión humana con su bandera).
+   * `'ok_si_corroborado'` autoriza el cierre `ok` SOLO CON corroboración independiente:
+   * un `respaldo` declarado que cuadre o una `validacion` que cierre bien sobre el campo.
+   * Es la diferencia con el bypass `solo_textual` de `ancla_relativa` (que cierra sin
+   * cruce): aquí la banda se movió, así que el nombre obliga y el motor lo comprueba.
+   */
+  veredicto?: 'revision' | 'ok_si_corroborado';
+}
+
+/** Valores legales de `rescate_ancla.veredicto` (guarda de contrato). */
+export const VEREDICTOS_RESCATE_ANCLA = ['revision', 'ok_si_corroborado'] as const;
 
 export interface AnclaUniversal {
   /** Texto a buscar por OCR (se normaliza: mayúsculas, sin acentos ni signos). */
@@ -295,6 +370,14 @@ export interface CampoUniversal {
   /** FASE 2: relación con el contexto local que produce el rect final
    *  (ver RelacionAncla). Requerida en `ancla_relacional` (validada). */
   relacion?: RelacionAncla;
+  /**
+   * FASE F2d (v3.5.0): rescate DECLARATIVO del ancla cuando cae FUERA del faro
+   * (ver RescateAnclaDeclarado). Solo tiene efecto en `ancla_relacional` — el
+   * validador lo rechaza en cualquier otra estrategia, porque fuera del faro no
+   * hay nada que rescatar: `ancla_relativa` ya busca en toda la página.
+   * Opcional y retrocompatible: sin él, el motor no amplía la búsqueda.
+   */
+  rescate_ancla?: RescateAnclaDeclarado;
   /**
    * FASE 3 (v3.2.0 — endurecimiento de firmas): mínimo de TRAZOS (componentes
    * conexos de tinta, medidos con `metricasFirma` — la misma factorización que
@@ -617,6 +700,31 @@ export interface MoldeUniversal {
   /** Tipo de documento libre (informativo): 'acta_e14', 'solicitud', 'contrato'... */
   documento?: string;
   idioma?: string;
+  /** Imagen de referencia por página (escaneo limpio sobre el que se dibuja el molde).
+   *  `ocrRef` apunta al OCR YA calculado de esa imagen (sidecar fuera del repo:
+   *  `/api/ocr/<uuid>`), con `imagenHash` (sha256 de la imagen) como sello de
+   *  procedencia. Opcionales: sin `ocrRef` el host recalcula el OCR.
+   *
+   *  `votosRef` (ronda #37 #75; restringido 2026-12-03) son los RÓTULOS DECLARADOS
+   *  del molde — `ancla.texto`, `anclas[]`, `etiqueta`, `identificacion.anclas` con
+   *  sus `variantes` (o sea `vocabDeRotulos`) — con el centro 0-1 MEDIDO en el OCR
+   *  de esa hoja de referencia. Es el puntero local de Studio resuelto y
+   *  empaquetado, para que el arnés de Tamiz triangule sin abrir `/api/ocr/…`.
+   *
+   *  NO son palabras leídas del papel. Un paquete de palabras mete en la geometría
+   *  los nombres, importes y fechas de UN documento (regla 6 del criterio: cero
+   *  memoria) y además no generaliza — medido sobre el sidecar real: de 103 palabras,
+   *  97 no son ningún rótulo declarado. `votosDeArnés` admite únicamente cadenas
+   *  declaradas, y lo hace igual con este paquete del JSON que con el que un host
+   *  inyecte por `opts.refPaginas`, así que un JSON ajeno o anterior a esta regla no
+   *  consigue votar datos: entra menos, nunca nada prohibido. */
+  paginasRef?: {
+    pagina: number;
+    imagen: string;
+    imagenHash?: string;
+    ocrRef?: string;
+    votosRef?: { texto: string; x: number; y: number; senalada?: boolean }[];
+  }[];
   campos: CampoUniversal[];
   /** Validaciones aritméticas de cierre entre campos (Fase 2.2). */
   validaciones?: ValidacionMolde[];
@@ -677,6 +785,10 @@ export interface MoldeUniversal {
     /** Configuración del resumen «Lo importante» del Studio (rótulos de fila y
      *  filas ocultas). Solo presentación; el motor la ignora. */
     resumen?: ConfigResumen;
+    /** El documento tiene un clasificador ESTRUCTURAL propio fuera del molde
+     *  (hoy el gate electoral de Tamiz). Declararlo aquí es lo que hace que su
+     *  veredicto mande sobre el del molde: sin la marca, ningún papel cede. */
+    electoral?: boolean;
   };
 }
 
@@ -684,7 +796,18 @@ export interface MoldeUniversal {
  *  identificación por anclas exclusivas (`molde.identificacion`) y respaldos
  *  entre campos (`molde.respaldos`) — TODO aditivo sobre 3.3.0; los moldes
  *  v3.0/3.1/3.2/3.3 quedan intactos y SCHEMA_VERSION_MOLDE no cambia. */
-export const MOLDE_UNIVERSAL_VERSION = '3.4.0';
+/** v3.5.0 (FASE F2d, 2026-12-04): `campo.rescate_ancla` — rescate DECLARATIVO del
+ *  ancla cuando cae fuera del faro (ver RescateAnclaDeclarado). Aditivo sobre 3.4.0:
+ *  ningún molde publicado lo declara y, cuando falta la clave, el motor corre EXACTO
+ *  como antes (`ancla_fuera_de_zona` + fallback de referencia). SCHEMA_VERSION_MOLDE
+ *  no cambia: es una clave nueva, no una redefinición de las viejas. */
+/** v3.6.0 (ronda #35, 2026-12-04): GUARDA DE FONDO en firmas — el motor niega el `ok`
+ *  cuando el negro crudo de la banda medida pasa `PISO_NO_PAPEL` (bandera
+ *  `firma_fuera_de_papel` + clave de medición `negro_banda`). NO añade clave declarable al
+ *  molde: es una decisión nueva sobre medición que ya existía, así que los moldes v3.0…3.5
+ *  corren igual y solo cambian de veredicto los casos que hoy mienten (caja sobre sombra).
+ *  SCHEMA_VERSION_MOLDE no cambia. */
+export const MOLDE_UNIVERSAL_VERSION = '3.6.0';
 
 /** Colores por tipo de campo (Tailwind) — ontología de visión del diseño Stitch. */
 export const COLOR_TIPO: Record<TipoCampo, string> = {
@@ -750,6 +873,19 @@ export interface ResultadoCampoUniversal {
    *  solo con `recorte_guiado_por_regla` / `recorte_guiado_por_caja`; por encima de
    *  `RECORTE_INCOHERENCIA` (0,12) además `recorte_declarado_incoherente` + revisión. */
   recorteDelta?: number;
+  /**
+   * Ronda #35 (2026-12-04) — negro CRUDO (<128) de la BANDA QUE SE MIDIÓ, es decir el
+   * `rect` ya descontada la franja del rótulo (`rectTintaEfectivo`). A diferencia de
+   * `negro_rect`, este SÍ decide: es la señal con la que el motor niega el `ok` de una
+   * firma cuyo FONDO no es papel (bandera `firma_fuera_de_papel`, corte
+   * `PISO_NO_PAPEL`). Por qué la banda y no el rect: el binarizador umbraliza contra la
+   * propia zona, así que media caja de papel + media caja de sombra sale con «trazo»
+   * denso; el negro crudo de ESA zona es lo que delata que la densidad es fondo.
+   * La clave se emite solo con `medicionBruta` prendida (contrato #34: apagada, las
+   * claves de medición están AUSENTES), pero la guarda corre SIEMPRE — apagar el
+   * diagnóstico no puede mover un veredicto.
+   */
+  negro_banda?: number | null;
   /** Confianza 0-1 (null = el OCR no reportó confianza: "sin confianza reportada"). */
   conf: number | null;
   /** Rectángulo resuelto final (normalizado) — para el overlay. */
@@ -1007,7 +1143,10 @@ function esRelacionValida(r: unknown): boolean {
   ) {
     return false;
   }
-  if (q.que !== 'linea' && q.que !== 'caja' && q.que !== 'zona') return false;
+  if (q.que !== 'linea' && q.que !== 'caja' && q.que !== 'zona' && q.que !== 'linea_del_rotulo') return false;
+  // `linea_del_rotulo` no admite otra dirección: la banda ES el resto de la línea del
+  // rótulo hacia la derecha; lo de arriba o abajo es otra relación ('linea' o 'zona').
+  if (q.que === 'linea_del_rotulo' && q.direccion !== 'derecha') return false;
   if (q.orden !== 'mas_cercano' && q.orden !== 'indice') return false;
   if (
     q.orden === 'indice' &&
@@ -1237,6 +1376,11 @@ export function esMoldeUniversal(obj: unknown): obj is MoldeUniversal {
       if (ancla.rect !== undefined && !esRectValido(ancla.rect)) return false;
       if (!esRectEnPagina(f.zona_busqueda)) return false;
       if (f.relacion !== undefined && !esRelacionValida(f.relacion)) return false;
+    }
+    // v3.5.0 (FASE F2d): el rescate SOLO tiene sentido donde existe el faro.
+    if (f.rescate_ancla !== undefined) {
+      if (f.estrategia !== 'ancla_relacional') return false;
+      if (erroresRescateAncla(f.rescate_ancla).length > 0) return false;
     }
     if (f.obligatorio !== undefined && typeof f.obligatorio !== 'boolean') return false;
     if (f.extraccion !== undefined && erroresExtraccion(f.extraccion).length > 0) return false;
@@ -1501,9 +1645,19 @@ export function erroresMolde(obj: unknown): string[] {
       }
       if (f.relacion !== undefined && !esRelacionValida(f.relacion)) {
         errores.push(
-          `${donde}: relacion inválida (direccion arriba|abajo|izquierda|derecha · que linea|caja|zona · orden mas_cercano|indice · indice >= 1)`,
+          `${donde}: relacion inválida (direccion arriba|abajo|izquierda|derecha · que linea|caja|zona|linea_del_rotulo —esta solo con direccion derecha— · orden mas_cercano|indice · indice >= 1)`,
         );
       }
+    }
+    // FASE F2d (v3.5.0): `rescate_ancla` — solo en estrategia con faro, con causa
+    // escrita y veredicto del enum (`esMoldeUniversal` rechaza lo mismo, N-4).
+    if (f.rescate_ancla !== undefined) {
+      if (f.estrategia !== 'ancla_relacional') {
+        errores.push(
+          `${donde}: rescate_ancla solo es válido en estrategia ancla_relacional — fuera del faro no hay nada que rescatar (ancla_relativa ya busca en toda la página)`,
+        );
+      }
+      for (const e of erroresRescateAncla(f.rescate_ancla)) errores.push(`${donde}: ${e}`);
     }
     if (f.extraccion !== undefined) {
       for (const e of erroresExtraccion(f.extraccion)) errores.push(`${donde}: ${e}`);
@@ -1724,6 +1878,28 @@ function erroresFixtures(fixtures: unknown, idsCampos: Set<string>): string[] {
 }
 
 const MODOS_EXTRACCION = new Set(['rect', 'linea_ancla', 'resto_linea', 'siguiente_linea']);
+
+/** v3.5.0 (FASE F2d): guarda de `rescate_ancla`. La `causa` es OBLIGATORIA por
+ *  contrato: autorizar una búsqueda más allá del faro sin escribir por qué es
+ *  exactamente como se cuela un falso positivo «porque sí» (y como se tapa una
+ *  coordenada mal dibujada). `veredicto` solo acepta los dos valores del enum. */
+function erroresRescateAncla(rescate: unknown): string[] {
+  const errores: string[] = [];
+  if (typeof rescate !== 'object' || rescate === null || Array.isArray(rescate)) {
+    errores.push('rescate_ancla debe ser un objeto { causa, veredicto? }');
+    return errores;
+  }
+  const r = rescate as Record<string, unknown>;
+  if (typeof r.causa !== 'string' || !r.causa.trim()) {
+    errores.push(
+      'rescate_ancla.causa es obligatoria (texto no vacío): por qué aquí el rótulo manda y el faro solo desambigua',
+    );
+  }
+  if (r.veredicto !== undefined && !(VEREDICTOS_RESCATE_ANCLA as readonly string[]).includes(r.veredicto as string)) {
+    errores.push('rescate_ancla.veredicto debe ser revision|ok_si_corroborado');
+  }
+  return errores;
+}
 
 /** v3.4.0: extracción relacional — modo válido y radio (si viene) > 0. */
 function erroresExtraccion(extraccion: unknown): string[] {

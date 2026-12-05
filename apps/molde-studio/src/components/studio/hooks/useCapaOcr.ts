@@ -40,7 +40,7 @@ const SIN_ELIMINADAS: ReadonlySet<number> = new Set();
 /** Set compartido «sin palabras señaladas»: identidad estable para memo/deps. */
 const SIN_PALABRAS: ReadonlySet<string> = new Set();
 
-export interface OcrCapa {
+ interface OcrCapa {
   key: string;
   lines: LineaOcr[];
   dims: { w: number; h: number };

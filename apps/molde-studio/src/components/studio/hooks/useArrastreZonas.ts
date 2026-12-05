@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type * as React from 'react';
 
-import { CLAMP } from '@/lib/molde/geometria-editor';
+import { CLAMP, clampZona } from '@/lib/molde/geometria-editor';
 import type { MoldeUniversal, RectNorm } from '@/lib/molde/universal-types';
 
 export function useArrastreZonas(
@@ -87,15 +87,21 @@ export function useArrastreZonas(
     const campos = molde.campos.map((c) => {
       if (c.id !== d.campoId) return c;
       if (d.modo === 'mover') {
+        // Mover conserva el tamaño: el techo del origen es `1 - w`, no un margen
+        // libre. Antes se clampeaba a [-0.2, 0.98] y quedaban zonas guardadas con
+        // x negativo, que no describen nada del papel.
         return {
           ...c,
-          zona: { ...c.zona, x: CLAMP(d.zona0.x + dxN, -0.2, 0.98), y: CLAMP(d.zona0.y + dyN, -0.2, 0.98) },
+          zona: {
+            ...c.zona,
+            x: CLAMP(d.zona0.x + dxN, 0, 1 - d.zona0.w),
+            y: CLAMP(d.zona0.y + dyN, 0, 1 - d.zona0.h),
+          },
         };
       }
-      return {
-        ...c,
-        zona: { ...c.zona, w: Math.max(0.008, d.zona0.w + dxN), h: Math.max(0.004, d.zona0.h + dyN) },
-      };
+      // Redimensionar: el piso de tamaño ya estaba; faltaba el techo de contención
+      // (`x + w ≤ 1`), que es lo que hacía que una zona asomara del bitmap.
+      return { ...c, zona: clampZona({ ...c.zona, w: d.zona0.w + dxN, h: d.zona0.h + dyN }) };
     });
     setMoldeActual({ ...molde, campos });
   }

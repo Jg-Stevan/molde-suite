@@ -29,6 +29,7 @@ import {
   canvasRealce,
   fraccionNegro,
   inkRatio,
+  PISO_NO_PAPEL,
   type BinImage,
 } from './imageproc';
 import { canvasJpeg, proveedorOcr, type LineaOcr } from './ocr-tipos';
@@ -193,31 +194,52 @@ export interface HitAncla {
  * se encuentra igualmente y el rect sigue siendo correcto (el bbox cubre
  * exactamente las mismas palabras).
  */
-export function buscarAncla(
+/** Una ventana OCR que casó (difusamente) contra el texto del ancla, con todo
+ *  lo que la selección necesita para decidir. Exportada porque el rescate
+ *  declarativo de FASE F2d (`rescatarAnclaPorTexto`) cuenta APARICIONES de un
+ *  rótulo en la página y necesita la identidad de cada una, no solo la mejor. */
+export interface CandidatoAncla {
+  hit: HitAncla;
+  /** Score puramente textual (sin penalizar posición): 1 = match exacto. */
+  scoreTextual: number;
+  /** Score con la penalización de posición aplicada (0 si no hay rect esperado). */
+  score: number;
+  /** |dx|+|dy| respecto del centro esperado. */
+  desplazamiento: number;
+  /** Distancia horizontal al centro esperado (0 sin rectEsperado). */
+  dx: number;
+  /** Distancia vertical al centro esperado (0 sin rectEsperado). */
+  dy: number;
+  /** Índice de la línea OCR donde cayó la ventana. */
+  linea: number;
+  /** Índice de la palabra inicial de la ventana dentro de esa línea. */
+  inicio: number;
+}
+
+/**
+ * Enumeración de candidatos de `buscarAncla` (misma fuzzy, mismo orden de
+ * generación):
+ * todas las ventanas de todas las líneas cuyo texto casa contra el objetivo con
+ * distancia editada ≤ tol, puntuadas en texto y en posición. Separado de la
+ * ELECCIÓN para que el rescate F2d pueda juzgar unicidad sobre la página completa
+ * sin cambiar ni un bit de lo que `buscarAncla` decide hoy.
+ */
+export function candidatosDeAncla(
   texto: string,
   lineas: LineaOcr[],
   canvasW: number,
   canvasH: number,
   rectEsperado?: RectNorm,
-): HitAncla | null {
+): CandidatoAncla[] {
   const objetivo = normTxt(texto);
-  if (!objetivo) return null;
+  const candidatos: CandidatoAncla[] = [];
+  if (!objetivo) return candidatos;
   const objetivoPals = objetivo.split(' ');
   const tol = Math.max(1, Math.floor(objetivo.length * 0.35));
   // Objetivo orden-invariante: mismas palabras sin importar el orden (para fotos rotadas).
   const objetivoOrdenado = normTxt([...objetivoPals].sort((a, b) => a.localeCompare(b)).join(' '));
-  interface Candidato {
-    hit: HitAncla;
-    scoreTextual: number;
-    score: number;
-    desplazamiento: number;
-    /** Distancia horizontal al centro esperado (0 sin rectEsperado). */
-    dx: number;
-    /** Distancia vertical al centro esperado (0 sin rectEsperado). */
-    dy: number;
-  }
-  const candidatos: Candidato[] = [];
-  for (const l of lineas) {
+  for (let li = 0; li < lineas.length; li++) {
+    const l = lineas[li];
     const palabras = l.palabras;
     const n = palabras.length;
     for (let i = 0; i < n; i++) {
@@ -269,10 +291,94 @@ export function buscarAncla(
           },
           score,
         };
-        candidatos.push({ hit, scoreTextual, score, desplazamiento, dx: dxCand, dy: dyCand });
+        candidatos.push({
+          hit,
+          scoreTextual,
+          score,
+          desplazamiento,
+          dx: dxCand,
+          dy: dyCand,
+          linea: li,
+          inicio: i,
+        });
       }
     }
   }
+  return candidatos;
+}
+
+/**
+ * FASE F2d (v3.5.0) — recuperación del fotograma: el ancla NO cayó dentro del
+ * faro, ¿aparece en la página con las garantías que el motor ya tenía?
+ *
+ * El faro es indispensable para DESAMBIGUAR (dos rótulos iguales, columna
+ * equivocada, etiqueta en otra banda), pero como COTA ABSOLUTA ata el molde al
+ * fotograma contra el que se dibujó: medido (#44/#45), el mismo papel en un
+ * escaneo plano y en una foto difiere ~0,28 en y porque la impresora deja un
+ * hueco de 181 px en un lado y 660 px en el otro. Ninguna re-base baja de ahí.
+ * Este rescate deja de depender del fotograma usando SOLO garantías de contenido,
+ * las mismas que ya justifican el bypass `solo_textual` de `buscarAncla`:
+ *
+ *  1. match textual PERFECTO (`scoreTextual ≥ ANCLA_TEXUAL_PERFECTO_MIN`),
+ *  2. UNA sola APARICIÓN en toda la página — se agrupan por (línea, palabra
+ *     inicial) porque dos ventanas que empiezan en la misma palabra son la MISMA
+ *     impresión (la segunda solo arrastra un token que `normTxt` vacía, p. ej.
+ *     los dos puntos de «Fecha:»), o, si hay varias, EXACTAMENTE UNA en la
+ *     columna esperada (|dx| ≤ `ANCLA_COLUMNA_DX_MAX`): el desempate existente de
+ *     :296. Dos apariciones en la misma columna siguen siendo ambiguas y se
+ *     devuelven null — jamás pick silencioso,
+ *  3. y el llamador exige además los `desambiguadores` del campo alrededor del hit.
+ *
+ * A PROPÓSITO no se aplica `ANCLA_TEXUAL_DESPLAZAMIENTO_MAX`: esa cota es la
+ * dependencia del fotograma que hay que escaparse, y lo que la sustituye aquí es
+ * la UNICIDAD (una etiqueta que solo se imprime una vez en la hoja no puede
+ * estar en otro sitio). El constante del bypass clásico NO se toca: sigue en 0,3
+ * y sigue siendo < 0,42 (`extraccion-relacional.test.ts:56`).
+ *
+ * NO es una búsqueda global sin red: devuelve null si el rótulo no está, si está
+ * repetido sin desempate posible o si el molde no declaró el rescate.
+ */
+export function rescatarAnclaPorTexto(
+  texto: string,
+  lineas: LineaOcr[],
+  canvasW: number,
+  canvasH: number,
+  rectEsperado?: RectNorm,
+): { hit: HitAncla; linea: number; garantia: 'texto_unico' | 'columna'; apariciones: number } | null {
+  const perfectas = new Map<string, CandidatoAncla>();
+  for (const c of candidatosDeAncla(texto, lineas, canvasW, canvasH, rectEsperado)) {
+    if (c.scoreTextual < ANCLA_TEXUAL_PERFECTO_MIN) continue;
+    const clave = `${c.linea}:${c.inicio}`;
+    const previa = perfectas.get(clave);
+    if (!previa || c.score > previa.score) perfectas.set(clave, c);
+  }
+  const apariciones = [...perfectas.values()];
+  if (!apariciones.length) return null;
+  const elegir = (c: CandidatoAncla, garantia: 'texto_unico' | 'columna') => ({
+    hit: { ...c.hit, score: c.scoreTextual, solo_textual: true } as HitAncla,
+    /** Línea de la página donde apareció el rótulo recuperado: es la única pista de
+     *  qué fila es LA SUYA cuando el `rect` declarado ya no vale (#48 C9: la banda
+     *  escalada leyó la fila vecina y `fecha_pago` cerró `ok` con la fecha de emisión). */
+    linea: c.linea,
+    garantia,
+    apariciones: apariciones.length,
+  });
+  if (apariciones.length === 1) return elegir(apariciones[0], 'texto_unico');
+  // Ambigüedad textual resuelta por COLUMNA (mismo desempate que :296): sin rect
+  // esperado todos los dx valen 0, así que varias apariciones nunca ganan aquí.
+  const enColumna = apariciones.filter((c) => c.dx <= ANCLA_COLUMNA_DX_MAX);
+  if (enColumna.length !== 1) return null;
+  return elegir(enColumna[0], 'columna');
+}
+
+export function buscarAncla(
+  texto: string,
+  lineas: LineaOcr[],
+  canvasW: number,
+  canvasH: number,
+  rectEsperado?: RectNorm,
+): HitAncla | null {
+  const candidatos = candidatosDeAncla(texto, lineas, canvasW, canvasH, rectEsperado);
   if (!candidatos.length) return null;
   // CORRECCIÓN post-verificación: bypass posicional para match textual PERFECTO
   // y ÚNICO (d=0 en orden estricto en EXACTAMENTE UNA ventana de la página).
@@ -286,6 +392,8 @@ export function buscarAncla(
     // decidir como siempre, sin conceder el bypass a la que caiga dentro de la
     // cota. Filtrar por cota ANTES de contar convertía un caso ambiguo en
     // «único» y reabriendo el falso positivo (medido: 2 firmas 'ok' otra vez).
+    // OJO: aquí se cuentan VENTANAS (comportamiento cerrado desde la corrección
+    // post-verificación); el rescate F2d cuenta APARICIONES y es una ruta distinta.
     const perfectos = candidatos.filter((c) => c.scoreTextual >= 0.999);
     if (perfectos.length === 1 && perfectos[0].desplazamiento <= ANCLA_TEXUAL_DESPLAZAMIENTO_MAX) {
       return { ...perfectos[0].hit, score: perfectos[0].scoreTextual, solo_textual: true };
@@ -339,6 +447,13 @@ export interface RectResuelto {
    * `ancla_fuera_de_zona` (el texto existe PERO fuera del faro — el mapa está
    * mal puesto o el documento es otra variante), `relacion_sin_candidato`
    * (nada en la dirección pedida → fallback de referencia).
+   * FASE F2d (v3.5.0): `ancla_rescatada_fuera_de_faro` — el molde declaró
+   * `rescate_ancla`, el rótulo no cayó en el faro pero apareció en la página con match
+   * perfecto y aparición única (o única en la columna esperada), y el faro viajó con él.
+   * NO requiere `ancla_fuera_de_zona`: esa bandera solo se levanta si el corrimiento
+   * queda dentro de la cota del bypass (medido: 6 rescates con 4 banderas en `pag-01`).
+   * Va siempre acompañada de `ancla_solo_textual` y, salvo veredicto declarado, el
+   * campo termina en `requiere_revision`.
    */
   banderasRelacionales?: string[];
   /**
@@ -377,6 +492,38 @@ export interface RectResuelto {
  * cuente ambigüedades con EXACTAMENTE el mismo corte que corre en producción.
  */
 export const ANCLA_SCORE_MIN = 0.72;
+
+/**
+ * FASE F2d (v3.5.0): umbral de «match textual PERFECTO» para el rescate fuera del
+ * faro. Mismo valor que ya usa `buscarAncla` para conceder el bypass
+ * `solo_textual` (0.999: d=0 en orden estricto), declarado aparte porque el
+ * rescate lo exige sobre la UNICIDAD de la aparición, no sobre la posición.
+ */
+export const ANCLA_TEXUAL_PERFECTO_MIN = 0.999;
+
+/**
+ * FASE F2d: bandera que deja AUDITABLE la recuperación. Se levanta solo cuando el
+ * molde declaró `rescate_ancla` y el motor recuperó el ancla fuera del faro por
+ * texto único (o único en columna). Va acompañada de `ancla_solo_textual` (no hay
+ * confirmación geométrica del molde); `ancla_fuera_de_zona` aparece SOLO cuando el
+ * rótulo fuera del faro caía además dentro de la cota del bypass clásico — medido
+ * 2026-12-04, por eso el desencadenante NO puede ser esa bandera (ver el bloque de
+ * `resolverRectRelacional`). Con `rescate_ancla.veredicto` ausente o `'revision'`
+ * el campo JAMÁS cierra `ok` — ver `endurecerFallbackNoVerificado`.
+ */
+export const BANDERA_RESCATE_ANCLA = 'ancla_rescatada_fuera_de_faro';
+/** La banda del ancla rescatada cayó FUERA de la línea donde está el rótulo. Con el
+ *  `rect` abandonado (#45) ya no hay cota que garantice la fila, así que el valor puede
+ *  ser el de un vecino. Refutación C9 del auditor (2026-12-04): en papel sintético con
+ *  `dy` declarado 0,16 y k > 1, `fecha_pago` cerró `ok` con la fecha de emisión de la
+ *  fila de arriba y la validación de rango la corroboró — la evidencia no era
+ *  independiente del error de banda. Esta bandera anula la corroboración. */
+export const BANDERA_RESCATE_FUERA_DE_FILA = 'rescate_banda_fuera_de_fila';
+/** Holgura, en ALTO de línea del rótulo, con la que se acepta la banda de un ancla
+ *  rescatada. Una fila entera de distancia (1,0) ya es la fila del vecino, así que el
+ *  corte va por debajo: 0,75 deja pasar la banda centrada en su propio rótulo con el
+ *  sesgo normal del ajuste fino y topa la que saltó de fila. */
+export const RESCATE_FILA_HOLGURA = 0.75;
 
 /**
  * Desplazamiento máximo (|dx|+|dy| normalizado) que tolera el bypass textual
@@ -753,6 +900,27 @@ function aplicarFinura(candidato: RectNorm, zona: RectNorm): RectNorm {
   };
 }
 
+/**
+ * FASE F2d (v3.5.0): MISMA semántica que `aplicarFinura` pero con el ajuste fino
+ * EXPRESADO EN EL FOTOGRAMA DEL RÓTULO. Cuando el ancla se recuperó fuera del faro,
+ * `zona` (offset + tamaño final de la caja de lectura) son cotas normalizadas medidas
+ * contra la hoja de referencia: sin escalarlas, un molde calibrado en foto pide
+ * `w:0.2` sobre un escaneo donde ese trozo de papel mide otro tanto y la banda cae al
+ * vacío (medido en `pag-01`: `forma_pago`/`fecha_pago` rescatados con `ocr_vacio`+
+ * `zona_vacia` mientras `concepto`/`importe` sí leían). Se reutilizan kx/ky del propio
+ * rótulo (topados), así que la caja viaja con la impresión y no con el fotograma.
+ * 0 = heredar el candidato (que ya viene del faro efectivo escalado) — idéntico a la
+ * finura clásica cuando kx = ky = 1.
+ */
+export function aplicarFinuraEscalada(candidato: RectNorm, zona: RectNorm, kx: number, ky: number): RectNorm {
+  return {
+    x: candidato.x + zona.x * kx,
+    y: candidato.y + zona.y * ky,
+    w: zona.w > 0 ? zona.w * kx : candidato.w,
+    h: zona.h > 0 ? zona.h * ky : candidato.h,
+  };
+}
+
 /** Clamp del rect final a la página (defensivo — rectAPx ya tolera degenerados,
  * pero el rect del overlay no debe salir del 0-1). */
 function clampRect(r: RectNorm): RectNorm {
@@ -764,6 +932,20 @@ function clampRect(r: RectNorm): RectNorm {
     w: Math.min(Math.max(r.w, 0.002), 1 - x),
     h: Math.min(Math.max(r.h, 0.002), 1 - y),
   };
+}
+
+/**
+ * FASE F2d: escala del faro que viaja con su rótulo = (ancho hallado / ancho
+ * declarado), TOPADA a [1/RESCATE_ESCALA_MAX, RESCATE_ESCALA_MAX]. El techo no es
+ * cosmética: sin él, un bbox del OCR que se duplique (línea fusionada, tachón)
+ * duplicaría también la banda de lectura y se tragaría el rótulo vecino — la trampa
+ * T4/R11 que el auditor caza. Fuera de ese rango el faro se traslada sin escalar.
+ * Exportado porque el test del rescate lo exige explícito.
+ */
+export const RESCATE_ESCALA_MAX = 2;
+export function escalarRescate(declared: number, hallado: number): number {
+  if (!(declared > 0) || !(hallado > 0)) return 1;
+  return Math.min(RESCATE_ESCALA_MAX, Math.max(1 / RESCATE_ESCALA_MAX, hallado / declared));
 }
 
 /**
@@ -786,15 +968,89 @@ function clampRect(r: RectNorm): RectNorm {
  *     referencia (fallback, nunca inventa). Sin candidato en la dirección
  *     pedida → `relacion_sin_candidato` + fallback. Empate ambiguo →
  *     `relacion_ambigua` → requiere_revision, jamás pick silencioso.
+ *  6. FASE F2d (v3.5.0) — RECUPERACIÓN DEL FOTOGRAMA: si el MOLDE declaró
+ *     `rescate_ancla` (con causa escrita), el paso 5 no cierra la resolución: el
+ *     ancla se reintenta en la página completa con las garantías de contenido que
+ *     ya existían (`rescatarAnclaPorTexto`: texto perfecto + aparición única, o
+ *     única en la columna esperada + `desambiguadores` alrededor del hit) y el
+ *     FARO VIAJA con el rótulo (`faroEfectivo`: misma forma, posición anclada al
+ *     texto encontrado). El campo sale con `ancla_rescatada_fuera_de_faro` +
+ *     `ancla_solo_textual`; con el veredicto por defecto del rescate
+ *     (`'revision'`) `endurecerFallbackNoVerificado` lo baja a `requiere_revision`
+ *     y jamás cierra `ok`. Sin la clave declarada, el paso 5 es idéntico a v3.4.0.
  *
  * `canvas` (opcional) solo se necesita con relacion.que = 'caja'.
  */
+/**
+ * FASE F3a (#40 / #47): índice de la línea OCR que CONTIENE el rect dado — la línea del
+ * rótulo, que es la cota invariante del encuadre. Se elige por solape vertical del centro
+ * (un rótulo puede partirse en dos líneas con el mismo centro).
+ */
+export function lineaQueContiene(rect: RectNorm, lineas: LineaOcr[], canvasH: number): number {
+  const centro = (rect.y + rect.h / 2) * canvasH;
+  let mejor = -1;
+  let mejorSolape = -1;
+  for (let i = 0; i < lineas.length; i++) {
+    const l = lineas[i];
+    if (!l?.bbox) continue;
+    if (centro < l.bbox[1] || centro > l.bbox[3]) continue;
+    const solape = Math.min(l.bbox[3], (rect.y + rect.h) * canvasH) - Math.max(l.bbox[1], rect.y * canvasH);
+    if (solape > mejorSolape) {
+      mejorSolape = solape;
+      mejor = i;
+    }
+  }
+  return mejor;
+}
+
+/**
+ * FASE F3a: borde IZQUIERDO del siguiente rótulo declarado que empieza a la derecha de
+ * `desdeX` dentro de la línea, o el borde de la línea si no hay ninguno. Esa es la cota de
+ * `linea_del_rotulo`: la cierra el texto del papel, no un rect dibujado sobre un fotograma.
+ * Medido en el lote del dueño (#47): de 22 bandas con contenido a la derecha del rótulo, SOLO
+ * 1 tenía otro rótulo declarado pegado — y es precisamente la que esta función recorta.
+ * Compara por TOKENES normalizados (`normTxt`), no por palabras: un glifo inestable parte
+ * «N.º» en dos tokens, y el rótulo puede caer en una sola palabra del OCR o al revés.
+ */
+export function finBandaLineaDelRotulo(
+  linea: LineaOcr,
+  desdeX: number,
+  rotulos: string[],
+  propio: string,
+): number {
+  // Ordenadas por x: el corte es el primer rótulo que APARECE yendo hacia la derecha, y un
+  // OCR que entrega las palabras en otro orden no puede mover la cota.
+  const pals = (linea.palabras ?? [])
+    .filter((p) => p.bbox[2] > desdeX - 1 && p.bbox[0] >= desdeX - 1)
+    .sort((a, b) => a.bbox[0] - b.bbox[0]);
+  if (!pals.length) return linea.bbox[2];
+  const etiquetas = rotulos
+    .map((r) => normTxt(r).split(' ').filter(Boolean))
+    .filter((t) => t.length && t.join(' ') !== normTxt(propio).split(' ').filter(Boolean).join(' '));
+  const largoMax = Math.max(1, ...etiquetas.map((t) => t.length));
+  for (let i = 0; i < pals.length; i++) {
+    const ventana = normTxt(pals.slice(i, i + largoMax + 1).map((p) => p.texto).join(' '))
+      .split(' ')
+      .filter(Boolean);
+    if (etiquetas.some((t) => ventana.slice(0, t.length).join(' ') === t.join(' '))) {
+      return pals[i].bbox[0];
+    }
+  }
+  // Sin rótulo vecino: el borde de la línea (y el borde del último token si el bbox de la
+  // línea se queda corto, que pasa con líneas recortadas por el OCR).
+  return Math.max(linea.bbox[2], ...pals.map((p) => p.bbox[2]));
+}
+
 export function resolverRectRelacional(
   campo: CampoUniversal,
   lineas: LineaOcr[],
   canvasW: number,
   canvasH: number,
   canvas?: HTMLCanvasElement,
+  /** Vocabulario de rótulos DECLARADOS del molde (el texto de cada ancla). Lo consume
+   *  solo `relacion.que = 'linea_del_rotulo'`, que necesita saber dónde empieza el rótulo
+   *  siguiente para cerrar ahí la banda. Ausente = la banda llega al borde de la línea. */
+  rotulos?: string[],
 ): RectResuelto | null {
   const faro = campo.zona_busqueda;
   const ancla = campo.ancla;
@@ -802,8 +1058,47 @@ export function resolverRectRelacional(
   const relacion: RelacionAncla = campo.relacion ?? { direccion: 'arriba', que: 'zona', orden: 'mas_cercano' };
   const banderas: string[] = [];
 
-  // 1+2. Faro primero: la búsqueda nunca ve la página completa.
+  // 1+2. Faro primero: la búsqueda nunca ve la página completa (la única
+  // excepción es el rescate DECLARADO de FASE F2d, más abajo).
   const lineasFaro = lineasEnFaro(lineas, canvasW, canvasH, faro);
+
+  /** FARO EFECTIVO: el declarado, o EL MISMO RECT TRASLADADO hasta el rótulo
+   *  encontrado cuando el rescate de FASE F2d lo autorizó. La FORMA del faro (la
+   *  celda impresa, la fila) es geometría del papel y viaja con su rótulo; lo que
+   *  se abandona es su posición absoluta, que es justo lo que ataba el molde al
+   *  fotograma contra el que se dibujó (#44/#45: ~0,28 de deriva en y entre el
+   *  escaneo y la foto del mismo papel). `lineasContexto` son las líneas que caen
+   *  dentro del faro efectivo — con ancla dentro del faro son las mismas de
+   *  siempre, así que el camino viejo no cambia ni un bit. */
+  let faroEfectivo: RectNorm = faro;
+  let lineasContexto: LineaOcr[] = lineasFaro;
+  /** Escala (kx, ky) aplicada al rótulo recuperado, o null si el ancla cayó en el
+   *  faro declarado. El ajuste fino (`zona`) se escala con ella SOLO en el camino del
+   *  rescate: son cotas del fotograma de referencia (ver `aplicarFinuraEscalada`). */
+  let rescateK: [number, number] | null = null;
+  /** Línea de la página donde apareció el rótulo recuperado (null si el ancla cayó en el
+   *  faro declarado). Es la referencia de FILA que queda cuando el `rect` se abandonó. */
+  let lineaDelRotulo: number | null = null;
+  const finura = (candidato: RectNorm): RectNorm => {
+    const salida = rescateK
+      ? aplicarFinuraEscalada(candidato, campo.zona, rescateK[0], rescateK[1])
+      : aplicarFinura(candidato, campo.zona);
+    // FASE F2d / refutación C9: un ancla rescatada trae VALOR pero no FILA. Si la banda
+    // resuelta cae fuera de la línea donde está el rótulo, lo que se leyó puede ser de un
+    // vecino — y entonces NINGUNA corroboración cuenta, porque la validación que la apoya
+    // se alimenta de esa misma banda. Coste cero en el camino normal: sin rescate,
+    // `lineaDelRotulo` es null.
+    if (lineaDelRotulo === null || !salida.h) return salida;
+    const l = lineas[lineaDelRotulo];
+    if (!l) return salida;
+    const centro = (l.bbox[1] + l.bbox[3]) / 2 / canvasH;
+    const alto = (l.bbox[3] - l.bbox[1]) / canvasH;
+    const bandaCentro = salida.y + salida.h / 2;
+    if (Math.abs(bandaCentro - centro) > RESCATE_FILA_HOLGURA * alto) {
+      banderas.push(BANDERA_RESCATE_FUERA_DE_FILA);
+    }
+    return salida;
+  };
 
   /** Fallback de referencia (la posición guardada del escaneo de referencia).
    *  Con que='zona' la banda ES computable desde la referencia (geometría del
@@ -835,35 +1130,153 @@ export function resolverRectRelacional(
     }
   }
 
-  // Diagnóstico honesto: ¿el texto del ancla existe FUERA del faro? La búsqueda
-  // global NO resuelve el campo (regla del dueño), pero la bandera señala el
-  // faro mal puesto (o la variante equivocada) en el forense.
+  // Diagnóstico honesto: ¿el texto del ancla existe FUERA del faro?
   if (!hitUsado) {
     const hitFuera = buscarAncla(ancla.texto, lineas, canvasW, canvasH, ancla.rect);
     if (hitFuera && hitFuera.score >= ANCLA_SCORE_MIN) banderas.push('ancla_fuera_de_zona');
-    return fallbackReferencia();
+    // FASE F2d (v3.5.0) — RECUPERACIÓN DEL FOTOGRAMA, DECLARATIVA. El reintento solo
+    // corre si el MOLDE lo autorizó con causa escrita (`rescate_ancla`): un documento
+    // puede decir «aquí el rótulo manda y el faro solo desambigua» y el de al lado no.
+    // Sin la clave —todos los moldes publicados hoy— el comportamiento es EXACTAMENTE
+    // el de v3.4.0: bandera + fallback de referencia, búsqueda global NO.
+    //
+    // DECISIÓN MEDIDA sobre `ancla_fuera_de_zona`: se queda como DIAGNÓSTICO, NO es el
+    // desencadenante. Levantarla exige que el rótulo fuera del faro supere
+    // `buscarAncla`, y ese filtro aplica la penalización de posición con la cota
+    // `ANCLA_TEXUAL_DESPLAZAMIENTO_MAX` (0,3): en el escaneo del dueño los rótulos
+    // llegan a dy ~0,32–0,56, así que usar la bandera como llave habría apagado el
+    // rescate justo en los corrimientos grandes — el caso que hay que salvar. (Medido
+    // en el lote: 4 hojas con `ancla_fuera_de_zona` ×4 y `ancla_rescatada_fuera_de_faro`
+    // ×6 sobre `pag-01`; fijado en `rescate-ancla.test.ts`.) El DESENCADENANTE es, por
+    // tanto, «el ancla no cayó en el faro» (`!hitUsado`) + la declaración del molde.
+    //
+    // El reintento no añade garantías nuevas ni quita las existentes: exige match
+    // textual PERFECTO con UNA aparición en la página (o una sola en la columna
+    // esperada) y los `desambiguadores` declarados alrededor del hit. La posición
+    // declarada del ancla SÍ se abandona (es la dependencia del fotograma), por eso el
+    // campo sale con `ancla_rescatada_fuera_de_faro` + `ancla_solo_textual` y, salvo
+    // que el molde autorice `veredicto: 'ok_si_corroborado'`, `endurecerFallbackNoVerificado`
+    // lo baja a `requiere_revision`. Un campo de TINTA no puede cerrar `ok` por aquí
+    // (su veredicto ES geometría): `ancla_solo_textual` lo topa con `ancla_sin_geometria`.
+    const anclaRef = ancla.rect;
+    const rescate =
+      campo.rescate_ancla && anclaRef
+        ? rescatarAnclaPorTexto(ancla.texto, lineas, canvasW, canvasH, anclaRef)
+        : null;
+    if (!rescate || !anclaRef || !desambiguado(campo, rescate.hit, lineas, canvasW, canvasH)) {
+      return fallbackReferencia();
+    }
+    banderas.push(BANDERA_RESCATE_ANCLA);
+    hitUsado = rescate.hit;
+    fuenteAncla = 'ancla';
+    // El faro VIAJA CON EL RÓTULO: el afín que lleva el rect declarado del ancla al
+    // rect realmente encontrado (traslación + escala del bbox del rótulo). Se traslada
+    // porque el encuadre cambia, se escala porque está MEDIDO que la hoja no llega con
+    // la misma escala (#45: paso de línea 66–70 px en el escaneo contra ~50 px en la
+    // foto, escala uniforme 0,75; y el ancho del propio rótulo varía ~1,3× entre las dos
+    // impresiones). La FORMA del faro —la celda impresa, la fila, el hueco hasta el
+    // rótulo vecino— sigue siendo geometría declarada en el molde (R8/R12): lo único que
+    // deja de valer es su posición y su tamaño absolutos, que son lo que ataba el molde
+    // al fotograma. Con w/h declarados 0 no hay escala que aplicar (se traslada solo).
+    const kx = escalarRescate(anclaRef.w, rescate.hit.rect.w);
+    const ky = escalarRescate(anclaRef.h, rescate.hit.rect.h);
+    rescateK = [kx, ky];
+    lineaDelRotulo = rescate.linea;
+    faroEfectivo = {
+      x: rescate.hit.rect.x + (faro.x - anclaRef.x) * kx,
+      y: rescate.hit.rect.y + (faro.y - anclaRef.y) * ky,
+      w: faro.w * kx,
+      h: faro.h * ky,
+    };
+    lineasContexto = lineasEnFaro(lineas, canvasW, canvasH, faroEfectivo);
   }
 
   const rectAncla = hitUsado.rect;
   const score = hitUsado.score;
+  // El hit salió del rescate F2d (rótulo fuera del faro, recuperado por texto único):
+  // se marca como ancla SOLO textual — no hay confirmación geométrica del molde en la
+  // posición leída. Es lo que topa los campos de tinta en `ancla_sin_geometria`.
+  const rescatada = banderas.includes(BANDERA_RESCATE_ANCLA) || undefined;
 
-  // 3. Candidatos SIEMPRE dentro del faro.
-  if (relacion.que === 'zona') {
-    // Banda adyacente: geometría pura del mapa (ancla → borde del faro).
-    const banda = bandaAdyacente(rectAncla, faro, relacion.direccion);
+  // 2b. FASE F3a (#40) — LA BANDA LA DERIVA EL RÓTULO, NO EL FARO. El valor vive en la
+  // MISMA línea OCR del rótulo, desde su borde derecho hasta donde empieza el siguiente
+  // rótulo declarado (o el borde de la línea). Es la única cota que sobrevive entre
+  // instancias del mismo documento: #47 midió 22 bandas con contenido a la derecha y 1
+  // contaminada por otro rótulo sobre 40 pares rótulo×hoja, y descartó la caída «una
+  // línea abajo» (18 de 19 líneas inferiores empiezan ANTES de que termine el rótulo, o
+  // sea son otra columna de la misma fila). Con `rect` abandonado (#45) ya no hay nada
+  // más que poder cotear.
+  if (relacion.que === 'linea_del_rotulo') {
+    const idx = lineaDelRotulo ?? lineaQueContiene(rectAncla, lineas, canvasH);
+    const l = idx >= 0 && idx < lineas.length ? lineas[idx] : null;
+    const x0px = (rectAncla.x + rectAncla.w) * canvasW;
+    const finPx = l ? finBandaLineaDelRotulo(l, x0px, rotulos ?? [], ancla.texto) : x0px;
+    if (!l || finPx - x0px <= 1) {
+      // Diagnóstico y regla 7 a la vez: si la línea del rótulo está vacía a la derecha,
+      // el valor NO es de esta banda (va manuscrito debajo, o no está). No se inventa:
+      // se cae a la referencia, que por contrato nunca cierra un obligatorio.
+      banderas.push('banda_de_linea_vacia');
+      return fallbackReferencia();
+    }
+    const cruda: RectNorm = {
+      x: rectAncla.x + rectAncla.w,
+      y: l.bbox[1] / canvasH,
+      w: (finPx - x0px) / canvasW,
+      h: (l.bbox[3] - l.bbox[1]) / canvasH,
+    };
+    const salida = clampRect(finura(cruda));
+    // La holgura declarada (`zona`) puede RECORTAR la banda de la fila — mover el corte a
+    // la izquierda o achicar— pero NUNCA sacarla de ella: cruzar el borde derecho es leer
+    // el rótulo vecino (trampa R12) y cruzar el borde inferior es la fila ajena del C9.
+    // La contención es lo que hace que `linea_del_rotulo` sobreviva entre fotogramas.
+    const x0n = rectAncla.x + rectAncla.w;
+    const x1n = finPx / canvasW;
+    const y0n = l.bbox[1] / canvasH;
+    const y1n = l.bbox[3] / canvasH;
+    const anchoMax = Math.max(0.002, x1n - x0n);
+    const w = Math.max(0.002, Math.min(salida.w, anchoMax));
+    const altoMax = Math.max(0.002, y1n - y0n);
+    const h = Math.max(0.002, Math.min(salida.h, altoMax));
+    const x = Math.min(Math.max(salida.x, x0n), x1n - w);
+    const y = Math.min(Math.max(salida.y, y0n), y1n - h);
+    if (x !== salida.x || y !== salida.y || w !== salida.w || h !== salida.h) {
+      // Auditable: el molde pidió holgura fuera de la fila y la relación la devolvió.
+      banderas.push('banda_recortada_a_la_fila');
+    }
+    salida.x = x;
+    salida.y = y;
+    salida.w = w;
+    salida.h = h;
     return {
-      rect: clampRect(aplicarFinura(banda, campo.zona)),
+      rect: salida,
       ancla_rect: rectAncla,
       fuente: fuenteAncla,
       ancla_encontrada: true,
       score,
       banderasRelacionales: banderas.length ? [...banderas] : undefined,
+      ancla_solo_textual: rescatada,
+    };
+  }
+
+  // 3. Candidatos SIEMPRE dentro del faro (efectivo: el declarado, o el que viajó
+  // con el rótulo cuando el molde autorizó el rescate).
+  if (relacion.que === 'zona') {
+    // Banda adyacente: geometría pura del mapa (ancla → borde del faro).
+    const banda = bandaAdyacente(rectAncla, faroEfectivo, relacion.direccion);
+    return {
+      rect: clampRect(finura(banda)),
+      ancla_rect: rectAncla,
+      fuente: fuenteAncla,
+      ancla_encontrada: true,
+      score,
+      banderasRelacionales: banderas.length ? [...banderas] : undefined,
+      ancla_solo_textual: rescatada,
     };
   }
 
   if (relacion.que === 'linea') {
     const candidatos: CandidatoRelacional[] = [];
-    for (const l of lineasFaro) {
+    for (const l of lineasContexto) {
       const r: RectNorm = {
         x: l.bbox[0] / canvasW,
         y: l.bbox[1] / canvasH,
@@ -881,13 +1294,14 @@ export function resolverRectRelacional(
       return fallbackReferencia();
     }
     return {
-      rect: clampRect(aplicarFinura(sel.elegido, campo.zona)),
+      rect: clampRect(finura(sel.elegido)),
       ancla_rect: rectAncla,
       fuente: fuenteAncla,
       ancla_encontrada: true,
       score,
       banderasRelacionales: banderas.length ? [...banderas] : undefined,
       ambiguo: sel.ambiguo || undefined,
+      ancla_solo_textual: rescatada,
     };
   }
 
@@ -898,7 +1312,7 @@ export function resolverRectRelacional(
     banderas.push('relacion_sin_candidato');
     return fallbackReferencia();
   }
-  const cajas = detectarCajasHuecas(canvas, faro);
+  const cajas = detectarCajasHuecas(canvas, faroEfectivo);
   const candidatos: CandidatoRelacional[] = [];
   for (const c of cajas) {
     if (rectsSeSolapan(c, rectAncla)) continue;
@@ -912,13 +1326,14 @@ export function resolverRectRelacional(
     return fallbackReferencia();
   }
   return {
-    rect: clampRect(aplicarFinura(selCaja.elegido, campo.zona)),
+    rect: clampRect(finura(selCaja.elegido)),
     ancla_rect: rectAncla,
     fuente: fuenteAncla,
     ancla_encontrada: true,
     score,
     banderasRelacionales: banderas.length ? [...banderas] : undefined,
     ambiguo: selCaja.ambiguo || undefined,
+    ancla_solo_textual: rescatada,
   };
 }
 
@@ -934,12 +1349,14 @@ export function resolverRectCampo(
    * Los caminos existentes (zona_fija / ancla_relativa) NO lo tocan.
    */
   canvas?: HTMLCanvasElement,
+  /** FASE F3a: vocabulario de rótulos del molde (ver `resolverRectRelacional`). */
+  rotulos?: string[],
 ): RectResuelto | null {
   if (campo.estrategia === 'zona_fija') {
     return { rect: { ...campo.zona }, fuente: 'fija', ancla_encontrada: true };
   }
   if (campo.estrategia === 'ancla_relacional') {
-    return resolverRectRelacional(campo, lineas, canvasW, canvasH, canvas);
+    return resolverRectRelacional(campo, lineas, canvasW, canvasH, canvas, rotulos);
   }
   const ancla = campo.ancla;
   if (!ancla?.texto) return null;
@@ -1146,6 +1563,19 @@ function medirRectCompleto(
 
 /** Margen (normalizado) a cada lado del bbox del ancla al descontar su franja. */
 const TINTA_ANCLA_MARGEN = 0.003;
+
+/**
+ * Ronda #35 (2026-12-04) — negro CRUDO de la ZONA QUE SE MIDIÓ, es decir el rect ya
+ * descontada la franja del rótulo (`rectTintaEfectivo`), y si pasa el piso de «esto no es
+ * papel». El corte y su porqué viven con la primitiva: `PISO_NO_PAPEL` en `imageproc`.
+ * `negro === null` = zona degenerada: la guarda NO dispara (no se afirma nada en ningún
+ * sentido) y `zona_invalida`/el veredicto de tinta siguen su camino.
+ */
+function medirFondoZona(crop: HTMLCanvasElement): { negro: number | null; fueraDePapel: boolean } {
+  const gr = grisesDe(crop);
+  const negro = gr ? fraccionNegro(gr.g) : null;
+  return { negro, fueraDePapel: negro !== null && negro > PISO_NO_PAPEL };
+}
 
 /**
  * Rect efectivo para MEDIR tinta cuando el recuadro de una firma contiene su
@@ -1692,6 +2122,9 @@ async function evaluarCampo(
    *  al veredicto: `rectMedicion`, `ratio`, `estado`, `valor` y `score` son los
    *  mismos con el paso encendido que con él apagado. */
   medicionBruta?: boolean,
+  /** FASE F3a: vocabulario de rótulos declarados del molde, para las bandas
+   *  `linea_del_rotulo`. Ver `resolverRectRelacional`. */
+  rotulos?: string[],
 ): Promise<ResultadoCampoUniversal> {
   const base: ResultadoCampoUniversal = {
     id: campo.id,
@@ -1711,7 +2144,7 @@ async function evaluarCampo(
   // FASE 9 (herencia): umbral y patrón EFECTIVOS (campo → herencia del tipo).
   const umbralCampo = umbralEfectivo(campo, herencia);
   const patronRe = compilarPatron(patronEfectivo(campo, herencia), base.banderas);
-  let resuelto = resolverRectCampo(campo, lineas, canvas.width, canvas.height, canvas);
+  let resuelto = resolverRectCampo(campo, lineas, canvas.width, canvas.height, canvas, rotulos);
   let lineasRescate: LineaOcr[] | null = null;
   // CORRECCIÓN post-verificación: rescate de ANCLA sobre el mapa limpio. La
   // segmentación rota por tachones puede haber borrado del mapa primario la
@@ -1720,7 +2153,7 @@ async function evaluarCampo(
   // rescate; si encuentra, la bandera deja la historia auditable.
   if (rescateMapa && resuelto && !resuelto.ancla_encontrada && campo.estrategia !== 'zona_fija') {
     lineasRescate = await rescateMapa.obtenerLineas();
-    const resueltoRescate = resolverRectCampo(campo, lineasRescate, canvas.width, canvas.height, canvas);
+    const resueltoRescate = resolverRectCampo(campo, lineasRescate, canvas.width, canvas.height, canvas, rotulos);
     if (resueltoRescate && resueltoRescate.ancla_encontrada) {
       resuelto = resueltoRescate;
       base.banderas.push('ancla_rescate_anti_tachon');
@@ -1870,7 +2303,17 @@ async function evaluarCampo(
     // ratio ≥ 0.001 (≈20 px de tinta en la canónica): evita disparar la
     // bandera por 1-2 specks de polvo (trazos aislados sin tinta real).
     let firmaDudosa = false;
+    // Ronda #35: ¿la zona medida está SOBRE PAPEL? La guarda corre SIEMPRE —no depende del
+    // kill-switch `medicionBruta`, que apaga DIAGNÓSTICO, no decisiones— y jamás convierte un
+    // `no_encontrado` en ok: solo quita el `ok` (regla 7, misma bandera nombrada que el arnés).
+    let fondoNoEsPapel = false;
     if (esFirma) {
+      const fondo = medirFondoZona(rec.crop);
+      if (fondo.negro !== null && medicionBruta !== false) base.negro_banda = fondo.negro;
+      if (fondo.fueraDePapel) {
+        base.banderas.push('firma_fuera_de_papel');
+        fondoNoEsPapel = true;
+      }
       const mf = metricasFirma(rec.crop);
       base.firma = { trazos: mf.trazos, densidad: mf.densidad, extension: mf.extension };
       if (mf.trazos === 0) {
@@ -1896,7 +2339,8 @@ async function evaluarCampo(
       enBandaBaja ||
       formaDiscrepa ||
       trazosInsuficientes ||
-      firmaDudosa
+      firmaDudosa ||
+      fondoNoEsPapel
     ) {
       base.estado = 'requiere_revision';
     } else if (diligenciado) {
@@ -2561,13 +3005,69 @@ export function endurecerFallbackNoVerificado(
     campo.tipo !== 'texto' &&
     r.banderas.includes('ancla_solo_textual') &&
     !firmaAnclada;
-  if (!sinAncla && !ruido && !tintaSinGeometria) return;
-  r.banderas.push(
-    sinAncla ? 'fallback_no_verificado' : tintaSinGeometria ? 'ancla_sin_geometria' : 'lectura_degenerada',
-  );
+  // FASE F2d (v3.5.0): ancla RECUPERADA fuera del faro. El molde declaró el rescate
+  // y autorizó a optar al cierre `ok` (`veredicto: 'ok_si_corroborado'`) o no. Sin esa
+  // autorización explícita la recuperación solo explica el campo: va a revisión.
+  // OJO: autorizar NO es cerrar — la corroboración la exige después
+  // `endurecerRescateSinCorroborar`, que corre cuando ya se conocen validaciones y
+  // respaldos. Un campo de TINTA no se salva en ningún caso: su veredicto ES geometría y
+  // arriba lo topa `tintaSinGeometria`.
+  const rescateEstricto =
+    r.banderas.includes(BANDERA_RESCATE_ANCLA) &&
+    (campo.rescate_ancla?.veredicto ?? 'revision') === 'revision';
+  if (!sinAncla && !ruido && !tintaSinGeometria && !rescateEstricto) return;
+  if (sinAncla) r.banderas.push('fallback_no_verificado');
+  else if (tintaSinGeometria) r.banderas.push('ancla_sin_geometria');
+  else if (ruido) r.banderas.push('lectura_degenerada');
+  // El rescate no añade bandera en este punto: `ancla_rescatada_fuera_de_faro` ya la
+  // puso el resolver (regla 4 del criterio: toda revisión es explicable con la bandera
+  // que la produce, no con una duplicada).
   // Un opcional sin posición verificada no es un error del documento: honestamente
-  // no se encontró. Un obligatorio sí pasa a revisión (comportamiento FASE 1b).
-  r.estado = campo.obligatorio ? 'requiere_revision' : 'no_encontrado';
+  // no se encontró — SALVO por el camino del rescate, donde SÍ hay lectura (lo que no
+  // hay es posición confirmada), así que ese campo va a revisión aunque sea opcional.
+  r.estado = campo.obligatorio || rescateEstricto ? 'requiere_revision' : 'no_encontrado';
+}
+
+/**
+ * FASE F2d (v3.5.0) — el nombre `ok_si_corroborado` OBLIGA.
+ *
+ * Un ancla recuperada fuera del faro trae un VALOR, no una POSICIÓN: la banda escalada
+ * puede caer en la línea de al lado y leer el vecino como propio. Medido sobre el sidecar
+ * real `pag-01.ocr.json` (recibo del dueño, 2026-12-04) con un molde que declaraba
+ * `rescate_ancla.veredicto:'ok_si_corroborado'`: `forma_pago` cerró `ok` a conf 0,96 con
+ * «05/12/2026» — el MISMO valor de `fecha_pago`, es decir la fila vecina. Regla 7: eso
+ * jamás es `ok`.
+ *
+ * Aquí la corroboración es EVIDENCIA INDEPENDIENTE de que el valor está en su sitio, no
+ * de que existe en la página: un `respaldo` del molde que cuadra (`respaldo_corroborado`)
+ * o una `validacion` que cierre `ok === true` sobre el campo. Sin una de las dos, el
+ * campo rescatado va a revisión CON su lectura intacta (se ve y se corrige, no se pierde).
+ *
+ * Y la evidencia solo cuenta si la banda NO se salió de la fila del rótulo: probado por el
+ * auditor (C9), una validación de rango corrobora la fecha de la fila de arriba «con tal
+ * de que caiga en rango», o sea que se alimenta del mismo error de banda que se quería
+ * descartar. Eso es `rescate_banda_fuera_de_fila` y anula ambas vías de corroboración.
+ *
+ * Aditivo y de coste cero hoy: ningún molde versionado declara `rescate_ancla` (medido:
+ * `grep -l rescate_ancla packages/**` = 0), así que ningún veredicto actual cambia.
+ */
+export function endurecerRescateSinCorroborar(
+  resultados: ResultadoCampoUniversal[],
+  corroborados: Set<string>,
+): number {
+  let endurecidos = 0;
+  for (const r of resultados) {
+    if (r.estado !== 'ok' || !r.banderas.includes(BANDERA_RESCATE_ANCLA)) continue;
+    // C9: con la banda fuera de la fila del rótulo, la validación que «corrobora» leyó
+    // esa misma banda — no es evidencia independiente. Va a revisión aunque cuadre, y la
+    // razón ya la dice `rescate_banda_fuera_de_fila`.
+    const fueraDeFila = r.banderas.includes(BANDERA_RESCATE_FUERA_DE_FILA);
+    if (!fueraDeFila && (r.banderas.includes('respaldo_corroborado') || corroborados.has(r.id))) continue;
+    r.banderas.push('rescate_sin_corroborar');
+    r.estado = 'requiere_revision';
+    endurecidos++;
+  }
+  return endurecidos;
 }
 
 /**
@@ -2722,22 +3222,31 @@ function distCentros(a: RectNorm, b: RectNorm): number {
 export type ResultadoArn = DiagnosticoArnes;
 
 /**
- * Voto geométrico tomado del TEXTO DE LA HOJA DE REFERENCIA: una palabra del OCR
- * de esa hoja, con su centro normalizado (0-1). Lo construye el host (Studio);
- * Tamiz no lo produce y el arnés vota entonces solo con las anclas declaradas —
- * comportamiento histórico, idéntico.
+ * Voto geométrico tomado de la HOJA DE REFERENCIA: un **rótulo declarado por el
+ * molde** con su centro normalizado (0-1) medido sobre el OCR de esa hoja. Lo
+ * construye el host al hacer la autoría (`votosAnclasRef`); Tamiz no lo produce y el arnés
+ * vota entonces solo con las anclas de los campos — comportamiento histórico.
  *
  * Para qué: las anclas del molde son rects DIBUJADOS A MANO y, en el recibo
  * medido, los únicos rótulos del tercio inferior estaban en la columna
- * izquierda (x ≈ 0,11–0,12). Proyectar la firma derecha era extrapolar. Con el
- * texto impreso completo emparejado palabra↔palabra entran decenas de votos
- * medidos en ambos lados y la proyección deja de ser extrapolación.
+ * izquierda (x ≈ 0,11–0,12). Proyectar la firma derecha era extrapolar. Estos
+ * votos aportan posiciones MEDIDAS en la hoja de referencia sin pedirle al
+ * operador que dibuje coordenadas.
+ *
+ * Qué NO puede ser: texto del papel. Medido 2026-12-03, un paquete construido
+ * sobre todas las palabras del OCR de la referencia metía en la geometría los
+ * nombres, los documentos de identidad, el importe y el IBAN de UN recibo
+ * concreto — que además no casaban en otro del mismo formato (26 de 103 votos).
+ * Eso es memoria prohibida (regla 6 del criterio), así que `texto` es SIEMPRE
+ * una cadena de `vocabDeRotulos`.
  */
 export interface VotoReferencia {
+  /** Rótulo fijo declarado por el molde (`vocabDeRotulos`), jamás una palabra leída. */
   texto: string;
   x: number;
   y: number;
-  /** true = palabra señalada en el Editor del molde (peso doble). */
+  /** true = vota con peso fuerte. En los votos construidos desde anclas declaradas
+   *  lo son todos por definición; la bandera queda para el marcado del Editor. */
   senalada?: boolean;
 }
 
@@ -2747,6 +3256,10 @@ const ARNES_PESO_FUERTE = 2;
 const ARNES_PESO_DEBIL = 1;
 /** «DE», «N», fichas sueltas… son ambiguas donde estén: no votan. */
 const ARNES_REF_LONG_MIN = 3;
+/** Techo de votos de referencia por página. Los rótulos declarados de un formato
+ *  realista caben holgadamente por debajo; el tope es cota de coste, no de calidad
+ *  (el enumerado de tríos ya está acotado por `ARNES_TRIO_TOPE`). */
+export const ARNES_REF_MAX = 24;
 /** Hasta este nº de votos se enumeran TODOS los tríos como modelos candidatos
  *  (régimen histórico de 3-7 anclas). Con el texto de la referencia son ~100 y
  *  enumerar todos costaría C(100,3) ≈ 160k ajustes: se muestrea. */
@@ -2769,10 +3282,17 @@ const ARNES_ESCALA_RECORTE = 1.8;
 /** Piso simétrico relajado con recorte declarado. */
 const ARNES_ESCALA_RECORTE_MIN = 0.5;
 
-/** OCR de la hoja de referencia → votos. El host
- *  solo tiene que pasar `lineas`, `dims` y las anotaciones del editor:
- *  `señaladas` (id `línea:palabra`) sube el peso y `excluidas` (índices de línea
- *  potados al mapear) saca la línea entera del conjunto. */
+/** OCR de la hoja de referencia (sidecar `paginasRef[].ocrRef`) → votos CRUDOS,
+ *  una entrada por palabra leída. El host solo tiene que pasar `lineas`, `dims` y
+ *  las anotaciones del editor: `señaladas` (id `línea:palabra`) sube el peso y
+ *  `excluidas` (índices de línea potados al mapear) saca la línea entera del
+ *  conjunto.
+ *
+ *  ⚠ No es el empaquetador del molde: sobre una hoja ya rellenada emite también el
+ *  contenido del papel (nombres, importes, fechas) y eso es memoria de documento
+ *  conduciendo la geometría. Para hacer la autoría de un molde va por `votosAnclasRef`; esta
+ *  función queda para los tests del emparejador y para hosts que garanticen que su
+ *  hoja de referencia está en blanco. */
 export function votosDesdeOcrRef(ref: {
   lineas: LineaOcr[];
   dims: { w: number; h: number };
@@ -2803,10 +3323,182 @@ export function votosDesdeOcrRef(ref: {
   return votos;
 }
 
-/** Palabras de la referencia emparejadas con las de la foto (texto normalizado
+/**
+ * Votos LEGÍTIMOS de la hoja de referencia: SOLO los rótulos que el molde declara.
+ *
+ * El TEXTO lo elige la autoría (`vocabDeRotulos`: `ancla.texto`, `anclas[]`,
+ * `desambiguadores`, `ancla_respaldo`, `etiqueta`, `identificacion.anclas` con sus
+ * `variantes`); la POSICIÓN la mide el OCR de la hoja (`ocurrenciasDeFrase`, sobre los
+ * bbox de las palabras). Así el arnés se endereza contra la estructura del formato y
+ * no contra el contenido de un papel: regla 6 del criterio, cero memoria de documento.
+ *
+ * Dos condiciones más, medidas 2026-12-03 en la referencia real del recibo (16 líneas,
+ * 22 rótulos declarados → 12 votos con `buscarAncla`, 7 honestos con estas reglas):
+ *
+ * 1. **Aparición única.** Un rótulo impreso dos veces en la hoja («Firma», una por
+ *    firma; «Fecha:», en la cabecera y en «Fecha de pago:») no puede decir DÓNDE
+ *    está: `buscarAncla` devolvía una de las dos y el voto salía con peso fuerte
+ *    sobre una posición arbitraria. Lo que `votosDesdeReferencia` exige al lado de la
+ *    foto (`n === 1`) se exige aquí al de la referencia. Por eso la búsqueda es
+ *    EXACTA palabra a palabra y no difusa: el fuzzing de `buscarAncla` (umbral 0,72)
+ *    aceptaba el rótulo vecino —patrón P1 de `lessons/INDEX.md`— y metía votos
+ *    fantasma anclados al título («Recibo:», «N.º de recibo» y «N.9 Recibo» caían los
+ *    tres sobre «RECIBO DE PAGO»).
+ * 2. **Un voto por línea física.** «La suma de» y su `ancla_respaldo` «suma de» son el
+ *    mismo soporte geométrico: vota el rótulo más específico (más largo tras `normTxt`).
+ *
+ * Un rótulo declarado que no está impreso en la referencia no vota (el autor lo
+ * declaró para otro caso, o el OCR no lo lee). `votosDesdeOcrRef` es el emisor
+ * crudo de palabras y se queda solo para tests: alimentarlo al molde es lo que
+ * metía nombres e importes en la geometría.
+ */
+export function votosAnclasRef(
+  molde: MoldeUniversal,
+  pagina: number,
+  ref: { lineas: LineaOcr[]; dims: { w: number; h: number } },
+): VotoReferencia[] {
+  const { w, h } = ref.dims;
+  if (!(w > 0) || !(h > 0)) return [];
+  const porLinea = new Map<number, { texto: string; x: number; y: number; largo: number }>();
+  for (const texto of vocabDeRotulos(molde, pagina)) {
+    const pals = normTxt(texto).split(' ').filter(Boolean);
+    if (!pals.length) continue;
+    const oc = ocurrenciasDeFrase(pals, ref.lineas, w, h);
+    if (oc.length !== 1) continue;
+    const { i, x, y } = oc[0];
+    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) continue;
+    const largo = normTxt(texto).length;
+    const previa = porLinea.get(i);
+    if (previa && previa.largo >= largo) continue;
+    porLinea.set(i, { texto, x, y, largo });
+  }
+  const orden = [...porLinea.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([, c]) => c);
+  // El cupo no puede cortar por arriba: el tercio inferior de la hoja (firmas) es
+  // justo el que se quedaría sin soporte, así que se muestrea con paso uniforme.
+  const paso = orden.length > ARNES_REF_MAX ? (orden.length - 1) / (ARNES_REF_MAX - 1) : 0;
+  const elegidos = paso
+    ? Array.from({ length: ARNES_REF_MAX }, (_, i) => orden[Math.round(i * paso)])
+    : orden;
+  return elegidos.map((c) => ({ texto: c.texto, x: c.x, y: c.y, senalada: true }));
+}
+
+/**
+ * VOTOS DE REFERENCIA EMPAQUETADOS en el molde (#75). El host que NO produce el
+ * sidecar de la hoja de referencia (Tamiz: `paginasRef[].ocrRef` es una ruta
+ * local de Studio) recibe así los mismos votos que calibran la proyección en el
+ * Studio, sin plumbing propio: el molde viaja con sus datos.
+ * `null` = el molde no los declara ⇒ el arnés vota solo con sus anclas
+ * (comportamiento histórico, idéntico).
+ */
+export function votosRefDelMolde(
+  molde: MoldeUniversal,
+  pagina: number,
+): VotoReferencia[] | null {
+  const votos = molde.paginasRef?.find((e) => e.pagina === pagina)?.votosRef;
+  if (!votos?.length) return null;
+  const out = admitirRotulosDeclarados(molde, pagina, votos);
+  return out.length ? out : null;
+}
+
+/** La puerta única del arnés (regla 6): un paquete de votos —venga del JSON del
+ *  molde o de la opción `refPaginas` del host— solo vota si cada texto es un
+ *  rótulo DECLARADO. Sin esto, cualquier host puede inyectar el contenido del
+ *  papel por `refPaginas` y enderezar la geometría con memoria de documento. */
+function admitirRotulosDeclarados(
+  molde: MoldeUniversal,
+  pagina: number,
+  votos: readonly VotoReferencia[],
+): VotoReferencia[] {
+  // ADMISIÓN: el JSON no decide qué vota. Los moldes empaquetados antes de este
+  // filtro llevan el texto completo del papel — nombres, documentos de identidad,
+  // importes — y no pueden gobernar la geometría de todos los documentos del
+  // formato. Solo pasan cadenas declaradas como rótulo.
+  const autorizadas = new Set(vocabDeRotulos(molde, pagina).map(normTxt));
+  const out: VotoReferencia[] = [];
+  for (const v of votos) {
+    if (typeof v?.texto !== 'string' || !v.texto) continue;
+    if (!autorizadas.has(normTxt(v.texto))) continue;
+    if (!Number.isFinite(v.x) || !Number.isFinite(v.y)) continue;
+    if (v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1) continue;
+    out.push({ texto: v.texto, x: v.x, y: v.y, ...(v.senalada ? { senalada: true } : {}) });
+  }
+  return out;
+}
+
+/** Lo que ve `proyectarPorArnes` para una página: el paquete del host si lo hay,
+ *  si no el del molde, y en ambos casos pasado por la puerta de admisión. Un
+ *  paquete de host que no admite ni un rótulo da `null` (no se recae en el JSON:
+ *  el host pidió votar, y lo que pidió votar no es votable). */
+export function votosDeArnés(
+  molde: MoldeUniversal,
+  pagina: number,
+  delHost?: VotoReferencia[] | null,
+): VotoReferencia[] | null {
+  const fuente = delHost?.length
+    ? admitirRotulosDeclarados(molde, pagina, delHost)
+    : votosRefDelMolde(molde, pagina);
+  return fuente?.length ? fuente : null;
+}
+
+/** Ocurrencias (0-1) de una secuencia de palabras en el mapa OCR, con el índice de
+ *  la línea que las llevó. Comparación EXACTA palabra a palabra tras `normTxt` — sin
+ *  fuzzing: si el rótulo se lee mal, esa aparición no cuenta. Mide la
+ *  posición sobre los bbox de las palabras, que es de donde `buscarAncla` saca el suyo.
+ *  Sin solapamientos.
+ *
+ *  Un token de OCR puede normalizarse a VARIAS palabras («N.ºRecibo:» → «n recibo»),
+ *  así que la secuencia se arma token a token y el bbox del span es el de los tokens
+ *  primero y último: la puntuación pegada no puede costar un voto. */
+function ocurrenciasDeFrase(
+  pals: string[],
+  lineas: LineaOcr[],
+  canvasW: number,
+  canvasH: number,
+): { i: number; x: number; y: number }[] {
+  const out: { i: number; x: number; y: number }[] = [];
+  if (!pals.length) return out;
+  for (let i = 0; i < lineas.length; i++) {
+    const toks = lineas[i].palabras ?? [];
+    const seq: string[] = [];
+    const tokenDe: number[] = [];
+    toks.forEach((p, t) => {
+      for (const wd of normTxt(p.texto).split(' ')) {
+        if (!wd) continue;
+        seq.push(wd);
+        tokenDe.push(t);
+      }
+    });
+    for (let k = 0; k + pals.length <= seq.length; k++) {
+      let ok = true;
+      for (let j = 0; j < pals.length; j++) {
+        if (seq[k + j] !== pals[j]) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+      const primera = toks[tokenDe[k]];
+      const ultima = toks[tokenDe[k + pals.length - 1]];
+      out.push({
+        i,
+        x: (primera.bbox[0] + ultima.bbox[2]) / 2 / canvasW,
+        y: (primera.bbox[1] + ultima.bbox[3]) / 2 / canvasH,
+      });
+      k += pals.length - 1;
+    }
+  }
+  return out;
+}
+
+/** Rótulos de la referencia emparejados con los de la foto (texto normalizado
  *  idéntico y ÚNICO en ambos lados). Numéricos fuera: un «2026» escrito a mano
- *  en otro sitio sería un voto falso. Devuelve pares ya en fracciones 0-1. */
-function votosDesdeReferencia(
+ *  en otro sitio sería un voto falso. Un rótulo declarado en varias palabras
+ *  («Forma de pago») se busca como secuencia contigua y exige una sola aparición.
+ *  Devuelve pares ya en fracciones 0-1. Exportado para el contrato de tests y el
+ *  diagnóstico del host: lo consume `proyectarPorArnes`. */
+export function votosDesdeReferencia(
   ref: VotoReferencia[],
   lineas: LineaOcr[],
   canvasW: number,
@@ -2842,12 +3534,19 @@ function votosDesdeReferencia(
     const t = normTxt(p.texto);
     if (t.length < ARNES_REF_LONG_MIN || /^\d+([.,]\d+)?$/.test(t)) continue;
     if ((cuentas.get(t) ?? 0) !== 1) continue;
-    const f = fotos.get(t);
-    if (!f || f.n !== 1) continue;
     if (!(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)) continue;
+    let encontrado: { x: number; y: number } | null = null;
+    if (t.includes(' ')) {
+      const hits = ocurrenciasDeFrase(t.split(' '), lineas, canvasW, canvasH);
+      if (hits.length === 1) encontrado = { x: hits[0].x, y: hits[0].y };
+    } else {
+      const f = fotos.get(t);
+      if (f && f.n === 1) encontrado = f;
+    }
+    if (!encontrado) continue;
     pares.push({
       origen: { x: p.x, y: p.y },
-      encontrado: { x: f.x, y: f.y },
+      encontrado,
       peso: p.senalada ? ARNES_PESO_FUERTE : ARNES_PESO_DEBIL,
     });
   }
@@ -2962,7 +3661,11 @@ export function proyectarPorArnes(
     if (r.fuente !== 'ancla' && r.fuente !== 'respaldo') continue;
     const campo = porId.get(r.id);
     if (!campo || campo.tipo === 'firma' || !campo.ancla?.rect || !r.ancla_rect) continue;
-    if (campo.anclas?.length || (campo.estrategia === 'ancla_relacional' && campo.relacion?.que === 'linea')) continue;
+    // Las bandas que cotean de la LÍNEA (`linea`, `linea_del_rotulo`) no dependen de la
+    // cota del faro para su geometría: votar con su ancla sería corregir el fotograma con
+    // un campo a quien el fotograma no le sirve de nada.
+    if (campo.anclas?.length || (campo.estrategia === 'ancla_relacional'
+      && (campo.relacion?.que === 'linea' || campo.relacion?.que === 'linea_del_rotulo'))) continue;
     if (r.banderas.some((b) => ['anclas_discrepantes', 'desambiguacion_fallida', 'ancla_colision'].includes(b))) continue;
     const ref = campo.ancla.rect;
     const real = r.ancla_rect;
@@ -3560,6 +4263,14 @@ export function proyectarPorArnes(
     // exigencia `min_trazos` del molde. Una firma obligatoria sin trazos es
     // «falta firma» (advertencia archivable), no un ok silencioso.
     if (campo.tipo === 'firma' || campo.firma_esperada === true) {
+      // Ronda #35 — la MISMA guarda de fondo que la pasada normal: la posición vino
+      // proyectada, pero el negro se mide sobre el bitmap de ESTA imagen.
+      const fondo = medirFondoZona(rec.crop);
+      if (fondo.negro !== null && opts?.medicionBruta !== false) r.negro_banda = fondo.negro;
+      if (fondo.fueraDePapel) {
+        if (!r.banderas.includes('firma_fuera_de_papel')) r.banderas.push('firma_fuera_de_papel');
+        r.estado = 'requiere_revision';
+      }
       const mf = metricasFirma(rec.crop);
       r.firma = { trazos: mf.trazos, densidad: mf.densidad, extension: mf.extension };
       if (mf.trazos === 0 && !r.banderas.includes('firma_ausente')) {
@@ -3703,6 +4414,10 @@ export function aplicarEscalonTinta(
     }
     const ratio = medirTinta(rec.crop);
     const mf = metricasFirma(rec.crop);
+    // Ronda #35 — negro crudo de la ZONA DEL TRAZO: el escalón agrupa píxeles oscuros, y
+    // una sombra de hoja agrupa tantos como una rúbrica. Si el fondo de la zona no es
+    // papel, el «ok por tinta» no afirma nada (regla 7).
+    const fondo = medirFondoZona(rec.crop);
     const umbral = umbralEfectivo(campo, opts?.herencia);
     // `min_trazos` del molde manda; si no lo declaró, el piso de la casa es DOS
     // (una rúbrica no es un palo: decisión del dueño 2026-11-30). El detector publica
@@ -3716,7 +4431,8 @@ export function aplicarEscalonTinta(
       mf.trazos < trazosMin ||
       ratio < umbral ||
       ratio <= umbral * 1.4 ||
-      elegido.aislamiento < RUBRICA_AISLAMIENTO_MIN;
+      elegido.aislamiento < RUBRICA_AISLAMIENTO_MIN ||
+      fondo.fueraDePapel;
     if (bloqueado) {
       if (opts?.sinAnclas) r.banderas.push('rubrica_sin_anclas');
       if (elegido.trazos < trazosMin || mf.trazos < trazosMin) {
@@ -3728,6 +4444,10 @@ export function aplicarEscalonTinta(
       if (elegido.aislamiento < RUBRICA_AISLAMIENTO_MIN) {
         if (!r.banderas.includes('rubrica_poco_aislada')) r.banderas.push('rubrica_poco_aislada');
       }
+      if (fondo.fueraDePapel && !r.banderas.includes('firma_fuera_de_papel')) {
+        r.banderas.push('firma_fuera_de_papel');
+      }
+      if (fondo.negro !== null && opts?.medicionBruta !== false) r.negro_banda = fondo.negro;
       r.ratio = ratio;
       r.estado = 'requiere_revision';
       continue;
@@ -3747,6 +4467,7 @@ export function aplicarEscalonTinta(
         r.ratio_rect = bruto.ratio_rect;
         r.negro_rect = bruto.negro_rect;
       }
+      if (fondo.negro !== null) r.negro_banda = fondo.negro;
     }
     r.conf = confPresencia(ratio, umbral);
     r.firma = { trazos: mf.trazos, densidad: mf.densidad, extension: mf.extension };
@@ -4310,12 +5031,13 @@ export async function evaluarDocumentoUniversal(
      */
     canvasesBw?: (HTMLCanvasElement | null | undefined)[];
     /** VOTOS DE REFERENCIA del arnés geométrico, POR PÁGINA (mismo orden e
-     *  índice que `canvases`): palabras del OCR de la hoja de referencia
-     *  con su centro normalizado. Se construyen con
-     *  `votosDesdeOcrRef`. SE OMITEN en Tamiz (no produce sidecar de
-     *  referencia) ⇒ el arnés vota solo con las anclas declaradas, igual que
-     *  hoy. Con ref, la proyección de los huérfanos deja de extrapolar: decenas
-     *  de votos MEDIDOS repartidos por toda la hoja. */
+     *  índice que `canvases`): los rótulos que el molde DECLARA, con su centro
+     *  medido en el OCR de la hoja de referencia (`paginasRef[].ocrRef`). Los
+     *  produce `votosAnclasRef`. SEA DEL HOST SEA DEL JSON, el motor los readmite
+     *  por `vocabDeRotulos` antes de ajustar el afín (regla 6): un paquete con
+     *  palabras del papel no vota por ninguna de las dos entradas. SE OMITEN en
+     *  Tamiz, que lee el paquete del molde. Con ref, la proyección de los
+     *  huérfanos deja de extrapolar: votos MEDIDOS repartidos por la hoja. */
     refPaginas?: (VotoReferencia[] | null | undefined)[];
     /**
      * SEÑAL DE RECORTE por página (mismo orden e índice que `canvases`): lo que
@@ -4456,6 +5178,11 @@ export async function evaluarDocumentoUniversal(
       else if (p >= 1) paginasEquivocadas.push(p + 1);
     }
 
+    // FASE F3a: el vocabulario va a `evaluarCampo` tal cual lo produce el molde
+    // (rótulos ESCRITOS por el dueño, regla 6 — nunca texto del papel). Es la cota
+    // derecha de las bandas `linea_del_rotulo`; los moldes sin ninguna banda así lo
+    // pagan en tiempo de Set y nada más.
+    const rotulosPagina = vocabDeRotulos(molde, p + 1);
     const resultados: ResultadoCampoUniversal[] = [];
     // CORRECCIÓN post-verificación: mapa OCR de RESCATE (P4 del diagnóstico),
     // PEREZOSO y memoizado por página: solo se construye si algún campo pierde
@@ -4475,7 +5202,7 @@ export async function evaluarDocumentoUniversal(
       const r = await evaluarCampo(c, pageCanvas, ocr.lines, previews, {
         obtenerLineas: obtenerMapaRescate,
       }, molde.herencia, opts?.rescatePresupuesto, opts?.htrConfDictamen ?? null, pageTinta,
-        medicionBruta);
+        medicionBruta, rotulosPagina);
       // FASE 1b (plan extracción relacional): el fallback silencioso ya no
       // produce 'ok' en obligatorios (fin del falso positivo de firmas).
       endurecerFallbackNoVerificado(c, r);
@@ -4526,6 +5253,7 @@ export async function evaluarDocumentoUniversal(
                 opts?.htrConfDictamen ?? null,
                 pageTinta,
                 medicionBruta,
+                rotulosPagina,
               );
               endurecerFallbackNoVerificado(c, r);
               if (previos.get(c.id) !== 'ok' && r.estado === 'ok') r.banderas.push('segundo_pase_banda');
@@ -4554,7 +5282,7 @@ export async function evaluarDocumentoUniversal(
           cajasLayout: opts?.cajasLayout,
           herencia: molde.herencia,
           previews,
-          ref: opts?.refPaginas?.[p] ?? undefined,
+          ref: votosDeArnés(molde, p + 1, opts?.refPaginas?.[p]) ?? undefined,
           identificacion:
             (molde.identificacion?.pagina ?? 1) === p + 1 ? molde.identificacion : undefined,
           recorte: recortePagina?.recortada === true,
@@ -4710,8 +5438,14 @@ export async function evaluarDocumentoUniversal(
   // corroboran dejando bandera/requiere_revision al discrepar.
   aplicarRespaldos(molde.respaldos, todos);
   const validaciones = evaluarValidaciones(molde, porId);
+  // Campos que una validación del molde CERRÓ bien (no solo «no falló»): es la
+  // corroboración independiente que exige `endurecerRescateSinCorroborar`.
+  const corroborados = new Set<string>();
   for (const v of validaciones) {
-    if (v.ok === true) continue;
+    if (v.ok === true) {
+      for (const id of v.campos) corroborados.add(id);
+      continue;
+    }
     for (const id of v.campos) {
       const r = porId.get(id);
       if (!r) continue;
@@ -4732,6 +5466,9 @@ export async function evaluarDocumentoUniversal(
       }
     }
   }
+  // FASE F2d: cierra el círculo del rescate DESPUÉS de las validaciones, que son las
+  // que pueden corroborar (y las que ya demuecen un `ok:false`).
+  endurecerRescateSinCorroborar(todos, corroborados);
 
   // ---- métricas (G-2: conceptos separados; G-13: telemetría honesta) ----
   const camposTinta = todos.filter((r) => r.tipo !== 'texto');
@@ -4827,6 +5564,24 @@ function contarAnclas(
     if (hit && hit.score >= ANCLA_SCORE_MIN) hits++;
   }
   return hits;
+}
+
+/** ¿Pinta de CONTENIDO del papel y no de rótulo del formato? Devuelve el motivo o
+ *  `null`. No es una prohibición — la frontera la decide la autoría, y declarar un
+ *  dato como ancla siempre pudo votarse (el límite honesto de `votosDeArnés`)— es
+ *  el detector que avisa EN EL MOMENTO de guardar, que es cuando se comete el
+ *  error. Solo mira cifras y saludos: un nombre suelto («Lucía Torres») no se
+ *  distingue de un rótulo titulado («Fecha De Pago») sin falso positivo, y un aviso
+ *  que salta en cada guardado deja de leerse. */
+export function sospechaDeDatoVariable(texto: string): string | null {
+  const t = (texto ?? '').trim();
+  if (!t) return null;
+  if (/\b[A-Z]{2}\d{4,}/i.test(t)) return 'IBAN';
+  if (/\b\d{8,}\b/.test(t)) return 'documento de identidad';
+  if (/\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/.test(t)) return 'fecha';
+  if (/\b\d{1,3}([. ]\d{3})+,\d{2}\b|\b\d+,\d{2}\b/.test(t)) return 'importe';
+  if (/\b(D|Dña|Doña|Don|Sra|Sr)\.?\s+[A-ZÁÉÍÓÚÑ]/.test(t)) return 'persona';
+  return null;
 }
 
 /**

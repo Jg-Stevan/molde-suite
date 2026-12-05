@@ -443,4 +443,151 @@ describe("etiquetasInseguras", () => {
     expect(etiquetasInseguras(d, 10)).toEqual(["A", "B", "C", "D"]);
     expect(etiquetasInseguras(d, 2)).toEqual(["A", "B"]);
   });
+
+  test("C2: los contradictorios también se nombran (la regla 4 pide explicación)", () => {
+    const d = clasificarDesenlace(
+      resumen({
+        campos: [
+          fila({ id: "importe", etiqueta: "IMPORTE", conf: 0.2, banderas: ["conf_baja"] }),
+          fila({ id: "a", etiqueta: "A", estado: "requiere_revision", rect: RECT }),
+        ],
+      }),
+    )!;
+    expect(etiquetasInseguras(d, 10)).toEqual(["A", "IMPORTE"]);
+  });
+});
+
+/* ── C2 (plan ref/logica-3) — regla 2 y acta sin filas ─────────────────────── */
+
+describe("contradictorios (regla 2: obligatorio 'ok' que no es lectura)", () => {
+  test("obligatorio ok con bandera de no-lectura entra al bucket", () => {
+    const d = clasificarDesenlace(
+      resumen({
+        campos: [
+          fila({ id: "importe", etiqueta: "IMPORTE", conf: null, banderas: ["sin_confianza_ocr"] }),
+        ],
+      }),
+    )!;
+    expect(d.contradictorios.map((c) => c.id)).toEqual(["importe"]);
+    // No es ausencia ni incertidumbre de lectura: el campo SÍ está declarado ok.
+    expect(d.ausentes).toEqual([]);
+    expect(d.inciertos).toEqual([]);
+  });
+
+  test("la corrección del operador LO PERDONA (regla 5b: 0 revisiones sobre lecturas completas)", () => {
+    const d = clasificarDesenlace(
+      resumen({
+        campos: [
+          fila({
+            id: "importe",
+            etiqueta: "IMPORTE",
+            conf: 0.2,
+            banderas: ["conf_baja", "valor_editado_operador"],
+          }),
+        ],
+      }),
+    )!;
+    expect(d.contradictorios).toEqual([]);
+  });
+
+  test("un OPCIONAL en la misma condición no ensucia nada", () => {
+    const d = clasificarDesenlace(
+      resumen({
+        score: 100,
+        campos: [
+          fila({ id: "fecha", etiqueta: "FECHA", valor: "2026-11-03" }),
+          fila({
+            id: "notas",
+            etiqueta: "NOTAS",
+            obligatorio: false,
+            conf: 0.3,
+            banderas: ["conf_baja"],
+          }),
+        ],
+      }),
+    )!;
+    expect(d.contradictorios).toEqual([]);
+    expect(d.sinEvidencia).toBe(false);
+  });
+
+  test("ok + falta declarada a la vez no es contradictorio (no está leído)", () => {
+    // Un `no_encontrado` con bandera de no-lectura es incertidumbre, no
+    // contradicción: el bucket es solo para el `ok` auto-afirmativo.
+    const d = clasificarDesenlace(
+      resumen({
+        campos: [
+          fila({
+            id: "importe",
+            etiqueta: "IMPORTE",
+            estado: "no_encontrado",
+            valor: null,
+            banderas: ["ancla_no_encontrada"],
+          }),
+        ],
+      }),
+    )!;
+    expect(d.contradictorios).toEqual([]);
+    expect(d.inciertos.map((c) => c.id)).toEqual(["importe"]);
+  });
+
+  test("veredicto: contradictorio → EN_REVISION_HUMANA, jamás RECHAZADA", () => {
+    // El documento PUEDE traer el dato (el motor lo leyó); lo que no se pudo
+    // verificar fue la lectura. Rechazar sería inventar (regla 1).
+    const v = veredictoDeResumen(
+      resumen({
+        score: 100,
+        campos: [
+          fila({ id: "fecha", etiqueta: "FECHA", valor: "2026-11-03" }),
+          fila({ id: "importe", etiqueta: "IMPORTE", conf: null, banderas: ["fallback_no_verificado"] }),
+        ],
+      }),
+    );
+    expect(v.status).toBe("EN_REVISION_HUMANA");
+    expect(v.rechazo).toBeNull();
+  });
+
+  test("veredicto: contradictorios van ANTES del verde y del score", () => {
+    const v = veredictoDeResumen(
+      resumen({
+        score: 100,
+        campos: [fila({ id: "importe", etiqueta: "IMPORTE", banderas: ["zona_vacia"] })],
+      }),
+    );
+    expect(v.status).toBe("EN_REVISION_HUMANA");
+  });
+});
+
+describe("acta sin filas leídas (C2 — `campos: []` no es camino histórico)", () => {
+  test("[] con total > 0 → sinEvidencia, y NO null", () => {
+    const d = clasificarDesenlace(resumen({ campos: [], total: 4, score: 92 }));
+    expect(d).not.toBeNull();
+    expect(d!.sinEvidencia).toBe(true);
+  });
+
+  test("[] con total > 0 → EN_REVISION_HUMANA aunque el score pase el umbral", () => {
+    // Antes: desenlace vacío → caía en la rama final → ÓPTIMA sin una lectura.
+    const v = veredictoDeResumen(resumen({ campos: [], total: 4, score: 92 }));
+    expect(v.status).toBe("EN_REVISION_HUMANA");
+    expect(v.rechazo).toBeNull();
+  });
+
+  test("[] con total > 0 y score BAJO → revisión, no rechazo por score", () => {
+    // El plan proponía `filas.length === 0 → null`, que manda el acta al camino
+    // histórico y la rechaza por score (:342). Rechazar un papel legible sin
+    // haber leído nada viola la regla 1, así que el desenlace se queda propio.
+    const v = veredictoDeResumen(resumen({ campos: [], total: 4, score: 20 }));
+    expect(v.status).toBe("EN_REVISION_HUMANA");
+    expect(v.rechazo).toBeNull();
+  });
+
+  test("[] con total 0 (molde vacío) no es evidencia faltante", () => {
+    const d = clasificarDesenlace(resumen({ campos: [], total: 0 }))!;
+    expect(d.sinEvidencia).toBe(false);
+  });
+
+  test("`campos` ausente (host viejo) sigue siendo null", () => {
+    const r = resumen({ obligatoriosFaltantes: [] });
+    expect(r.campos).toBeUndefined();
+    expect(clasificarDesenlace(r)).toBeNull();
+  });
 });

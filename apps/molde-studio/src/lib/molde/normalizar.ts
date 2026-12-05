@@ -101,6 +101,7 @@ export interface PaginaNormalizada {
  */
 export async function normalizarPagina(
   entrada: HTMLCanvasElement | string,
+  opts?: { lado?: number },
 ): Promise<PaginaNormalizada> {
   const canvasBruto =
     typeof entrada === 'string' ? await canvasDesdeDataUrl(entrada) : entrada;

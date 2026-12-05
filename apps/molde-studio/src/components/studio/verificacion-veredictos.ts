@@ -12,6 +12,7 @@ import {
   type ResultadoUniversal,
 } from '@/lib/molde/universal-types';
 import { filasMedicionBruta, veredictoDe, type Veredicto } from '@molde-suite/scanner-core/molde/presentacion';
+import { motivosContraOk } from '@molde-suite/scanner-core/molde/veredicto-campo';
 
 export {
   cajaPintada,
@@ -123,14 +124,23 @@ export function detalleObligatorio(o: { def: CampoUniversal; res: ResultadoCampo
     };
   }
   if (v === 'tenue') {
+    // Regla 4 (toda revisión explicable): con el predicado nuevo hay más causas de
+    // ámbar que «confianza al borde». Decir cuál es cuesta tres líneas y evita que
+    // la tarjeta mienta sobre un campo anclado que perdió su ancla.
+    //
+    // No hay rama de firma aquí: `firma_pendiente` ya devolvió rojo por arriba (la
+    // regla del dueño 2026-11-30 — sin trazo no es «revisar», es «falta»), y
+    // `veredictoDe` lo devuelve como `ausente`, nunca como `tenue`.
+    const motivos = res ? motivosContraOk(res) : [];
     return {
       Icono: AlertTriangle,
       iconoCls: 'text-warning',
-      sub:
-        tipo === 'texto'
+      sub: motivos.length
+        ? `Obligatorio · Lectura no verificable (${motivos.join(' + ')})`
+        : tipo === 'texto'
           ? `Obligatorio · Confianza al borde (${confTxt})`
           : `Obligatorio · Densidad ${ratioPct !== null ? ratioPct.toFixed(1) : '—'}% ≈ Umbral ${umbralTxt}`,
-      badge: 'AL BORDE',
+      badge: motivos.length ? 'A REVISAR' : 'AL BORDE',
       badgeCls: 'bg-warning/15 text-warning-text',
     };
   }

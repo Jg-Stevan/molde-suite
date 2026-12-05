@@ -567,7 +567,7 @@ async function rapidRecCrop(crop: HTMLCanvasElement): Promise<{ texto: string; c
 }
 
 type TessWorker = Awaited<ReturnType<typeof createWorker>>;
-export type TessModelo = "fast" | "best" | "std";
+type TessModelo = "fast" | "best" | "std";
 
 const tessWorkers: Record<string, TessWorker> = {};
 
@@ -605,7 +605,7 @@ interface TessResultado { texto: string; conf: number; palabras: TessPalabra[]; 
 async function tessReconocer(worker: TessWorker, img: HTMLCanvasElement, variante: string, psm = "3", whitelist?: string, dpi?: number): Promise<TessResultado> {
   const t0 = performance.now();
   await worker.setParameters({
-    tessedit_pageseg_mode: psm as PSM,
+    tessedit_pageseg_mode: psm as unknown as PSM,
     ...(whitelist ? { tessedit_char_whitelist: whitelist } : {}),
     ...(dpi ? { user_defined_dpi: String(dpi) } : {}),
   });

@@ -43,6 +43,7 @@ import {
   mandaElMolde,
   textoDelBanner,
 } from '@/lib/documento/ui/banner';
+import { motivosContraOk, nuncaOk } from '@molde-suite/scanner-core/molde/veredicto-campo';
 import { StitchEyeIcon } from './icons';
 import { CirculoTono } from './primitives';
 import {
@@ -137,16 +138,26 @@ function fusionarGrupos(
  *  La confianza numérica y la línea forense NO se calculan acá desde la lista
  *  plana (dueño 2026-12-03): lo único que ve el usuario es el COLOR del valor. */
 function itemDeFilaMolde(c: ResumenMoldeCampo): ItemChecklist {
+  // REGLA 2 (ref/logica-3 C2): un obligatorio declarado `ok` que el predicado del
+  // paquete no admite NO se pinta verde — es LA fila que mandó el acta a
+  // REVISIÓN, y el operador tiene que verla marcada con su motivo. Los
+  // OPCIONALES conservan el semáforo de siempre: su bandera no cambia el
+  // veredicto, y pintarlos ámbar invitaría a «corregir» un documento que ya está
+  // completo (regla 5b). Tras una edición del operador la fila vuelve a verde:
+  // `nuncaOk` la perdona porque la verificación la hizo un humano.
+  const noVerificada = c.obligatorio === true && nuncaOk(c);
   const estado: EstadoChecklist =
-    c.estado === 'ok'
+    c.estado === 'ok' && !noVerificada
       ? 'ok'
-      : c.estado === 'requiere_revision' || c.estado === 'firma_pendiente'
+      : c.estado === 'requiere_revision' || c.estado === 'firma_pendiente' || noVerificada
         ? 'alerta'
         : c.obligatorio
           ? 'fallo'
           : 'alerta';
   let detalle: string;
-  if (c.estado === 'requiere_revision') {
+  if (noVerificada && c.estado === 'ok') {
+    detalle = `NO VERIFICADA (${motivosContraOk(c).join(' + ')})`;
+  } else if (c.estado === 'requiere_revision') {
     detalle = 'CONFIRMAR';
   } else if (c.estado === 'firma_pendiente') {
     detalle = 'PENDIENTE DE FIRMA';

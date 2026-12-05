@@ -92,7 +92,7 @@ export interface ScoreSample {
 }
 
 /** Resultado de la métrica de exposición. */
-export interface ExposureResult {
+ interface ExposureResult {
   score: number;
   specularRatio: number;
   specularWarn: boolean;

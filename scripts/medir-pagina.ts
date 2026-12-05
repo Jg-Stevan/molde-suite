@@ -106,5 +106,5 @@ else {
   console.log(`# ${W}x${H} texto=${bandas.length} bandas · ${hLines.length} líneas-h · ${vLines.length} líneas-v`);
   console.log('LINEAS-H:', hLines.map((l) => `y=${l.y}`).join(' '));
   console.log('LINEAS-V:', vLines.map((l) => `x=${l.x}`).join(' '));
-  for (const s of salida) console.log(`b${s.banda} y=[${s.y0},${s.y1}] ` + s.segs.map((g) => `x=[${g.x0},${g.x1}]`).join(' '));
+  for (const s of salida) console.log(`b${s.banda} y=[${s.y0},${s.y1}] ` + s.segs.map((g: { x0: number; x1: number }) => `x=[${g.x0},${g.x1}]`).join(' '));
 }

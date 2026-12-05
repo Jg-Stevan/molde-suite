@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { volcadoCrudo } from '@/lib/ocr/ocr-crudo';
 import type { LineaOcr } from '@/lib/molde/types';
 
-export interface TabOcrProps {
+ interface TabOcrProps {
   pagina: number;
   /** Capa OCR vigente (clave imagen@página): null si aún no hay resultado. */
   capa: { lines: LineaOcr[]; conf: number | null; motor?: string | null } | null;

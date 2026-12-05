@@ -50,11 +50,12 @@ export interface ContextoE14Acta {
   esE14: boolean;
 }
 
-/** ¿Este molde describe el acta electoral E-14? Se decide por lo que el molde
- *  DECLARA (`documento`), no por lo que el OCR del documento parezca decir:
- *  solo ahí el gate electoral le cede el veredicto al molde. */
+/** ¿Este molde cede el veredicto al gate estructural? Decide lo que el molde
+ *  DECLARA (`meta.electoral`), no lo que el OCR del papel parezca decir. Se
+ *  acepta también el `documento` histórico porque los E-14 ya importados en los
+ *  dispositivos lo traen y offline-first no puede exigirles re-importar. */
 export function moldeElectoral(molde: MoldeUniversal): boolean {
-  return molde.documento === 'acta_e14';
+  return molde.meta?.electoral === true || molde.documento === 'acta_e14';
 }
 
 /** ¿El veredicto del MOLDE sustituye al del gate? El criterio es qué molde
@@ -303,6 +304,8 @@ export interface VeredictoMolde {
  *  · ausencia obligatoria COMPROBADA o regla del molde incumplida → RECHAZADA;
  *  · obligatorio sin ubicación/lectura segura → EN_REVISION_HUMANA (jamás se
  *    afirma que falta lo que no se localizó con certeza);
+ *  · obligatorio declarado `ok` que el predicado de la regla 2 no admite, o
+ *    acta sin una sola fila leída → EN_REVISION_HUMANA (nunca verde automático);
  *  · obligatorios verificados → ADVERTENCIA u ÓPTIMA según las demás reglas
  *    (el % de campos, incluidos opcionales, ya no rechaza por sí solo).
  *  Sin filas (host viejo / resumen mínimo) conserva el comportamiento
@@ -351,11 +354,14 @@ export function veredictoDeResumen(r: ResumenMoldeActa): VeredictoMolde {
       const etiquetas = [...new Set(desenlace.regla)];
       return rechazo(`REGLA DEL MOLDE INCUMPLIDA: ${etiquetas.join(', ')}`);
     }
-    if (desenlace.inciertos.length > 0 || desenlace.sinFila.length > 0) {
+    if (desenlace.inciertos.length > 0 || desenlace.sinFila.length > 0 || desenlace.contradictorios.length > 0 || desenlace.sinEvidencia) {
       // Hay obligatorios que el OCR no resolvió: no se puede afirmar que
       // falten. Decide un humano, no un veredicto inventado. Va ANTES de las
       // firmas pendientes: la incertidumbre de un obligatorio manda sobre la
       // archivabilidad de una firma en blanco (nunca un falso ok).
+      // `contradictorios` (regla 2) y `sinEvidencia` (cero filas leídas sobre un
+      // molde con campos declarados) caen aquí por la misma razón: el papel puede
+      // traer el dato, lo que falló fue la lectura — JAMÁS RECHAZADA.
       return { status: 'EN_REVISION_HUMANA', score: scoreActa, rechazo: null };
     }
     if (desenlace.firmasPendientes.length > 0) {

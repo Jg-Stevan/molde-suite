@@ -116,6 +116,10 @@ function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): Re
       // el molde declaró hasta la raya impresa del papel. Sin el número, «el papel mandó»
       // sería otra opinión del motor.
       ...(typeof c.recorteDelta === "number" ? { recorteDelta: c.recorteDelta } : {}),
+      // Ronda #35: el negro de la BANDA es lo que negó el `ok` (bandera
+      // `firma_fuera_de_papel`). Viaja para que el forense del teléfono pueda leer la
+      // cifra de la guarda, no solo la bandera.
+      ...(typeof c.negro_banda === "number" ? { negro_banda: c.negro_banda } : {}),
       ...(c.rect_muestra ? { rect_muestra: c.rect_muestra } : {}),
       // #74: el RECORTE con la palabra «Firma» dentro, el mismo que muestra la
       // tarjeta roja de Studio. Sale del motor con `previews: true` sobre la

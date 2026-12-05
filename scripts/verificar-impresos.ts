@@ -38,7 +38,7 @@
 //        [--salida <informe.md>] [--json <resultado.json>] [--texto]
 //   Molde arbitrario sobre un solo directorio de fotos reales (p. ej. el que
 //   devolvió un chat de IA):
-//   bun scripts/verificar-impresos.ts --imagenes "<dir con .jpg>" \
+//   bun scripts/verificar-impresos.ts --imagenes "<dir con .jpg o .png>" \
 //        --molde "<ruta del .molde.json>" [--control "<otro molde>"] [--sin-control] \
 //        [--salida <md>] [--json <json>] [--texto]
 
@@ -67,15 +67,18 @@ import {
   lineaDelAncla,
   valorRelacionalDe,
 } from '@molde-suite/scanner-core/molde/valor-relacional';
-import { binarizeNoLines, inkRatio } from '@molde-suite/scanner-core/molde/imageproc';
+import { nuncaOk, sinConfianza } from '@molde-suite/scanner-core/molde/veredicto-campo';
+import { binarizeNoLines, fraccionNegro, inkRatio, otsuThreshold, PISO_NO_PAPEL } from '@molde-suite/scanner-core/molde/imageproc';
 import { aplicarRespaldos } from '@molde-suite/scanner-core/molde/respaldos';
 import {
   dictaminarCampo,
   evaluarValidaciones,
   limpiarValor,
   patronEfectivo,
+  rectTintaEfectivo,
   resolverRectCampo,
   umbralEfectivo,
+  vocabDeRotulos,
   type RectResuelto,
 } from '@molde-suite/scanner-core/molde/universal-engine';
 import type { ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
@@ -87,6 +90,12 @@ import {
   type DecisionAutoGuardado,
 } from '../apps/tamiz/src/lib/documento/politica/auto-guardado';
 import { clasificarDesenlace } from '../apps/tamiz/src/lib/documento/molde/desenlaces';
+// H3: el mapeo tipo → archivo de molde canónico vive en el puente de la empresa. Usar
+// aquí el nombre a mano dejaba el corpus contra `comprobante_entrega.molde.json` (1.3.1),
+// que no declara `identificacion`, y el gate salía rojo por un molde que ya no es control.
+import { MOLDE_POR_TIPO } from './empresa/molde.ts';
+
+const MOLDE_COMPROBANTE = MOLDE_POR_TIPO.comprobante_entrega.archivo;
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..');
@@ -94,10 +103,66 @@ const RAIZ = path.resolve(AQUI, '..');
 const LADO_PEDIDO = Number(arg('--lado'));
 const LADO_OCR = Number.isFinite(LADO_PEDIDO) && LADO_PEDIDO > 0 ? LADO_PEDIDO : 1600; // §N.7; `--lado 1000` replica el canvas actual de la app
 const PSM = '3';
-const ORIENTACIONES: Grados[] = [90, 270, 0, 180];
-const CONF_MIN_OK = 0.7; // solo diagnóstico; el umbral real lo aplica dictaminarCampo
+/** 0° PRIMERO, y el corte temprano exige texto legible, no solo anclas. Medido 2026-12-04
+ *  sobre el banco generado (24 hojas verticales, papel a pié): con `[90,270,0,180]` y el
+ *  corte por `hits ≥ 3`, el arnés se quedaba en una orientación GIRADA — las anclas son
+ *  rótulos preimpuestos y sobreviven al giro, los VALORES no — y el cotejo salía `0/12 ok`
+ *  sobre hojas perfectamente impresas (la misma hoja, devuelta a pié, dio `4 ok` a 91-97 %).
+ *  Probar 0° antes no le quita nada al papel apaisado: si a 0° no identifica, se sigue
+ *  girando; lo que cambia es que la primera orientación que cruza el umbral de anclas ya no
+ *  puede sentenciar sin confianza. */
+const ORIENTACIONES: Grados[] = [0, 90, 270, 180];
+/** Corte del giro, no del dictamen: producción dictamina con `CONF_MIN = 0,5`
+ *  (`packages/scanner-core/molde/veredicto-campo.ts:31`); este 0,7 es la barra de LEGIBILIDAD de
+ *  página del arnés (igual a `ARNES_TEXTO_CONF_MIN`) y decide cuándo dejar de girar, nada más. */
+const CONF_MIN_OK = 0.7;
 
 type Grados = 0 | 90 | 180 | 270;
+
+/** Cuándo se puede DEJAR DE girar: identificación exclusiva, ≥2… ≥3 anclas y texto
+ *  legible. La confianza es obligatoria precisamente porque el umbral de anclas no
+ *  distingue el papel a pié del girado — con solo anclas, la primera orientación que
+ *  cruzaba `hits ≥ 3` sentenciaba y las 24 hojas del banco generado salieron `0/12 ok`. */
+export function bastaParaCortar(
+  c: { hits: number; conf: number | null; exclusivo: boolean },
+  confMin = CONF_MIN_OK,
+): boolean {
+  return c.exclusivo && c.hits >= 3 && (c.conf ?? 0) >= confMin;
+}
+
+interface Sen {
+  i: number;
+  hits: number;
+  conf: number | null;
+  exclusivo: boolean;
+  /** Si esa orientación encontró el molde (aunque no fuera exclusiva). */
+  reconocido: boolean;
+}
+
+/** Plan B, cuando NINGUNA orientación pasa el corte: primero la que reconoce el formulario, y entre
+ *  iguales la más LEGIBLE. Por anclas solas, una 90° girada le ganaba a una 0° sí legible (las anclas
+ *  son rótulos preimpuestos y sobreviven al giro); por confianza sola se pierde una hoja que sí
+ *  reconoce el molde por 0,03 de confianza de página (medido en el corpus real: 21/21 → 20/21).
+ *  `conf = null` (regla N-9: Tesseract no reportó confianza) vale 0, nunca 0,5 inventado. */
+export function ganaLectura(
+  a: { hits: number; conf: number | null; reconocido?: boolean },
+  b: { hits: number; conf: number | null; reconocido?: boolean },
+): boolean {
+  if (!!a.reconocido !== !!b.reconocido) return !!a.reconocido;
+  const [ca, cb] = [a.conf ?? 0, b.conf ?? 0];
+  if (ca !== cb) return ca > cb;
+  return a.hits > b.hits;
+}
+
+/** Decide con las orientaciones MEDIDAS hasta ahora, en orden de prueba. `corta` = hay candidato
+ *  que basta y no hace falta seguir girando; si no, se elige el plan B pero se sigue probando. */
+export function decidirOrientacion(vistas: Sen[], confMin = CONF_MIN_OK): { i: number; corta: boolean } {
+  const k = vistas.findIndex((c) => bastaParaCortar(c, confMin));
+  if (k >= 0) return { i: vistas[k].i, corta: true };
+  let mejor = 0;
+  for (let k = 1; k < vistas.length; k += 1) if (ganaLectura(vistas[k], vistas[mejor])) mejor = k;
+  return { i: vistas[mejor].i, corta: false };
+}
 
 interface RGBA {
   w: number;
@@ -112,7 +177,13 @@ interface OcrPagina {
 }
 
 interface SalidaImagen {
-  carpeta: 'recibo' | 'comprobante' | 'agente';
+  /** Etiqueta corta y legible de la hoja (columna «papel» de la tabla). */
+  carpeta: string;
+  /** Ruta del directorio relativa al corpus (`01-RECIBO-DE-PAGO/escaneado`), o los dos
+   *  últimos tramos cuando se pasó `--imagenes`. `scripts/empresa/verificar.ts` casa la
+   *  corrida con la verdad de terreno por `carpetaRel/archivo`: con la etiqueta corta
+   *  sola, dos hojas llamadas `pag-01` de papeles distintos son inseparables. */
+  carpetaRel: string;
   archivo: string;
   orientacion: Grados | null;
   orientacionesProbadas: Grados[];
@@ -128,16 +199,59 @@ interface SalidaImagen {
   autoGuardado: DecisionAutoGuardado | null;
   archivable: boolean;
   desenlace: ReturnType<typeof clasificarDesenlace>;
-  falsosOk: string[];
+  falsosOk: FalsoOk[];
+  /** Medición de la Fase A (rama de limpieza): `ok` que la regla 2 del paquete ya
+   *  prohíbe pero que el criterio histórico de arriba no contaba. Informa, no falla. */
+  okConBanderaNoLectura: string[];
+  okSinConfianza: string[];
   fallos: string[];
+  /** SONDA de calibración de tinta (#20): por cada campo `firma`, dónde cayó su caja y
+   *  qué fondo tenía. Solo números — ningún píxel sale hacia el informe (regla V6). */
+  firmas?: SondaFirma[];
   error?: string;
+}
+
+interface SondaFirma {
+  id: string;
+  estado: ResultadoCampoUniversal['estado'];
+  banderas: string[];
+  ratio: number | null;
+  umbral: number;
+  rect: RectNorm | null;
+  /** De dónde salió el rect: `ancla` (se leyó el rótulo) o una posición adivinada. */
+  fuente: string | null;
+  /** Luminancia mediana del rect: el fondo sobre el que se midió la tinta. */
+  fondo: number | null;
+  /** Percentil 90 de la hoja: el papel de ESA foto. */
+  papel: number | null;
+  /** Caja del papel medida en la hoja (rejilla luminosa). */
+  papel_caja: RectNorm | null;
+  /** Fracción del rect que cae FUERA de esa caja (0 = todo sobre papel). */
+  fuera: number | null;
+  /** _bbox del rótulo que ancló la caja (null = el rect es una posición adivinada). */
+  ancla: RectNorm | null;
+  /** Tinta de la banda QUE QUEDA al descontar el rótulo (`rectTintaEfectivo` del motor).
+   *  Es la medida que debería decidir: `ratio` cuenta la palabra impresa como rúbrica. */
+  ratio_sin_rotulo: number | null;
+  banda: RectNorm | null;
+  /** FRACCIÓN DE NEGRO CRUDO de la banda (piso 128, `fraccionNegro` del motor): sobre
+   *  papel con rúbrica es la cobertura del trazo (≈0,03–0,15); sobre escritorio o sombra
+   *  es el fondo entero (≈0,5–1,0). Es el número que dice si la caja está sobre papel. */
+  negro: number | null;
 }
 
 // ─── dependencias del arnés privado (nunca del bundle de la app) ────────────
 
 function depsArnes(): {
   jpeg: { decode: (b: Buffer, o?: Record<string, unknown>) => RGBA };
-  png: { PNG: new (o: { width: number; height: number }) => { data: Buffer }; sync: { write: (p: unknown) => Buffer } };
+  // `sync.write` es ESTÁTICO de PNG (pngjs.PNG.sync.write, ~línea 241), no miembro
+  // del objeto construido: declararlo al revés era el error de tipos.
+  png: {
+    PNG: {
+      new (o: { width: number; height: number }): { data: Buffer };
+      sync: { write: (p: unknown) => Buffer; read: (b: Buffer) => PNGLeido };
+    };
+  };
   createWorker: (lang: string, oem: number, opts: Record<string, unknown>) => Promise<WorkerTess>;
 } {
   const req = createRequire(path.join(RAIZ, 'scripts', 'entrega', 'bench-ocr', 'package.json'));
@@ -145,6 +259,12 @@ function depsArnes(): {
   const pngjs = req('pngjs');
   const tess = req('tesseract.js');
   return { jpeg, png: pngjs, createWorker: tess.createWorker };
+}
+
+interface PNGLeido {
+  width: number;
+  height: number;
+  data: Buffer | Uint8ClampedArray;
 }
 
 interface WorkerTess {
@@ -159,8 +279,15 @@ interface WorkerTess {
 
 // ─── imagen pura (sin canvas) ───────────────────────────────────────────────
 
-function decodificar(ruta: string, jpeg: ReturnType<typeof depsArnes>['jpeg']): RGBA {
-  const d = jpeg.decode(fs.readFileSync(ruta), { useTArray: true, maxMemoryUsageInMB: 2048 }) as unknown as {
+function decodificar(ruta: string, deps: ReturnType<typeof depsArnes>): RGBA {
+  // La hoja ESCANEADA del corpus es .png y la fotografiada es .jpg: el arnés no
+  // puede medir un formato y descartar el otro, o el contraste impreso vs escaneado
+  // queda imposible. pngjs entrega RGBA directo, igual que jpeg-js.
+  if (/\.png$/i.test(ruta)) {
+    const d = deps.png.PNG.sync.read(fs.readFileSync(ruta));
+    return { w: d.width, h: d.height, data: new Uint8ClampedArray(d.data as ArrayLike<number>) };
+  }
+  const d = deps.jpeg.decode(fs.readFileSync(ruta), { useTArray: true, maxMemoryUsageInMB: 2048 }) as unknown as {
     width: number;
     height: number;
     data: Uint8ClampedArray;
@@ -267,6 +394,132 @@ function tintaEnZona(img: RGBA, r: RectNorm): number | null {
   return inkRatio(bin, [0, 0, z.w, z.h], { fraccion_ancho: 0.5, grosor_max: 6 });
 }
 
+/** Corte «el fondo de esta caja no es papel»: `PISO_NO_PAPEL`, declarado en el motor
+ *  (`imageproc`, junto a `fraccionNegro`) y medido sobre las 13 cajas de firma del corpus
+ *  (0,000–0,081 en foto y 0,007–0,041 en escaneado, frente a 0,553–1,000 sobre sombra). El
+ *  arnés importa el MISMO número que ejecuta el producto: si el motor lo mueve, el gate se
+ *  re-mide solo. Es un corte ABSOLUTO de negro (píxeles < 128), no un umbral de tinta: el
+ *  binarizador adaptativo llama «trazo» a todo lo oscuro cuando media caja es sombra. */
+
+/** Luminancia MEDIANA del rect (0–255): el FONDO sobre el que se midió la tinta. */
+function medianaEnZona(img: RGBA, r: RectNorm): number | null {
+  const z = grisEnZona(img, r);
+  if (!z) return null;
+  const v = Array.from(z.g).sort((a, b) => a - b);
+  return v[Math.floor(v.length / 2)] ?? null;
+}
+
+/** Luminancia del PAPEL de la hoja (percentil 90, muestreado con paso): la referencia
+ *  contra la que «fondo oscuro» significa «esto no es papel». */
+function luzPapel(img: RGBA, paso = 4): number | null {
+  const vs: number[] = [];
+  for (let i = 0; i < img.data.length; i += 4 * paso) {
+    vs.push((0.299 * img.data[i]! + 0.587 * img.data[i + 1]! + 0.114 * img.data[i + 2]!) | 0);
+  }
+  if (!vs.length) return null;
+  vs.sort((a, b) => a - b);
+  return vs[Math.floor(vs.length * 0.9)] ?? null;
+}
+
+/** Caja del PAPEL (región luminosa mayoritaria) en coordenadas normalizadas, o `null` si
+ *  no se distingue. Rejilla de bloques → Otsu sobre las medias → componente conexo más
+ *  grande: resuelve la foto con escritorio de fondo sin pedir un umbral absoluto de
+ *  blancura (la luz de cada foto es la que es). Si la región luminosa ya es casi todo el
+ *  fotograma, se devuelve el fotograma entero — el recorte sería ruido de borde.
+ *
+ *  No es el detector de quad del producto: ese va sobre `canvas` y el worker de OpenCV.
+ *  Esta versión es pura para poder medir sobre la hoja decodificada. */
+function bboxPapel(img: RGBA): RectNorm | null {
+  const L = Math.max(4, Math.round(Math.min(img.w, img.h) / 64));
+  const cols = Math.max(1, Math.floor(img.w / L));
+  const filas = Math.max(1, Math.floor(img.h / L));
+  const medios = new Float64Array(cols * filas);
+  const muestras = new Uint8Array(cols * filas);
+  for (let by = 0; by < filas; by++) {
+    for (let bx = 0; bx < cols; bx++) {
+      let s = 0;
+      let n = 0;
+      for (let y = by * L; y < Math.min(img.h, by * L + L); y += 2) {
+        for (let x = bx * L; x < Math.min(img.w, bx * L + L); x += 2) {
+          const p = (y * img.w + x) * 4;
+          s += 0.299 * img.data[p]! + 0.587 * img.data[p + 1]! + 0.114 * img.data[p + 2]!;
+          n++;
+        }
+      }
+      const m = n ? s / n : 0;
+      medios[by * cols + bx] = m;
+      muestras[by * cols + bx] = Math.round(Math.min(255, m));
+    }
+  }
+  const thr = otsuThreshold(muestras);
+  const bin = new Uint8Array(cols * filas);
+  let total = 0;
+  for (let i = 0; i < medios.length; i++) {
+    if (medios[i]! > thr) {
+      bin[i] = 1;
+      total++;
+    }
+  }
+  if (!total) return null;
+  let mejor: [number, number, number, number] | null = null;
+  let mejorArea = 0;
+  const pila = new Int32Array(cols * filas);
+  for (let i = 0; i < bin.length; i++) {
+    if (!bin[i]) continue;
+    let tope = 0;
+    pila[tope++] = i;
+    bin[i] = 0;
+    let x0 = cols;
+    let y0 = filas;
+    let x1 = -1;
+    let y1 = -1;
+    let area = 0;
+    while (tope > 0) {
+      const c = pila[--tope]!;
+      const cx = c % cols;
+      const cy = (c / cols) | 0;
+      area++;
+      if (cx < x0) x0 = cx;
+      if (cy < y0) y0 = cy;
+      if (cx > x1) x1 = cx;
+      if (cy > y1) y1 = cy;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= cols || ny >= filas) continue;
+          const q = ny * cols + nx;
+          if (!bin[q]) continue;
+          bin[q] = 0;
+          pila[tope++] = q;
+        }
+      }
+    }
+    if (area > mejorArea) {
+      mejorArea = area;
+      mejor = [x0, y0, x1, y1];
+    }
+  }
+  if (!mejor || mejorArea / total < 0.5) return null;
+  const [x0, y0, x1, y1] = mejor;
+  if (mejorArea / (cols * filas) > 0.92) return { x: 0, y: 0, w: 1, h: 1 };
+  return {
+    x: (x0 * L) / img.w,
+    y: (y0 * L) / img.h,
+    w: ((x1 + 1) * L - x0 * L) / img.w,
+    h: ((y1 + 1) * L - y0 * L) / img.h,
+  };
+}
+
+/** Fracción del área del rect que cae FUERA de la caja de papel (0 = todo dentro). */
+function fueraDePapel(r: RectNorm, papel: RectNorm): number {
+  const ix = Math.max(0, Math.min(r.x + r.w, papel.x + papel.w) - Math.max(r.x, papel.x));
+  const iy = Math.max(0, Math.min(r.y + r.h, papel.y + papel.h) - Math.max(r.y, papel.y));
+  const dentro = ix * iy;
+  const area = r.w * r.h;
+  return area <= 0 ? 1 : 1 - dentro / area;
+}
+
 function confMedia(ps: PalabraOcr[]): number | null {
   const con = ps.filter((p) => Number.isFinite(p.conf) && p.conf >= 0);
   return con.length ? con.reduce((s, p) => s + (p.conf as number), 0) / con.length : null;
@@ -305,11 +558,11 @@ function esLecturaPorAncla(rr: RectResuelto | null): rr is RectResuelto & { ancl
   return rr != null && (rr.fuente === 'ancla' || rr.fuente === 'respaldo') && rr.ancla_rect != null;
 }
 
-function evaluarCampoTexto(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA): ResultadoCampoUniversal {
+function evaluarCampoTexto(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA, rotulos?: string[]): ResultadoCampoUniversal {
   const W = img.w;
   const H = img.h;
   const banderas: string[] = [];
-  const rr = resolverRectCampo(campo, lineas, W, H);
+  const rr = resolverRectCampo(campo, lineas, W, H, undefined, rotulos);
   if (!esLecturaPorAncla(rr)) {
     // Sin hit REAL del ancla: no se lee por la zona memorizada (regla del dueño).
     banderas.push('ancla_no_encontrada');
@@ -401,9 +654,9 @@ function evaluarCampoTexto(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA)
   };
 }
 
-function evaluarCampoFirma(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA): ResultadoCampoUniversal {
+function evaluarCampoFirma(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA, rotulos?: string[]): ResultadoCampoUniversal {
   const banderas: string[] = [];
-  const rr = resolverRectCampo(campo, lineas, img.w, img.h);
+  const rr = resolverRectCampo(campo, lineas, img.w, img.h, undefined, rotulos);
   if (!esLecturaPorAncla(rr)) {
     banderas.push('ancla_no_encontrada');
     return {
@@ -420,14 +673,29 @@ function evaluarCampoFirma(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA)
       banderas,
     };
   }
-  const ratio = tintaEnZona(img, rr.rect);
+  // La tinta se mide sobre la BANDA QUE DEJA el rótulo, igual que el motor
+  // (`rectTintaEfectivo`): si la caja contiene su palabra impresa, la imprenta es tinta y
+  // el `ok` afirma una firma que no existe.
+  const banda = rectTintaEfectivo(rr.rect, rr.ancla_rect);
+  const z = banda ? grisEnZona(img, banda) : null;
+  const ratio = banda ? tintaEnZona(img, banda) : null;
+  const negro = z ? fraccionNegro(z.g) : null;
   const umbral = umbralEfectivo(campo);
   const hayTinta = ratio !== null && ratio >= umbral;
+  // Regla 7 aplicada a la tinta: una caja cuyo FONDO no es papel no puede afirmar rúbrica,
+  // por densa que sea la «tinta» que le sale al binarizador adaptativo. Medido en el corpus
+  // (2026-12-04, 13 cajas de firma): sobre las dos que daban `firma_con_tinta` el negro crudo
+  // del fondo es 0,553 y 0,971; sobre las cajas realmente papeleras no pasa de 0,081 (fotos
+  // de comprobante) y 0,041 (escaneados). El corte deja 6,8× de margen a cada lado.
+  const fondoNoEsPapel = negro !== null && negro > PISO_NO_PAPEL;
   // Mismas ramas que el motor: trazo claro → ok; banda 0,6–1,4× el umbral →
   // revisión honesta (un binario frío al borde miente por los dos lados);
   // vacío obligatorio con ancla localizada → firma_pendiente (archivable).
   let estado: ResultadoCampoUniversal['estado'];
-  if (ratio !== null && ratio >= umbral * 1.4) {
+  if (fondoNoEsPapel) {
+    estado = 'requiere_revision';
+    banderas.push('firma_fuera_de_papel');
+  } else if (ratio !== null && ratio >= umbral * 1.4) {
     estado = 'ok';
     banderas.push('firma_con_tinta');
   } else if (ratio !== null && ratio >= umbral * 0.6) {
@@ -517,11 +785,55 @@ function construirResumen(
   };
 }
 
-function falsosOk(molde: MoldeUniversal, filas: ResultadoCampoUniversal[]): string[] {
+/** Banderas que niegan el `ok`: cada una dice que ESTE campo no tiene lectura confirmada
+ *  en su sitio (posición inferida, rescatada sin corroborar o llegada de otro rótulo). El
+ *  motor las usa para mandar a revisión; si alguna acompaña a un `ok`, o el motor se
+ *  contradice o la guarda no corrió — en los dos casos el `ok` es falso. Refutación
+ *  externa 2026-12-04: `numero_direccion` cerraba `ok` (conf 0,74) con
+ *  `ancla_no_encontrada,respaldo_sustituye` y este chequeo no miraba banderas NUNCA. */
+const BANDERAS_QUE_NIEGAN_OK = [
+  'ancla_no_encontrada',
+  'ancla_inferida',
+  'lectura_inferida',
+  'lectura_inferida_patron',
+  'ancla_rescate_anti_tachon',
+  'valor_rescate_anti_tachon',
+  'rescate_anti_tachon',
+  'ancla_rescatada_fuera_de_faro',
+  'rescate_sin_corroborar',
+  'rescate_banda_fuera_de_fila',
+  'respaldo_sin_ancla_propia',
+  'valor_de_respaldos',
+  'fallback_no_verificado',
+  'firma_fuera_de_papel',
+];
+
+/** Un `ok` que el propio informe desmiente. Es OBJETO y no `id[bandera]` porque el
+ *  resumen publicaba `falsosOk: N` contando HOJAS con el fallo: con 2 campos falsos en la
+ *  misma hoja el informe decía 1 y el dueño no veía CUÁLES (refutación externa 2026-12-04).
+ *  `motivo`: `bandera` = el motor afirmó y a la vez declaró que no tiene evidencia propia;
+ *  `vacio_o_patron` = no hay lectura, o la lectura no cumple lo que el molde exige. */
+interface FalsoOk {
+  campo: string;
+  tipo: ResultadoCampoUniversal['tipo'];
+  banderas: string[];
+  motivo: 'bandera' | 'vacio_o_patron';
+}
+
+function falsosOk(molde: MoldeUniversal, filas: ResultadoCampoUniversal[]): FalsoOk[] {
   const porId = new Map(molde.campos.map((c) => [c.id, c]));
-  const out: string[] = [];
+  const out: FalsoOk[] = [];
   for (const f of filas) {
-    if (f.estado !== 'ok' || f.tipo !== 'texto') continue;
+    if (f.estado !== 'ok') continue;
+    // Las banderas se miran con CUALQUIER tipo: una `firma` en `ok` con
+    // `firma_fuera_de_papel` es el mismo fraude que un `texto` en `ok` con
+    // `ancla_no_encontrada`, y el filtro viejo (`tipo === 'texto'`) la dejaba pasar.
+    const sucia = (f.banderas ?? []).filter((b) => BANDERAS_QUE_NIEGAN_OK.includes(b));
+    if (sucia.length > 0) {
+      out.push({ campo: f.id, tipo: f.tipo, banderas: sucia, motivo: 'bandera' });
+      continue;
+    }
+    if (f.tipo !== 'texto') continue;
     const texto = typeof f.valor === 'string' ? f.valor.trim() : '';
     const campo = porId.get(f.id);
     const patron = campo ? patronEfectivo(campo) : undefined;
@@ -533,7 +845,7 @@ function falsosOk(molde: MoldeUniversal, filas: ResultadoCampoUniversal[]): stri
         invalido = true;
       }
     }
-    if (invalido) out.push(f.id);
+    if (invalido) out.push({ campo: f.id, tipo: f.tipo, banderas: [], motivo: 'vacio_o_patron' });
   }
   return out;
 }
@@ -549,6 +861,12 @@ interface Candidato {
   exclusivo: boolean;
 }
 
+/** Los dos últimos tramos de la ruta del directorio, con `/`: `01-RECIBO-DE-PAGO/escaneado`.
+ *  Es la forma en que `documento.archivo` guarda la hoja en la verdad de terreno. */
+function tramosFinales(dir: string): string {
+  return dir.split(/[\\/]+/).filter(Boolean).slice(-2).join('/');
+}
+
 async function verificarImagen(
   carpeta: SalidaImagen['carpeta'],
   archivo: string,
@@ -560,6 +878,7 @@ async function verificarImagen(
 ): Promise<SalidaImagen> {
   const salida: SalidaImagen = {
     carpeta,
+    carpetaRel: tramosFinales(carpetaAbs),
     archivo,
     orientacion: null,
     orientacionesProbadas: [],
@@ -576,12 +895,15 @@ async function verificarImagen(
     archivable: false,
     desenlace: null,
     falsosOk: [],
+    okConBanderaNoLectura: [],
+    okSinConfianza: [],
     fallos: [],
   };
   try {
-    const base = escalarLadoMayor(decodificar(path.join(carpetaAbs, archivo), deps.jpeg), LADO_OCR);
-    let mejor: Candidato | null = null;
-    let mejorParcial: Candidato | null = null;
+    const base = escalarLadoMayor(decodificar(path.join(carpetaAbs, archivo), deps), LADO_OCR);
+    const vistas: Sen[] = [];
+    const candidatos: Candidato[] = [];
+    let elegido: Candidato | null = null;
     for (const g of ORIENTACIONES) {
       salida.orientacionesProbadas.push(g);
       const img = rotar(base, g);
@@ -602,16 +924,39 @@ async function verificarImagen(
       }
       const exclusivo = !!hit?.identificado && otroHit?.identificado !== true;
       const cand: Candidato = { orientacion: g, img, ocr: o, hit, otro: otroHit, exclusivo };
-      if (!mejorParcial || (cand.hit?.hits ?? 0) > (mejorParcial.hit?.hits ?? 0)) mejorParcial = cand;
-      if (exclusivo && (!mejor || (cand.hit?.hits ?? 0) > (mejor.hit?.hits ?? 0))) mejor = cand;
-      if (exclusivo && (cand.hit?.hits ?? 0) >= 3) break; // suficiente para identificar
+      candidatos.push(cand);
+      vistas.push({
+        i: candidatos.length - 1,
+        hits: hit?.hits ?? 0,
+        conf: o.conf,
+        exclusivo,
+        reconocido: !!hit?.identificado,
+      });
+      const d = decidirOrientacion(vistas);
+      if (d.corta) {
+        elegido = candidatos[d.i];
+        break;
+      }
+      elegido = candidatos[d.i];
     }
-    const elegido = mejor ?? mejorParcial;
     if (!elegido) throw new Error('sin lecturas OCR utilizables');
     salida.orientacion = elegido.orientacion;
     salida.ocrMs = elegido.ocr.ms;
     salida.confOcr = elegido.ocr.conf;
     salida.lineas = elegido.ocr.lineas.length;
+    // `--volcar <dir>`: las líneas OCR QUE EL ArnÉS VE, junto a su canvas. Sin esto,
+    // calibrar contra los sidecars de la app y medir contra el arnés son dos mundos
+    // distintos (medido 2026-12-04: `importe` ancla en los sidecars y `ancla_no_encontrada`
+    // en el arnés). El volcado va a Temp y nunca al repo (regla V6).
+    const volcar = arg('--volcar');
+    if (volcar) {
+      fs.mkdirSync(String(volcar), { recursive: true });
+      const nombre = `${carpeta}-${path.basename(archivo).replace(/\.[a-z]+$/i, '')}.ocr.json`;
+      fs.writeFileSync(
+        path.join(String(volcar), nombre),
+        JSON.stringify({ dims: { w: elegido.img.w, h: elegido.img.h }, lineas: elegido.ocr.lineas }, null, 2),
+      );
+    }
     salida.hit = elegido.hit;
     salida.otro = elegido.otro;
     salida.identificado = elegido.hit?.identificado ? molde.nombre : null;
@@ -622,7 +967,9 @@ async function verificarImagen(
     // campos con el MISMO motor (sin canvas): respaldo → validaciones → democión
     const motorT0 = performance.now();
     const filas = molde.campos.map((c) =>
-      c.tipo === 'firma' ? evaluarCampoFirma(c, elegido.ocr.lineas, elegido.img) : evaluarCampoTexto(c, elegido.ocr.lineas, elegido.img),
+      c.tipo === 'firma'
+        ? evaluarCampoFirma(c, elegido.ocr.lineas, elegido.img, vocabDeRotulos(molde, c.pagina ?? 1))
+        : evaluarCampoTexto(c, elegido.ocr.lineas, elegido.img, vocabDeRotulos(molde, c.pagina ?? 1)),
     );
     aplicarRespaldos(molde.respaldos, filas);
     const porId = new Map(filas.map((f) => [f.id, f]));
@@ -639,6 +986,45 @@ async function verificarImagen(
     salida.filas = filas;
     salida.validaciones = validaciones;
     salida.falsosOk = falsosOk(molde, filas);
+    // Regla 2 contada con la verdad del paquete, sin tocar el criterio histórico ni
+    // los `fallos`: esto informa, no aprueba ni suspende el corpus.
+    salida.okConBanderaNoLectura = filas.filter((f) => f.estado === 'ok' && nuncaOk(f)).map((f) => f.id);
+    salida.okSinConfianza = filas.filter((f) => f.estado === 'ok' && sinConfianza(f)).map((f) => f.id);
+    // SONDA (#20): el fondo de la caja de cada firma contra el papel de la hoja. Se mide
+    // aquí, sobre la imagen YA elegida, porque `dictaminarCampo` decide `ok` con la tinta
+    // del rect sin preguntar nunca si ese rect está sobre papel.
+    const papel = luzPapel(elegido.img);
+    const caja = bboxPapel(elegido.img);
+    salida.firmas = filas
+      .filter((f) => f.tipo === 'firma')
+      .map((f) => {
+        const def = molde.campos.find((c) => c.id === f.id);
+        return {
+          id: f.id,
+          estado: f.estado,
+          banderas: f.banderas,
+          ratio: f.ratio ?? null,
+          umbral: def ? umbralEfectivo(def) : 0.02,
+          rect: f.rect ?? null,
+          fuente: f.fuente ?? null,
+          fondo: f.rect ? medianaEnZona(elegido.img, f.rect) : null,
+          papel,
+          papel_caja: caja,
+          fuera: f.rect && caja ? fueraDePapel(f.rect, caja) : null,
+          ancla: f.ancla_rect ?? null,
+          ...(() => {
+            if (!f.rect) return { banda: null, ratio_sin_rotulo: null, negro: null };
+            const banda = rectTintaEfectivo(f.rect, f.ancla_rect);
+            if (!banda) return { banda: null, ratio_sin_rotulo: null, negro: null };
+            const z = grisEnZona(elegido.img, banda);
+            return {
+              banda,
+              ratio_sin_rotulo: tintaEnZona(elegido.img, banda),
+              negro: z ? fraccionNegro(z.g) : null,
+            };
+          })(),
+        };
+      });
 
     const resumen = construirResumen(molde, filas, validaciones, elegido.hit, elegido.ocr.ms, performance.now() - motorT0);
     salida.veredicto = veredictoDeResumen(resumen);
@@ -667,8 +1053,24 @@ function arg(nombre: string): string | undefined {
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : undefined;
 }
 
+/** Como `arg` pero sin comerse la flag siguiente: `--json --texto` devolvía `--texto` como
+ *  nombre de archivo y `--corpus --sin-control` salía exit 2 sin decir por qué (refutación
+ *  externa 2026-12-04). Un valor que empieza por `--` no es un valor. */
+function argOpt(nombre: string): string | undefined {
+  const v = arg(nombre);
+  return v && !v.startsWith('--') ? v : undefined;
+}
+
 function cargarMolde(archivo: string): MoldeUniversal {
-  const json: unknown = JSON.parse(fs.readFileSync(path.join(RAIZ, 'apps', 'tamiz', 'public', 'moldes', archivo), 'utf8'));
+  // `public/moldes` no está rastreado (regla V6: la copia servida puede traer datos),
+  // así que en un worktree limpio el control solo existe como fixture del contrato.
+  const rutas = [
+    path.join(RAIZ, 'apps', 'tamiz', 'public', 'moldes', archivo),
+    path.join(RAIZ, 'packages', 'scanner-core', 'src', 'contract', '__fixtures__', archivo),
+  ];
+  const ruta = rutas.find((r) => fs.existsSync(r));
+  if (!ruta) throw new Error(`no hay control '${archivo}' en ${rutas.join(' ni ')} — pase --control`);
+  const json: unknown = JSON.parse(fs.readFileSync(ruta, 'utf8'));
   if (!esMoldeUniversal(json)) throw new Error(`molde inválido: ${archivo}`);
   return json;
 }
@@ -687,9 +1089,12 @@ function cargarMoldeRuta(ruta: string): MoldeUniversal {
 /**
  * Control de exclusividad vacío: sin `identificacion` el motor nunca se
  * identifica con él, así que la competencia se anula (útil para medir UN molde
- * aislado, sin el catálogo de referencia interfiriendo).
+ * aislado, sin el catálogo de referencia interfiriendo). Es un sentinel, no un
+ * molde publicable: le falta `version` (obligatoria en el contrato) a propósito y
+ * jamás pasa por `erroresContrato`. Aseverado, no anotado, para que el typecheck
+ * no obligue a inventar metadatos.
  */
-const MOLDE_SIN_CONTROL: MoldeUniversal = { tipo: 'universal', nombre: '(sin control)', campos: [] };
+const MOLDE_SIN_CONTROL = { tipo: 'universal', nombre: '(sin control)', campos: [] } as unknown as MoldeUniversal;
 
 function fmtConf(c: number | null): string {
   return c == null ? '  ·  ' : `${(c * 100).toFixed(0).padStart(3)}%`;
@@ -703,12 +1108,17 @@ function describirFila(f: ResultadoCampoUniversal): string {
 }
 
 async function principal(): Promise<void> {
-  const corpus = arg('--corpus');
-  const dirImagenes = arg('--imagenes');
-  const rutaMolde = arg('--molde');
+  const corpus = argOpt('--corpus');
+  const dirImagenes = argOpt('--imagenes');
+  const rutaMolde = argOpt('--molde');
+  const controlArg = argOpt('--control');
   const sinControl = process.argv.includes('--sin-control');
   if (!corpus && !dirImagenes) {
-    console.error('Falta --corpus "<ruta externa>" o --imagenes "<dir con .jpg>" (requiere --molde)');
+    console.error(
+      process.argv.includes('--corpus') || process.argv.includes('--imagenes')
+        ? 'La flag --corpus/--imagenes va con su ruta entrecomillada (un valor que empieza por -- no es un valor).'
+        : 'Falta --corpus "<ruta externa>" o --imagenes "<dir con .jpg>" (requiere --molde)',
+    );
     process.exit(2);
   }
   if (dirImagenes && !rutaMolde) {
@@ -716,11 +1126,15 @@ async function principal(): Promise<void> {
     process.exit(2);
   }
   const corpusAbs = corpus ? path.resolve(corpus) : '';
-  const salidaMd = arg('--salida');
-  const salidaJson = arg('--json');
+  const salidaMd = argOpt('--salida');
+  const salidaJson = argOpt('--json')
+    ?? (process.argv.includes('--json')
+      ? path.join(process.env.TEMP ?? RAIZ, 'arnes-impresos.json')
+      : undefined);
   const conTexto = process.argv.includes('--texto');
 
   const deps = depsArnes();
+  const censo = { hojas: 0, probadas: 0, sinMolde: [] as string[] };
   const trabajos: Array<{
     carpeta: SalidaImagen['carpeta'];
     dir: string;
@@ -730,9 +1144,9 @@ async function principal(): Promise<void> {
   if (dirImagenes) {
     const control = sinControl
       ? MOLDE_SIN_CONTROL
-      : arg('--control')
-        ? cargarMoldeRuta(String(arg('--control')))
-        : cargarMolde('comprobante_entrega.molde.json');
+      : controlArg
+        ? cargarMoldeRuta(controlArg)
+        : cargarMolde(MOLDE_COMPROBANTE);
     trabajos.push({
       carpeta: 'agente',
       dir: path.resolve(dirImagenes),
@@ -740,21 +1154,56 @@ async function principal(): Promise<void> {
       otro: control,
     });
   } else {
-    const moldeRecibo = cargarMolde('recibo_pago.molde.json');
-    const moldeComprobante = cargarMolde('comprobante_entrega.molde.json');
-    trabajos.push(
-      {
-        carpeta: 'recibo',
-        dir: path.join(corpusAbs, '01-RECIBO-DE-PAGO', 'real'),
-        molde: moldeRecibo,
-        otro: moldeComprobante,
-      },
-      {
-        carpeta: 'comprobante',
-        dir: path.join(corpusAbs, '02-RECIBO-DE-ENTREGA', 'real'),
-        molde: moldeComprobante,
-        otro: moldeRecibo,
-      },
+    // UNA verdad del mapeo carpeta→tipo→molde: el archivo del molde sale de
+    // `MOLDE_POR_TIPO` (H3, el bug del gate retirado está documentado en CAMBIOS #51(j)).
+    const CARPETA_TIPO: Record<string, string> = {
+      '01-RECIBO-DE-PAGO': 'recibo_pago',
+      '02-RECIBO-DE-ENTREGA': 'comprobante_entrega',
+      '03-E26-ACTA-PARCIAL-6PAG': 'e26_acta_parcial',
+      '04-ACTA-E14-2PAG': 'e14_acta',
+    };
+    const ETIQUETA: Record<string, string> = {
+      recibo_pago: 'recibo',
+      comprobante_entrega: 'comprob',
+      e26_acta_parcial: 'e26',
+      e14_acta: 'e14',
+    };
+    const SUBS = ['real', 'escaneado'] as const;
+    // Censo del banco ANTES de elegir qué se prueba: decir «corpus completo» sobre 7 de
+    // las hojas que hay es exactamente el denominador inflado que la auditoría refutó.
+    for (const entrada of fs.readdirSync(corpusAbs, { withFileTypes: true })) {
+      if (!entrada.isDirectory()) continue;
+      const tipo = CARPETA_TIPO[entrada.name];
+      for (const sub of SUBS) {
+        const dir = path.join(corpusAbs, entrada.name, sub);
+        if (!fs.existsSync(dir)) continue;
+        const n = fs.readdirSync(dir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f)).length;
+        censo.hojas += n;
+        if (!tipo) {
+          censo.sinMolde.push(`${entrada.name}/${sub} (${n})`);
+          continue;
+        }
+        censo.probadas += n;
+      }
+    }
+    const moldePorTipo = new Map(
+      Object.values(CARPETA_TIPO).map((t) => [t, cargarMolde(MOLDE_POR_TIPO[t].archivo)]),
+    );
+    for (const [carpeta, tipo] of Object.entries(CARPETA_TIPO)) {
+      const molde = moldePorTipo.get(tipo)!;
+      // Control cruzado: el molde de OTRO papel, cualquiera que sea. Se eligió el primero
+      // que diferencia, no un nombre concreto — con cuatro tipos la regla «recibo↔comprob»
+      // dejaba a las actas sin control o con un control por casualidad.
+      const otro = [...moldePorTipo.entries()].find(([t]) => t !== tipo)![1];
+      for (const sub of SUBS) {
+        const dir = path.join(corpusAbs, carpeta, sub);
+        if (!fs.existsSync(dir)) continue;
+        trabajos.push({ carpeta: `${ETIQUETA[tipo]}/${sub}` as SalidaImagen['carpeta'], dir, molde, otro });
+      }
+    }
+    console.log(
+      `Censo del banco: ${censo.hojas} hojas en ${SUBS.length} subcarpetas de ${Object.keys(CARPETA_TIPO).length + censo.sinMolde.length} tipos · ` +
+        `${censo.probadas} con molde declarado (${trabajos.length} carpetas-lectura) · sin molde: ${censo.sinMolde.length ? censo.sinMolde.join(', ') : 'ninguno'}`,
     );
   }
 
@@ -774,11 +1223,20 @@ async function principal(): Promise<void> {
     }
     const imagenes = fs
       .readdirSync(t.dir)
-      .filter((f) => /\.jpe?g$/i.test(f))
+      // MISMA extensión que cuenta el censo: si aquí se filtrara distinto, el denominador
+      // publicado («21 hojas») no sería el de las hojas que corrieron.
+      .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
       .sort();
     if (imagenes.length === 0) {
-      console.error(`Sin imágenes .jpg en: ${t.dir}`);
-      process.exit(2);
+      // Una carpeta vacía DENTRO del banco del dueño es un hecho del banco (el E26 real no
+      // tiene fotos, solo escaneos), no un error de invocación: se avisa y sigue. Sobre una
+      // ruta que pidió el usuario, vacío sí es señal de que apuntó mal.
+      if (dirImagenes) {
+        console.error(`Sin imágenes .jpg/.png/.webp en: ${t.dir}`);
+        process.exit(2);
+      }
+      console.error(`(carpeta sin imágenes, se cuenta 0 hojas: ${t.dir})`);
+      continue;
     }
     for (const archivo of imagenes) {
       const r = await verificarImagen(t.carpeta, archivo, t.dir, t.molde, t.otro, worker, deps);
@@ -838,10 +1296,24 @@ async function principal(): Promise<void> {
 
   const totales = {
     imagenes: resultados.length,
+    corpus: censo,
     identificadas: resultados.filter((r) => r.identificado && !r.fallos.includes('identificacion')).length,
     exclusivas: resultados.filter((r) => !r.fallos.includes('exclusividad') && !r.fallos.includes('identificacion') && r.identificado).length,
     rechazos: resultados.filter((r) => r.fallos.includes('falso_rechazo')).length,
-    falsosOk: resultados.filter((r) => r.fallos.includes('falso_ok')).length,
+    falsosOk: resultados.reduce((s, r) => s + r.falsosOk.length, 0),
+    okRegla2: resultados.reduce((s, r) => s + r.okConBanderaNoLectura.length, 0),
+    imagenesRegla2: resultados.filter((r) => r.okConBanderaNoLectura.length > 0).length,
+    okSinConfianza: resultados.reduce((s, r) => s + r.okSinConfianza.length, 0),
+    imagenesSinConfianza: resultados.filter((r) => r.okSinConfianza.length > 0).length,
+    falsosOkHojas: resultados.filter((r) => r.fallos.includes('falso_ok')).length,
+    falsosOkDetalle: resultados
+      .filter((r) => r.falsosOk.length > 0)
+      .flatMap((r) =>
+        r.falsosOk.map(
+          (f) =>
+            `${r.carpeta}/${path.basename(r.archivo)} → ${f.campo}${f.banderas.length ? `[${f.banderas.join('+')}]` : `(${f.motivo === 'vacio_o_patron' ? 'vacío o patrón' : f.motivo})`}`,
+        ),
+      ),
     errores: resultados.filter((r) => r.fallos.includes('error')).length,
     firmasPendientes: resultados.reduce((s, r) => s + (r.desenlace?.firmasPendientes.length ?? 0), 0),
     enRevision: resultados.filter((r) => r.veredicto?.status === 'EN_REVISION_HUMANA').length,
@@ -852,37 +1324,64 @@ async function principal(): Promise<void> {
   console.log('─'.repeat(118));
   console.log(
     `RESUMEN: ${totales.identificadas}/${totales.imagenes} identificadas (≥2 anclas exclusivas: ${totales.exclusivas}) · ` +
-      `rechazos: ${totales.rechazos} · falsos ok: ${totales.falsosOk} · errores: ${totales.errores} · ` +
+      `rechazos: ${totales.rechazos} · falsos ok: ${totales.falsosOk} campos en ${totales.falsosOkHojas} hoja(s) · ` +
+      `errores: ${totales.errores} · ` +
       `ÓPTIMA/ADVERTENCIA/REVISIÓN: ${totales.optimas}/${totales.advertidas}/${totales.enRevision} · ` +
       `firmas pendientes: ${totales.firmasPendientes} · ${(totales.msTotal / 1000).toFixed(1)} s`,
   );
+  console.log(
+    `  regla 2: ${totales.okRegla2} ok con bandera de no-lectura en ${totales.imagenesRegla2} imgs · ` +
+      `${totales.okSinConfianza} ok sin confianza en ${totales.imagenesSinConfianza} imgs`,
+  );
+  if (totales.falsosOk > 0) {
+    console.log(`  falsos ok: ${totales.falsosOkDetalle.join(' · ')}`);
+  }
+  if (corpus) {
+    console.log(
+      `Banco: ${censo.hojas} hojas en el corpus · ${censo.probadas} con molde declarado y probadas · ` +
+        `sin molde declarado: ${censo.sinMolde.length ? censo.sinMolde.join(', ') : 'ninguno'}`,
+    );
+  }
   console.log(
     'OJO: arnés = PSM 3 + reintento PSM 6, sin OCR por recorte ni warp de la app. Comparó moldes entre sí; para aprobar, prueba en el dispositivo.',
   );
 
   // ── informes (sin texto personal salvo --texto) ──
   const filasMd: string[] = [];
-  filasMd.push('| papel | archivo | orient | OCR ms | identificado | anclas | otro molde | veredicto | auto-guardado | ok/total |');
-  filasMd.push('|---|---|---|---|---|---|---|---|---|---|');
+  filasMd.push('| papel | archivo | orient | OCR ms | identificado | anclas | otro molde | veredicto | auto-guardado | ok/total | regla 2 · sin conf |');
+  filasMd.push('|---|---|---|---|---|---|---|---|---|---|---|');
   for (const r of resultados) {
     filasMd.push(
       `| ${r.carpeta} | ${r.archivo} | ${r.orientacion ?? '—'} | ${Math.round(r.ocrMs)} | ${r.identificado ? 'sí' : 'NO'} | ` +
         `${r.hit ? `${r.hit.hits}/${r.hit.minimo}` : '—'} | ${r.otro ? `${r.otro.hits}/${r.otro.minimo}` : '—'} | ` +
         `${r.veredicto?.status ?? (r.error ? 'ERROR' : '—')} | ${r.autoGuardado ? (r.autoGuardado.autoEnviar ? 'sí' : `no (${r.autoGuardado.motivo ?? '—'})`) : '—'} | ` +
-        `${r.filas.filter((f) => f.estado === 'ok').length}/${r.filas.length} |`,
+        `${r.filas.filter((f) => f.estado === 'ok').length}/${r.filas.length} | ` +
+        `${r.okConBanderaNoLectura.length} · ${r.okSinConfianza.length} |`,
     );
   }
   const md = [
     '# Verificación impresa — corpus real (plan §O fase 6)',
     '',
-    `- Corpus externo (no copiado al repo). Imágenes: ${totales.imagenes} (5 recibo de pago + 4 comprobante de entrega).`,
+    `- Corpus externo (no copiado al repo). Hojas probadas: ${totales.imagenes} (${
+      Object.entries(
+        resultados.reduce<Record<string, number>>((m, r) => {
+          const tipo = r.carpetaRel.split('/')[0] ?? r.carpeta;
+          m[tipo] = (m[tipo] ?? 0) + 1;
+          return m;
+        }, {}),
+      )
+        .map(([t, n]) => `${n} ${t}`)
+        .join(' + ') || '—'
+    }).`,
     `- Motor: Tesseract 4.0.0_fast (spa, PSM 3 y reintento PSM 6 si la identificación no sale) sobre lado mayor ${LADO_OCR} px; enderezado por orientación (la app usa warp de quad).`,
-    `- Identificadas: ${totales.identificadas}/${totales.imagenes} · exclusivas: ${totales.exclusivas} · rechazos: ${totales.rechazos} · falsos ok: ${totales.falsosOk} · errores: ${totales.errores}.`,
+    `- Identificadas: ${totales.identificadas}/${totales.imagenes} · exclusivas: ${totales.exclusivas} · rechazos: ${totales.rechazos} · falsos ok: ${totales.falsosOk} campos en ${totales.falsosOkHojas} hoja(s) · errores: ${totales.errores}.`,
+    `- Regla 2 (banderas de no-lectura sobre un \`ok\`): ${totales.okRegla2} campos en ${totales.imagenesRegla2} imágenes. Sin confianza medida o bajo \`CONF_MIN\`: ${totales.okSinConfianza} campos en ${totales.imagenesSinConfianza} imágenes. El conteo de la línea anterior es el criterio histórico (valor vacío o fuera de patrón) y mide MENOS que la regla: ambas cifras van juntas desde aquí.`,
+    ...(totales.falsosOk > 0 ? [`- Falsos ok (campo y bandera que lo desmiente): ${totales.falsosOkDetalle.join('; ')}.`] : []),
     `- Veredictos ÓPTIMA/ADVERTENCIA/EN_REVISION_HUMANA: ${totales.optimas}/${totales.advertidas}/${totales.enRevision}. Firmas pendientes (ADVERTENCIA archivable): ${totales.firmasPendientes}.`,
     '',
     ...filasMd,
     '',
-    'Criterio: un papel válido nunca sale RECHAZADA; las firmas en blanco son `firma_pendiente` (ADVERTENCIA archivable); ningún campo `ok` sin patrón cumplido.',
+    'Criterio: un papel válido nunca sale RECHAZADA; las firmas en blanco son `firma_pendiente` (ADVERTENCIA archivable); ningún campo `ok` sin patrón cumplido. Qué anula un `ok` lo define `BANDERAS_NO_LECTURA` de `packages/scanner-core/molde/veredicto-campo.ts`, no este informe.',
   ].join('\n');
   if (salidaMd) {
     fs.writeFileSync(path.resolve(salidaMd), md, 'utf8');
@@ -891,8 +1390,12 @@ async function principal(): Promise<void> {
   if (salidaJson) {
     const paraJson = resultados.map((r) => ({
       carpeta: r.carpeta,
+      carpeta_rel: r.carpetaRel,
       archivo: r.archivo,
       orientacion: r.orientacion,
+      /** Cuántas orientaciones llegó a probar la hoja: con el corte temprano por `hits ≥ 3`
+       *  bastaba una para sentenciar, y así fue como el giro incorrecto pasó desapercibido. */
+      orientaciones_probadas: r.orientacionesProbadas,
       ocrMs: Math.round(r.ocrMs),
       confOcr: r.confOcr,
       lineas: r.lineas,
@@ -913,6 +1416,7 @@ async function principal(): Promise<void> {
         banderas: f.banderas,
         ...(conTexto ? { valor: f.valor } : {}),
       })),
+      firmas: r.firmas ?? [],
       desenlace: r.desenlace,
       fallos: r.fallos,
       error: r.error ?? null,
@@ -925,7 +1429,12 @@ async function principal(): Promise<void> {
   process.exit(fallidos > 0 ? 1 : 0);
 }
 
-principal().catch((e) => {
-  console.error(e);
-  process.exit(2);
-});
+// Con `import.meta.main` para que el archivo se pueda IMPORTAR desde un test: las dos reglas
+// de orientación (`ganaOrientacion`, `bastaParaCortar`) se fijan ahí, y sin el guard importar
+// el arnés ejecutaba `principal()` y salía con código 2 por falta de flags.
+if (import.meta.main) {
+  principal().catch((e) => {
+    console.error(e);
+    process.exit(2);
+  });
+}
