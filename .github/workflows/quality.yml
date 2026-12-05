@@ -87,7 +87,12 @@ jobs:
         run: cd apps/tamiz && bun run test
 
       - name: Tests — apps/molde-studio
-        run: cd apps/molde-studio && bun test
+        # `--isolate`: `mock.module` es global al proceso y en Bun no se
+        # revierte; sin aislamiento, un archivo que mockea ('votos-referencia')
+        # le cambia el módulo a cualquiera que se cargue después, y el resultado
+        # pasa a depender del orden de `readdir` (medido en Tamiz: 3 fallos que
+        # solo salían en CI).
+        run: cd apps/molde-studio && bun test --isolate
 
       # El typecheck de las apps ya arrastra los .ts del paquete que importan,
       # pero no `src/index.ts` ni los workers: este paso cubre el resto.
