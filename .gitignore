@@ -172,6 +172,13 @@ apps/molde-studio/.pruebas-tmp.json
 #     script lo dice: «lo que ya viene en npm … no se versiona: un .wasm viejo
 #     con la lib nueva rompe en runtime, no en el build». Versionarlo era la
 #     contradicción; quitarlo no cambia la conducta.
+#     La cláusula de AGENTS.md que llamaba a esto «excepción única y deliberada»
+#     está reescrita el mismo día, no ignorada: exigía el artefacto en `public/`
+#     para el mismo-origen sin jsDelivr, y eso sigue cumpliéndose. Medido desde un
+#     clon fresco de esta rama: los 5 archivos vuelven byte a byte idénticos a los
+#     blobs. Lo que hizo válida la excepción fue el patrón mal escrito del lock
+#     (`-.*-lstm` no cuadraba con el core sin SIMD); corregido, el premise cae.
+#     Ver fila #61 de docs/CAMBIOS.md y la fila #58, que lo rechazó con razón.
 /apps/molde-studio/public/tesseract/
 #
 # (2) Mapas de consulta: `.agent/` (252 KB) y el inventario de exports. Los
