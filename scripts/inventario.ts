@@ -44,7 +44,12 @@ function archivosTs(dir: string): string[] {
   return out;
 }
 
-const raices = process.argv.slice(2).length ? process.argv.slice(2) : RAICES_DEFAULT;
+// F7-010 (auditoría): flags con `--` y raíces posicionales se separan —
+// antes cualquier flag se colaba como raíz a escanear.
+const args = process.argv.slice(2);
+const QUIERE_ESCRIBIR = args.includes('--write');
+const raicesArgs = args.filter((a) => !a.startsWith('--'));
+const raices = raicesArgs.length ? raicesArgs : RAICES_DEFAULT;
 const rootNames = raices.flatMap(archivosTs).sort();
 
 const program = ts.createProgram({
@@ -320,9 +325,18 @@ for (const [nombre, v] of homonimas.sort((a, b) => b[1].length - a[1].length || 
 
 md += `\n---\n\nTotal: ${funciones.length} funciones, ${aristas.length} aristas de llamada, ${botones.length} botones, ${fuentes.length} archivos.\n`;
 
-mkdirSync(join(RAIZ, '.agent'), { recursive: true });
-writeFileSync(DESTINO, md);
-console.log(
-  `[inventario] ${funciones.length} funciones · ${aristas.length} aristas · ${botones.length} botones · ` +
-    `${exactas.length} duplicados exactos · ${estruct.length} estructurales · ${homonimas.length} homónimas → ${REL(DESTINO)}`,
-);
+// F7-010 (auditoría): el inventario ESCRIBÍA `.agent/inventario.md` en cada
+// corrida sin preguntar — una herramienta de consulta no muta el repo por
+// defecto. Sin `--write` imprime el inventario a stdout; con `--write`
+// persiste como siempre.
+if (QUIERE_ESCRIBIR) {
+  mkdirSync(join(RAIZ, '.agent'), { recursive: true });
+  writeFileSync(DESTINO, md);
+  console.log(
+    `[inventario] ${funciones.length} funciones · ${aristas.length} aristas · ${botones.length} botones · ` +
+      `${exactas.length} duplicados exactos · ${estruct.length} estructurales · ${homonimas.length} homónimas → ${REL(DESTINO)}`,
+  );
+} else {
+  // Consulta: el inventario va a stdout, el repo queda intacto.
+  console.log(`[inventario] (consulta — usa --write para persistir)\n${md}`);
+}
