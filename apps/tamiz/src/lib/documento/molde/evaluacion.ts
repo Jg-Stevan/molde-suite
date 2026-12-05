@@ -20,14 +20,15 @@
 // dudosas y bandera de presencia manuscrita (señales, nunca veredictos).
 
 import { evaluarDocumentoUniversal, umbralEfectivo } from '@molde-suite/scanner-core/molde/universal-engine';
-import type {
-  ResultadoCampoUniversal,
-  ResultadoUniversal,
+import {
+  votosRefPorPaginaDe,
+  type MoldeUniversal,
+  type ResultadoCampoUniversal,
+  type ResultadoUniversal,
 } from '@molde-suite/scanner-core/molde/universal-types';
 import { configurarProveedorOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { canvasDesdeDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen';
 import { evaluarIdentificacion } from '@molde-suite/scanner-core/molde/identificacion-molde';
-import type { MoldeUniversal } from '@molde-suite/scanner-core/molde/universal-types';
 import type { ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import { proveedorOcrTamiz, ocrLines } from './ocr-proveedor';
 import { moldeActivo, paginasEsperadasDe } from './registry';
@@ -73,7 +74,7 @@ function banderasAgregadas(resultado: ResultadoUniversal): string[] {
  *  por id. */
 function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): ResumenMoldeCampo[] {
   const defPorId = new Map(molde.campos.map((c) => [c.id, c]));
-  return resultado.paginas.flatMap((p) => p.campos).map((c): ResumenMoldeCampo => {
+  const filas = resultado.paginas.flatMap((p) => p.campos).map((c): ResumenMoldeCampo => {
     const def = defPorId.get(c.id);
     return {
       id: c.id,
@@ -110,6 +111,11 @@ function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): Re
         : {}),
       ...(typeof c.ratio_rect === "number" ? { ratio_rect: c.ratio_rect } : {}),
       ...(typeof c.negro_rect === "number" ? { negro_rect: c.negro_rect } : {}),
+      ...(typeof c.recorteEscala === "number" ? { recorteEscala: c.recorteEscala } : {}),
+      // FASE 2 (plan `stoic-lake-swan`): cuánto se movió el recorte de tinta desde lo que
+      // el molde declaró hasta la raya impresa del papel. Sin el número, «el papel mandó»
+      // sería otra opinión del motor.
+      ...(typeof c.recorteDelta === "number" ? { recorteDelta: c.recorteDelta } : {}),
       ...(c.rect_muestra ? { rect_muestra: c.rect_muestra } : {}),
       // #74: el RECORTE con la palabra «Firma» dentro, el mismo que muestra la
       // tarjeta roja de Studio. Sale del motor con `previews: true` sobre la
@@ -133,6 +139,31 @@ function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): Re
       ...(c.respaldo_de && c.respaldo_de.length > 0 ? { respaldo_de: c.respaldo_de } : {}),
     };
   });
+  volcarTinta(filas);
+  return filas;
+}
+
+/** MEDICIÓN de los campos de tinta por consola (Fase 2, plan `stoic-lake-swan`).
+ *  No es un canal de datos: `ui/forense.ts` escribe la línea legible que ninguna
+ *  pantalla consume todavía (#49), así que en el dispositivo no había dónde leer
+ *  `recorteDelta` ni qué señal movió la caja. Efímero y de solo lectura: no se
+ *  persiste ni alimenta ningún veredicto (regla 6). */
+function volcarTinta(filas: ResumenMoldeCampo[]): void {
+  if (typeof window === 'undefined') return;
+  for (const f of filas) {
+    if (f.tipo === 'texto') continue;
+    logger.info('[molde] tinta', {
+      id: f.id,
+      estado: f.estado,
+      fuente: f.fuente ?? null,
+      rect: f.rect
+        ? `${f.rect.x.toFixed(3)},${f.rect.y.toFixed(3)},${f.rect.w.toFixed(3)},${f.rect.h.toFixed(3)}`
+        : null,
+      ...(typeof f.recorteDelta === 'number' ? { delta: f.recorteDelta } : {}),
+      ...(typeof f.ratio === 'number' ? { ratio: f.ratio, umbral: f.umbral ?? null } : {}),
+      banderas: f.banderas ?? [],
+    });
+  }
 }
 
 /**
@@ -162,6 +193,8 @@ function geometriaDe(resultado: ResultadoUniversal): ResumenMoldeActa['geometria
             rescatados: p.arnes.rescatados,
             ...(typeof p.arnes.residuo === 'number' ? { residuo: p.arnes.residuo } : {}),
             ...(typeof p.arnes.votosRef === 'number' ? { votosRef: p.arnes.votosRef } : {}),
+            ...(typeof p.arnes.votosIden === 'number' ? { votosIden: p.arnes.votosIden } : {}),
+            ...(p.arnes.fuera?.length ? { fuera: [...p.arnes.fuera] } : {}),
           },
         }
       : {}),
@@ -385,6 +418,12 @@ export async function evaluarMoldeEnActa(
   const senalRecorte = opciones?.recorte
     ? { recortada: opciones.recorte.recortada, ...(opciones.recorte.lados ? { lados: opciones.recorte.lados } : {}) }
     : undefined;
+  // VOTOS DE REFERENCIA del contrato (plan `stoic-lake-swan` F1): Studio derivó el OCR
+  // de SU hoja de referencia y lo dejó dentro del molde como `geometriaRef`. Hasta hoy
+  // Tamiz no los armaba nunca (`refPaginas` llegaba `undefined`), así que el arnés solo
+  // podía votar con las anclas dibujadas — y en un pie de página sin rótulos a la
+  // derecha eso es extrapolar: la tinta jamás se reubicaba en el teléfono.
+  const refPaginas = votosRefPorPaginaDe(molde);
   const optsComunes = {
     previews: true,
     ...(canvasTinta ? { canvasesBw: [canvasTinta] } : {}),
@@ -399,6 +438,7 @@ export async function evaluarMoldeEnActa(
     tinta_bw: Boolean(canvasTinta),
     recorte: senalRecorte ?? null,
     previews: true,
+    votosRef: (refPaginas ?? []).reduce((n, v) => n + (v?.length ?? 0), 0),
   });
 
   let resultado = await evaluarDocumentoUniversal(
@@ -407,7 +447,7 @@ export async function evaluarMoldeEnActa(
     molde.nombre,
     undefined,
     renderMs,
-    { ...optsComunes, lineas: ocr.lines, ocrConf: ocr.conf ?? undefined },
+    { ...optsComunes, lineas: ocr.lines, ocrConf: ocr.conf ?? undefined, refPaginas },
   );
   // Tiempos honestos del resumen: el OCR del router corre una sola vez; sus
   // ms suman al ocr_ms que el motor ya no mide (usó las líneas reutilizadas).
@@ -453,7 +493,7 @@ export async function evaluarMoldeEnActa(
           hermano.nombre,
           undefined,
           renderMs,
-          { ...optsComunes, lineas: ocr.lines, ocrConf: ocr.conf ?? undefined },
+          { ...optsComunes, lineas: ocr.lines, ocrConf: ocr.conf ?? undefined, refPaginas: votosRefPorPaginaDe(hermano) },
         );
         alt.tiempos.ocr_ms = Math.round(alt.tiempos.ocr_ms + ocrRouterMs);
         const okA = obligatoriosOk(molde, resultado);
@@ -493,7 +533,7 @@ export async function evaluarMoldeEnActa(
         moldeFinal.nombre,
         undefined,
         renderMs,
-        { ...optsComunes },
+        { ...optsComunes, refPaginas: votosRefPorPaginaDe(moldeFinal) },
       );
       const elegido = alt.ok_count > resultado.ok_count || alt.score > resultado.score ? 'original' : 'binarizada';
       logger.info('[molde] A/B binarizada vs original', {
@@ -555,12 +595,20 @@ export async function evaluarMoldeEnActa(
   // ETAPA B — ¿el molde se convierte en el VEREDICTO del acta? Lo decide
   // `debeEnrutar` (qué molde ganó + confianza del motor), no el flag `esE14`
   // del clasificador electoral, que se enciende con cualquier «MESA» del OCR.
-  if (debeEnrutar(moldeFinal, contexto, resultado.score, resultado.ok_count)) {
+  // Dueño 2026-12-04: se cuenta SOLO el texto leído. El `ok_count` del motor
+  // incluye las firmas, y la tinta se decide por densidad — sobre una hoja sin
+  // documento el speckle daba `ok` en una firma, eso autorizaba el ruteo y la
+  // pantalla mostraba los campos del molde sobre una foto de la mesa vacía.
+  const okTexto = resultado.paginas
+    .flatMap((p) => p.campos)
+    .filter((c) => c.estado === 'ok' && typeof c.valor === 'string' && c.valor.trim() !== '').length;
+  if (debeEnrutar(moldeFinal, contexto, resultado.score, okTexto)) {
     resumen.enrutado = true;
     logger.info('[molde] acta ENRUTADA al molde', {
       nombre: moldeFinal.nombre,
       score: resultado.score,
       ok: resultado.ok_count,
+      okTexto,
       total: resultado.total,
     });
   }
@@ -598,7 +646,12 @@ export async function evaluarMoldeMultipagina(
     molde.nombre,
     undefined,
     renderMs,
-    { previews: false, htrConfDictamen: leerFlags().htrConfDictamen, segundoPaseBanda: leerFlags().segundoPaseBanda },
+    {
+      previews: false,
+      htrConfDictamen: leerFlags().htrConfDictamen,
+      segundoPaseBanda: leerFlags().segundoPaseBanda,
+      refPaginas: votosRefPorPaginaDe(molde),
+    },
   );
   const resumen = resumir(molde, resultado);
   resumen.enrutado = true;

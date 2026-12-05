@@ -210,7 +210,8 @@ export default function Home() {
                   </li>
                 </ol>
                 <p className="rounded-lg bg-brand-surface p-3 font-mono text-[11px] text-brand-active dark:text-indigo-300">
-                  OCR local (Tesseract.js) + motor de tinta corren 100% en el navegador.
+                  OCR local (LiteRT PP-OCRv6 en el editor, Tesseract en la
+                  verificación) + motor de tinta corren 100% en el navegador.
                 </p>
               </DialogContent>
             </Dialog>

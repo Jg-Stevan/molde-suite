@@ -6,6 +6,9 @@
 import { afterAll, beforeAll, test, expect, describe } from 'bun:test';
 import {
   ARNES_CONF_PROY_MIN,
+  ARNES_CONF_PROY_SOPORTE,
+  ARNES_RESIDUO_MAX,
+  ARNES_VOTOS_SOPORTE,
   encuadreDifiere,
   escalaDeEncuadre,
   evaluarValidaciones,
@@ -17,6 +20,7 @@ import {
 } from './universal-engine';
 import { ajustarAfin } from './homografia';
 import { letrasANumero, repararNumeroAmbiguo } from './letras-numero';
+import { ARNES_ESCALA_CORTE_MIN, votosRefPorPaginaDe } from './universal-types';
 import type {
   CampoUniversal,
   MoldeUniversal,
@@ -173,11 +177,15 @@ describe('proyectarPorArnes — arnés geométrico (FASE 5)', () => {
   });
 
   test('dos firmas de zona fija con cajas seal reciben rects DISTINTOS (FASE 5c)', () => {
-    const refF: RectNorm = { x: 0.15, y: 0.70, w: 0.3, h: 0.08 };
+    const refF: RectNorm = { x: 0.15, y: 0.60, w: 0.3, h: 0.08 };
+    // Soporte en la banda de la firma: desde 2026-12-04 §B la tinta exige votos
+    // CERCANOS (banda de y y rango x), no solo un buen modelo global.
+    const refPie: RectNorm = { x: 0.45, y: 0.55, w: 0.3, h: 0.04 };
     const camposF = [
       campoAncla('a1', ref1),
       campoAncla('a2', ref2),
       campoAncla('a3', ref3),
+      campoAncla('ap', refPie),
       { ...campoAncla('f1', refF, { tipo: 'firma', estrategia: 'zona_fija', zona: refF }) },
       { ...campoAncla('f2', refF, { tipo: 'firma', estrategia: 'zona_fija', zona: refF }) },
     ];
@@ -191,6 +199,7 @@ describe('proyectarPorArnes — arnés geométrico (FASE 5)', () => {
       resOk('a1', traslacion(ref1, DY)),
       resOk('a2', traslacion(ref2, DY)),
       resOk('a3', traslacion(ref3, DY)),
+      resOk('ap', traslacion(refPie, DY)),
       rF('f1'),
       rF('f2'),
     ];
@@ -199,13 +208,13 @@ describe('proyectarPorArnes — arnés geométrico (FASE 5)', () => {
       rect: { x, y, w: 0.18, h: 0.09 },
       conf: 0.9,
     });
-    // Centro proyectado de ambas: (0.30, 0.74+0.2=0.94) — sellanos cerca.
+    // Centro proyectado de ambas: (0.30, 0.64+0.2=0.84) — sellanos cerca.
     const cajas: CajaLayout[] = [seal(0.05, 0.88), seal(0.45, 0.92)];
     const out = proyectarPorArnes(camposF, resultados, [], W, H, { cajasLayout: cajas });
     expect(out!.rescatados).toBe(2);
-    expect(resultados[3].rect).not.toEqual(resultados[4].rect);
-    expect(resultados[3].fuente).toBe('arnes');
+    expect(resultados[4].rect).not.toEqual(resultados[5].rect);
     expect(resultados[4].fuente).toBe('arnes');
+    expect(resultados[5].fuente).toBe('arnes');
   });
 });
 
@@ -351,6 +360,21 @@ function lienzo(v = 255): CanvasFalso {
 function barra(c: CanvasFalso, x: number, y: number, ancho: number, alto: number, v = 0): void {
   for (let j = y; j < y + alto; j++) {
     for (let i = x; i < x + ancho; i++) {
+      if (i < 0 || j < 0 || i >= c.width || j >= c.height) continue;
+      const p = (j * c.width + i) * 4;
+      c.pix[p] = v;
+      c.pix[p + 1] = v;
+      c.pix[p + 2] = v;
+      c.pix[p + 3] = 255;
+    }
+  }
+}
+
+/** Regla impresa (línea horizontal): lo que `reglasHorizontales` busca y lo que
+ *  `binarizeNoLines` descarta de la MEDICIÓN de tinta. FASE 2 (ancla local). */
+function regla(c: CanvasFalso, y: number, v = 0, x0 = 0, x1?: number): void {
+  for (let j = y; j < y + 2; j++) {
+    for (let i = x0; i < (x1 ?? c.width); i++) {
       if (i < 0 || j < 0 || i >= c.width || j >= c.height) continue;
       const p = (j * c.width + i) * 4;
       c.pix[p] = v;
@@ -525,15 +549,28 @@ describe('proyectarPorArnes — tinta en zona fija desplazada (FASE 5e)', () => 
     umbral: 0.02,
     obligatorio: true,
   } as unknown as CampoUniversal;
-  const campos = [campoAncla('a1', ref1), campoAncla('a2', ref2), campoAncla('a3', ref3), campoFirma];
+  // Soporte geométrico EN LA BANDA de la firma (|Δy| ≤ 0.25 y rango x que la
+  // cobije): desde 2026-12-04 §B la tinta ya no se reubica con votos lejanos.
+  const refPie: RectNorm = { x: 0.45, y: 0.55, w: 0.3, h: 0.04 };
+  const campos = [
+    campoAncla('a1', ref1),
+    campoAncla('a2', ref2),
+    campoAncla('a3', ref3),
+    campoFirma,
+    campoAncla('ap', refPie),
+  ];
+  const conPie = (resultados: ResultadoCampoUniversal[]): ResultadoCampoUniversal[] => [
+    ...resultados,
+    resOk('ap', traslacion(refPie, DY)),
+  ];
 
   test('hoja en blanco desplazada: la zona se proyecta, no inventa tinta y queda «falta firma»', () => {
-    const resultados = [
+    const resultados = conPie([
       resOk('a1', traslacion(ref1, DY)),
       resOk('a2', traslacion(ref2, DY)),
       resOk('a3', traslacion(ref3, DY)),
       resFija('f1', zonaFirma),
-    ];
+    ]);
     const out = proyectarPorArnes(campos, resultados, [], CW, CH, {
       canvas: comoCanvas(lienzo(255)),
     });
@@ -545,13 +582,37 @@ describe('proyectarPorArnes — tinta en zona fija desplazada (FASE 5e)', () => 
     expect(f1.banderas).toContain('firma_ausente');
   });
 
-  test('hoja firmada desplazada: la tinta se RE-MIDE en la zona proyectada', () => {
+  test('sin geometría sólida la zona queda DECLARADA pero se señala (medido en fotos reales)', () => {
+    // a3 miente: el consenso cae por debajo de ARNES_CONF_PROY_MIN y el arnés no
+    // reubica. Así llegó el recibo photographed (confProy 0,70–0,73): la caja NO debe
+    // moverse, pero el operador tiene que saber que no la ubicó la geometría.
     const resultados = [
+      resOk('a1', traslacion(ref1, DY)),
+      resOk('a2', traslacion(ref2, DY)),
+      resOk('a3', traslacion(ref3, -0.25)),
+      resOk('ap', traslacion(refPie, DY)),
+      resFija('f1', { ...zonaFirma }),
+    ];
+    const out = proyectarPorArnes(campos, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+    });
+    expect(out!.confProyeccion).toBeLessThan(ARNES_CONF_PROY_MIN);
+    expect(out!.rescatados).toBe(0);
+    const f1 = resultados[4];
+    expect(f1.fuente).toBe('fija');
+    expect(f1.rect).toEqual(zonaFirma);
+    expect(f1.banderas).toContain('arnes_geometria_insuficiente');
+    // Regla 5 del plan: sin modelo no se puede afirmar que la hoja esté cortada.
+    expect(f1.banderas).not.toContain('recorte_fuera_de_encuadre');
+  });
+
+  test('hoja firmada desplazada: la tinta se RE-MIDE en la zona proyectada', () => {
+    const resultados = conPie([
       resOk('a1', traslacion(ref1, DY)),
       resOk('a2', traslacion(ref2, DY)),
       resOk('a3', traslacion(ref3, DY)),
       resFija('f1', zonaFirma),
-    ];
+    ]);
     const pagina = lienzo(255);
     // Trazos CORTOS dentro de la zona proyectada (zona + DY): si miden ≥21 px
     // verticales el filtro de líneas de binarizeNoLines los confundiría con
@@ -888,6 +949,86 @@ describe('proyectarPorArnes — tinta en zona fija desplazada (FASE 5e)', () => 
   });
 });
 
+// Las fotos del dueño nunca pasan de confProy 0,73 (recibo 03: 0,698; julian: 0,778) aunque el
+// modelo se ajuste a <1 % de la página (residuo 0,0048-0,0094). Gobernar solo por consenso dejaba
+// §B dormido: la tinta se medía siempre en la zona declarada. Segunda vía: consenso medio +
+// ajuste ceñido + votos de sobra.
+describe('proyectarPorArnes — puerta de proyección por RESIDUO (H4, 2026-12-05)', () => {
+  const DY = 0.1;
+  const zonaFirma: RectNorm = { x: 0.1, y: 0.6, w: 0.2, h: 0.08 };
+  const campoFirma = {
+    id: 'f1', etiqueta: 'Firma', pagina: 1, tipo: 'firma', estrategia: 'zona_fija',
+    zona: zonaFirma, umbral: 0.02, obligatorio: true,
+  } as unknown as CampoUniversal;
+  // q6 sostiene la BANDA de la firma (plan §B: sin soporte local no se reubica).
+  const refs: RectNorm[] = [
+    { x: 0.05, y: 0.06, w: 0.3, h: 0.04 },
+    { x: 0.4, y: 0.14, w: 0.3, h: 0.04 },
+    { x: 0.04, y: 0.28, w: 0.3, h: 0.04 },
+    { x: 0.42, y: 0.4, w: 0.3, h: 0.04 },
+    { x: 0.06, y: 0.56, w: 0.3, h: 0.04 },
+    { x: 0.44, y: 0.7, w: 0.3, h: 0.04 },
+  ];
+  // Dos anclas que mienten: bajan el consenso por debajo de ARNES_CONF_PROY_MIN sin ensuciar el
+  // ajuste (quedan fuera del modelo, no lo deforman).
+  const MIENTEN: Array<[RectNorm, number]> = [
+    [{ x: 0.08, y: 0.34, w: 0.3, h: 0.04 }, 0.32],
+    [{ x: 0.5, y: 0.5, w: 0.3, h: 0.04 }, -0.2],
+  ];
+  const campos = [
+    ...refs.map((r, i) => campoAncla(`q${i + 1}`, r)),
+    ...MIENTEN.map(([r], i) => campoAncla(`m${i + 1}`, r)),
+    campoFirma,
+  ];
+  const idxFirma = campos.length - 1;
+  const votos = (): ResultadoCampoUniversal[] => [
+    ...refs.map((r, i) => resOk(`q${i + 1}`, traslacion(r, DY))),
+    ...MIENTEN.map(([r, d], i) => resOk(`m${i + 1}`, traslacion(r, DY + d))),
+    resFija('f1', zonaFirma),
+  ];
+
+  test('consenso 0,75 (< 0,80) con residuo ceñido y ≥5 votos: la tinta SÍ se reubica', () => {
+    const resultados = votos();
+    const out = proyectarPorArnes(campos, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+    });
+    expect(out!.confProyeccion).toBeLessThan(ARNES_CONF_PROY_MIN);
+    expect(out!.confProyeccion).toBeGreaterThanOrEqual(ARNES_CONF_PROY_SOPORTE);
+    expect(out!.residuo ?? 1).toBeLessThanOrEqual(ARNES_RESIDUO_MAX);
+    const f1 = resultados[idxFirma];
+    expect(f1.fuente).toBe('arnes');
+    expect(f1.banderas).toContain('zona_proyectada');
+    expect(f1.banderas).not.toContain('arnes_geometria_insuficiente');
+    expect(f1.rect!.y).toBeCloseTo(zonaFirma.y + DY, 2);
+    expect(f1.rect!.y).not.toBe(zonaFirma.y);
+  });
+
+  test('el mismo consenso sin votos suficientes (4 < ARNES_VOTOS_SOPORTE) sigue dormido', () => {
+    // El piso de votos es lo que separa «pocas anclas casadas pero coherentes» de «modelo flojo»:
+    // con 4 votos ceñidos no se mueve la caja, y el operador lo ve como bandera, no como firma.
+    const pocos = [
+      campoAncla('q1', refs[0]), campoAncla('q5', refs[4]), campoAncla('q6', refs[5]),
+      campoAncla('m1', MIENTEN[0][0]), campoFirma,
+    ];
+    const resultados = [
+      resOk('q1', traslacion(refs[0], DY)),
+      resOk('q5', traslacion(refs[4], DY)),
+      resOk('q6', traslacion(refs[5], DY)),
+      resOk('m1', traslacion(MIENTEN[0][0], DY + MIENTEN[0][1])),
+      resFija('f1', zonaFirma),
+    ];
+    const out = proyectarPorArnes(pocos, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+    });
+    expect(out!.confProyeccion).toBeLessThan(ARNES_CONF_PROY_MIN);
+    const f1 = resultados[4];
+    expect(f1.fuente).toBe('fija');
+    expect(f1.rect).toEqual(zonaFirma);
+    expect(f1.banderas).toContain('arnes_geometria_insuficiente');
+    expect(f1.banderas).not.toContain('zona_proyectada');
+  });
+});
+
 describe('proyectarPorArnes — votos de la hoja de referencia (2026-11-30)', () => {
   // El molde de la derecha es el caso medido en prueba.jpg: sus anclas están
   // TODAS en la columna izquierda (x ≈ 0,15) y proyectar su firma era extrapolar
@@ -962,6 +1103,37 @@ describe('proyectarPorArnes — votos de la hoja de referencia (2026-11-30)', ()
     expect(fB.rect!.x).toBeCloseTo(0.68, 4);
     expect(fB.rect!.y).toBeCloseTo(0.70, 4);
     expect(fB.ancla_rect!.y).toBeCloseTo(0.76, 4);
+  });
+
+  test('Fase 1: los votos que VIAJAN en el molde son los que reubican la firma', () => {
+    // El puente completo, sin DOM ni red: JSON del contrato → `votosRefPorPaginaDe`
+    // → `opts.refPaginas` → arnés. Medido el 2026-12-05, en Tamiz esta cadena daba
+    // `votosRef: 0` porque nadie armaba `refPaginas`; aquí se fija que sí puede dar 3.
+    const molde = {
+      geometriaRef: [
+        {
+          pagina: 1,
+          votos: [
+            { texto: 'CONCEPTO', x: 0.3, y: 0.67, senalada: true },
+            { texto: 'IMPORTE', x: 0.55, y: 0.67 },
+            { texto: 'AUTORIZADO', x: 0.85, y: 0.7 },
+          ],
+        },
+      ],
+    } as unknown as MoldeUniversal;
+    const ref = votosRefPorPaginaDe(molde)?.[0] ?? [];
+    expect(ref.length).toBe(3);
+
+    const resultados = baseDer();
+    const lineas = [pal('concepto', 0.3, 0.77), pal('Importe', 0.55, 0.77), pal('AUTORIZADO', 0.85, 0.8)];
+    const out = proyectarPorArnes(camposDer, resultados, lineas, CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+      ref,
+    });
+    expect(out!.votosRef).toBe(3);
+    expect(out!.rescatados).toBe(1);
+    expect(resultados[3].fuente).toBe('arnes');
+    expect(resultados[3].rect!.y).toBeCloseTo(0.7, 4);
   });
 
   test('sin votos en la banda de la firma, la caja NO se pinta sobre la plantilla', () => {
@@ -1081,6 +1253,229 @@ describe('proyectarPorArnes — votos de la hoja de referencia (2026-11-30)', ()
     expect(votos[1].senalada).toBe(false);
     expect(votos[0].x).toBeCloseTo(0.30, 4);
     expect(votos[0].y).toBeCloseTo(0.67, 4);
+  });
+});
+
+describe('plan 2026-12-04 §A/§B/§C — la tinta se guía por la geometría del documento', () => {
+  /** Línea OCR de una palabra centrada en (cx, cy) normalizadas. */
+  const pal = (texto: string, cx: number, cy: number): LineaOcr => {
+    const bbox: [number, number, number, number] = [
+      (cx - 0.03) * CW,
+      (cy - 0.012) * CH,
+      (cx + 0.03) * CW,
+      (cy + 0.012) * CH,
+    ];
+    return { texto, bbox, palabras: [{ texto, conf: 0.95, bbox }] };
+  };
+
+  /** Tinta de firma: 5 trazos en la mitad inferior de la caja, con altura
+   *  PROPORCIONAL a ella (mismo papel, misma tinta). Si la caja no escala con la
+   *  hoja, la misma firma cambia de densidad medida: el incidente del dueño. */
+  const firmar = (c: CanvasFalso, r: RectNorm): void => {
+    const alto = Math.max(4, Math.round(r.h * CH * 0.24));
+    for (let i = 0; i < 5; i++) {
+      barra(
+        c,
+        Math.round((r.x + r.w * (0.12 + i * 0.17)) * CW),
+        Math.round((r.y + r.h * 0.55) * CH),
+        6,
+        alto,
+      );
+    }
+  };
+
+  // x diverso entre votos: sin él los centros son colineales y no hay afín.
+  const r1: RectNorm = { x: 0.05, y: 0.10, w: 0.3, h: 0.04 };
+  const r2: RectNorm = { x: 0.30, y: 0.24, w: 0.3, h: 0.04 };
+  const r3: RectNorm = { x: 0.02, y: 0.45, w: 0.3, h: 0.04 };
+  const r4: RectNorm = { x: 0.28, y: 0.52, w: 0.3, h: 0.04 };
+  const zonaFirma: RectNorm = { x: 0.10, y: 0.55, w: 0.20, h: 0.08 };
+  const campoFirma = {
+    id: 'f1', etiqueta: 'Firma', pagina: 1, tipo: 'firma', estrategia: 'zona_fija',
+    zona: zonaFirma, umbral: 0.02, obligatorio: true,
+  } as unknown as CampoUniversal;
+  const campos = [
+    campoAncla('a1', r1), campoAncla('a2', r2), campoAncla('a3', r3), campoAncla('a4', r4), campoFirma,
+  ];
+
+  // Hoja cortada por el pie: el quad normaliza lo poco que hay, así que el documento
+  // se ESTIRA en y (ey ≈ 1,33). El voto de un campo va de (ref.y − 0,03) a
+  // (K·ref.y − 0,03) ⇒ afín con ey = K y traslación 0,03·(K−1).
+  const K = 1.33;
+  const T = 0.03 * (K - 1);
+  const esc = (r: RectNorm): RectNorm => ({ x: r.x, y: r.y * K, w: r.w, h: r.h * K });
+  const cajaEstirada: RectNorm = { x: zonaFirma.x, y: zonaFirma.y * K + T, w: zonaFirma.w, h: zonaFirma.h * K };
+
+  test('§B ey 1,33: la caja proyectada conserva las unidades del documento', () => {
+    const resultados = [
+      resOk('a1', esc(r1)), resOk('a2', esc(r2)), resOk('a3', esc(r3)), resOk('a4', esc(r4)),
+      resFija('f1', zonaFirma),
+    ];
+    const out = proyectarPorArnes(campos, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+      recorte: true,
+    });
+    expect(out!.escala!.ey).toBeGreaterThan(1.2);
+    const f1 = resultados[4];
+    expect(f1.fuente).toBe('arnes');
+    expect(f1.banderas).toContain('zona_proyectada');
+    // Tamaño: crece con el estiramiento (0,08 → ≈0,106). Quedarse en el alto de
+    // plantilla es lo que diluía/inflaba la tinta del incidente.
+    expect(f1.rect!.h).toBeCloseTo(cajaEstirada.h, 2);
+    expect(f1.rect!.w).toBeCloseTo(cajaEstirada.w, 3);
+    // Posición: baja con el resto del papel, no se queda en y = 0,55.
+    expect(f1.rect!.y).toBeCloseTo(cajaEstirada.y, 2);
+    expect(f1.rect!.y + f1.rect!.h).toBeLessThan(1);
+  });
+
+  test('§B: la misma firma rinde el mismo ratio cortada o completa (no se diluye)', () => {
+    // A: hoja completa (traslación pequeña, ey = 1 → el arnés mide en la caja de
+    //    documento). B: el MISMO papel con el pie fuera del cuadro (ey = 1,33 → caja
+    //    proyectada). La misma tinta repartida igual: la densidad no puede cambiar.
+    const dyA = 0.05;
+    const a = [
+      resOk('a1', traslacion(r1, dyA)), resOk('a2', traslacion(r2, dyA)),
+      resOk('a3', traslacion(r3, dyA)), resOk('a4', traslacion(r4, dyA)),
+      resFija('f1', zonaFirma),
+    ];
+    const cajaA: RectNorm = { ...zonaFirma, y: zonaFirma.y + dyA };
+    const lienzoA = lienzo(255);
+    firmar(lienzoA, cajaA);
+    proyectarPorArnes(campos, a, [], CW, CH, { canvas: comoCanvas(lienzoA) });
+    expect(a[4].estado).toBe('ok');
+
+    const b = [
+      resOk('a1', esc(r1)), resOk('a2', esc(r2)), resOk('a3', esc(r3)), resOk('a4', esc(r4)),
+      resFija('f1', zonaFirma),
+    ];
+    const lienzoB = lienzo(255);
+    firmar(lienzoB, cajaEstirada);
+    proyectarPorArnes(campos, b, [], CW, CH, { canvas: comoCanvas(lienzoB), recorte: true });
+    expect(b[4].estado).toBe('ok');
+    expect(b[4].rect!.h).toBeGreaterThan(a[4].rect!.h);
+    expect(Math.abs((b[4].ratio ?? 0) - (a[4].ratio ?? 1))).toBeLessThan(0.02);
+  });
+
+  // ── §C: la caja no cabe en el encuadre ─────────────────────────────────────
+  const DY = 0.28;
+  const zonaPie: RectNorm = { x: 0.10, y: 0.68, w: 0.20, h: 0.10 };
+  const campoPie = {
+    id: 'f1', etiqueta: 'Firma del recibí', pagina: 1, tipo: 'firma', estrategia: 'zona_fija',
+    zona: zonaPie, umbral: 0.02, obligatorio: true,
+  } as unknown as CampoUniversal;
+  const r5: RectNorm = { x: 0.02, y: 0.60, w: 0.3, h: 0.04 };
+  const camposPie = [
+    campoAncla('a1', r1), campoAncla('a2', r2), campoAncla('ap', r4), campoAncla('a5', r5), campoPie,
+  ];
+
+  test('§C caja fuera del encuadre → recorte_fuera_de_encuadre, jamás «falta firma»', () => {
+    const resultados = [
+      resOk('a1', traslacion(r1, DY)), resOk('a2', traslacion(r2, DY)),
+      resOk('ap', traslacion(r4, DY)), resOk('a5', traslacion(r5, DY)),
+      resFija('f1', zonaPie, { estado: 'firma_pendiente', banderas: ['firma_ausente'] }),
+    ] as ResultadoCampoUniversal[];
+    const out = proyectarPorArnes(camposPie, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+    });
+    const f1 = resultados[4];
+    expect(f1.banderas).toContain('recorte_fuera_de_encuadre');
+    // Un canto fuera no es una firma en blanco: se retira la afirmación de ausencia y
+    // la medida de la pasada previa (era de OTRA caja).
+    expect(f1.banderas).not.toContain('firma_ausente');
+    expect(f1.banderas).not.toContain('zona_proyectada');
+    expect(f1.estado).toBe('requiere_revision');
+    expect(f1.valor).toBeNull();
+    expect(f1.ratio).toBeNull();
+    expect(out!.rescatados).toBe(0);
+    // Y nombra el lado que falta, derivado del modelo (el pie se salió del cuadro).
+    expect(out!.fuera).toEqual(['inferior']);
+  });
+
+  test('§C sin soporte en SU banda: caja intacta, bandera geométrica y CERO rechazo por corte', () => {
+    // La misma firma asoma fuera del cuadro, pero los votos están todos en la
+    // cabecera: el modelo no la sostiene y no se puede afirmar que el papel esté
+    // cortado (regla 5) — quedaría en revisión, no en rechazo.
+    const r6: RectNorm = { x: 0.55, y: 0.18, w: 0.3, h: 0.04 };
+    const camposCabecera = [
+      campoAncla('a1', r1), campoAncla('a2', r2), campoAncla('a6', r6), campoPie,
+    ];
+    const resultados = [
+      resOk('a1', traslacion(r1, DY)), resOk('a2', traslacion(r2, DY)), resOk('a6', traslacion(r6, DY)),
+      resFija('f1', zonaPie, { estado: 'firma_pendiente', banderas: ['firma_ausente'] }),
+    ] as ResultadoCampoUniversal[];
+    const out = proyectarPorArnes(camposCabecera, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+    });
+    const f1 = resultados[3];
+    expect(f1.banderas).toContain('arnes_geometria_insuficiente');
+    expect(f1.banderas).not.toContain('recorte_fuera_de_encuadre');
+    expect(f1.rect).toEqual(zonaPie);
+    expect(f1.fuente).toBe('fija');
+    expect(out!.fuera).toBeUndefined();
+  });
+
+  // ── §A: los rótulos de identificación sostienen la geometría ───────────────
+  test('§A anclas de identificación votan y reubican las DOS firmas sin anclas de campo', () => {
+    const identificacion = {
+      pagina: 1,
+      minimo: 2,
+      anclas: [
+        { texto: 'CABECERA', rect: { x: 0.05, y: 0.08, w: 0.2, h: 0.03 } },
+        { texto: 'CONCEPTO', rect: { x: 0.30, y: 0.20, w: 0.2, h: 0.03 } },
+        { texto: 'IMPORTE', rect: { x: 0.55, y: 0.35, w: 0.2, h: 0.03 } },
+        { texto: 'FECHA', rect: { x: 0.02, y: 0.45, w: 0.2, h: 0.03 } },
+        { texto: 'AUTORIZADO', rect: { x: 0.80, y: 0.50, w: 0.2, h: 0.03 } },
+      ],
+    };
+    // Ningún ancla de campo: el molde tiene solo las dos firmas del pie (así llegó el
+    // recibo real — los rótulos del tercio inferior no eran campo de ningún dato).
+    const camposFirmas = [
+      { id: 'fI', etiqueta: 'Firma izquierda', pagina: 1, tipo: 'firma', estrategia: 'zona_fija', zona: { x: 0.08, y: 0.62, w: 0.2, h: 0.08 }, umbral: 0.02, obligatorio: true },
+      { id: 'fD', etiqueta: 'Firma derecha', pagina: 1, tipo: 'firma', estrategia: 'zona_fija', zona: { x: 0.66, y: 0.62, w: 0.2, h: 0.08 }, umbral: 0.02, obligatorio: true },
+    ] as unknown as CampoUniversal[];
+    const resultados = [
+      resFija('fI', { x: 0.08, y: 0.62, w: 0.2, h: 0.08 }),
+      resFija('fD', { x: 0.66, y: 0.62, w: 0.2, h: 0.08 }),
+    ] as ResultadoCampoUniversal[];
+    const dy = 0.1;
+    const lineas = [
+      pal('CABECERA', 0.15, 0.095 + dy),
+      pal('CONCEPTO', 0.40, 0.215 + dy),
+      pal('IMPORTE', 0.65, 0.365 + dy),
+      pal('FECHA', 0.12, 0.465 + dy),
+      pal('AUTORIZADO', 0.90, 0.515 + dy),
+    ];
+    const out = proyectarPorArnes(camposFirmas, resultados, lineas, CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+      identificacion,
+    });
+    expect(out!.votosIden).toBe(5);
+    expect(out!.rescatados).toBe(2);
+    for (const id of ['fI', 'fD']) {
+      const f = resultados.find((r) => r.id === id)!;
+      expect(f.fuente).toBe('arnes');
+      expect(f.banderas).toContain('zona_proyectada');
+      expect(f.rect!.y).toBeCloseTo(0.62 + dy, 2);
+    }
+  });
+  test('un sello de layout no manda sobre la raya impresa del propio campo', () => {
+    const resultados = [
+      resOk('a1', r1), resOk('a2', r2), resOk('a3', r3), resOk('a4', r4),
+      resFija('f1', zonaFirma),
+    ];
+    const pagina = lienzo(255);
+    const yRegla = Math.round(0.68 * CH); // canto declarado 0,63 → delta 0,05
+    regla(pagina, yRegla, 0, 0, CW);
+    const out = proyectarPorArnes(campos, resultados, [], CW, CH, {
+      canvas: comoCanvas(pagina),
+      cajasLayout: [
+        { rect: { x: 0.08, y: 0.62, w: 0.3, h: 0.06 }, area: 0.03, aspect: 5, solidez: 0.5, relleno: 0.1, clase: 'seal' },
+      ],
+    });
+    const f1 = resultados[4];
+    expect(f1.banderas).toContain('recorte_guiado_por_regla');
+    expect(out!.fuera).toBeUndefined();
+    expect(Math.abs(f1.rect!.y + f1.rect!.h - 0.68)).toBeLessThan(0.006);
   });
 });
 
@@ -1337,5 +1732,219 @@ describe('proyectarPorArnes — escala Y relajada SOLO con recorte declarado (pl
     expect(k.ey).toBeCloseTo(1.4, 6);
     expect(k.anclas).toBe(out!.anclas);
     expect(encuadreDifiere(k)).toBe(true);
+  });
+});
+
+describe('proyectarPorArnes — §C: hoja cortada afirmada por ESCALA sin geometría sólida', () => {
+  // Cuatro rótulos estiran UN eje 1,33 y dos mienten: el afín se ajusta bien pero el
+  // consenso cae por debajo de ARNES_CONF_PROY_MIN, así que la proyección —y con ella
+  // el `proyectarRect` que nombraba el recorte— nunca corre. Medido: hoja completa
+  // 0,96 en los dos ejes; cortada por el pie, un eje 1,24 / 1,41 con el perpendicular
+  // intacto. CUÁL eje se infla cambia entre apps (Studio X, Tamiz Y) porque cambia el
+  // lienzo, y en Tamiz la señal fotométrica además sale `recortada:false` sobre un
+  // corte real — por eso la regla no puede exigir ni eje fijo ni esa señal.
+  const d1: RectNorm = { x: 0.05, y: 0.10, w: 0.4, h: 0.04 };
+  const d2: RectNorm = { x: 0.05, y: 0.24, w: 0.4, h: 0.04 };
+  const d3: RectNorm = { x: 0.05, y: 0.50, w: 0.4, h: 0.04 };
+  const d4: RectNorm = { x: 0.45, y: 0.55, w: 0.3, h: 0.04 };
+  // Dos anclas más, con declaradas DISTINTAS (si repiten la posición el arnés las
+  // deduplica por origen y no quedan votos contradictorios).
+  const d5: RectNorm = { x: 0.45, y: 0.12, w: 0.3, h: 0.04 };
+  const d6: RectNorm = { x: 0.45, y: 0.30, w: 0.3, h: 0.04 };
+  const estiraX = (r: RectNorm): RectNorm => ({ ...r, x: r.x * 1.33 + 0.02, y: r.y });
+  const estiraY = (r: RectNorm): RectNorm => ({ ...r, x: r.x, y: r.y * 1.33 + 0.02 });
+  // Medido en Tamiz sobre el corte del 30 % (con `rotacion_90` horneada): el eje del
+  // corte se estira a 1,48 y el OTRO se encoge a 0,83 — la banda del papel no llena el
+  // ancho del lienzo. Exigirle al perpendicular «1,0 ± 0,15» mataba el caso real.
+  const corteTamiz = (r: RectNorm): RectNorm => ({ ...r, x: r.x * 0.83, y: r.y * 1.48 });
+  const estiraAmbos = (r: RectNorm): RectNorm => ({
+    ...r,
+    x: r.x * 1.33 + 0.02,
+    y: r.y * 1.33 + 0.02,
+  });
+  const miente = (r: RectNorm): RectNorm => ({ ...r, x: r.x + 0.3, y: r.y + 0.1 });
+  const zonaAbajo: RectNorm = { x: 0.1, y: 0.78, w: 0.2, h: 0.08 };
+  const zonaArriba: RectNorm = { x: 0.1, y: 0.06, w: 0.2, h: 0.08 };
+  const campos = [
+    campoAncla('a1', d1),
+    campoAncla('a2', d2),
+    campoAncla('a3', d3),
+    campoAncla('a4', d4),
+    campoAncla('a5', d5),
+    campoAncla('a6', d6),
+    {
+      id: 'f1',
+      etiqueta: 'Firma de quien recibe',
+      pagina: 1,
+      tipo: 'firma',
+      estrategia: 'zona_fija',
+      zona: zonaAbajo,
+      obligatorio: true,
+    } as unknown as CampoUniversal,
+    {
+      id: 'f2',
+      etiqueta: 'Rúbrica del encabezado',
+      pagina: 1,
+      tipo: 'firma',
+      estrategia: 'zona_fija',
+      zona: zonaArriba,
+      obligatorio: true,
+    } as unknown as CampoUniversal,
+  ];
+  const votos = (mueve: (r: RectNorm) => RectNorm): ResultadoCampoUniversal[] => [
+    resOk('a1', mueve(d1)),
+    resOk('a2', mueve(d2)),
+    resOk('a3', mueve(d3)),
+    resOk('a4', mueve(d4)),
+    resOk('a5', miente(d5)),
+    resOk('a6', miente(d6)),
+    { ...resFija('f1', { ...zonaAbajo }), estado: 'ok', valor: true, ratio: 0.06 },
+    { ...resFija('f2', { ...zonaArriba }), estado: 'ok', valor: true, ratio: 0.06 },
+  ];
+
+  test('eje X estirado (medido en Studio) SIN señal de recorte: nombra el corte', () => {
+    const resultados = votos(estiraX);
+    const out = proyectarPorArnes(campos, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+      recorte: false,
+    });
+    expect(out!.confProyeccion).toBeLessThan(ARNES_CONF_PROY_MIN);
+    const f1 = resultados[6];
+    expect(f1.banderas).toContain('recorte_fuera_de_encuadre');
+    expect(f1.banderas).toContain('recorte_por_escala');
+    expect(f1.recorteEscala).toBeGreaterThanOrEqual(ARNES_ESCALA_CORTE_MIN);
+    expect(f1.estado).toBe('requiere_revision');
+    // La densidad se midió sobre texto impreso: no vale como lectura ni como ausencia.
+    expect(f1.ratio).toBeNull();
+    expect(f1.valor).toBeNull();
+    expect(f1.banderas).not.toContain('firma_ausente');
+    expect(f1.banderas).not.toContain('arnes_geometria_insuficiente');
+    expect(out!.fuera).toContain('inferior');
+  });
+
+  test('GEOMETRÍA SÓLIDA con eje estirado: el corte se afirma IGUAL (regresión 2026-12-05)', () => {
+    // Medido en Tamiz: al abrirse la puerta de proyección, la hoja cortada al 30 % entraba por el
+    // ramo sólido, `arnesAplicable` (ey 1,477 > 1,3 sin señal de recorte) se negaba a proyectar y
+    // la medida de la PASADA PREVIA seguía viva ⇒ `firma_recibe ok ratio 0,054` sobre texto
+    // impreso. La señal de corte es del MODELO, no del ramo en que cayó la puerta.
+    const resultados = [
+      resOk('a1', corteTamiz(d1)), resOk('a2', corteTamiz(d2)), resOk('a3', corteTamiz(d3)),
+      resOk('a4', corteTamiz(d4)), resOk('a5', corteTamiz(d5)), resOk('a6', corteTamiz(d6)),
+      { ...resFija('f1', { ...zonaAbajo }), estado: 'ok', valor: true, ratio: 0.054 },
+      { ...resFija('f2', { ...zonaArriba }), estado: 'ok', valor: true, ratio: 0.054 },
+    ];
+    const out = proyectarPorArnes(campos, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+      recorte: false,
+    });
+    expect(out!.confProyeccion).toBeGreaterThanOrEqual(ARNES_CONF_PROY_MIN);
+    const f1 = resultados[6];
+    expect(f1.banderas).toContain('recorte_fuera_de_encuadre');
+    expect(f1.banderas).toContain('recorte_por_escala');
+    expect(f1.recorteEscala).toBeGreaterThanOrEqual(ARNES_ESCALA_CORTE_MIN);
+    expect(f1.estado).toBe('requiere_revision');
+    expect(f1.ratio).toBeNull();
+    expect(f1.valor).toBeNull();
+    // No se movió la caja: se ANULÓ la medida (era de otra zona física).
+    expect(f1.fuente).toBe('fija');
+    expect(out!.fuera).toContain('inferior');
+    // La rúbrica del encabezado no vive en la banda del pie: no se toca por el corte.
+    expect(resultados[7].banderas).not.toContain('recorte_fuera_de_encuadre');
+  });
+
+  test('los DOS ejes estirados con geometría sólida = papel torcido: NO anula la medida', () => {
+    // El hoisting de §C abre la regla al ramo sólido, así que hay que fijar su borde: los dos
+    // ejes inflados parejo (1,33 / 1,33) son encuadre lejano o papel curvo, no pie cortado. Si
+    // aquí se negara la medida se rechazarían fotos buenas.
+    const resultados = [
+      resOk('a1', estiraAmbos(d1)), resOk('a2', estiraAmbos(d2)), resOk('a3', estiraAmbos(d3)),
+      resOk('a4', estiraAmbos(d4)), resOk('a5', estiraAmbos(d5)), resOk('a6', estiraAmbos(d6)),
+      { ...resFija('f1', { ...zonaAbajo }), estado: 'ok', valor: true, ratio: 0.06 },
+      { ...resFija('f2', { ...zonaArriba }), estado: 'ok', valor: true, ratio: 0.06 },
+    ];
+    proyectarPorArnes(campos, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+      recorte: false,
+    });
+    const f1 = resultados[6];
+    expect(f1.banderas).not.toContain('recorte_fuera_de_encuadre');
+    expect(f1.banderas).not.toContain('recorte_por_escala');
+    expect(f1.ratio).toBe(0.06);
+    expect(f1.estado).toBe('ok');
+  });
+
+  test('eje Y estirado (medido en Tamiz): el mismo rechazo, sin tocar la señal óptica', () => {
+    const resultados = votos(estiraY);
+    const out = proyectarPorArnes(campos, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+      recorte: false,
+    });
+    const f1 = resultados[6];
+    expect(out!.confProyeccion).toBeLessThan(ARNES_CONF_PROY_MIN);
+    expect(f1.banderas).toContain('recorte_fuera_de_encuadre');
+    expect(f1.recorteEscala).toBeGreaterThanOrEqual(ARNES_ESCALA_CORTE_MIN);
+    expect(f1.estado).toBe('requiere_revision');
+  });
+
+  test('corte medido en Tamiz (1,48 estirado con 0,83 perpendicular): dispara', () => {
+    const resultados = votos(corteTamiz);
+    proyectarPorArnes(campos, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+      recorte: false,
+    });
+    const f1 = resultados[6];
+    expect(f1.banderas).toContain('recorte_fuera_de_encuadre');
+    expect(f1.banderas).toContain('recorte_por_escala');
+    expect(f1.estado).toBe('requiere_revision');
+    expect(f1.ratio).toBeNull();
+    // El que se encogió no es el del corte: el número que viaja al rechazo es el grande.
+    expect(f1.recorteEscala).toBeGreaterThanOrEqual(1.4);
+  });
+
+  test('los DOS ejes estirados = foto torcida, no recorte: solo el aviso', () => {
+    const resultados = votos(estiraAmbos);
+    proyectarPorArnes(campos, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+      recorte: false,
+    });
+    const f1 = resultados[6];
+    expect(f1.banderas).not.toContain('recorte_fuera_de_encuadre');
+    expect(f1.banderas).toContain('arnes_geometria_insuficiente');
+    expect(f1.estado).toBe('ok');
+    expect(f1.ratio).toBe(0.06);
+  });
+
+  test('la regla solo aplica a la banda del pie: arriba queda aviso', () => {
+    const resultados = votos(estiraX);
+    proyectarPorArnes(campos, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+      recorte: false,
+    });
+    const f2 = resultados[7];
+    expect(f2.banderas).not.toContain('recorte_fuera_de_encuadre');
+    expect(f2.estado).toBe('ok');
+  });
+
+  test('ex ≈ ey ≈ 1 (hoja completa) con la misma confianza: solo el aviso, cero rechazo', () => {
+    const resultados: ResultadoCampoUniversal[] = [
+      resOk('a1', traslacion(d1, 0.03)),
+      resOk('a2', traslacion(d2, 0.03)),
+      resOk('a3', traslacion(d3, 0.03)),
+      resOk('a4', traslacion(d4, 0.03)),
+      resOk('a5', miente(d5)),
+      resOk('a6', miente(d6)),
+      { ...resFija('f1', { ...zonaAbajo }), estado: 'ok', valor: true, ratio: 0.06 },
+      { ...resFija('f2', { ...zonaArriba }), estado: 'ok', valor: true, ratio: 0.06 },
+    ];
+    const out = proyectarPorArnes(campos, resultados, [], CW, CH, {
+      canvas: comoCanvas(lienzo(255)),
+      recorte: true,
+    });
+    expect(out!.confProyeccion).toBeLessThan(ARNES_CONF_PROY_MIN);
+    const f1 = resultados[6];
+    expect(f1.banderas).not.toContain('recorte_fuera_de_encuadre');
+    expect(f1.banderas).toContain('arnes_geometria_insuficiente');
+    expect(f1.estado).toBe('ok');
+    expect(f1.ratio).toBe(0.06);
   });
 });

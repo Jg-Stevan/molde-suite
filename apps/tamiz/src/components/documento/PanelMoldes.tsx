@@ -246,8 +246,13 @@ export function PanelMoldes({ onCambio }: Props) {
         ...previa.molde,
         meta: { ...previa.molde.meta, origen: 'operador' as const },
       };
-      const fila = await guardarMolde(molde, previa.checksum);
-      setEstado(`Guardado en el dispositivo: ${fila.nombre}`);
+      const { fila, absorbidos, intactaPorOperador } = await guardarMolde(molde, previa.checksum);
+      setEstado(
+        intactaPorOperador
+          ? `Ya había un molde tuyo para ese documento: se conservó "${fila.nombre}" (${fila.version}).`
+          : `Guardado en el dispositivo: ${fila.nombre}` +
+            (absorbidos.length > 0 ? ` · absorbido ${absorbidos.length} duplicado(s) del mismo papel.` : ''),
+      );
       void refrescarGuardados();
     } catch (err) {
       setErrores([`No se pudo guardar: ${(err as Error).message}`]);

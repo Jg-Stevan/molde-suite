@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const RAIZ = "/home/z/molde-suite";
-const MOLDE = readFileSync(join(RAIZ, "apps/tamiz/public/moldes/recibo_pago.molde.json"), "utf8");
+const MOLDE = readFileSync(join(RAIZ, "apps/tamiz/public/dev-fixtures/Recibo_de_pago.molde.json"), "utf8");
 const VER = /ÓPTIMA|ADVERTENCIA|RECHAZADA|REVISIÓN HUMANA|ENVIADA/;
 const FALLO = /El escaneo falló|MEMORIA|HEIC/i;
 

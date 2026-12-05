@@ -13,13 +13,18 @@
 //  · Límite de entrada: 2 MB — lo que exceda se rechaza ANTES de parsear.
 //  · JAMÁS eval: validación puramente estructural (esMoldeUniversal/erroresMolde
 //    de scanner-core) + chequeos de campo.
-//  · paginasRef (la referencia de autoría de Studio: imágenes, sidecars de OCR y
-//    palabras del papel) → rechazo DURO, absoluta o relativa. Tamiz no la lee
-//    y un molde distribuido no puede traer el documento dentro: re-exporta.
+//  · paginasRef (la referencia de autoría de Studio: imágenes y sidecars de OCR
+//    locales) → rechazo DURO, absoluta o relativa. Un molde distribuido no puede
+//    traer punteros a un archivo real: re-exporta.
+//  · geometriaRef (LOS NÚMEROS que Studio derivó de esa hoja: rótulos de plantilla
+//    con centro normalizado, 2026-12-05) sí viaja: es dato del formato y es lo que
+//    permite al arnés ubicar la tinta sin extrapolar. Ilegible ⇒ se ignora (aviso),
+//    nunca invalida el molde.
 
 import {
   esMoldeUniversal,
   erroresMolde,
+  votosRefPorPaginaDe,
   type MoldeUniversal,
 } from '@molde-suite/scanner-core/molde/universal-types';
 import { esSobreConMolde, verificarSobreMolde } from '@molde-suite/scanner-core/contract/sobre';
@@ -119,6 +124,15 @@ export async function importarMoldeDesdeTexto(texto: string): Promise<ResultadoI
   // Validación estructural del contrato universal v3 (motor compartido).
   if (!esMoldeUniversal(cuerpo)) {
     return { ok: false, errores: erroresMolde(cuerpo) };
+  }
+
+  // La geometría de referencia es ADITIVA: si no trae ni un voto usable el molde sigue
+  // siendo válido, pero hay que decirlo — sin votos la tinta queda en su zona declarada
+  // y desde la app eso se parece demasiado a un fallo del motor.
+  if (cuerpo.geometriaRef !== undefined && !votosRefPorPaginaDe(cuerpo)) {
+    avisos.push(
+      'El molde trae "geometriaRef" vacía o ilegible: los recortes de tinta quedan en su zona declarada (re-guarda desde Studio).',
+    );
   }
 
   return { ok: true, molde: cuerpo, avisos, checksum };

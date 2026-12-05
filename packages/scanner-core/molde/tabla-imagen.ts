@@ -89,6 +89,18 @@ function bandasDesdePerfil(
   return bandas;
 }
 
+/** Proyección por fila de una máscara plana (1 = tinta): cuántos píxeles hay en cada `y`. */
+function perfilFilas(mask: Uint8Array, w: number, h: number): Int32Array {
+  const perfil = new Int32Array(h);
+  for (let y = 0; y < h; y++) {
+    let acc = 0;
+    const row = y * w;
+    for (let x = 0; x < w; x++) acc += mask[row + x];
+    perfil[y] = acc;
+  }
+  return perfil;
+}
+
 /**
  * Retícula desde imagen para la zona dada. Coordenadas de las bandas en px
  * ABSOLUTAS del canvas de página (el llamador las normaliza).
@@ -111,14 +123,8 @@ export function reticulaDesdeImagen(
   const maskV = opening1D(zonaBin, kV, 'v');
 
   // Perfiles de proyección de cada máscara.
-  const perfilH = new Int32Array(zh);
+  const perfilH = perfilFilas(maskH, zw, zh);
   const perfilV = new Int32Array(zw);
-  for (let y = 0; y < zh; y++) {
-    let acc = 0;
-    const row = y * zw;
-    for (let x = 0; x < zw; x++) acc += maskH[row + x];
-    perfilH[y] = acc;
-  }
   for (let x = 0; x < zw; x++) {
     let acc = 0;
     for (let y = 0; y < zh; y++) acc += maskV[y * zw + x];
@@ -138,6 +144,60 @@ export function reticulaDesdeImagen(
   const hayCols = columnas.length >= 2;
   if (!hayFilas && !hayCols) return { filas: [], columnas: [], senal: 'ninguno' };
   return { filas, columnas, senal: 'bordes' };
+}
+
+/**
+ * REGLAS HORIZONTALES impresas dentro de una zona, como rects normalizados a la
+ * PÁGINA (no a la zona).
+ *
+ * Es el ancla local que pide el informe del dueño (§7.1): una raya `______` vive
+ * exactamente en la franja donde hay que firmar, así que su `y` da la posición
+ * vertical sin depender de los rótulos de la columna izquierda — interpola donde el
+ * arnés, solo con anclas de campo, tendría que extrapolar.
+ *
+ * No es `reticulaDesdeImagen`: ese detector exige **≥2** reglas porque busca una
+ * tabla, y la banda de firmas tiene UNA raya por columna — con el piso viejo
+ * devolvía vacío justo en el caso que nos importa. Aquí no hay piso de cantidad,
+ * pero sí extento (`x`/`w`) para poder distinguir la raya izquierda de la derecha.
+ *
+ * Mismo cuidado que la tabla: NO se borran líneas antes de mirar (`binarizeNoLines`
+ * apaga justamente las rayas largas, y `detectarCajasHuecas` las hereda apagadas).
+ */
+export function reglasHorizontales(canvas: HTMLCanvasElement, zona: RectNorm): RectNorm[] {
+  const prep = binarizarZona(canvas, zona);
+  if (!prep) return [];
+  const { bin, ox, oy } = prep;
+  const kH = Math.max(KERNEL_MIN, Math.round(bin.w * KERNEL_H_FRACCION)) | 1;
+  const maskH = opening1D(bin, kH, 'h');
+  const umbral = Math.max(1, Math.round(kH * PICO_UMBRAL_H));
+  const bandas = bandasDesdePerfil(perfilFilas(maskH, bin.w, bin.h), umbral, oy);
+  const W = canvas.width;
+  const H = canvas.height;
+  const reglas: RectNorm[] = [];
+  for (const b of bandas) {
+    const y0 = Math.max(0, b.a - oy);
+    const y1 = Math.min(bin.h, b.b - oy);
+    const grosor = Math.max(1, y1 - y0);
+    // Extento: columnas con la banda casi llena de tinta. Un píxel suelto de la
+    // firma tocando la raya no puede ensanchar la regla.
+    let izq = -1;
+    let der = -1;
+    for (let x = 0; x < bin.w; x++) {
+      let acc = 0;
+      for (let y = y0; y < y1; y++) acc += maskH[y * bin.w + x];
+      if (acc * 2 < grosor) continue;
+      if (izq < 0) izq = x;
+      der = x;
+    }
+    if (izq < 0 || der - izq + 1 < kH) continue;
+    reglas.push({
+      x: (ox + izq) / W,
+      y: b.a / H,
+      w: (der - izq + 1) / W,
+      h: (b.b - b.a) / H,
+    });
+  }
+  return reglas;
 }
 
 /** Expande los bordes de la retícula a los límites de la zona (la primera

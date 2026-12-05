@@ -18,7 +18,7 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 export const RAIZ = resolve(AQUI, "..", "..");
 export const RESULTADOS = join(RAIZ, "scripts", "resultados");
 export const ADB = "C:\\platform-tools\\adb.exe";
-export const MOLDE = join(RAIZ, "apps", "tamiz", "public", "moldes", "recibo_pago.molde.json");
+export const MOLDE = join(RAIZ, "apps", "tamiz", "public", "dev-fixtures", "Recibo_de_pago.molde.json");
 
 export const VEREDICTOS = /ÓPTIMA|ADVERTENCIA|RECHAZADA|REVISIÓN HUMANA/;
 

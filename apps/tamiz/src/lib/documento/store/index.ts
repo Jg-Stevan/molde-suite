@@ -574,7 +574,13 @@ function crearCaptura(
       // heredan sus marcas para que el desenlace NO archive la misma foto dos
       // veces. Fuera de ese caso (sin fila, o fila GUARDADO_CRUDO/ENVIADO) no
       // se toca nada: el flujo normal archive lo suyo.
-      const filaId = vencida.historialFilaId ?? null;
+      // LAS MARCAS SE LEEN DEL ACTA EN PANTALLA, no del objeto del cierre:
+      // `archivarCaptura` (envio.ts:292) estampa `historialFilaId`/`hashSha256`
+      // sobre una COPIA nueva del mismo `id`. El `vencida` que trajo
+      // `onRescateTardio` es el objeto ANTERIOR al archivado y no las tiene:
+      // leerlo de ahí dejaba la fila RECHAZADA vigente y el desenlace archivaba
+      // una segunda fila por la misma captura (dos filas, un documento).
+      const filaId = enPantalla.historialFilaId ?? null;
       const sustituye =
         filaId != null && get().historial.some((h) => h.id === filaId && h.estado === 'RECHAZADA');
       if (sustituye && filaId) {
@@ -592,7 +598,7 @@ function crearCaptura(
           ...(sustituye
             ? {
                 capturaArchivada: true,
-                hashSha256: vencida.hashSha256,
+                hashSha256: enPantalla.hashSha256,
                 historialFilaId: filaId ?? undefined,
               }
             : {}),

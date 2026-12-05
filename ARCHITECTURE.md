@@ -59,9 +59,12 @@ paquetes; layout-core depende de scanner-core (tipos de reglas). Ver
   `packages/scanner-core/src/contract/contrato.ts` (`CLAVES_TOP_LEVEL`).
   `paginasRef` quedó FUERA del contrato: es autoría de Studio
   (`apps/molde-studio/src/lib/molde/autoría.ts`) y se sanea antes del checksum.
-- `version` del motor: `MOLDE_UNIVERSAL_VERSION = '3.2.0'` (ancla_relacional
-  con faro). Los moldes vivos van v3.0.0 (e14) y v1.3.x (genéricos): el
-  validador es retrocompatible.
+  Desde 2026-12-05 el saneo **reempaqueta** en vez de desechar: su capa derivada
+  — los rótulos del formato con centro 0-1 — viaja como `geometriaRef` (clave del
+  contrato; los punteros a imagen local no).
+- `version` del motor: `MOLDE_UNIVERSAL_VERSION = '3.4.0'` (identificación por
+  anclas exclusivas; la 3.2.0 trajo `ancla_relacional` con faro). Los moldes
+  vivos van v3.0.0 (e14) y v1.3.x (genéricos): el validador es retrocompatible.
 - `campos[]`: `{ id, etiqueta, pagina, tipo, estrategia (ancla_relativa |
   ancla_relacional | x_absoluto), zona, ancla?, patron?, umbral, ... }`.
 - `layout`: reglas estructurales evaluadas por `layout-core` (v3.1+, opcional).

@@ -23,11 +23,18 @@ import { notaDelBanner, textoDelBanner, tituloDelAviso } from '@/lib/documento/u
 import { conRampa } from '@/lib/documento/bridge/progreso';
 import { useModoDev } from './puente';
 
-/** Fotos reales del banco servidas por `/dev-fixtures/` (gitignored, locales). */
+/** Fotos reales del banco servidas por `/dev-fixtures/` (gitignored, locales).
+ *  Lista VIVA: los nombres se comprueban contra el disco, porque un botón que
+ *  apunta a un 404 se traga el `fetch` en silencio (`importarReal` hace `return`)
+ *  y parece que «no hace nada». Es la única ruta para probar en el teléfono sin
+ *  conectar un cable. */
 const BANCO = [
-  { archivo: 'real-recibo-01.jpg', etiqueta: 'BANCO 01 · firmas vacías' },
-  { archivo: 'real-recibo-02.jpg', etiqueta: 'BANCO 02 · con trazo' },
-  { archivo: 'real-recibo-03.jpg', etiqueta: 'BANCO 03 · ÓPTIMA 7.8' },
+  { archivo: 'recibo-limpia3.jpg', etiqueta: 'RECIBO · limpia 3 (firmas)' },
+  { archivo: 'recibo-orig3.jpg', etiqueta: 'RECIBO · orig 3 (foto real)' },
+  { archivo: 'recibo-en-mesa.png', etiqueta: 'RECIBO · en mesa' },
+  { archivo: 'imp-recibo-a-impreso-firmas-vacias-01.jpg', etiqueta: 'RECIBO · impreso SIN firmar' },
+  { archivo: 'comprobante-limpia4.jpg', etiqueta: 'COMPROBANTE · limpia 4' },
+  { archivo: 'acta-e14-pag1.png', etiqueta: 'ACTA E-14 · pág 1' },
 ];
 
 const VISTAS: Vista[] = ['escanear', 'analizando', 'revision', 'actas', 'resumen'];
@@ -177,7 +184,11 @@ export function PildoraEstados() {
 
   const importarReal = async (archivo: string) => {
     const resp = await fetch(`/dev-fixtures/${archivo}`);
-    if (!resp.ok) return;
+    if (!resp.ok) {
+      // Silencioso era peor que inútil: el botón existía y no pasaba nada.
+      console.warn(`[dev] fixture ausente en disco: /dev-fixtures/${archivo} (${resp.status})`);
+      return;
+    }
     const blob = await resp.blob();
     const dt = new DataTransfer();
     dt.items.add(new File([blob], archivo, { type: blob.type || 'image/jpeg' }));

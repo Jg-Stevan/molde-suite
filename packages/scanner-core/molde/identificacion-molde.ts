@@ -5,8 +5,9 @@
 // Antes la identificación dependía del ratio de anclas de CAMPO: un recibo
 // con el importe ilegible o la forma de pago fuera de zona bajaba el ratio y
 // el molde se descartaba aunque la CABECERA lo gritara. Estas anclas viven en
-// `molde.identificacion` y se cuentan por PRESENCIA de texto en el OCR — no
-// resuelven zonas ni leen valores: sólo reconocen el papel.
+// `molde.identificacion` y se cuentan por PRESENCIA de texto en el OCR — leen
+// el papel, no valores. Cuando un rótulo declara `rect` (posición en la hoja de
+// referencia) ADEMÁS aporta un voto geométrico al arnés: ver `votosIdentificacion`.
 //
 // Matching deliberadamente simple y auditable:
 //  1. texto del ancla (o variante) normalizado como substring de una línea;
@@ -15,7 +16,7 @@
 //     ventana de 3 líneas contiguas (frases largas partidas por el OCR).
 // Una ancla cuenta UNA vez aunque aparezca repetida. PURA (bun-testable).
 
-import type { MoldeUniversal } from './universal-types';
+import type { IdentificacionMolde, MoldeUniversal, RectNorm } from './universal-types';
 import type { LineaOcr } from './ocr-tipos';
 import { plegarDiacriticos } from './texto';
 
@@ -131,4 +132,107 @@ export function moldesIdentificados(
   }
   // sort estable: empate de hits conserva el orden de la biblioteca (activo primero).
   return hits.sort((a, b) => b.hits - a.hits);
+}
+
+/**
+ * Posición (normalizada) del rótulo de identificación en ESTA imagen: el span
+ * contiguo de palabras de UNA sola línea cuyo texto normalizado contiene la
+ * grafía, en frontera de palabra. `null` cuando el único match posible es
+ * multi-línea o por tokens — la posición de una frase partida no es defendible
+ * como voto geométrico, aunque la frase siga contando para identificar.
+ */
+export function localizarAnclaIdentificacion(
+  texto: string,
+  variantes: readonly string[] | undefined,
+  lineas: LineaOcr[],
+  canvasW: number,
+  canvasH: number,
+): RectNorm | null {
+  const grafias = [texto, ...(variantes ?? [])]
+    .map((g) => normalizarTextoIdent(g))
+    .filter((g) => g.length > 0);
+  if (!grafias.length || canvasW <= 0 || canvasH <= 0) return null;
+  for (const l of lineas) {
+    const ws = l.palabras ?? [];
+    for (let i = 0; i < ws.length; i++) {
+      let acum = '';
+      for (let j = i; j < ws.length; j++) {
+        const t = normalizarTextoIdent(ws[j].texto);
+        acum = acum ? `${acum} ${t}` : t;
+        if (!acum) continue;
+        const forrado = ` ${acum} `;
+        if (!grafias.some((g) => forrado.includes(` ${g} `))) continue;
+        const tramo = ws.slice(i, j + 1);
+        return {
+          x: Math.min(...tramo.map((p) => p.bbox[0])) / canvasW,
+          y: Math.min(...tramo.map((p) => p.bbox[1])) / canvasH,
+          w: (Math.max(...tramo.map((p) => p.bbox[2])) - Math.min(...tramo.map((p) => p.bbox[0]))) / canvasW,
+          h: (Math.max(...tramo.map((p) => p.bbox[3])) - Math.min(...tramo.map((p) => p.bbox[1]))) / canvasH,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Declara la posición de los rótulos de identificación que no la tienen: se mide
+ * en la capa OCR de la HOJA DE REFERENCIA y se guarda en el molde, que es lo que
+ * hace votable el rótulo en TAMIZ (allí no hay `paginasRef`). Derivado y
+ * recalculable: Studio lo corre en cada guardado, igual que los votos de
+ * referencia. Un rótulo que no se localiza como span de una línea se queda sin
+ * `rect` (identifica, no vota) y se reporta en `sin_posicion`.
+ */
+export function declararRectsIdentificacion(
+  molde: MoldeUniversal,
+  lineas: LineaOcr[],
+  canvasW: number,
+  canvasH: number,
+): { molde: MoldeUniversal; declaradas: number; sin_posicion: string[] } {
+  const regla = molde.identificacion;
+  if (!regla || !Array.isArray(regla.anclas) || !regla.anclas.length) {
+    return { molde, declaradas: 0, sin_posicion: [] };
+  }
+  let declaradas = 0;
+  const sin_posicion: string[] = [];
+  const anclas = regla.anclas.map((a) => {
+    if (a.rect) return a;
+    const rect = localizarAnclaIdentificacion(a.texto, a.variantes, lineas, canvasW, canvasH);
+    if (!rect) {
+      sin_posicion.push(a.texto);
+      return a;
+    }
+    declaradas++;
+    return { ...a, rect };
+  });
+  if (!declaradas) return { molde, declaradas: 0, sin_posicion };
+  return { molde: { ...molde, identificacion: { ...regla, anclas } }, declaradas, sin_posicion };
+}
+
+/**
+ * Votos geométricos de las anclas de identificación: par (posición declarada en
+ * la hoja de referencia, posición medida en ESTA imagen). Votan igual que el
+ * ancla de un campo, así que un molde puede sostener la geometría de su pie de
+ * página con rótulos que no son campo de ningún dato. Sin `rect` declarado no
+ * hay de qué votar.
+ */
+export function votosIdentificacion(
+  regla: IdentificacionMolde | undefined,
+  lineas: LineaOcr[],
+  canvasW: number,
+  canvasH: number,
+): { origen: { x: number; y: number }; encontrado: { x: number; y: number }; texto: string }[] {
+  if (!regla || !Array.isArray(regla.anclas)) return [];
+  const out: { origen: { x: number; y: number }; encontrado: { x: number; y: number }; texto: string }[] = [];
+  for (const a of regla.anclas) {
+    if (!a.rect) continue;
+    const real = localizarAnclaIdentificacion(a.texto, a.variantes, lineas, canvasW, canvasH);
+    if (!real) continue;
+    out.push({
+      origen: { x: a.rect.x + a.rect.w / 2, y: a.rect.y + a.rect.h / 2 },
+      encontrado: { x: real.x + real.w / 2, y: real.y + real.h / 2 },
+      texto: a.texto,
+    });
+  }
+  return out;
 }

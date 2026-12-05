@@ -32,8 +32,10 @@ import {
   type BinImage,
 } from './imageproc';
 import { canvasJpeg, proveedorOcr, type LineaOcr } from './ocr-tipos';
+import { votosIdentificacion } from './identificacion-molde';
 import { ocrTextIsValid } from '../core/ocr';
 import { clasificarMarcaSobreCrop, diferencialSiNo, detectarCajasHuecas, metricasFirma } from './marca';
+import { anclaLocal, RECORTE_INCOHERENCIA } from './ancla-local';
 import { esFragmentoDeRotulo, lineaDelAncla, valorRelacionalDe } from './valor-relacional';
 import { aplicarRespaldos } from './respaldos';
 import { bboxDeBanda, decidirBandaFina, fusionarLineas, planDeBanda } from './banda-fina';
@@ -44,6 +46,10 @@ import { letrasANumero, repararNumeroAmbiguo } from './letras-numero';
 import { parsearNumeroEs } from './numero';
 import { normalizarSimbolo, plegarDiacriticos } from './texto';
 import {
+  ARNES_ANCLAS_MIN,
+  ARNES_BANDA_Y,
+  ARNES_ESCALA_ANISOTROPIA_MIN,
+  ARNES_ESCALA_CORTE_MIN,
   hexTipo,
   VOTO_CONSENSO_DIST,
   TOLERANCIA_GRUPO_DEFAULT,
@@ -54,6 +60,7 @@ import {
   type GrupoMolde,
   type HerenciaMolde,
   type HuellaMolde,
+  type IdentificacionMolde,
   type MoldeUniversal,
   type MotivoDocumento,
   type RectNorm,
@@ -1584,15 +1591,25 @@ export function limpiarValor(valor: string, campo: CampoUniversal, banderas: str
 
 /**
  * FASE 9 (v3.3.0, §7 — herencia por TIPO): umbral EFECTIVO del campo.
- * Prioridad: campo.umbral → herencia[tipo].umbral → 0.02 (defensivo: el
- * validador ya rechaza un molde sin ninguna de las dos fuentes — jamás un
- * default silencioso en tinta; el 0.02 es el valor histórico del contrato).
+ * Prioridad: campo.umbral → herencia[tipo].umbral → `UMBRAL_TINTA_DEFAULT`.
+ *
+ * 2026-12-04 §D: el default deja de ser un literal anónimo. Con la caja de tinta
+ * proyectada por geometría (posición Y TAMAÑO reales, no la plantilla estirada),
+ * el ratio medido es comparable entre fotos y entre moldes — así que el umbral
+ * puede ser UNA decisión del producto en un solo sitio en vez de repetirse campo
+ * por campo. MEDIDO 2026-12-04 en Studio con tres fotos reales del mismo recibo
+ * (`recibo-a-impreso-firmas-vacias-01..03`): zonas de firma SIN tinta 0,0010 /
+ * 0,0025 / 0,0027 y CON tinta 0,0628 / 0,0838 / 0,0843. 0,02 deja 7× de margen
+ * sobre lo más alto vaciado y 3× por debajo de lo más bajo firmado, así que se
+ * confirma como default; cada molde que necesite otro lo declara en `umbral`.
  */
+export const UMBRAL_TINTA_DEFAULT = 0.02;
+
 export function umbralEfectivo(campo: CampoUniversal, herencia?: HerenciaMolde): number {
   if (typeof campo.umbral === 'number') return campo.umbral;
   const h = herencia?.[campo.tipo]?.umbral;
   if (typeof h === 'number' && Number.isFinite(h)) return h;
-  return 0.02;
+  return UMBRAL_TINTA_DEFAULT;
 }
 
 /** FASE 9: patrón EFECTIVO del campo (campo.patron → herencia[tipo].patron). */
@@ -2670,12 +2687,24 @@ export interface CajaLayout {
   conf?: number | null;
 }
 
-export const ARNES_ANCLAS_MIN = 3;
 /** Señal «geometría» de la votación 2/3 (FASE 6a): residuo LOO por voto que
  *  sigue contando como evidencia (unidades de página normalizadas). */
 export const ARNES_VOTO_TOL = 0.02;
 /** Fracción mínima de votos soportados para proyectar (≥3 anclas + 0.8). */
 export const ARNES_CONF_PROY_MIN = 0.8;
+/** Segunda puerta de la proyección (medido 2026-12-05, fotos reales del dueño): el
+ *  consenso NO llega a 0,8 ni en la hoja mejor leída — 0,698 / 0,714 / 0,725 en las
+ *  tres del recibo y 0,778 en un recibo firmado — porque las anclas se reparten entre
+ *  variantes del mismo papel. Lo que SÍ es bueno es el ajuste: residuo rms
+ *  0,0048-0,0094, menos del 1 % de la página. Con consenso medio, ajuste ceñido y
+ *  votos de sobra la geometría está documentada, y proyectar deja de ser fe. */
+export const ARNES_CONF_PROY_SOPORTE = 0.65;
+/** Residuo rms máximo (fracciones de página) para aceptar el modelo con consenso
+ *  medio. El banco real mide ≤ 0,0094; 0,012 deja margen sin admitir un ajuste suelto. */
+export const ARNES_RESIDUO_MAX = 0.012;
+/** Votos que sostienen el modelo cuando el consenso no pasa el piso histórico. Con
+ *  tres (el mínimo) un trío cómplice bastaría; con cinco el plano está sobredeterminado. */
+export const ARNES_VOTOS_SOPORTE = 5;
 /** Señal «patrón+confianza»: lectura que cumple el patrón con conf ≥ este piso. */
 export const ARNES_TEXTO_CONF_MIN = 0.7;
 /** Margen normalizado alrededor del rect proyectado donde se busca la línea
@@ -2722,9 +2751,6 @@ const ARNES_REF_LONG_MIN = 3;
  *  (régimen histórico de 3-7 anclas). Con el texto de la referencia son ~100 y
  *  enumerar todos costaría C(100,3) ≈ 160k ajustes: se muestrea. */
 const ARNES_TRIO_TOPE = 14;
-/** Banda de y (fracción de página) en la que se buscan los votos que sostienen
- *  una caja de firma: el pie no lo legitiman los rótulos de la cabecera. */
-const ARNES_BANDA_Y = 0.25;
 /** Cuánto puede sobresalir de los votos de su banda el CENTRO proyectado de una
  *  firma huérfana (fracción de ancho de página). Medido sobre los casos que
  *  deben pasar (0,05 la traslación pura, 0,057 el encuadre afín) y los que no
@@ -2907,6 +2933,12 @@ export function proyectarPorArnes(
      *  host los construye con `VotoReferencia`. Ausente ⇒ solo votan las anclas
      *  declaradas, como hasta ahora. Ver el tipo. */
     ref?: VotoReferencia[];
+    /** Rótulos de IDENTIFICACIÓN del molde (plan 2026-12-04 §A). Los que declaran
+     *  `rect` y se leen como span de una sola línea votan con el mismo peso que el
+     *  ancla de un campo: un papel puede sostener así la geometría de su pie de
+     *  página con etiquetas que no son campo de ningún dato (las firmas no votan).
+     *  Ausente ⇒ no aportan nada, comportamiento histórico. */
+    identificacion?: IdentificacionMolde;
     /** SEÑAL DE RECORTE de ESTA página (ver `evaluarDocumentoUniversal.opts.recortes`):
      *  relaja solo la guarda de REUBICACIÓN del eje Y, nunca la de admisión. */
     recorte?: boolean;
@@ -2940,6 +2972,17 @@ export function proyectarPorArnes(
     src.push(origen);
     dst.push(encontrado);
     pesos.push(ARNES_PESO_FUERTE);
+  }
+  // Votos de los rótulos de IDENTIFICACIÓN (plan 2026-12-04 §A): votan después de
+  // las anclas de campo y con su mismo peso. `yaVotado` descarta el rótulo que ya
+  // aportó el campo que lo usa como ancla (misma posición declarada y medida).
+  let votosIden = 0;
+  for (const par of votosIdentificacion(opts?.identificacion, lineas, canvasW, canvasH)) {
+    if (yaVotado(par.origen, par.encontrado)) continue;
+    src.push(par.origen);
+    dst.push(par.encontrado);
+    pesos.push(ARNES_PESO_FUERTE);
+    votosIden++;
   }
   // Votos del texto completo de la referencia (ronda 2026-11-30): palabras
   // medidas en ambos lados, repartidas por todo el ancho. Sin `opts.ref` esta
@@ -3088,8 +3131,6 @@ export function proyectarPorArnes(
   }
   const pesoTot = pesoDe(todos);
   const confProy = pesoTot ? pesoIn / pesoTot : 0;
-  const geometriaSolida =
-    inliers.length >= ARNES_ANCLAS_MIN && confProy >= ARNES_CONF_PROY_MIN;
   // Modelo final: se re-ajusta SOLO con los inliers (el ganador pudo ajustarse
   // sobre un trío que incluía un voto no soportado).
   const sOk = inliers.map((i) => src[i]);
@@ -3107,6 +3148,35 @@ export function proyectarPorArnes(
     sumaSq += dx * dx + dy * dy;
   }
   const residuo = sOk.length ? Math.sqrt(sumaSq / sOk.length) : 0;
+  // Puerta de la proyección: consenso ALTO (doctrina de la casa) o consenso MEDIO con
+  // el ajuste CEÑIDO y votos de sobra. Necesita el residuo del modelo final, por eso va
+  // después del re-ajuste y no junto a `confProy`.
+  const geometriaSolida =
+    inliers.length >= ARNES_ANCLAS_MIN &&
+    (confProy >= ARNES_CONF_PROY_MIN ||
+      (confProy >= ARNES_CONF_PROY_SOPORTE &&
+        residuo <= ARNES_RESIDUO_MAX &&
+        inliers.length >= ARNES_VOTOS_SOPORTE));
+
+  // §C — SEÑAL DE CORTE DEL MODELO, no del ramo. El warp ajusta solo el papel visible, así que
+  // el eje del corte se ESTIRA (medido 1,24 / 1,41 / 1,48) mientras una hoja completa queda en
+  // ~0,96 en los dos ejes y un papel torcido mueve ambos parejo (anisotropía ≈ 1,0). Qué eje se
+  // infla cambia entre apps y con la rotación horneada, por eso se mira el mayor. Vive AQUÍ y no
+  // dentro de `!geometriaSolida` porque la puerta de proyección se abre con el modelo, no con el
+  // corte: medido el 2026-12-05, al abrir la puerta una hoja cortada al 30 % entraba por el ramo
+  // sólido, se saltaba la regla y Tamiz devolvía `firma_recibe ok ratio 0,054` — texto impreso
+  // certificado como trazo en una foto donde la banda de firmas no estaba.
+  const exAfin = afin ? Math.hypot(afin[0], afin[3]) : 1;
+  const eyAfin = afin ? Math.hypot(afin[1], afin[4]) : 1;
+  const estiradoAfin = Math.max(exAfin, eyAfin);
+  const perpendicularAfin = Math.min(exAfin, eyAfin);
+  const anisotropiaAfin =
+    perpendicularAfin > 0.3 ? estiradoAfin / perpendicularAfin : 0;
+  const escalaDenunciaCorte =
+    !!afin &&
+    inliers.length >= ARNES_ANCLAS_MIN &&
+    estiradoAfin >= ARNES_ESCALA_CORTE_MIN &&
+    anisotropiaAfin >= ARNES_ESCALA_ANISOTROPIA_MIN;
 
   // 2. Huérfanos (texto caído a referencia porque el ancla no apareció) y
   //    zonas FIJAS de tinta cuando la página está desplazada (identidad → la
@@ -3114,6 +3184,9 @@ export function proyectarPorArnes(
   let rescatados = 0;
   const previews = opts?.previews ?? false;
   const usedSeal = new Set<CajaLayout>();
+  // Lados del encuadre que se comen una caja de tinta proyectada (§C): se reportan
+  // en el diagnóstico para nombrar el recorte, no solo señalarlo.
+  const fueraLados = new Set<string>();
   for (const r of resultados) {
     const campo = porId.get(r.id);
     if (!campo) continue;
@@ -3131,20 +3204,14 @@ export function proyectarPorArnes(
           r.fuente === 'referencia' &&
           r.banderas.includes('ancla_no_encontrada')));
     if (!huerfanoTexto && !tintaProyectable) continue;
-    if (!geometriaSolida) continue;
     const ref = rectEditor(campo);
     if (!ref) continue;
+    // Movido arriba del todo del bucle: la ancla local necesita la caja ESPERADA
+    // (la que el modelo sólido pondría en esta foto) y la puerta de geometría
+    // necesita saber si hay ancla local. `proyectarRect` y `rectTinta` son puros.
     const centroRef = { x: ref.x + ref.w / 2, y: ref.y + ref.h / 2 };
     const firmaHuerfana = campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa';
     const afinSeguro = !afin || afinAplicable(afin);
-    // «Firma» es un par impreso a reparto conocido: si el rótulo de ESTA
-    // columna no se leyó pero el de la otra sí, la caja se coloca desde esa
-    // palabra REAL trasladando el reparto del molde CON el modelo geométrico
-    // (escala e inclinación incluidas), nunca desde la posición fija.
-    const hermana =
-      firmaHuerfana && afinSeguro
-        ? rotuloHermano(campo, resultados, porId, { afin })
-        : null;
     const p = afin
       ? aplicarAfin(afin, centroRef.x, centroRef.y)
       : { x: centroRef.x + mdx, y: centroRef.y + mdy };
@@ -3162,15 +3229,80 @@ export function proyectarPorArnes(
       const y = Math.min(...ys);
       return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
     };
-    const rectFirma = firmaHuerfana ? proyectarRect(ref) : null;
-    if (firmaHuerfana && !hermana) {
-      // Soporte LOCAL (medido 2026-11-30): una lista larga de votos no legitima
-      // una extrapolación. En el recibo probado los rótulos de la franja inferior
-      // estaban TODOS en la columna izquierda (x ≈ 0,11–0,12) y la firma derecha
-      // (x ≈ 0,69) salía con ~50 px de error: el modelo global era bueno y el
-      // soporte en su banda, nulo. El centro proyectado tiene que caer dentro del
-      // rango x de los votos detectados en SU propia banda de y.
-      if (!rectFirma || !afinSeguro) {
+    const rectTinta = tintaProyectable ? proyectarRect(ref) : null;
+    // Zona de tinta en el pie + modelo estirado = el pie no está en la foto. Se decide ANTES de
+    // la puerta de proyección, porque un modelo no proyectable no deja de denunciar el corte.
+    // Y ANTES que la ancla local: una hoja físicamente cortada es un rechazo, no una
+    // discusión de coordenadas, y ahí la raya impresa ya no está en la foto.
+    if (tintaProyectable && escalaDenunciaCorte && ref.y + ref.h >= 1 - ARNES_BANDA_Y) {
+      if (!r.banderas.includes('recorte_fuera_de_encuadre'))
+        r.banderas.push('recorte_fuera_de_encuadre');
+      if (!r.banderas.includes('recorte_por_escala')) r.banderas.push('recorte_por_escala');
+      // Fuera de encuadre no es firma en blanco ni firma dudosa: la caja medida ya no
+      // es esa zona. Se retira la afirmación y se anula la medida (no vale como lectura).
+      r.banderas = r.banderas.filter((b) => b !== 'firma_ausente' && b !== 'firma_dudosa');
+      r.recorteEscala = estiradoAfin;
+      r.valor = null;
+      r.conf = null;
+      r.ratio = null;
+      r.firma = null;
+      r.estado = 'requiere_revision';
+      fueraLados.add('inferior');
+      continue;
+    }
+    // FASE 2 · ANCLA LOCAL (plan `stoic-lake-swan`, decisión del dueño 2026-12-05):
+    // el orden de autoridad del recorte de tinta es 1) ancla local 2) proyección por
+    // afín 3) zona declarada + aviso. Se resuelve ANTES de la puerta de
+    // `geometriaSolida` porque esa puerta es justo el caso del celular: el modelo de
+    // toda la hoja no se sostiene (conf 0,50-0,61) y el papel, en cambio, tiene la
+    // raya impresa dónde firmar — evidencia LOCAL que no necesita el modelo global.
+    const fuenteTinta = opts?.canvas ? fuenteParaTinta(opts.canvas, opts.canvasTinta, campo) : null;
+    const local =
+      tintaProyectable && fuenteTinta
+        ? anclaLocal(
+            fuenteTinta,
+            geometriaSolida && afinSeguro ? rectTinta ?? ref : ref,
+            campo.tipo === 'firma' ? 'firma' : 'celda',
+          )
+        : null;
+    if (!geometriaSolida) {
+      // Sin modelo que se sostenga Y sin ancla local, la caja queda en la zona
+      // DECLARADA (lo histórico) y la proyección no puede afirmar nada de ella — ni
+      // firma ni corte (regla 5 del plan). MEDIDO: aquí caen las fotos reales del
+      // dueño (conf 0,50-0,61 en Tamiz, 0,70-0,73 en Studio antes de la segunda vía
+      // de la puerta). Con ancla local sí se actúa: la bandera describe el MODELO, no
+      // el recorte, y decir «insuficiente» mientras el rect viene de la raya impresa
+      // sería mentir (`aplicarEscalonTinta` además toma esto como señal de huérfano).
+      if (tintaProyectable && !local && !r.banderas.includes('arnes_geometria_insuficiente'))
+        r.banderas.push('arnes_geometria_insuficiente');
+      if (!local) continue;
+    }
+    // «Firma» es un par impreso a reparto conocido: si el rótulo de ESTA
+    // columna no se leyó pero el de la otra sí, la caja se coloca desde esa
+    // palabra REAL trasladando el reparto del molde CON el modelo geométrico
+    // (escala e inclinación incluidas), nunca desde la posición fija. Es el
+    // escalón 2 de la autoridad: cede ante la raya impresa del propio campo.
+    const hermana =
+      firmaHuerfana && afinSeguro && !local
+        ? rotuloHermano(campo, resultados, porId, { afin })
+        : null;
+    if (
+      tintaProyectable && !firmaHuerfana && !local &&
+      Math.hypot(p.x - centroRef.x, p.y - centroRef.y) < ARNES_DESPLAZAMIENTO_MIN
+    ) {
+      continue; // identidad: la posición de plantilla ya es correcta, no hay nada que corregir
+    }
+    if (tintaProyectable && !hermana && !local) {
+      // Soporte LOCAL (medido 2026-11-30, extendido a TODA tinta en 2026-12-04 §B):
+      // una lista larga de votos no legitima una extrapolación. En el recibo probado
+      // los rótulos de la franja inferior estaban TODOS en la columna izquierda
+      // (x ≈ 0,11–0,12) y la firma derecha (x ≈ 0,69) salía con ~50 px de error: el
+      // modelo global era bueno y el soporte en su banda, nulo. El centro proyectado
+      // tiene que caer dentro del rango x de los votos detectados en SU propia banda
+      // de y. Se exige ANTES de hablar de recorte: con un modelo que no se sostiene
+      // no se puede afirmar que la hoja esté cortada (regla 5 del plan) — se pediría
+      // «otra foto» basándose en una geometría inventada.
+      if (!afinSeguro) {
         if (!r.banderas.includes('arnes_geometria_insuficiente')) r.banderas.push('arnes_geometria_insuficiente');
         continue;
       }
@@ -3183,21 +3315,58 @@ export function proyectarPorArnes(
         if (!r.banderas.includes('arnes_geometria_insuficiente')) r.banderas.push('arnes_geometria_insuficiente');
         continue;
       }
-    }
-    if (
-      tintaProyectable && !firmaHuerfana &&
-      Math.hypot(p.x - centroRef.x, p.y - centroRef.y) < ARNES_DESPLAZAMIENTO_MIN
-    ) {
-      continue;
+      // Y la caja tiene que caber ENTERA en la página: `proyectarRect` dice null cuando
+      // un canto se sale. Ahí no se recorta a la fuerza (§C) — se nombra el lado que
+      // falta y se deja en revisión, porque el tamaño del recorte ya no es defendible.
+      if (!rectTinta) {
+        if (!r.banderas.includes('recorte_fuera_de_encuadre')) r.banderas.push('recorte_fuera_de_encuadre');
+        // Fuera de encuadre NO es firma en blanco: la pasada previa midió una zona
+        // de plantilla que ya no es esa zona. Se retira la afirmación de ausencia
+        // (regla del dueño 2026-12-04) y queda revisión por recorte.
+        r.banderas = r.banderas.filter((b) => b !== 'firma_ausente' && b !== 'firma_dudosa');
+        // La medida de la pasada previa es de OTRA caja: no vale como lectura.
+        r.valor = null;
+        r.conf = null;
+        r.ratio = null;
+        r.firma = null;
+        // QUÉ lado se salió: la caja proyectada pide más hoja de la que hay en la
+        // foto. Es el nombre que necesita el operador («el PIE está fuera de
+        // encuadre») y usa el mismo vocabulario que la señal fotométrica.
+        const cantos = [
+          proyectar({ afin, mdx, mdy }, ref.x, ref.y),
+          proyectar({ afin, mdx, mdy }, ref.x + ref.w, ref.y + ref.h),
+        ];
+        if (cantos[0].y < 0) fueraLados.add('superior');
+        if (cantos[1].y > 1) fueraLados.add('inferior');
+        if (cantos[0].x < 0) fueraLados.add('izquierdo');
+        if (cantos[1].x > 1) fueraLados.add('derecho');
+        r.estado = 'requiere_revision';
+        continue;
+      }
     }
     let proyectado: RectNorm;
     let anclaProyectada: RectNorm | null = null;
-    if (hermana) {
+    if (local) {
+      // Escalón 1: la caja la pone la impresión del papel. Con `'regla'` se conserva
+      // el alto de la caja esperada y el canto inferior cae SOBRE la raya (la firma
+      // se escribe sobre su línea). Con `'caja'` el alto sale de las DOS reglas del
+      // recuadro impreso, así que la caja puede quedar más alta que la declarada:
+      // MEDIDO en el A56 con la foto del recibo impreso sin firmar, zona del molde
+      // h=0,055 → caja impresa h=0,088 con delta 0,0162. El ancho siempre es el del
+      // molde — el ancla reubica y encuadra la franja, nunca la ensancha.
+      proyectado = local.caja;
+      r.recorteDelta = local.delta;
+      const bandera = local.senal === 'regla' ? 'recorte_guiado_por_regla' : 'recorte_guiado_por_caja';
+      if (!r.banderas.includes(bandera)) r.banderas.push(bandera);
+    } else if (hermana) {
       proyectado = hermana.caja;
       anclaProyectada = hermana.rotulo;
       if (!r.banderas.includes('rotulo_hermanado')) r.banderas.push('rotulo_hermanado');
     } else {
-      proyectado = rectFirma ?? clampRect({ x: p.x - ref.w / 2, y: p.y - ref.h / 2, w: ref.w, h: ref.h });
+      // §B: la caja de tinta se proyecta COMPLETA — posición y tamaño con el mismo
+      // modelo afín. `clampRect` queda solo para el texto huérfano, cuyo rect no es
+      // una caja física que medir sino una ventana de lectura.
+      proyectado = rectTinta ?? clampRect({ x: p.x - ref.w / 2, y: p.y - ref.h / 2, w: ref.w, h: ref.h });
       // Firma anclada: el rótulo de referencia se proyecta con el MISMO modelo
       // para poder descontar su franja al medir (nunca se inventa la palabra).
       if (campo.estrategia === 'ancla_relativa' && campo.ancla?.rect) {
@@ -3314,7 +3483,7 @@ export function proyectarPorArnes(
 
     // Tinta (firma/presencia/checkbox): re-medir sobre la zona proyectada.
     // Una caja sellada no sustituye la zona anclada ni su rótulo proyectado.
-    if (campo.tipo === 'firma' && !firmaHuerfana && opts?.cajasLayout?.length) {
+    if (campo.tipo === 'firma' && !firmaHuerfana && !local && opts?.cajasLayout?.length) {
       const sellos = opts.cajasLayout
         .filter((c) => c.clase === 'seal' && !usedSeal.has(c))
         .filter((c) => distCentros(c.rect, proyectado) <= 0.35)
@@ -3404,12 +3573,23 @@ export function proyectarPorArnes(
         r.estado = 'firma_pendiente';
       }
     }
+    // El papel manda, pero un desacuerdo GRAVE se paga con revisión (decisión del
+    // dueño #3): si la raya impresa y el recorte declarado no describen la misma
+    // franja, el mapa del molde está mal puesto y hay que mirarlo — la caja nueva
+    // puede ser correcta, pero ya no hay dos testigos que lo confirmen.
+    if (local && local.delta > RECORTE_INCOHERENCIA) {
+      if (!r.banderas.includes('recorte_declarado_incoherente'))
+        r.banderas.push('recorte_declarado_incoherente');
+      r.estado = 'requiere_revision';
+    }
   }
   return {
     anclas: src.length,
     confProyeccion: confProy,
     rescatados,
     votosRef,
+    votosIden,
+    fuera: fueraLados.size ? [...fueraLados] : undefined,
     pesoTot,
     pesoIn,
     residuo,
@@ -4375,6 +4555,8 @@ export async function evaluarDocumentoUniversal(
           herencia: molde.herencia,
           previews,
           ref: opts?.refPaginas?.[p] ?? undefined,
+          identificacion:
+            (molde.identificacion?.pagina ?? 1) === p + 1 ? molde.identificacion : undefined,
           recorte: recortePagina?.recortada === true,
           medicionBruta,
         }) ?? undefined;
@@ -4454,6 +4636,18 @@ export async function evaluarDocumentoUniversal(
       }
     }
     anclasLectoras.encontradas += anclasEnPagina;
+    // §C del plan 2026-12-04: el arnés también descubre el recorte — cuando una caja
+    // de tinta proyectada pide más hoja de la que hay en el encuadre. Se UNE a la
+    // señal fotométrica (tinta en el filo) porque miden cosas distintas: una hoja
+    // completa pero encuadrada justa no mancha el filo, y aun así firma fuera.
+    const ladosArn = arnesPagina?.fuera ?? [];
+    const recorteEcho: SenalRecortePagina | undefined =
+      recortePagina || ladosArn.length
+        ? {
+            recortada: recortePagina?.recortada === true || ladosArn.length > 0,
+            lados: [...new Set([...(recortePagina?.lados ?? []), ...ladosArn])],
+          }
+        : undefined;
     paginas.push({
       pagina: p + 1,
       ocr_conf: ocr.conf,
@@ -4462,7 +4656,7 @@ export async function evaluarDocumentoUniversal(
       arnes: arnesPagina,
       rotacion: gradosPagina || undefined,
       documento_no_identificado: noIdentificado || undefined,
-      recorte: recortePagina ?? undefined,
+      recorte: recorteEcho,
       encuadre: encuadre ?? undefined,
     });
   }

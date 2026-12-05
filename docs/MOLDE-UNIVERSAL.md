@@ -256,18 +256,26 @@ Snippets opcionales (van dentro del objeto raíz):
 | `huella` | objeto | no | `frasesClave` **3 a 5** frases de cabecera + `paginas?`, `franja?`, `minFrases?`. Identificación barata (1-2 s). |
 | `meta` | objeto | recomendada | `{ origen: "operador", orden?, etiquetas?, etiquetaCampos? }`. `origen: "operador"` evita que el catálogo pise el molde. |
 | `grupos`, `layout`, `fixtures`, `schemaVersion` | — | no | Avanzados (voto, layout estructural, verdad de terreno). `schemaVersion` ≤ 1. Se documentan en `apps/molde-studio/docs/FORMATO-MOLDE.md`. |
+| `geometriaRef` | array | no | **2026-12-05.** `[{ pagina, votos: [{texto, x, y, senalada?}] }]`: los rótulos de la PLANTILLA que Studio derivó de su hoja de referencia, ya sin punteros. Son el tercer aporte de votos del arnés — sin ellos, un pie de página sin rótulos a la derecha no reubica nunca su tinta. Ilegible ⇒ se ignora con aviso (`votosRefPorPaginaDe`). |
 
 > **`paginasRef` ya NO es contrato** (limpieza LOTE 1, 2026-12-04). Era el bloque
 > `{ pagina, imagen, imagenHash?, ocrRef?, votosRef?[] }` con los escaneos de
 > referencia y las palabras del papel. Son **autoría de Studio** —punteros a
-> imágenes locales, sidecars `/api/ocr/<uuid>` y texto leído— y violan la regla 6
+> imágenes locales y sidecars `/api/ocr/<uuid>`— y violan la regla 6
 > del criterio (un molde distribuido no memoriza dato del documento). Vive en
 > `apps/molde-studio/src/lib/molde/autoría.ts` (`PaginaRef`, `MoldeDeAutoria`) y se
 > **sanea antes del checksum** al exportar. Tamiz la rechaza con error duro, sea la
 > URL absoluta o relativa; `scripts/verificar-dato-personal.mjs` rompe el build si
-> un `.molde.json` del índice la trae. El canal legítimo para votar con el texto de
-> la hoja de referencia es `opts.refPaginas` del motor (inyectado por el host en
-> memoria), no el JSON.
+> un `.molde.json` del índice la trae.
+>
+> **La excepción (2026-12-05, plan `stoic-lake-swan` F1)**: de ese bloque sí viaja su
+> capa *derivada* — los rótulos impresos de la plantilla con su centro normalizado —,
+> reempaquetada como `geometriaRef`. No es dato del documento: es el formato, del mismo
+> modo que `identificacion.anclas[].texto` siempre viajó. El canal legítimo sigue siendo
+> `opts.refPaginas` del motor; lo que cambia es que ahora Tamiz puede armarlo desde el
+> JSON en vez de depender de un host que tenga el sidecar local. El guard V6 audita la
+> clave nueva: commitear `geometriaRef` en un `.molde.json` del índice falla salvo que
+> la ruta esté en `GEOMETRIA_REF_PERMITIDA` con su causa escrita.
 
 ### Campo (`campos[]`)
 
@@ -305,7 +313,7 @@ visor, porque taparía datos erróneos.
 | `ancla` | El rótulo apareció en el OCR de ESTA imagen y el valor se leyó de ahí. | **sí** |
 | `respaldo` | Idem con `ancla_respaldo`. | **sí** |
 | `fija` | `zona_fija`: el dueño dibujó la caja a propósito. | **sí** |
-| `arnes` | Reubicada por proyección afín desde anclas hermanas. Requiere soporte ≥ 3/4 anclas; bandera `zona_proyectada` o `rotulo_hermanado`. | **sí** |
+| `arnes` | Reubicada por el arnés: proyección afín desde anclas hermanas (requiere soporte ≥ 3/4 anclas; bandera `zona_proyectada` o `rotulo_hermanado`) **o apoyada en la impresión del propio papel** (FASE 2, 2026-12-05 — banderas `recorte_guiado_por_regla` / `recorte_guiado_por_caja`). | **sí** |
 | `tinta` | **Nuevo (2026-11-30).** Rect MEDIDO del clúster de trazo (`packages/scanner-core/molde/rubrica.ts`) sobre el B/W de ESTA página. Insignia «UBICACIÓN: RÚBRICA MEDIDA». | **sí** |
 | `referencia` / ausente | Posición de plantilla, sin evidencia de esta imagen. | **nunca** |
 
@@ -322,7 +330,10 @@ Banderas de campo que pueden aparecer en `banderas[]`:
 | `rotacion_90_corregida` / `_180_` / `_270_` | La página se enderezó tras el sondeo (solo se dispara con **0 rótulos leídos**; el orden probado es 0→90→180→270 con empate a favor de 0). |
 | `arnes_escala_por_recorte` | El arnés relajó la banda de escala Y (0,5–1,8 en vez de 0,7–1,3) **porque la página venía marcada como recortada**. Sin señal de recorte los topes viejos siguen intactos. |
 | `ubicacion_aproximada` | Campo con `aproximada:true`: rect de plantilla **etiquetado**, no dibujado ⇒ insignia «UBICACIÓN APROXIMADA». |
-| `arnes_geometria_insuficiente` | El arnés no pudo reubicar (soporte o afín insuficientes): queda en plantilla, no se pinta. |
+| `arnes_geometria_insuficiente` | El arnés no pudo reubicar (soporte o afín insuficientes): queda en plantilla, no se pinta. **No aparece** si la caja la puso la impresión del papel (`recorte_guiado_por_*`): esa ubicación no depende del modelo global. |
+| `recorte_guiado_por_regla` | **Nuevo (FASE 2, plan `stoic-lake-swan`).** El canto inferior del recorte de tinta se apoyó en la RAYA IMPRESA que el propio documento lleva en su franja (`reglasHorizontales`). Se conserva el `w`/`h`/`x` del molde: la caja se reubica, no se redibuja. Prioridad sobre la proyección afín y sobre el sello de layout. |
+| `recorte_guiado_por_caja` | **Nuevo (FASE 2).** Dos rayas impresas encuadran la franja (recuadro o celda de tabla): el contenido queda ENTRE ellas. Es también la única lectura de reglas válida para `presencia`/`checkbox`, donde una sola raya es el separador de la fila y no ubica nada. |
+| `recorte_declarado_incoherente` | **Nuevo (FASE 2).** La ancla local y la caja declarada difieren en `recorteDelta > 0,12`: se sigue el papel (decisión del dueño) pero el campo NO se certifica — queda en `requiere_revision` porque el mapa del molde y el documento no describen la misma franja. |
 | `encuadre_ajustado` | **Nuevo (ronda #33).** El RECORTE de este campo se reescaló porque la hoja ocupa otra fracción del encuadre (`|k−1| > 0,08`). Solo en campos de tinta con ancla medida; **visual**: no cambió `rect`, ni `ratio`, ni el veredicto. |
 
 Claves nuevas de `paginas[]` (aditivas):
@@ -340,6 +351,13 @@ unión de la zona escalada con el clúster cuando `fuente:'tinta'`. Existe solo 
 tinta con ancla leída y `|k−1| > 0,08`; cuando existe, `crop`/`crop_dims` salen de ella y el
 campo lleva `encuadre_ajustado`. **No es la zona medida**: `rect` sigue mandando en
 `medirTinta`, en el `umbral` y en el veredicto.
+
+La compañera de las banderas `recorte_guiado_por_*` es **`recorteDelta`** (FASE 2,
+aditiva, SOLO en campos de tinta reubicados por el papel): distancia 0-1 de página
+entre el centro de la caja que el molde declaró y el de la caja que salió de la raya
+impresa. Es el número que hace defendible el aviso — sin él, «el papel mandó» es una
+opinión del motor. Debajo de `ANCLA_INSIGNIA` (0,015) el recorte NO se toca: un molde
+bien calibrado sale con los mismos píxeles de siempre.
 
 Las compañeras informativas de `ratio` son **`ratio_rect`** y **`negro_rect`** (ronda #34,
 aditivas, SOLO en campos `tipo:'firma'` con rect medible):

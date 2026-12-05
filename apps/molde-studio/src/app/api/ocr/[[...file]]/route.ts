@@ -4,6 +4,7 @@ import { mkdir, readFile, rename, stat, writeFile } from 'fs/promises';
 import path from 'path';
 
 import { protegerEscritura } from '@/lib/api-guard';
+import { MOTOR_LITERT, nombreSidecar, slugDeMotor, slugDeQuery, slugEfectivo, urlSidecar } from '@/lib/ocr/ocr-motor';
 
 // OCR PERSISTIDO POR DOCUMENTO (recomendación 1 del dueño, 2026-11-30).
 //
@@ -13,17 +14,25 @@ import { protegerEscritura } from '@/lib/api-guard';
 // (uploads/ está gitignored) y con el sha256 de la imagen como sello: el JSON de
 // autoría lleva el puntero `paginasRef[].ocrRef = "/api/ocr/<uuid>"`.
 //
-//   GET /api/ocr/<uuid>  → el sidecar JSON (404 si no existe / no válido).
-//   PUT /api/ocr         → body { imagen, motor?, idioma?, conf?, dims?, lineas?,
-//                          señaladas?, excluidas? }. Deriva el uuid de `imagen`
-//                          (/api/upload/<uuid>.<ext>), hashea la imagen EN DISCO
-//                          (autoridad: no confía en el cliente) y sobrescribe el
-//                          sidecar. Devuelve { url, imagenHash }. La imagen debe
-//                          existir (404).
+//   GET /api/ocr/<uuid>            → el sidecar del motor por defecto (LiteRT).
+//   GET /api/ocr/<uuid>?motor=<slug> → el sidecar de OTRO motor.
+//   PUT /api/ocr                   → body { imagen, motor?, idioma?, conf?, dims?,
+//                          lineas?, señaladas?, excluidas? }. Deriva el uuid de
+//                          `imagen` (/api/upload/<uuid>.<ext>), hashea la imagen
+//                          EN DISCO (autoridad: no confía en el cliente) y
+//                          sobrescribe el sidecar de ESE motor. Devuelve
+//                          { url, imagenHash }. La imagen debe existir (404).
+//
+// UN SIDECAR POR MOTOR: el editor puede medir con LiteRT o con Tesseract fast
+// psm3 y cambiar de uno a otro NO pisa la capa del otro. El motor por defecto
+// conserva el nombre histórico `<uuid>.ocr.json` (sidecars y `ocrRef` ya
+// escritos siguen valiendo); los demás van a `<uuid>.ocr.<slug>.json`.
 //
 // ANOTACIONES DEL MAPEO: `señaladas` (palabras marcadas en la capa OCR) y
 // `excluidas` (líneas quitadas por ruido) viven en el MISMO sidecar: son
 // parte del documento, no del molde (el texto del documento nunca se commitea).
+// Al ser índices de línea/palabra, SON del motor que midió: por eso el PUT sin
+// `lineas` también recibe `motor` y fusiona sobre el sidecar de ese motor.
 // Un PUT sin `lineas` fusiona sobre el sidecar previo, así marcar palabras no
 // obliga a reenviar todo el OCR.
 
@@ -38,7 +47,7 @@ const IMAGEN_UPLOAD = /^\/api\/upload\/([a-zA-Z0-9-]{8,})\.(png|jpe?g|webp|heic|
 /** El primer (y único) segmento del GET es el uuid pelado de la imagen. */
 const UUID = /^[a-zA-Z0-9-]{8,}$/;
 
-const MOTOR_DEFAULT = 'litert-ppocrv6-small@1600';
+const MOTOR_DEFAULT = MOTOR_LITERT;
 
 function dirUploads(): string {
   return process.env.UPLOADS_DIR
@@ -46,8 +55,9 @@ function dirUploads(): string {
     : path.join(process.cwd(), 'uploads');
 }
 
-function rutaSidecar(uuid: string): string {
-  return path.join(dirUploads(), `${uuid}.ocr.json`);
+/** Ruta del sidecar de un motor (slug null = `<uuid>.ocr.json`, el histórico). */
+function rutaSidecar(uuid: string, slug: string | null): string {
+  return path.join(dirUploads(), nombreSidecar(uuid, slug));
 }
 
 function esNumero(n: unknown): n is number {
@@ -95,22 +105,29 @@ function normalizaExcluidas(v: unknown): number[] | undefined {
   return v as number[];
 }
 
-async function leerSidecar(uuid: string): Promise<Record<string, unknown> | null> {
+async function leerSidecar(uuid: string, slug: string | null): Promise<Record<string, unknown> | null> {
   try {
-    return JSON.parse(await readFile(rutaSidecar(uuid), 'utf8')) as Record<string, unknown>;
+    return JSON.parse(await readFile(rutaSidecar(uuid, slug), 'utf8')) as Record<string, unknown>;
   } catch {
     return null;
   }
 }
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ file?: string[] }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ file?: string[] }> }) {
   const segmentos = (await params).file;
   const uuid = segmentos?.length === 1 && UUID.test(segmentos[0]) ? segmentos[0] : '';
   if (!uuid) {
     return NextResponse.json({ error: 'OCR no encontrado' }, { status: 404 });
   }
+  // `?motor=` pide la capa de otro motor. Un slug inválido NO degrada al
+  // histórico: sería una capa de otro motor servida como si fuera esta.
+  const q = req.nextUrl.searchParams.get('motor');
+  if (q !== null && q !== '' && !slugDeQuery(q)) {
+    return NextResponse.json({ error: 'OCR no encontrado' }, { status: 404 });
+  }
+  const slug = slugDeQuery(q);
   try {
-    const raw = await readFile(rutaSidecar(uuid), 'utf8');
+    const raw = await readFile(rutaSidecar(uuid, slug), 'utf8');
     return NextResponse.json(JSON.parse(raw), {
       status: 200,
       // Texto de un documento: no debe quedar en cachés compartidas.
@@ -183,7 +200,16 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: 'La imagen de referencia no existe' }, { status: 404 });
   }
 
-  const previo = await leerSidecar(uuid);
+  // El sidecar se elige por motor YA antes de leer el previo: las anotaciones
+  // (índices de línea/palabra) son del motor que midió esa capa.
+  const motorBody = typeof body.motor === 'string' && body.motor ? body.motor.slice(0, 80) : '';
+  // Un motor que no da nombre de archivo NO puede escribir: si se ignorara, un
+  // `motor` hostil caería al sidecar del motor por defecto y lo sobreescribiría.
+  if (motorBody && motorBody !== MOTOR_DEFAULT && !slugDeMotor(motorBody)) {
+    return NextResponse.json({ error: 'El `motor` indicado no admite sidecar propio' }, { status: 400 });
+  }
+  const slug = slugEfectivo(motorBody || null);
+  const previo = await leerSidecar(uuid, slug);
   if (!hayLineas && !previo) {
     return NextResponse.json(
       { error: 'Sin OCR guardado para este documento: `lineas` es obligatorio en el primer PUT' },
@@ -207,7 +233,7 @@ export async function PUT(req: NextRequest) {
     }
     dims = { w: dimsRaw.w, h: dimsRaw.h };
     conf = c;
-    motor = typeof body.motor === 'string' && body.motor ? body.motor.slice(0, 80) : MOTOR_DEFAULT;
+    motor = motorBody || MOTOR_DEFAULT;
     idioma = typeof body.idioma === 'string' && body.idioma ? body.idioma.slice(0, 20) : 'es';
     lineas = body.lineas as unknown[];
   } else {
@@ -248,14 +274,14 @@ export async function PUT(req: NextRequest) {
     );
   }
 
-  const destino = rutaSidecar(uuid);
+  const destino = rutaSidecar(uuid, slug);
   const temporal = `${destino}.${process.pid}.tmp`;
   try {
     await mkdir(dir, { recursive: true });
     // Escritura atómica: nunca queda un sidecar a medias si el proceso muere.
     await writeFile(temporal, json);
     await rename(temporal, destino);
-    return NextResponse.json({ url: `/api/ocr/${uuid}`, imagenHash }, { status: 200 });
+    return NextResponse.json({ url: urlSidecar(uuid, motor), imagenHash }, { status: 200 });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }

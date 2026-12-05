@@ -18,6 +18,7 @@ import {
   ArrowLeft,
   ChevronRight,
   Copy,
+  Cpu,
   Crosshair,
   Eye,
   EyeOff,
@@ -293,9 +294,10 @@ export default function EditorTab() {
     };
   }, []);
 
-  // ---- Capa OCR (motor único + overlay + líneas/palabras) ---- → hooks/useCapaOcr.ts
+  // ---- Capa OCR (motor conmutable + overlay + líneas/palabras) → hooks/useCapaOcr.ts
   const {
-    verOcr, setVerOcr, ocrEstado, ocrProgreso, ocrError, ocrCapaKey, ocrCapa, ocrCapaVigente,
+    verOcr, setVerOcr, motorOcr, setMotorOcr, motores,
+    ocrEstado, ocrProgreso, ocrError, ocrCapaKey, ocrCapa, ocrCapaVigente,
     ocrExcluidasVigentes, setOcrExcluidas, setPalabrasMarcadas, ejecutarOcrCapa,
     senalarTexto, setSenalarTexto, mapearOcr, setMapearOcr,
     palabrasMarcadasLista, palabrasMarcadasVigentes, confMarcadas, nVaciasPendientes,
@@ -1352,13 +1354,12 @@ export default function EditorTab() {
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              {/* Motor único: reconoce la página (LiteRT PP-OCRv6-Small, lado
-                  EXACTAMENTE 1600 — el más preciso del scorecard) y habilita
-                  señalar las palabras reconocidas sobre la imagen. Segundo
-                  clic: salir. */}
+              {/* Reconoce la página con el MOTOR ACTIVO (PP-OCRv6 o Tesseract
+                  fast psm3, ambos a lado EXACTAMENTE 1600) y señala las palabras
+                  sobre la imagen. Segundo clic: salir. */}
               <button
                 type="button"
-                title="Reconocer texto (LiteRT PP-OCRv6, lado 1600) y señalar palabras sobre la imagen"
+                title={`Reconocer texto con ${motorOcr} y señalar palabras sobre la imagen`}
                 aria-pressed={senalarTexto}
                 disabled={!imagenRef}
                 onClick={reconocerTexto}
@@ -1372,6 +1373,24 @@ export default function EditorTab() {
                   <ScanText className="h-3.5 w-3.5" aria-hidden />
                 )}
                 Reconocer texto
+              </button>
+              <button
+                type="button"
+                title={
+                  motores
+                    .map((m) => `${m.etiqueta}: ${m.detalle}`)
+                    .join('\n') + '\n\nCada motor guarda SU capa OCR y sus anotaciones: cambiar de uno no pisa la calibración del otro.'
+                }
+                aria-label="Cambiar motor OCR de la capa"
+                disabled={!imagenRef || ocrEstado === 'cargando'}
+                onClick={() => {
+                  const i = motores.findIndex((m) => m.id === motorOcr);
+                  setMotorOcr(motores[(i + 1) % motores.length].id);
+                }}
+                className="inline-flex h-6 items-center gap-1 rounded-md border border-slate-700 px-1.5 font-mono text-[10px] text-slate-300 transition hover:bg-slate-800 disabled:opacity-40"
+              >
+                <Cpu className="h-3.5 w-3.5" aria-hidden />
+                {motores.find((m) => m.id === motorOcr)?.etiqueta ?? motorOcr}
               </button>
               <label className="flex items-center gap-1.5 font-mono text-[11px] text-slate-300">
                 <Checkbox checked={verAnclas} onCheckedChange={(v) => setVerAnclas(Boolean(v))} aria-label="Ver anclas" className="border-slate-600" />

@@ -312,6 +312,123 @@ describe("firma_pendiente (v3.4.0 — formulario válido con firmas en blanco)",
   });
 });
 
+describe("recorte_fuera_de_encuadre (plan 2026-12-04 §C — hoja cortada donde van las firmas)", () => {
+  const firmaCortada = fila({
+    id: "firma_recibi",
+    etiqueta: "Firma del recibí",
+    tipo: "firma",
+    estado: "requiere_revision",
+    valor: null,
+    conf: null,
+    rect: RECT,
+    fuente: "arnes",
+    banderas: ["recorte_fuera_de_encuadre"],
+  });
+
+  test("tiene su propia categoría: no es ausencia ni incertidumbre de OCR", () => {
+    const d = clasificarDesenlace(
+      resumen({
+        campos: [
+          fila({ id: "fecha", etiqueta: "FECHA", valor: "2026-11-03" }),
+          fila({ id: "importe", etiqueta: "IMPORTE", valor: "120.000" }),
+          firmaCortada,
+        ],
+      }),
+    )!;
+    expect(d.fueraDeEncuadre.map((c) => c.id)).toEqual(["firma_recibi"]);
+    expect(d.ausentes).toHaveLength(0);
+    expect(d.inciertos).toHaveLength(0);
+  });
+
+  test("rechazo INCOMPLETA con los textos leídos bien (el corte manda sobre el semáforo)", () => {
+    const v = veredictoDeResumen(
+      resumen({
+        score: 92,
+        requiereRevision: false,
+        campos: [
+          fila({ id: "fecha", etiqueta: "FECHA", valor: "2026-11-03" }),
+          fila({ id: "importe", etiqueta: "IMPORTE", valor: "120.000" }),
+          firmaCortada,
+        ],
+      }),
+    );
+    expect(v.status).toBe("RECHAZADA");
+    // `INCOMPLETA` es el rechazo FÍSICO del store: pide otra foto, no discute datos.
+    expect(v.rechazo?.tipo).toBe("INCOMPLETA");
+    expect(v.rechazo?.detalle).toBe("ZONA DE FIRMAS FUERA DEL ENCUADRE: Firma del recibí");
+  });
+
+  test("va ANTES que la ausencia: el motivo es el corte, no «falta firma»", () => {
+    const v = veredictoDeResumen(
+      resumen({
+        campos: [
+          fila({
+            id: "importe",
+            etiqueta: "IMPORTE",
+            estado: "no_encontrado",
+            valor: null,
+            rect: RECT,
+            fuente: "ancla",
+            ancla_rect: RECT,
+            tinta: false,
+          }),
+          firmaCortada,
+        ],
+      }),
+    );
+    expect(v.rechazo?.tipo).toBe("INCOMPLETA");
+    expect(v.rechazo?.detalle).toContain("FUERA DEL ENCUADRE");
+    expect(v.rechazo?.detalle).not.toContain("AUSENTES");
+  });
+
+  test("dos zonas cortadas se nombran las dos", () => {
+    const v = veredictoDeResumen(
+      resumen({
+        campos: [
+          firmaCortada,
+          fila({
+            id: "firma_autorizado",
+            etiqueta: "Firma autorizado",
+            tipo: "firma",
+            estado: "requiere_revision",
+            valor: null,
+            banderas: ["recorte_fuera_de_encuadre"],
+          }),
+        ],
+      }),
+    );
+    expect(v.rechazo?.detalle).toBe(
+      "ZONA DE FIRMAS FUERA DEL ENCUADRE: Firma del recibí, Firma autorizado",
+    );
+  });
+
+  test("cuando el corte lo afirma la ESCALA, el detalle cita el número", () => {
+    const v = veredictoDeResumen(
+      resumen({
+        campos: [
+          fila({
+            id: "firma_recibi",
+            etiqueta: "Firma del recibí",
+            tipo: "firma",
+            estado: "requiere_revision",
+            valor: null,
+            conf: null,
+            rect: RECT,
+            fuente: "fija",
+            banderas: ["recorte_fuera_de_encuadre", "recorte_por_escala"],
+            recorteEscala: 1.4087,
+          }),
+        ],
+      }),
+    );
+    expect(v.status).toBe("RECHAZADA");
+    expect(v.rechazo?.tipo).toBe("INCOMPLETA");
+    expect(v.rechazo?.detalle).toBe(
+      "ZONA DE FIRMAS FUERA DEL ENCUADRE: Firma del recibí (estiramiento 1.41× — el pie de la hoja está fuera de la foto)",
+    );
+  });
+});
+
 describe("etiquetasInseguras", () => {
   test("inciertos + sin fila, sin duplicados y con tope", () => {
     const d = clasificarDesenlace(

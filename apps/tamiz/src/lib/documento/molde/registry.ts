@@ -64,7 +64,9 @@ export function paginasEsperadas(): number {
 /** Defense-in-depth: `paginasRef` es autoría de Studio y nunca se persiste aquí.
  *  El importador ya la rechaza; esto cubre las otras rutas (biblioteca vieja,
  *  catálogo) para que el `localStorage` del dispositivo no pueda quedar con
- *  punteros a imágenes ni palabras del papel dentro. */
+ *  punteros a imágenes ni sidecars locales dentro. `geometriaRef` —los números que
+ *  Studio derivó de esa hoja— SÍ se conserva: es dato del formato y es lo que hace
+ *  que el arnés pueda reubicar la tinta en el teléfono. */
 function sinAutoria(molde: MoldeUniversal): MoldeUniversal {
   if (!('paginasRef' in molde)) return molde;
   const copia = { ...molde } as MoldeUniversal & { paginasRef?: unknown };

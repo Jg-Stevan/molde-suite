@@ -163,7 +163,10 @@ export interface E14Store {
    *  objeto), revierte el rechazo: la fila de evidencia del timeout pasa al
    *  veredicto real y el desenlace corre POR LA MISMA RUTA del flujo normal
    *  (`analisisCompletado` — §4 auto-guardado incluido, archivado, contador de
-   *  rechazos y multipágina). Si el rescate deriva en envío, la fila del
+   *  rechazos y multipágina). Las marcas de archivado (`historialFilaId`,
+   *  `hashSha256`) se leen de la copia EN PANTALLA: el `vencida` que entrega el
+   *  bridge es el objeto anterior al archivado y no las trae. Si el rescate
+   *  deriva en envío, la fila del
    *  timeout se retira: UNA sola fila por documento (doctrina §5). Con otro
    *  escaneo en vuelo, fuera de REVISIÓN o con otra captura arriba el resultado
    *  tardío se descarta (correcto — kit §criterios C). */

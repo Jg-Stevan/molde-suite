@@ -2,14 +2,22 @@
 
 // Capa OCR del editor (extraída de EditorTab.tsx).
 //
-// El toggle activa OCR de página completa (ocrLines, motor único LiteRT
-// PP-OCRv6-Small a lado EXACTAMENTE 1600) y resalta cada línea reconocida sobre
+// El toggle activa OCR de página completa y resalta cada línea reconocida sobre
 // el lienzo (velo de color, SIN cajas): feedback visual de QUÉ ve el OCR y
 // DÓNDE — imprescindible para calibrar anclas y decidir estrategias.
 //
-// La capa se cachea por clave `imagen@página`: alternar el toggle o cambiar de
-// página no re-ejecuta OCR salvo que la referencia de esa página cambie (las
-// URLs /uploads son UUID únicos e inmutables — misma garantía que canvasCache).
+// MOTOR CONMUTABLE (pedido del dueño 2026-12-04): PP-OCRv6 (LiteRT, el de
+// siempre y el que queda apuntado por `paginasRef[].ocrRef`) o Tesseract
+// 4.0.0_fast PSM 3 (el motor de Tamiz), para comparar cómo reparte cada uno una
+// fila rayada. Los dos miden sobre el mismo canvas de lado 1600, así que las
+// cajas salen en el MISMO espacio; lo que cambia es el reparto en líneas. Cada
+// motor tiene su sidecar y su clave de caché: cambiar de motor no pisa la
+// calibración del otro ni sus anotaciones (que son índices de ESA capa).
+//
+// La capa se cachea por clave `imagen@página@motor`: alternar el toggle o
+// cambiar de página no re-ejecuta OCR salvo que la referencia de esa página
+// cambie (las URLs /uploads son UUID únicos e inmutables — misma garantía que
+// canvasCache).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -17,11 +25,14 @@ import { useToast } from '@/hooks/use-toast';
 import { canvasMotorDe } from '@/lib/molde/canvas-url';
 import type { LineaOcr } from '@/lib/molde/types';
 import { ocrLines, setOcrProgress } from '@/lib/ocr/ocr-client';
+import { ocrLinesTesseract } from '@/lib/ocr/ocr-tesseract';
+import { MOTOR_LITERT, MOTOR_TESSERACT, MOTORES_EDITOR } from '@/lib/ocr/ocr-motor';
 import { cargarOcr, guardarAnotaciones, guardarOcr, ocrRefDe, uuidDeImagen } from '@/lib/ocr/ocr-persistencia';
 import { useStudio } from '@/lib/studio-store';
 
-/** Identidad del motor en el sidecar OCR (mismo que ejecuta la capa). */
-const MOTOR_OCR = 'litert-ppocrv6-small@1600';
+/** Motor por defecto de la capa: identidad del sidecar histórico y elección
+ *  del dueño (2026-11-29). Conmutable con Tesseract fast psm3. */
+const MOTOR_OCR = MOTOR_LITERT;
 const IDIOMA_OCR = 'es';
 
 /** Set compartido «sin cajas eliminadas»: identidad estable para memo/deps. */
@@ -35,6 +46,8 @@ export interface OcrCapa {
   dims: { w: number; h: number };
   conf: number | null;
   ms: number;
+  /** Motor que produjo estas cajas (del sidecar o `MOTOR_OCR` si se acaba de correr). */
+  motor: string | null;
 }
 
 export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: string | null) {
@@ -48,6 +61,9 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
   // Reintento manual de la capa (botón «Reconocer texto» tras un error): cada
   // incremento vuelve a disparar el efecto de ejecución para la misma clave.
   const [ocrIntento, setOcrIntento] = useState(0);
+  // Motor activo de la capa. PP-OCRv6 por defecto; el cambio a Tesseract
+  // re-ejecuta por clave nueva (cada motor tiene su sidecar y sus índices).
+  const [motorOcr, setMotorOcr] = useState<string>(MOTOR_OCR);
   // Líneas eliminadas de la capa OCR (ruido: mal ubicadas o sin texto), por clave
   // imagen@página: cambiar de página/referencia arranca con la capa limpia y
   // re-ejecutar OCR resetea (los índices apuntaban al resultado anterior).
@@ -60,7 +76,7 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
   // menú contextual por línea, lista buscable y sugerencias de ancla. ----
   const [mapearOcr, setMapearOcr] = useState(false);
 
-  const ocrCapaKey = imagenRef ? `${imagenRef}@p${pagina}` : null;
+  const ocrCapaKey = imagenRef ? `${imagenRef}@p${pagina}@${motorOcr}` : null;
 
   /** Anota el puntero del OCR en `molde.paginasRef` (best-effort). Lee el molde
       del store en el momento (el OCR tarda; el closure puede estar viejo) y
@@ -91,18 +107,21 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
       if (m.status === 'recognizing text') setOcrProgreso(Math.min(99, Math.round(m.progress * 100)));
     });
     const t0 = performance.now();
+    // `imagenRef` ya es no-nula (guarda arriba), pero TS no la atraviesa: la
+    // clave se construye aquí para que el tipo sea `string`.
+    const clave = `${imagenRef}@p${pagina}@${motorOcr}`;
     try {
       // Reuso primero: si el documento ya tiene OCR guardado (sidecar servido
       // por /api/ocr y ligado a ESTA imagen), se usa sin re-ejecutar el motor.
-      const guardado = await cargarOcr(imagenRef);
+      const guardado = await cargarOcr(imagenRef, motorOcr);
       if (guardado) {
-        const clave = `${imagenRef}@p${pagina}`;
         setOcrCapa({
           key: clave,
           lines: guardado.lineas,
           dims: guardado.dims,
           conf: guardado.conf,
           ms: Math.round(performance.now() - t0),
+          motor: guardado.motor ?? null,
         });
         // Anotaciones del mapeo: solo se recuperan las que siguen apuntando a la
         // MISMA palabra (si el OCR cambió, los índices ya no significan lo mismo).
@@ -121,8 +140,13 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
         setOcrProgreso(100);
         // El molde puede no conocer el sidecar (OCR guardado antes de anotar el
         // puntero, o molde restaurado sin él): se escribe ahora.
-        const ref = ocrRefDe(imagenRef);
-        if (ref) anotarOcrEnMolde(ref, guardado.imagenHash);
+        // El puntero `ocrRef` del molde describe LA capa de este documento para
+        // Tamiz y para los votos de referencia, y eso es la capa LiteRT: con
+        // Tesseract no se escribe (el sidecar propio del otro motor basta).
+        if (motorOcr === MOTOR_LITERT) {
+          const ref = ocrRefDe(imagenRef);
+          if (ref) anotarOcrEnMolde(ref, guardado.imagenHash);
+        }
         const extras =
           (ids.length ? `${ids.length} palabra${ids.length === 1 ? '' : 's'} señalada${ids.length === 1 ? '' : 's'}` : '') +
           (excluidas.length ? `${ids.length ? ' y ' : ''}${excluidas.length} línea${excluidas.length === 1 ? '' : 's'} excluida${excluidas.length === 1 ? '' : 's'}` : '');
@@ -134,18 +158,23 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
         });
         return;
       }
-      // Motor único: LiteRT PP-OCRv6-Small (el más preciso del scorecard:
-      // 10/10 etiquetas, 9/9 campos) sobre el ORIGINAL escalado a lado mayor
-      // EXACTAMENTE 1600 (no sobre el render de 1000 px del editor, que sigue
-      // siendo el sistema de coordenadas de calibración).
+      // Mismo canvas para los dos motores: el ORIGINAL escalado a lado mayor
+      // EXACTAMENTE 1600 (no el render de 1000 px del editor, que sigue siendo
+      // el sistema de coordenadas de calibración). `ocrLinesTesseract` binariza,
+      // pone margen y DPI por su cuenta y devuelve las cajas en las dims del
+      // canvas que recibe, así que los dos motores hablan el mismo espacio.
       const canvas = await canvasMotorDe(imagenRef);
-      const { lines, conf } = await ocrLines(canvas);
+      const tesseract = motorOcr === MOTOR_TESSERACT;
+      const { lines, conf } = tesseract
+        ? await ocrLinesTesseract(canvas)
+        : await ocrLines(canvas);
       setOcrCapa({
-        key: `${imagenRef}@p${pagina}`,
+        key: clave,
         lines,
         dims: { w: canvas.width, h: canvas.height },
         conf,
         ms: Math.round(performance.now() - t0),
+        motor: motorOcr,
       });
       // Nueva lectura → índices nuevos: las líneas eliminadas y las palabras
       // señaladas apuntaban al resultado anterior.
@@ -158,7 +187,7 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
       void (async () => {
         if (!uuidDeImagen(imagenRef)) return; // modo estático: no hay sidecar
         const res = await guardarOcr(imagenRef, {
-          motor: MOTOR_OCR,
+          motor: motorOcr,
           idioma: IDIOMA_OCR,
           conf,
           dims: { w: canvas.width, h: canvas.height },
@@ -172,15 +201,16 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
           });
           return;
         }
-        anotarOcrEnMolde(res.url, res.imagenHash);
+        if (motorOcr === MOTOR_LITERT) anotarOcrEnMolde(res.url, res.imagenHash);
       })();
       const lado = Math.max(canvas.width, canvas.height);
+      const motorCorto = tesseract ? 'Tesseract fast psm3' : 'LiteRT PP-OCRv6';
       toast({
         title: `Capa OCR: ${lines.length} línea${lines.length === 1 ? '' : 's'} reconocidas`,
         description:
           conf !== null
-            ? `Confianza media ${(conf * 100).toFixed(0)}% · ${Math.round(performance.now() - t0)} ms · LiteRT PP-OCRv6 a ${lado} px. El resaltado es lo que el OCR ve en esta página.`
-            : `Confianza no reportada por el motor · ${Math.round(performance.now() - t0)} ms · LiteRT PP-OCRv6 a ${lado} px.`,
+            ? `Confianza media ${(conf * 100).toFixed(0)}% · ${Math.round(performance.now() - t0)} ms · ${motorCorto} a ${lado} px. El resaltado es lo que el OCR ve en esta página.`
+            : `Confianza no reportada por el motor · ${Math.round(performance.now() - t0)} ms · ${motorCorto} a ${lado} px.`,
       });
     } catch (e) {
       setOcrEstado('error');
@@ -193,7 +223,7 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
     } finally {
       setOcrProgress(null);
     }
-  }, [imagenRef, pagina, moldeId, toast, anotarOcrEnMolde]);
+  }, [imagenRef, pagina, moldeId, toast, anotarOcrEnMolde, motorOcr]);
 
   // Guarda de re-ejecución vía ref: solo corre el OCR cuando la clave
   // imagen@página NO tiene resultado cacheado (activar toggle, cambiar de
@@ -276,11 +306,12 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
     if (firma === ultimasAnotaciones.current) return;
     const t = setTimeout(() => {
       ultimasAnotaciones.current = firma;
-      void guardarAnotaciones(imagenRef, { señaladas: ids, excluidas: idx });
+      void guardarAnotaciones(imagenRef, { señaladas: ids, excluidas: idx }, motorOcr);
     }, 400);
     return () => clearTimeout(t);
   }, [
     imagenRef,
+    motorOcr,
     ocrCapaVigente,
     palabrasMarcadas,
     ocrExcluidas,
@@ -334,6 +365,7 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
 
   return {
     verOcr, setVerOcr,
+    motorOcr, setMotorOcr, motores: MOTORES_EDITOR,
     ocrEstado, ocrProgreso, ocrError,
     ocrCapa, ocrCapaKey, ocrCapaVigente, ocrExcluidasVigentes, ejecutarOcrCapa,
     setOcrExcluidas, setPalabrasMarcadas,

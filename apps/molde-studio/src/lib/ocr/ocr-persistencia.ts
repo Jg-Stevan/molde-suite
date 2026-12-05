@@ -14,6 +14,8 @@
 
 import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 
+import { urlSidecar } from '@/lib/ocr/ocr-motor';
+
 export interface OcrPersistido {
   version: number;
   imagen: string;
@@ -52,22 +54,29 @@ export function uuidDeImagen(imagen: string): string | null {
 }
 
 /** Puntero que va en `paginasRef[].ocrRef` para esa imagen. */
-export function ocrRefDe(imagen: string): string | null {
+export function ocrRefDe(imagen: string, motor?: string | null): string | null {
   const uuid = uuidDeImagen(imagen);
-  return uuid ? `/api/ocr/${uuid}` : null;
+  return uuid ? urlSidecar(uuid, motor) : null;
 }
 
-/** OCR ya guardado para esa imagen, o null (no guardado / no persistible). */
-export async function cargarOcr(imagen: string): Promise<OcrPersistido | null> {
+/**
+ * OCR ya guardado para esa imagen CON ESE MOTOR, o null (no guardado / no
+ * persistible / declarado por otro motor). Sin `motor` se lee el sidecar
+ * histórico, que es el del motor por defecto.
+ */
+export async function cargarOcr(imagen: string, motor?: string | null): Promise<OcrPersistido | null> {
   const uuid = uuidDeImagen(imagen);
   if (!uuid) return null;
   try {
-    const r = await fetch(`/api/ocr/${uuid}`, { cache: 'no-store' });
+    const r = await fetch(urlSidecar(uuid, motor), { cache: 'no-store' });
     if (!r.ok) return null;
     const d = (await r.json()) as OcrPersistido;
     // El sidecar es de ESTA imagen exacta y trae líneas utilizables.
     if (d?.imagen !== imagen || !Array.isArray(d.lineas) || d.lineas.length === 0) return null;
     if (!d.dims || !(d.dims.w > 0) || !(d.dims.h > 0)) return null;
+    // Pedimos un motor concreto: si el archivo declara otro, la geometría no es
+    // la que se pidió (índices y cajas no coinciden) y no sirve.
+    if (motor && d.motor !== motor) return null;
     return d;
   } catch {
     return null;
@@ -83,12 +92,14 @@ export async function guardarOcr(
 }
 
 /** Guarda SOLO las anotaciones (señaladas/excluidas): el servidor fusiona sobre
- *  el sidecar previo, así no se reenvía el OCR cada clic. */
+ *  el sidecar previo, así no se reenvía el OCR cada clic. Van al sidecar DEL
+ *  MOTOR indicado, porque son índices de esa capa. */
 export async function guardarAnotaciones(
   imagen: string,
   ann: AnotacionesOcr,
+  motor?: string | null,
 ): Promise<{ url: string; imagenHash: string } | null> {
-  return putOcr(imagen, ann);
+  return putOcr(imagen, motor ? { ...ann, motor } : ann);
 }
 
 async function putOcr(imagen: string, body: object): Promise<{ url: string; imagenHash: string } | null> {

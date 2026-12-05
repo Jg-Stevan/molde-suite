@@ -16,6 +16,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { Acta, HistorialRow } from '@molde-suite/scanner-core/dominio/types';
 import { useE14Store } from '../src/lib/documento/store/index';
+import { archivarCaptura } from '../src/lib/documento/store/envio';
 import { DETALLE_TIMEOUT } from '../src/lib/documento/bridge/protocolo';
 
 const estadoOriginal = useE14Store.getState();
@@ -265,5 +266,93 @@ describe('rescate post-timeout — una sola fila por documento', () => {
     const s = useE14Store.getState();
     expect(s.historial).toHaveLength(0);
     expect(s.actaActual?.capturaArchivada).toBeUndefined();
+  });
+});
+
+/** EL ORDEN REAL DEL TELÉFONO. Los casos de arriba inyectan un `vencida` que
+ *  YA trae las marcas de archivado, pero en el dispositivo eso nunca pasa:
+ *  `dispararEscaneo` guarda en su cierre el acta que resolvió el watchdog
+ *  (sin marcas) y el archivado de la evidencia llega DESPUÉS, por
+ *  `analisisCompletado` → `archivarCaptura`, que estampa `historialFilaId` y
+ *  `hashSha256` sobre una COPIA nueva del mismo `id` (envio.ts:292). Cuando el
+ *  resultado tardío aparece, el puente entrega el objeto viejo. Estos casos
+ *  usan `archivarCaptura` de verdad para que el orden no se pueda fingir. */
+describe('rescate post-timeout — orden real: archivar antes del resultado tardío', () => {
+  const set = useE14Store.setState as unknown as Parameters<typeof archivarCaptura>[0];
+  const get = useE14Store.getState as unknown as Parameters<typeof archivarCaptura>[1];
+
+  /** Acta vencida con foto base64 REAL: `archivarCaptura` le calcula su hash. */
+  function vencidaArchivable(): Acta {
+    return vencida({ fotoProcesada: `data:image/jpeg;base64,${btoa('FOTO-TIMEOUT-A56')}` });
+  }
+
+  test('las marcas viven solo en la copia en pantalla: UNA sola fila sustituida', async () => {
+    const vencidaDelCierre = vencidaArchivable();
+    useE14Store.setState({
+      actaActual: vencidaDelCierre,
+      vista: 'revision',
+      analisisCompletado: async () => {},
+    });
+
+    await archivarCaptura(set, get, 'RECIBO DE PAGO');
+    const enPantalla = useE14Store.getState().actaActual!;
+    // La premisa que los otros casos fingían: dos objetos, el mismo id, y las
+    // marcas únicamente en el de la pantalla.
+    expect(enPantalla.id).toBe(vencidaDelCierre.id);
+    expect(vencidaDelCierre.historialFilaId).toBeUndefined();
+    expect(vencidaDelCierre.hashSha256).toBeUndefined();
+    expect(enPantalla.historialFilaId).toBeDefined();
+    expect(enPantalla.hashSha256).toBeTruthy();
+    expect(useE14Store.getState().historial).toHaveLength(1);
+    expect(useE14Store.getState().historial[0].estado).toBe('RECHAZADA');
+
+    await useE14Store
+      .getState()
+      .rescatarActaPostTimeout(vencidaDelCierre, acta({ id: 'acta-tardia', status: 'ADVERTENCIA' }), 190_400);
+
+    const s = useE14Store.getState();
+    expect(s.historial).toHaveLength(1);
+    expect(s.historial[0].estado).toBe('ADVERTENCIA');
+    expect(s.historial[0].nota).toBe('LECTURA TARDÍA · ADVERTENCIA — llegó en 190.4 s');
+    expect(s.pdfLibro).toHaveLength(1);
+    expect(s.pdfLibro[0].estado).toBe('ADVERTENCIA');
+    // Hereda las marcas de la pantalla: la MISMA evidencia, no una segunda.
+    expect(s.actaActual?.historialFilaId).toBe(enPantalla.historialFilaId);
+    expect(s.actaActual?.hashSha256).toBe(enPantalla.hashSha256);
+    expect(s.actaActual?.capturaArchivada).toBe(true);
+  });
+
+  test('rescate que termina en envío deja UNA fila (la del timeout se retira)', async () => {
+    const vencidaDelCierre = vencidaArchivable();
+    useE14Store.setState({
+      actaActual: vencidaDelCierre,
+      vista: 'revision',
+      // Espejo del §4: el desenlace envía y estampa SU fila.
+      analisisCompletado: async () => {
+        const s = useE14Store.getState();
+        useE14Store.setState({
+          actaActual: { ...s.actaActual!, status: 'ENVIADA', historialFilaId: 'fila-envio' },
+          historial: [
+            { id: 'fila-envio', titulo: 'RECIBO DE PAGO', estado: 'ENVIADO', hora: '10:04' },
+            ...s.historial,
+          ],
+          pdfLibro: [
+            { id: 'fila-envio', titulo: 'RECIBO DE PAGO', estado: 'ENVIADO', score: 8, hora: '10:04', foto: null, qr: null },
+            ...s.pdfLibro,
+          ],
+        });
+      },
+    });
+
+    await archivarCaptura(set, get, 'RECIBO DE PAGO');
+
+    await useE14Store
+      .getState()
+      .rescatarActaPostTimeout(vencidaDelCierre, acta({ id: 'acta-tardia', status: 'OPTIMA' }), 175_000);
+
+    const s = useE14Store.getState();
+    expect(s.actaActual?.status).toBe('ENVIADA');
+    expect(s.historial.map((h) => h.id)).toEqual(['fila-envio']);
+    expect(s.pdfLibro.map((p) => p.id)).toEqual(['fila-envio']);
   });
 });

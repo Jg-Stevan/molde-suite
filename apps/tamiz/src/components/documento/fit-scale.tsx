@@ -9,7 +9,7 @@
    secciones fijas no se mueven y la foto se re-escala sola.
    ============================================================ */
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 export function FitScale({
   children,
@@ -54,7 +54,13 @@ export function FitScale({
       <div
         ref={innerRef}
         className="w-fit shrink-0 origin-center"
-        style={{ transform: `scale(${scale})` }}
+        /* `--fit-k` = inverso de la escala. Los HIJOS que son cromo y no
+         * evidencia (etiquetas de texto sobre la foto) lo consumen para
+         * conservar sus px de CSS: sin él, un 9 px sobre una hoja de 1951 px
+         * achicada a 390 se renderiza a 1,8 px e ilegible en el móvil. La
+         * POSICIÓN sigue el espacio de la imagen (porcentajes), solo el tamaño
+         * de letra se compensa. */
+        style={{ transform: `scale(${scale})`, '--fit-k': String(1 / scale) } as CSSProperties}
       >
         {children}
       </div>

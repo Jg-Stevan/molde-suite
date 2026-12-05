@@ -639,6 +639,11 @@ export default function VerificacionTab() {
             ` · peso ${p.arnes.pesoIn?.toFixed(0) ?? '—'}/${p.arnes.pesoTot?.toFixed(0) ?? '—'}` +
             ` · conf ${p.arnes.confProyeccion.toFixed(2)}` +
             (p.arnes.residuo !== undefined ? ` · residuo ${p.arnes.residuo.toFixed(4)}` : '') +
+            // `ex` delata la hoja cortada: completa mide ~0,96; cortada al pie 1,24
+            // y 1,41 (medido 2026-12-04). Sin geometría sólida es el único rastro.
+            (p.arnes.escala
+              ? ` · escala x${p.arnes.escala.ex.toFixed(2)}·y${p.arnes.escala.ey.toFixed(2)}`
+              : '') +
             ` · ${p.arnes.rescatados} reubicados`,
         ]
       : [],

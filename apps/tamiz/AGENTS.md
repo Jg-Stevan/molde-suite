@@ -4,6 +4,15 @@
 > todos los datos definidos y legibles NUNCA se rechaza; solo se detiene si falta
 > o no se entiende un dato o una firma) en el `AGENTS.md` de la raíz. El veredicto
 > negativo solo se justifica por contenido ausente/ilegible, nunca por geometría.
+>
+> Lectura operativa de esa frase, para que no se discuta en cada ronda: la
+> geometría es **medio de prueba** del contenido ausente, nunca motivo por sí
+> misma. Si la hoja está cortada y la banda de firmas no está en la foto
+> (`recorte_fuera_de_encuadre` / `recorte_por_escala`), lo que falta es la firma
+> ⇒ el rechazo se sostiene. Si lo único que discrepa es el **mapa** — el papel
+> imprime la raya en otro sitio que la zona declarada
+> (`recorte_declarado_incoherente`) — el documento **no se rechaza**: el campo
+> pasa a `requiere_revision` con el delta visible (`recorteDelta`).
 
 ## Papel de la app
 

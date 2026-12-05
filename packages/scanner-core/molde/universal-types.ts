@@ -131,6 +131,12 @@ export interface ExtraccionCampo {
 export interface AnclaIdentificacion {
   texto: string;
   variantes?: string[];
+  /** Posición del rótulo en la HOJA DE REFERENCIA (coords normalizadas). Con ella,
+   *  el rótulo hallado en la imagen aporta un VOTO GEOMÉTRICO al arnés igual que
+   *  el ancla de un campo — y sin depender de `paginasRef`, que Tamiz no conserva.
+   *  Lo rellena el autor (Studio lo toma del OCR de la referencia); ausente, el
+   *  rótulo sigue contando para identificar pero no vota. */
+  rect?: RectNorm;
 }
 
 /**
@@ -554,6 +560,55 @@ export interface ConfigResumen {
   campos?: string[];
 }
 
+/** Voto geométrico de la hoja de referencia: un rótulo IMPRESO de la PLANTILLA con su
+ *  centro normalizado (0-1). Estructuralmente idéntico a `VotoReferencia` del motor, que
+ *  es quien lo consume. */
+export interface VotoGeometriaRef {
+  texto: string;
+  x: number;
+  y: number;
+  /** La palabra fue señalada por el autor en el Editor: pesa el doble en el arnés. */
+  senalada?: boolean;
+}
+
+/** Geometría derivada de UNA hoja de referencia (1-based, como `campo.pagina`). */
+export interface GeometriaRefPagina {
+  pagina: number;
+  votos: VotoGeometriaRef[];
+}
+
+/** Tope de votos de referencia por página. Con ~100 palabras por hoja la cifra real
+ *  nunca se acerca; un número desbocado es un archivo corrupto, no geometría. */
+export const GEOMETRIA_REF_VOTOS_MAX = 400;
+
+/** Votos de `geometriaRef` por índice de página (0-based), listos para
+ *  `opts.refPaginas` del motor. Devuelve `undefined` cuando el molde no trae nada
+ *  utilizable — así el arnés se comporta EXACTAMENTE como antes de la clave.
+ *  El filtrado es por lectura (no por validación): un bloque ilegible no invalida el
+ *  molde, simplemente no vota. */
+export function votosRefPorPaginaDe(molde: MoldeUniversal): (VotoGeometriaRef[] | undefined)[] | undefined {
+  const bloques = molde.geometriaRef;
+  if (!Array.isArray(bloques) || bloques.length === 0) return undefined;
+  const porPagina: (VotoGeometriaRef[] | undefined)[] = [];
+  for (const b of bloques) {
+    const pagina = Math.floor(Number(b?.pagina));
+    if (!Number.isInteger(pagina) || pagina < 1 || !Array.isArray(b?.votos)) continue;
+    const utiles = b.votos.filter(
+      (v) =>
+        typeof v?.texto === 'string' &&
+        v.texto.trim().length > 0 &&
+        Number.isFinite(v.x) &&
+        Number.isFinite(v.y) &&
+        v.x >= 0 && v.x <= 1 && v.y >= 0 && v.y <= 1,
+    );
+    if (utiles.length === 0) continue;
+    while (porPagina.length < pagina - 1) porPagina.push(undefined);
+    const previos = porPagina[pagina - 1] ?? [];
+    porPagina[pagina - 1] = [...previos, ...utiles.slice(0, GEOMETRIA_REF_VOTOS_MAX)];
+  }
+  return porPagina.some((v) => v && v.length > 0) ? porPagina : undefined;
+}
+
 export interface MoldeUniversal {
   tipo: 'universal';
   version: string;
@@ -583,6 +638,13 @@ export interface MoldeUniversal {
   /** FASE 9 del plan (v3.3.0): fixtures de verdad de terreno para «Probar
    *  Plantilla». Opcional. */
   fixtures?: FixtureMolde[];
+  /** 2026-12-05 (plan `stoic-lake-swan` F1): la geometría de la hoja de referencia que
+   *  Studio YA derivó de su OCR al guardar, reducida a rótulos y números. Es dato de
+   *  PLANTILLA (como `identificacion.anclas[].texto`), no de documento: viaja al teléfono
+   *  para que el arnés vote interpolando en lugar de extrapolando sobre columnas sin
+   *  rótulos. Los punteros locales (`paginasRef.imagen` / `ocrRef`) siguen sin salir de
+   *  Studio. Ausente ⇒ comportamiento idéntico al histórico. */
+  geometriaRef?: GeometriaRefPagina[];
   /** FASE 9 del plan (v3.3.0): versión del ESQUEMA del contrato. Opcional
    *  (ausente = 1, el esquema vigente). Un número mayor NO carga. */
   schemaVersion?: number;
@@ -676,6 +738,18 @@ export interface ResultadoCampoUniversal {
    *  ni umbral adaptativo: el «cuánto negro hay aquí» crudo. Corte absoluto ⇒ una foto
    *  oscura lo infla. Diagnóstico, nunca veredicto. */
   negro_rect?: number | null;
+  /** Plan 2026-12-04 §C: escala del eje ESTIRADO del afín (X o Y según el lienzo de
+   *  cada app) que prueba que el PIE de la hoja está fuera del encuadre cuando la
+   *  (`ARNES_ESCALA_CORTE_MIN`). Viaja con el campo para que el rechazo nombre el
+   *  número: sin él, «recorte» suena a opinión. */
+  recorteEscala?: number;
+  /** FASE 2 (plan `stoic-lake-swan`, 2026-12-05): cuánto se movió el centro del
+   *  recorte de tinta respecto de la caja que el molde declaró, en unidades de
+   *  página (0-1). Viaja con el campo para que el aviso «el papel manda» tenga
+   *  número al lado: sin delta, un recorte reubicado es una opinión. Presente
+   *  solo con `recorte_guiado_por_regla` / `recorte_guiado_por_caja`; por encima de
+   *  `RECORTE_INCOHERENCIA` (0,12) además `recorte_declarado_incoherente` + revisión. */
+  recorteDelta?: number;
   /** Confianza 0-1 (null = el OCR no reportó confianza: "sin confianza reportada"). */
   conf: number | null;
   /** Rectángulo resuelto final (normalizado) — para el overlay. */
@@ -784,6 +858,15 @@ export interface DiagnosticoArnes {
   rescatados: number;
   /** Votos que aportó el texto de la hoja de referencia (ronda 2026-11-30). */
   votosRef?: number;
+  /** Votos que aportaron los rótulos de `identificacion` con `rect` (plan
+   *  2026-12-04 §A): rótulos que no son campo de ningún dato pero sostienen
+   *  geometría. */
+  votosIden?: number;
+  /** Lados del encuadre que SE COMEN una caja de tinta proyectada (plan
+   *  2026-12-04 §C): `superior`/`inferior`/`izquierdo`/`derecho`. Sale del modelo
+   *  geométrico, no de la foto — por eso puede nombrar un recorte que el detector
+   *  fotométrico no vio (hoja completa pero encuadre justo). */
+  fuera?: string[];
   /** Σ peso de los votos y de los inliers: `confProyeccion` es pesoIn/pesoTot. */
   pesoTot?: number;
   pesoIn?: number;
@@ -1162,6 +1245,150 @@ export function esMoldeUniversal(obj: unknown): obj is MoldeUniversal {
 }
 
 /**
+ * Votos de ancla que NECESITA el arnés para existir (plan 2026-12-04 §E). Vive aquí,
+ * y no en el motor, porque el validador de moldes tiene que exigir el MISMO número que
+ * `proyectarPorArnes` va a pedir en tiempo de corrida: un molde declarado con menos
+ * anclas jamás reubica su tinta, y eso es un error de modelado, no de OCR.
+ */
+export const ARNES_ANCLAS_MIN = 3;
+/** Banda de Y (fracción de página) dentro de la cual los votos sostienen una caja de
+ *  tinta: el pie de página no lo legitiman los rótulos de la cabecera. */
+export const ARNES_BANDA_Y = 0.25;
+/** Escala del afín (en CUALQUIERA de sus dos ejes) desde la cual la hoja está
+ *  CORTADA por el pie (plan §C). MEDIDO 2026-12-04 en las DOS apps sobre el mismo
+ *  recibo: completa ex 0,956–0,974 / ey 0,953–0,972; conservando el 85 % del alto
+ *  ex 1,242 (Studio) y el 70 % ey 1,477 (Tamiz, tras `rotacion_90`) o ex 1,409
+ *  (Studio). Qué eje se infla depende de cómo cada app arma el lienzo y de si la
+ *  foto se horneó girada, así que se mira el MAYOR de los dos y se confirma con
+ *  `ARNES_ESCALA_ANISOTROPIA_MIN`. El warp normaliza solo el papel visible, así que
+ *  con el pie cortado la zona declarada de la firma cae sobre texto impreso y el
+ *  motor certificaba «TRAZO VÁLIDO» con densidad 6 %. Es el único discriminante que
+ *  queda cuando la confianza del arnés no llega a `ARNES_CONF_PROY_MIN`, y NO puede
+ *  exigir la señal fotométrica: sobre un corte real Tamiz reportó `recortada:false`
+ *  (medido) y las hojas completas también la sacan a veces. */
+export const ARNES_ESCALA_CORTE_MIN = 1.15;
+/** Cociente entre el eje estirado y el perpendicular que separa un CORTE de una
+ *  foto torcida. MEDIDO: corte 30 % en Tamiz ey 1,477 / ex 0,8265 ⇒ 1,79; corte
+ *  30 % en Studio ex 1,409 / ey 0,957 ⇒ 1,47; corte 15 % en Studio 1,242 / 1,005 ⇒
+ *  1,24. Hojas completas: 0,9739/0,9534 ⇒ 1,02 (Tamiz) y 1,012–1,017 (Studio).
+ *  Se mide por COCIENTE y no por banda absoluta del perpendicular porque el eje no
+ *  cortado también se mueve (0,83 en el corte de Tamiz: el papel no llena el ancho
+ *  del lienzo tras la rotación) — exigirle 0,85–1,15 a un corte real lo volvía
+ *  inalcanzable. Un encogimiento uniforme (papel lejos, mal enfocado) da 1,0. */
+export const ARNES_ESCALA_ANISOTROPIA_MIN = 1.2;
+/** Tipos cuyo recorte es GEOMETRÍA (se reubica y redimensiona con el arnés); el resto
+ *  lee texto del OCR y su caja no necesita soporte local. */
+const TIPOS_TINTA: readonly string[] = ['presencia', 'firma', 'checkbox'];
+
+type CamposDeMolde = MoldeUniversal['campos'];
+type IdentificacionDeMolde = MoldeUniversal['identificacion'];
+
+function centroDe(r: RectNorm | undefined | null): { x: number; y: number } | null {
+  if (!esRectValido(r)) return null;
+  return { x: (r as RectNorm).x + (r as RectNorm).w / 2, y: (r as RectNorm).y + (r as RectNorm).h / 2 };
+}
+
+/**
+ * Anclas que PUEDEN votar geometría en este molde, en unidades del documento (plan §E).
+ * Repite EXACTAMENTE los filtros de la pasada de votos del motor (`proyectarPorArnes`):
+ *  · la ancla de un campo de FIRMA no vota (es lo que hay que reubicar);
+ *  · un campo con `anclas[]` (voto interno) o de línea relacional no aporta;
+ *  · la ancla tiene que llevar `rect` declarado — sin posición de origen no hay par;
+ *  · los rótulos de `identificacion` con `rect` votan igual (plan §A).
+ * Es una cota SUPERIOR: en la corrida cada ancla además tiene que leerse.
+ */
+export function anclasGeometricasDe(
+  molde: {
+    campos: CamposDeMolde;
+    identificacion?: IdentificacionDeMolde;
+  },
+  pagina?: number,
+): { x: number; y: number }[] {
+  const centros: { x: number; y: number }[] = [];
+  const agregar = (c: { x: number; y: number } | null) => {
+    if (!c) return;
+    // Misma tolerancia de duplicado del motor (`yaVotado`): un rótulo que ya aportó
+    // el campo que lo usa como ancla no cuenta dos veces.
+    if (centros.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < 0.005)) return;
+    centros.push(c);
+  };
+  for (const c of molde.campos ?? []) {
+    // El arnés corre POR PÁGINA: las anclas de la 1 no sostienen la firma de la 2.
+    if (pagina !== undefined && c.pagina !== pagina) continue;
+    if (c.tipo === 'firma' || c.anclas?.length) continue;
+    if (c.estrategia === 'ancla_relacional' && c.relacion?.que === 'linea') continue;
+    agregar(centroDe(c.ancla?.rect));
+  }
+  const iden = molde.identificacion;
+  if (iden && (pagina === undefined || (iden.pagina ?? 1) === pagina)) {
+    for (const a of iden.anclas ?? []) agregar(centroDe(a.rect));
+  }
+  return centros;
+}
+
+/** Centro de la caja de tinta del campo en unidades del documento: `zona` absoluta en
+ *  `zona_fija`, delta desde el ancla en `ancla_relativa`. null = sin OCR no se sabe. */
+function centroTintaDe(c: CamposDeMolde[number]): { x: number; y: number } | null {
+  const zona = centroDe(c.zona);
+  if (!zona) return null;
+  if (c.estrategia === 'zona_fija') return zona;
+  const ancla = centroDe(c.ancla?.rect);
+  return ancla ? { x: ancla.x + zona.x, y: ancla.y + zona.y } : null;
+}
+
+/**
+ * Avisos de geometría del molde (plan §E): NO bloquean, son la advertencia honesta de
+ * que el recorte de tinta se va a quedar en `arnes_geometria_insuficiente` para algún
+ * campo. Se devuelven aparte de `erroresMolde` porque un molde puede ser correcto y aun
+ * así no tener un solo rótulo cerca de su franja de firmas.
+ */
+export function avisosGeometricosDe(molde: {
+  campos: CamposDeMolde;
+  identificacion?: IdentificacionDeMolde;
+}): string[] {
+  const tinta = (molde.campos ?? []).filter((c) => TIPOS_TINTA.includes(c.tipo));
+  if (tinta.length === 0) return [];
+  const avisos: string[] = [];
+  // 1) Página con tinta donde el arnés directamente no arranca (< ARNES_ANCLAS_MIN votos
+  //    en ESA hoja). No bloquea: en esa página los recortes quedan en su zona declarada.
+  const paginasSinArn = new Set<number>();
+  const paginas = [...new Set(tinta.map((c) => Number(c.pagina) || 1))].sort((a, b) => a - b);
+  if (paginas.length > 1) {
+    for (const p of paginas) {
+      const n = anclasGeometricasDe(molde, p).length;
+      if (n >= ARNES_ANCLAS_MIN) continue;
+      paginasSinArn.add(p);
+      const campos = tinta
+        .filter((c) => (Number(c.pagina) || 1) === p)
+        .map((c) => c.etiqueta || c.id)
+        .join(', ');
+      avisos.push(
+        `página ${p}: ${n} ancla(s) votante(s) de ${ARNES_ANCLAS_MIN} — ahí el recorte no se proyecta y queda en la zona declarada (${campos})`,
+      );
+    }
+  }
+  // 2) Un aviso POR PÁGINA, no por campo: doce firmas huérfanas son el MISMO problema y
+  //    doce líneas idénticas en el toast de Studio tapan la señal. Las páginas ya
+  //    nombradas arriba se omiten: sin arnés no hay banda que medir, sería repetir el
+  //    mismo defecto con otras palabras.
+  const huerfanas = new Map<number | undefined, string[]>();
+  for (const c of tinta) {
+    if (paginasSinArn.has(Number(c.pagina) || 1)) continue;
+    const centro = centroTintaDe(c);
+    if (!centro) continue;
+    const votos = anclasGeometricasDe(molde, c.pagina);
+    if (votos.some((v) => Math.abs(v.y - centro.y) <= ARNES_BANDA_Y)) continue;
+    huerfanas.set(c.pagina, [...(huerfanas.get(c.pagina) ?? []), c.etiqueta || c.id]);
+  }
+  for (const [pagina, etiquetas] of huerfanas) {
+    avisos.push(
+      `${pagina === undefined ? '' : `página ${pagina}: `}${etiquetas.join(', ')}: ninguna ancla cae en la banda de su zona de tinta (±${ARNES_BANDA_Y} de página) — el recorte no tendrá soporte local y quedará en revisión`,
+    );
+  }
+  return avisos;
+}
+
+/**
  * Motivos legibles por los que un molde NO pasa `esMoldeUniversal` (para el
  * toast/400 con detalle, G-9: aplicarJson y la API los muestran al usuario).
  */
@@ -1282,6 +1509,27 @@ export function erroresMolde(obj: unknown): string[] {
       for (const e of erroresExtraccion(f.extraccion)) errores.push(`${donde}: ${e}`);
     }
   });
+  // PLAN 2026-12-04 §E: los recortes de tinta se guían SIEMPRE por la geometría del
+  // documento, y sin `ARNES_ANCLAS_MIN` votos no hay modelo (el motor devolvería null
+  // y el campo quedaría en `arnes_geometria_insuficiente` en cada foto). Eso es un error
+  // de modelado del molde, no del OCR — se exige aquí, antes de fotografiar nada.
+  const tinta = m.campos.filter((c) =>
+    TIPOS_TINTA.includes(String((c as Record<string, unknown>)?.tipo)),
+  );
+  if (tinta.length > 0) {
+    // El BLOQUEO es por molde (letra del plan §E). Medido el 2026-12-04: el acta real
+    // e14 tiene 6 zonas de tinta en la página 2 y solo 2 anclas votantes ahí — bloquear
+    // por página volvería inguardables moldes que hoy funcionan. Lo por-página se AVISA
+    // (`avisosGeometricosDe`) y el motor lo tolera con `arnes_geometria_insuficiente`.
+    const votos = anclasGeometricasDe(
+      m as unknown as { campos: CamposDeMolde; identificacion?: IdentificacionDeMolde },
+    );
+    if (votos.length < ARNES_ANCLAS_MIN) {
+      errores.push(
+        `${tinta.length} campo(s) de tinta (firma/presencia/checkbox) con ${votos.length} ancla(s) que pueden votar geometría: el arnés necesita ${ARNES_ANCLAS_MIN} — declara 'rect' en las anclas de campo o en molde.identificacion.anclas (las anclas de un campo de firma no votan: son lo que hay que reubicar)`,
+      );
+    }
+  }
   return errores;
 }
 
@@ -1518,6 +1766,9 @@ function erroresIdentificacion(identificacion: unknown): string[] {
         (!Array.isArray(an.variantes) || !an.variantes.every((v) => typeof v === 'string' && v.trim()))
       ) {
         errores.push(`identificacion.anclas[${i + 1}]: variantes debe ser un arreglo de textos no vacíos`);
+      }
+      if (an?.rect !== undefined && !esRectValido(an.rect)) {
+        errores.push(`identificacion.anclas[${i + 1}]: rect debe ser {x,y,w,h} normalizados`);
       }
     });
   }
