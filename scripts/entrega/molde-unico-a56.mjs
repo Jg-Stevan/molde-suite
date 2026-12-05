@@ -26,6 +26,7 @@
  * Uso:
  *   node scripts/entrega/molde-unico-a56.mjs --volcar
  *   node scripts/entrega/molde-unico-a56.mjs --volcar --molde apps/tamiz/public/dev-fixtures/Recibo_de_pago.molde.json --repetir 2
+ *   node scripts/entrega/molde-unico-a56.mjs --volcar --borrar "Recibo de pago — real (A/B/C);Recibo de pago"
  *   node scripts/entrega/molde-unico-a56.mjs --sin-adb --cdp http://127.0.0.1:9222   (arnés en escritorio)
  */
 import { execFileSync } from "node:child_process";
@@ -71,6 +72,23 @@ function adb(args, opt = {}) {
   return execFileSync(ADB, args, { encoding: opt.bin ? "buffer" : "utf-8", maxBuffer: 64 * 1024 * 1024, ...opt });
 }
 
+let SERIAL = null;
+
+/** Despierta y descruza la pantalla. MEDIDO: con el A56 dormido
+ *  (`dumpsys power` → mInteractive=false) el Chrome del teléfono se congela y
+ *  `Runtime.evaluate` NO devuelve nunca — la corrida se queda muda hasta el plazo.
+ *  Se llama al armar el tendido y antes de cada paso que toca la UI. */
+function despertar() {
+  if (!SERIAL) return;
+  const s = ["-s", SERIAL];
+  try {
+    adb([...s, "shell", "input", "keyevent", "KEYCODE_WAKEUP"]);
+    adb([...s, "shell", "wm", "dismiss-keyguard"]);
+  } catch {
+    /* --sin-adb, o pantalla ya despierta: no es un fallo de la medición */
+  }
+}
+
 function prepararTendido() {
   if (SIN_ADB) return null;
   const lineas = adb(["devices"]).split("\n").slice(1).map((l) => l.trim().split(/\s+/)).filter((p) => p[1] === "device").map((p) => p[0]);
@@ -80,8 +98,13 @@ function prepararTendido() {
   }
   const s = ["-s", lineas[0]];
   progreso(`serial ${lineas[0]}`);
+  despertar();
+  adb([...s, "shell", "settings", "put", "system", "screen_timeout", "300000"]);
+  adb([...s, "shell", "svc", "power", "stayon", "true"]);
   adb([...s, "reverse", "tcp:3100", `tcp:${PUERTO_DEV}`]);
   adb([...s, "forward", "tcp:9223", "localabstract:chrome_devtools_remote"]);
+  SERIAL = lineas[0];
+  despertar();
   return lineas[0];
 }
 
@@ -123,24 +146,53 @@ class Cdp {
   escuchar(evento, fn) {
     (this.oyentes.get(evento) ?? this.oyentes.set(evento, []).get(evento)).push(fn);
   }
-  async evaluar(expresion, { awaitPromise = true } = {}) {
-    const r = await this.enviar("Runtime.evaluate", { expression: expresion, awaitPromise, returnByValue: true });
+  // PLAZO: si la página no responde (pantalla apagada, navegación a mitad,
+  // Chrome congelado), 'Runtime.evaluate' NUNCA devuelve. Sin reloj la corrida se
+  // queda muda hasta el timeout del arnés; con él dice dónde se colgó.
+  async evaluar(expresion, { awaitPromise = true, plazo = 120000 } = {}) {
+    const r = await Promise.race([
+      this.enviar("Runtime.evaluate", { expression: expresion, awaitPromise, returnByValue: true }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("CDP: la página no respondió en " + plazo / 1000 + " s (¿pantalla del cel apagada?)")), plazo)),
+    ]);
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value;
   }
   cerrar() { try { this.ws.close(); } catch { /* ya cerrado */ } }
 }
 
+/** `GET /json` del Chrome del cel. MEDIDO: con la pantalla apagada el socket del
+ *  `adb forward` queda vivo pero el servidor no responde, y `fetch` sin reloj se
+ *  cuelga del HeadersTimeout de undici (80 s) o no termina. Se reintenta con
+ *  Agent() propio (así no mata el fetch global de Node 24) y se despierta el
+ *  teléfono entre intentos. */
+async function diana({ reintentos = 6, ms = 6000 } = {}) {
+  const Http = await import("node:http");
+  const agent = new Http.Agent({ keepAlive: false, headersTimeout: ms, bodyTimeout: ms });
+  let ultimo = null;
+  for (let i = 0; i < reintentos; i++) {
+    try {
+      const r = await fetch(`${CDP}/json`, { agent, signal: AbortSignal.timeout(ms) });
+      return await r.json();
+    } catch (e) {
+      ultimo = e;
+      progreso(`/json sin respuesta (${e.name ?? e.code ?? e.message}), despierto y reintento ${i + 1}/${reintentos}`);
+      despertar();
+      await new Promise((r) => setTimeout(r, 4000));
+    }
+  }
+  throw new Error(`CDP mudo en ${CDP}: ${ultimo?.message ?? ultimo} — ¿el Chrome del cel está abierto y la pantalla despierta?`);
+}
+
 async function paginaDeApp() {
-  const diana = await (await fetch(`${CDP}/json`)).json();
-  const app = diana.find((t) => t.type === "page" && (t.url || "").includes(PISTA));
+  const dianaLista = await diana();
+  const app = dianaLista.find((t) => t.type === "page" && (t.url || "").includes(PISTA));
   if (app?.webSocketDebuggerUrl) return app.webSocketDebuggerUrl;
   const version = await (await fetch(`${CDP}/json/version`)).json();
   const navegador = await Cdp.abrir(version.webSocketDebuggerUrl);
   const { targetId } = await navegador.enviar("Target.createTarget", { url: ORIGEN });
   navegador.cerrar();
   await new Promise((r) => setTimeout(r, 4000));
-  const otra = await (await fetch(`${CDP}/json`)).json();
+  const otra = await diana();
   const nueva = otra.find((t) => t.id === targetId) ?? otra.find((t) => t.type === "page");
   if (!nueva?.webSocketDebuggerUrl) throw new Error("sin target de página en el Chrome del teléfono");
   return nueva.webSocketDebuggerUrl;
@@ -198,7 +250,11 @@ function slug(v) {
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
 }
-const clavePapel = (f) => slug(f.documento || f.nombre || "molde");
+/** Mismo criterio que el motor desde 2026-12-05: ÚLTIMO segmento del `documento`
+ *  (el catálogo siembra `generico/recibo_pago`, el molde del dueño dice
+ *  `recibo_pago`: la familia es anaquel, no papel). */
+const clavePapel = (f) =>
+  slug(String(f.documento ?? "").split("/").pop() || f.nombre || "molde");
 
 /* ── correr el guardado REAL por el Panel MOLDES ─────────────────────────── */
 
@@ -237,21 +293,51 @@ async function abrirPanel(cdp) {
 }
 
 /** Escribe en el textarea con el setter nativo (React ignora `value=` directo),
- *  pulsa APLICAR y luego GUARDAR: el mismo `guardarMolde` del operador. */
-async function guardarPorElPanel(cdp, texto) {
+ *  pulsa APLICAR y luego GUARDAR: el mismo `guardarMolde` del operador.
+ *  Si algo no está, el mensaje dice QUÉ: sin diagnóstico el banco reportaba
+ *  «SIN APLICAR» sin distinguir botón ausente, botón deshabilitado o textarea
+ *  fantasma (medido en el A56: el setter no siempre prende). */
+async function guardarPorElPanel(cdp, texto, options = {}) {
   const si = await cdp.evaluar(
     `(async () => {
-      const ta = document.querySelector('textarea[aria-label="Pegar JSON del molde"]');
-      if (!ta) return 'SIN TEXTAREA';
+      const tas = [...document.querySelectorAll('textarea[aria-label="Pegar JSON del molde"]')];
+      if (tas.length === 0) return 'SIN TEXTAREA';
+      const ver = [];
+      const aplicarDe = (ta) => {
+        const raiz = ta.closest('div') ?? document;
+        return [...raiz.querySelectorAll('button')]
+          .find((b) => /APLICAR JSON/i.test(b.textContent || '')) ?? null;
+      };
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-      setter.call(ta, ${JSON.stringify(texto)});
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
-      await new Promise((r) => setTimeout(r, 400));
-      const aplicar = [...document.querySelectorAll('button')].find((b) => /APLICAR JSON/i.test(b.textContent || ''));
-      if (!aplicar || aplicar.disabled) return 'SIN APLICAR';
+      for (let i = 0; i < tas.length; i++) {
+        const ta = tas[i];
+        setter.call(ta, ${JSON.stringify(texto)});
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 600));
+        const a = aplicarDe(ta);
+        ver.push('#' + i + (ta.offsetParent ? '' : ':oculto') + ':len=' + ta.value.length +
+                 '/btn=' + (a ? (a.disabled ? 'disabled' : 'activo') : 'ausente'));
+        if (a && !a.disabled) break;
+      }
+      const activo = tas.findIndex((t) => { const b = aplicarDe(t); return b && !b.disabled; });
+      if (activo < 0) return 'NINGUN PANEL TOMA EL JSON · ' + ver.join(' ') + ' · textareas=' + tas.length;
+      const aplicar = aplicarDe(tas[activo]);
       aplicar.click();
       await new Promise((r) => setTimeout(r, 2500));
-      const guardar = [...document.querySelectorAll('button')].find((b) => /GUARDAR EN EL DISPOSITIVO/i.test(b.textContent || ''));
+      const raiz = tas[activo].closest('div');
+      if (${options.soloActivar ? "true" : "false"}) {
+        // Solo el gesto ACTIVAR (sin GUARDAR): prueba de la autoguarda añadida a
+        // PanelMoldes.onActivarPrevia.
+        const activar = [...(raiz ?? document).querySelectorAll('button')]
+          .find((b) => /^\s*ACTIVAR\s*$/i.test(b.textContent || ''));
+        if (!activar) return 'SIN ACTIVAR · ' + (document.querySelector('[role=alert]')?.innerText ?? 'sin previa').slice(0, 200);
+        activar.click();
+        await new Promise((r) => setTimeout(r, 2000));
+        return [...document.querySelectorAll('[role=status], p')]
+          .map((p) => p.textContent || '').filter((t) => /MOLDE ACTIVO|Guardado|conserv|absorbido|RECHAZADO/i.test(t)).slice(0, 2).join(' | ') || 'sin mensaje';
+      }
+      const guardar = [...(raiz ?? document).querySelectorAll('button')]
+        .find((b) => /GUARDAR EN EL DISPOSITIVO/i.test(b.textContent || ''));
       if (!guardar) return 'SIN GUARDAR · ' + (document.querySelector('[role=alert]')?.innerText ?? 'sin previa').slice(0, 200);
       guardar.click();
       await new Promise((r) => setTimeout(r, 2000));
@@ -320,22 +406,33 @@ async function main() {
   guardarInforme();
   progreso(`informe (parcial, con el respaldo): ${archivo}`);
 
+  let canonico = null;
   if (RUTA_MOLDE) {
     const crudo = readFileSync(resolve(RAIZ, RUTA_MOLDE), "utf8");
     const sobre = JSON.parse(crudo);
     const molde = bandera("crudo") ? sobre : (sobre.molde ?? sobre);
+    canonico = {
+      nombre: molde.nombre,
+      clave: clavePapel({ documento: molde.documento, nombre: molde.nombre }),
+      campos: molde.campos?.length ?? 0,
+      anclasConRect: (molde.identificacion?.anclas ?? []).filter((a) => a?.rect).length,
+    };
     const panel = await abrirPanel(cdp);
     progreso(`panel: ${JSON.stringify(panel)}`);
     if (!panel.listo) throw new Error("no se llegó al Panel MOLDES (tuerca en la vista PLANTILLAS)");
     for (let i = 0; i < REPETIR; i++) {
-      const paso = await guardarPorElPanel(cdp, JSON.stringify(sobre));
-      progreso(`guarda ${i + 1}/${REPETIR} por el panel → ${paso}`);
+      const paso = await guardarPorElPanel(cdp, JSON.stringify(sobre), {
+        soloActivar: bandera("solo-activar"),
+      });
+      progreso(`guarda ${i + 1}/${REPETIR} por el panel${bandera("solo-activar") ? " (solo ACTIVAR)" : ""} → ${paso}`);
       informe.pasos.push({ n: i + 1, mensaje: paso });
       await abrirPanel(cdp);
     }
   }
 
-  const nombresABorrar = (arg("borrar", "") || "").split(",").filter(Boolean);
+  // Separador `;": los NOMBRES de molde llevan coma («Recibo de pago (REC A · impreso, firmas
+  // vacías)») y no pueden ser la coma lo que separa la lista.
+  const nombresABorrar = (arg("borrar", "") || "").split(";").filter(Boolean);
   if (nombresABorrar.length) {
     if (!bandera("volcar")) {
       throw new Error("--borrar exige --volcar: primero se respalda la biblioteca (los moldes del cel no están en el repo).");
@@ -351,18 +448,60 @@ async function main() {
 
   // Criterio: UNA fila por papel. Se evalúa sobre el papel del molde sembrado si
   // lo hay, y sobre TODA la biblioteca siempre (un duplicado heredado también cuenta).
+  // Un grupo NO es defecto cuando lo que sobra es una fila del OPERADOR: la regla
+  // histórica («el catálogo jamás pisa lo tuyo») la mantiene a propósito, y el
+  // router ya la colapsa con `dedupPapel`. Se reporta aparte, no como fallo.
   const papeles = new Map();
   for (const f of informe.despues) {
     const k = clavePapel(f);
-    papeles.set(k, [...(papeles.get(k) ?? []), f.id]);
+    papeles.set(k, [...(papeles.get(k) ?? []), f]);
   }
-  const duplicados = [...papeles.entries()].filter(([, ids]) => ids.length > 1);
-  informe.duplicados = Object.fromEntries(duplicados);
-  informe.veredicto = duplicados.length === 0 ? "UN MOLDE POR PAPEL" : `DOBLE MOLDE EN ${duplicados.map(([k]) => k).join(", ")}`;
+  const grupos = [...papeles.entries()].filter(([, filas]) => filas.length > 1);
+  informe.duplicados = Object.fromEntries(
+    grupos.map(([k, filas]) => [k, filas.map((f) => `${f.id}(${f.origen ?? "-"})`)]),
+  );
+  const reales = grupos.filter(([, filas]) => filas.filter((f) => f.origen !== "operador").length > 1);
+  const protegidos = grupos.filter(([, filas]) => filas.some((f) => f.origen === "operador"));
+  informe.veredicto =
+    reales.length === 0
+      ? "UN MOLDE POR PAPEL"
+      : `DOBLE MOLDE EN ${reales.map(([k]) => k).join(", ")}`;
+  // Contar filas no basta: hay que decir CUÁL quedó. Medido el 2026-12-05 — el
+  // barrido dejó UNA sola fila de `recibo_pago` (veredicto verde) y era la rig, 9
+  // campos y 0 anclas: el canónico del dueño, con 21 campos y 6 anclas con `rect`,
+  // estaba borrado. El veredicto contó bien y el resultado estaba mal.
+  if (canonico) {
+    const viva = informe.despues.find((f) => clavePapel(f) === canonico.clave) ?? null;
+    informe.canonico = {
+      esperado: `${canonico.nombre} · ${canonico.campos} campos · ${canonico.anclasConRect} anclas con rect`,
+      quedoViva: viva ? `${viva.nombre} · ${viva.campos} campos · ${viva.anclasConRect} anclas con rect` : "NINGUNA",
+      intacta: !!viva && viva.nombre === canonico.nombre,
+      guardadoEn: viva?.guardadoEn ?? null,
+      // Con `--solo-activar` esto es la prueba de la autoguarda: la fila se escribió
+      // DURANTE esta corrida sin tocar el botón GUARDAR (`PanelMoldes.onActivarPrevia`).
+      autoguardada: !!viva && String(viva.guardadoEn ?? "") >= String(informe.fecha ?? ""),
+    };
+    if (!informe.canonico.intacta) {
+      informe.veredicto = `SE ABSORBIÓ EL CANÓNICO (${canonico.clave})`;
+    }
+  }
+  informe.protegidosPorOperador = protegidos.map(([k]) => k);
   guardarInforme();
-  progreso(`después: ${informe.despues.length} filas · ${informe.veredicto}`);
+  progreso(
+    `después: ${informe.despues.length} filas · ${informe.veredicto}` +
+      (informe.canonico ? ` · canónica viva: ${informe.canonico.quedoViva}` : "") +
+      (informe.protegidosPorOperador.length
+        ? ` · protegidas por el operador: ${informe.protegidosPorOperador.join(", ")}`
+        : ""),
+  );
   progreso(`informe: ${archivo}${bandera("volcar") ? " (con el respaldo completo de la biblioteca)" : ""}`);
   cdp.cerrar();
 }
 
-await main();
+/* El informe parcial ya lo escribe `main()` ANTES de cualquier mutación, así que
+   un fallo de CDP o de la red no deja la corrida sin registro. */
+await main().catch((e) => {
+  progreso("FALLO: " + ((e && e.message) || String(e)));
+  if (e && e.stack) console.error(e.stack);
+  process.exitCode = 1;
+});

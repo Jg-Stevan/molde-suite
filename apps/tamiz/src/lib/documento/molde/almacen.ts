@@ -51,15 +51,22 @@ function abrirDb(): Promise<IDBDatabase> {
   });
 }
 
-/** Clave de identidad de un molde: què PAPEL describe, no cómo se llama ni qué
+/** Clave de identidad de un molde: qué PAPEL describe, no cómo se llama ni qué
  *  bytes tenga. Dueño 2026-12-05: *«solo deberia existir solo un molde de recibo
  *  de pago … unir lo mejor de uno y otro»* — mientras la fila se claveara por
  *  checksum, cada re-guardado (el `geometria_ref` de #53 cambió el hash) abría una
  *  fila NUEVA y dejaba la vieja viva, y `candidatosDeSesion` las mandaba las dos a
  *  competir por la misma hoja. `documento` es lo que el molde declara; si no lo
- *  declara, el `nombre` normalizado es lo único que queda. */
+ *  declara, el `nombre` normalizado es lo único que queda.
+ *
+ *  Último segmento del `documento`, medido en el escritorio el 2026-12-05: el
+ *  catálogo empaquetado escribe `generico/recibo_pago` y el molde importado del
+ *  dueño declara `recibo_pago`. La familia del prefijo es ANAQUEL, no papel — con
+ *  la cadena completa A no absorbía sus propias filas sembradas y seguían tres
+ *  candidatos para una hoja. */
 export function claveDocumentoDe(molde: MoldeUniversal): string {
-  return slug(molde.documento || molde.nombre || 'molde');
+  const documento = String(molde.documento ?? '').split('/').pop() ?? '';
+  return slug(documento || molde.nombre || 'molde');
 }
 
 /** `molde_<clave>`: mismo papel ⇒ misma fila ⇒ `put` actualiza en vez de duplicar. */
@@ -95,7 +102,7 @@ function esDelOperador(molde: MoldeUniversal): boolean {
 }
 
 /** Decisión de guarda, SIN IndexedDB (pura para poder probarla, mismo criterio que
- *  `planDeDuplicados` en catalogo.ts). */
+ *  `absorberDuplicados` en catalogo.ts). */
 export interface PlanAbsorcion {
   id: string;
   /** Filas del MISMO papel (o con el mismo nombre) que esta guarda reemplaza. */
@@ -113,10 +120,16 @@ export function planDeAbsorcion(
   if (vigente && esDelOperador(vigente.json) && !esDelOperador(molde)) {
     return { id, absorbidos: [], intactaPorOperador: true };
   }
+  const llegaDelOperador = esDelOperador(molde);
   return {
     id,
+    // Entre dos filas del OPERADOR manda la que llega: la protección es contra el
+    // catálogo («el catálogo jamás pisa lo tuyo»), no entre decisiones del humano
+    // («Duro: un molde por documento, absorbe»). Sin esta cláusula A y `molde_rig_a56`
+    // convivían guardado tras guardado — medido el 2026-12-05 en el A56: ninguna de
+    // las dos absorbía a la otra porque las dos se declaraban del operador.
     absorbidos: existentes
-      .filter((f) => f.id !== id && !esDelOperador(f.json) && mismoPapel(f.json, molde))
+      .filter((f) => f.id !== id && mismoPapel(f.json, molde) && (llegaDelOperador || !esDelOperador(f.json)))
       .map((f) => f.id),
     intactaPorOperador: false,
   };

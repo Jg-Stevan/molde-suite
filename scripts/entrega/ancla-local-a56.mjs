@@ -40,7 +40,7 @@ const bandera = (nombre) => process.argv.includes(`--${nombre}`);
 
 const CDP = arg("cdp", "http://127.0.0.1:9223");
 const PUERTO_DEV = arg("puerto", "3120");
-const RUTA_MOLDE = arg("molde", join("apps", "tamiz", "public", "dev-fixtures", "Recibo_de_pago.molde.json"));
+const RUTA_MOLDE = arg("molde", join("apps", "tamiz", "public", "moldes", "recibo_pago.molde.json"));
 const SIN_ADB = bandera("sin-adb");
 // En el cel el dev server del PC se ve como `localhost:3100` (adb reverse);
 // sin adb se apunta directo al puerto del PC.

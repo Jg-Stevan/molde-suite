@@ -40,12 +40,26 @@ describe("claveDocumentoDe — la identidad es el papel, no los bytes", () => {
     expect(claveDocumentoDe(molde({ nombre: "Acta E-14 Exterior" }))).toBe("acta-e-14-exterior");
   });
 
+  it("ignora el prefijo de familia: el catálogo siembra `generico/recibo_pago`", () => {
+    // Medido en el escritorio el 2026-12-05: A declara `recibo_pago` y las filas
+    // sembradas del catálogo `generico/recibo_pago`. Con la cadena completa el
+    // prefijo partía el papel en dos y seguían tres candidatos por hoja.
+    expect(
+      claveDocumentoDe(molde({ nombre: "Recibo C", documento: "generico/recibo_pago" })),
+    ).toBe(claveDocumentoDe(molde({ nombre: "Recibo de pago", documento: "recibo_pago" })));
+  });
+
   it("es tolerante a tildes, mayúsculas, barras y espacios de sobra", () => {
-    expect(claveDocumentoDe(molde({ nombre: "x", documento: "Genérico / Recibo Pago " }))).toBe("generico-recibo-pago");
+    expect(claveDocumentoDe(molde({ nombre: "x", documento: "Genérico / Recibo Pago " }))).toBe("recibo-pago");
     expect(claveDocumentoDe(molde({ nombre: "RECIBO DE PAGO" }))).toBe("recibo-de-pago");
     expect(claveDocumentoDe(molde({ nombre: "Comprobante de Entrega" }))).toBe(
       claveDocumentoDe(molde({ nombre: "comprobante  de   entrega" })),
     );
+  });
+
+  it("un `documento` vacío o solo barras no rompe la clave", () => {
+    expect(claveDocumentoDe(molde({ nombre: "Acta E-14", documento: "" }))).toBe("acta-e-14");
+    expect(claveDocumentoDe(molde({ nombre: "Acta E-14", documento: "/" }))).toBe("acta-e-14");
   });
 });
 
@@ -86,6 +100,18 @@ describe("planDeAbsorcion — guardar reemplaza, no acumula", () => {
     expect(r.absorbidos).toEqual([]);
   });
 
+  it("un molde del operador SÍ absorbe a otra fila del operador del mismo papel", () => {
+    // Regresión del A56 (2026-12-05): `molde_recibo-pago` y `molde_rig_a56` eran
+    // ambas `origen:'operador'`, así que ninguna absorbía a la otra y el papel
+    // seguía con dos candidatos. La protección es contra el CATÁLOGO; entre dos
+    // decisiones del humano manda la que llega.
+    const delOperador = { ...copia, meta: { origen: "operador" } } as MoldeUniversal;
+    const rig = fila("molde_rig_a56", delOperador);
+    const r = planDeAbsorcion([rig], molde({ ...can, meta: { origen: "operador" } }));
+    expect(r.intactaPorOperador).toBe(false);
+    expect(r.absorbidos).toEqual(["molde_rig_a56"]);
+  });
+
   it("no toca los demás papeles", () => {
     const acta = fila("molde_acta-e-14", molde({ nombre: "Acta E-14 Exterior", documento: "acta_e14" }));
     expect(planDeAbsorcion([acta], can).absorbidos).toEqual([]);
@@ -112,6 +138,39 @@ describe("absorberDuplicados — limpieza por papel en el barrido del catálogo"
     expect(ids).toEqual(["cat"]);
   });
 
+  it("entre dos filas del operador gana la VIGENTE, no la última listada", () => {
+    // Regresión medida en el A56 (2026-12-05): `molde_recibo-pago` (el canónico del
+    // dueño) y `molde_rig_a56` eran ambas `origen:'operador'`, y el barrido borró la
+    // buena porque robaba el puesto en cada coincidencia de operador.
+    // `listarMoldes` ordena por `guardadoEn` descendente ⇒ lo recibido primero ES lo
+    // más nuevo, y eso es lo que debe sobrevivir.
+    expect(
+      absorberDuplicados([
+        { id: "recibo-pago", molde: molde({ nombre: "Recibo de pago", documento: "recibo_pago" }), origen: "operador" },
+        { id: "rig_a56", molde: molde({ nombre: "Recibo (REC A)", documento: "generico/recibo_pago" }), origen: "operador" },
+      ]),
+    ).toEqual(["rig_a56"]);
+    // Y no importa cómo lleguen: al revés, sobrevive la otra.
+    expect(
+      absorberDuplicados([
+        { id: "rig_a56", molde: molde({ nombre: "Recibo (REC A)", documento: "generico/recibo_pago" }), origen: "operador" },
+        { id: "recibo-pago", molde: molde({ nombre: "Recibo de pago", documento: "recibo_pago" }), origen: "operador" },
+      ]),
+    ).toEqual(["recibo-pago"]);
+  });
+
+  it("el catálogo no desplaza a un molde del operador por aparecer después", () => {
+    // Tres filas del mismo papel: la vigente del operador manda sobre la vieja del
+    // operador Y sobre el catálogo, venga el catálogo donde venga.
+    expect(
+      absorberDuplicados([
+        { id: "ope-nueva", molde: molde({ nombre: "Recibo de pago", documento: "recibo_pago" }), origen: "operador" },
+        { id: "cat", molde: molde({ nombre: "Recibo de pago", documento: "generico/recibo_pago" }), origen: "catalogo" },
+        { id: "ope-vieja", molde: molde({ nombre: "Recibo (REC A)", documento: "recibo_pago" }), origen: "operador" },
+      ]),
+    ).toEqual(["cat", "ope-vieja"]);
+  });
+
   it("sin `documento` decide el nombre (comportamiento histórico)", () => {
     expect(
       absorberDuplicados([
@@ -122,11 +181,11 @@ describe("absorberDuplicados — limpieza por papel en el barrido del catálogo"
     ).toEqual(["v2"]);
   });
 
-  it("`documento` distinto con el MISMO nombre sigue siendo un duplicado", () => {
-    // Medido: el molde C declaraba `generico/recibo_pago` y el canónico `recibo_pago`,
-    // y los dos se llamaban «Recibo de pago». Clavar solo por `documento` los dejaba
-    // convivir y competir al OCR; la regla compartida con `guardarMolde` es nombre O
-    // documento.
+  it("`documento` con prefijo de catálogo y sin él son el MISMO papel", () => {
+    // Medido: el molde C declaraba `generico/recibo_pago` y el canónico
+    // `recibo_pago`, y los dos se llamaban «Recibo de pago». La clave toma el
+    // último segmento, así que colapsan por documento; el nombre sigue siendo la
+    // segunda puerta para los moldes que no declaran ninguno.
     expect(
       absorberDuplicados([
         { id: "c", molde: molde({ nombre: "Recibo de pago", documento: "generico/recibo_pago" }) },
@@ -139,7 +198,7 @@ describe("absorberDuplicados — limpieza por papel en el barrido del catálogo"
     expect(
       absorberDuplicados([
         { id: "c", molde: molde({ nombre: "Recibo C", documento: "generico/recibo_pago" }) },
-        { id: "a", molde: molde({ nombre: "Recibo de pago", documento: "recibo_pago" }) },
+        { id: "a", molde: molde({ nombre: "Recibo de pago", documento: "recibo_transferencia" }) },
       ]),
     ).toEqual([]);
   });

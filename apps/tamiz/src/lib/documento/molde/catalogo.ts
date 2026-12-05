@@ -136,21 +136,6 @@ export interface FilaCatalogo {
   origen?: 'catalogo' | 'operador';
 }
 
-/**
- * Ids duplicados a borrar: una sola fila por nombre visible. Gana la del
- * operador (el humano manda sobre el empaquetado); entre filas del catálogo la
- * más reciente (las filas de `listarMoldes` vienen ordenadas por `guardadoEn`
- * descendente). PURA para poder probar el criterio sin IndexedDB.
- */
-export function planDeDuplicados(filas: readonly FilaCatalogo[]): string[] {
-  const ganadora = new Map<string, FilaCatalogo>();
-  for (const f of filas) {
-    const actual = ganadora.get(f.nombre);
-    if (!actual || (f.origen === 'operador' && actual.origen !== 'operador')) ganadora.set(f.nombre, f);
-  }
-  return filas.filter((f) => ganadora.get(f.nombre)?.id !== f.id).map((f) => f.id);
-}
-
 /** Nombres visibles que pertenecen al operador: el catálogo no los pisa. */
 export function nombresDeOperador(filas: readonly FilaCatalogo[]): Set<string> {
   return new Set(filas.filter((f) => f.origen === 'operador').map((f) => f.nombre));
@@ -166,15 +151,25 @@ export function nombresDeOperador(filas: readonly FilaCatalogo[]): Set<string> {
 export function absorberDuplicados(
   filas: readonly { id: string; molde: MoldeUniversal; origen?: 'catalogo' | 'operador' }[],
 ): string[] {
-  const grupos: { gana: string; miembros: MoldeUniversal[] }[] = [];
+  const grupos: { gana: string; origen?: 'catalogo' | 'operador'; miembros: MoldeUniversal[] }[] = [];
   for (const f of filas) {
     const g = grupos.find((x) => x.miembros.some((m) => mismoPapel(m, f.molde)));
     if (!g) {
-      grupos.push({ gana: f.id, miembros: [f.molde] });
+      grupos.push({ gana: f.id, origen: f.origen, miembros: [f.molde] });
       continue;
     }
     g.miembros.push(f.molde);
-    if (f.origen === 'operador') g.gana = f.id;
+    // El operador manda sobre el catálogo, pero NO sobre otro del operador:
+    // `listarMoldes` llega ordenado por `guardadoEn` descendente (almacen.ts:138),
+    // así que la primera de su clase ya es la vigente. Robar el puesto en cada
+    // coincidencia lo entregaba a la ÚLTIMA — medido en el A56 el 2026-12-05: dos
+    // filas de operador para `recibo_pago` (el canónico del dueño, 21 campos y 6
+    // anclas con `rect`, y una rig de 9 campos sin anclas) y el barrido borró el
+    // bueno porque el rig caía después en el listado.
+    if (f.origen === 'operador' && g.origen !== 'operador') {
+      g.gana = f.id;
+      g.origen = 'operador';
+    }
   }
   return filas.filter((f) => !grupos.some((g) => g.gana === f.id)).map((f) => f.id);
 }
@@ -199,9 +194,11 @@ export async function sembrarCatalogo(): Promise<ResultadoSiembra> {
     );
     resultado.omitidos = decision.bloqueados;
     // Barrido de duplicados heredados: las versiones anteriores a la política de
-    // actualización dejaron varias filas del mismo molde conviviendo (medido en
-    // el banco del corpus impreso: v1.4.1 y v1.4.0 junto a v1.5.0). Se barre por
-    // PAPEL (`documento`), no solo por nombre visible.
+    // actualización dejaron varias filas del mismo molde conviviendo (medido en el
+    // A56, 2026-12-05: NUEVE filas, TRES del mismo recibo y DOS del mismo
+    // comprobante, todas con id `molde_<hash16>` porque la fila se claveaba por
+    // `checksum`). Se barre con `mismoPapel` — documento declarado O nombre
+    // normalizado —, la MISMA regla del almacén.
     const aBorrar = absorberDuplicados(
       filas.map((f) => ({ id: f.id, molde: f.json, origen: origen(f) })),
     );

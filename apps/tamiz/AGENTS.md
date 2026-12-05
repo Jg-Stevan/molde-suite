@@ -74,6 +74,15 @@ Estado del motor, decisiones tomadas y pendientes abiertos: `lessons/`
   dispositivo (IndexedDB/localStorage) y ninguna etapa del ciclo necesita
   servidor. Esto es un requisito de funcionamiento, no una prohibición de añadir
   sincronización en el futuro — ver «Offline-first es el contrato» en la raíz.
+- **Un papel, un molde** (dueño 2026-12-05): la biblioteca IndexedDB se clavea por
+  el documento que describe (`almacen.ts:claveDocumentoDe`), no por el checksum ni
+  por el nombre de archivo. Guardar dos veces el mismo papel **actualiza** la fila y
+  absorbe las del mismo papel; `mismoPapel` es la única regla de identidad y la
+  comparten el almacén, el barrido del catálogo (`absorberDuplicados`) y el router
+  (`dedupPapel`). La excepción es deliberada y no se toca: una fila del operador
+  (`meta.origen: "operador"`) jamás la absorbe el catálogo. Dos candidatos del mismo
+  papel no son tolerancia, son lotería — medido: tres filas del mismo recibo y el
+  peor ganando el acta.
 - Los modelos ONNX no van en el repo ni se modifican; se configuran por URL
   (`NEXT_PUBLIC_DLA_*`) y sin URL el Nivel 1 sigue funcionando igual.
 - Push a `main` solo con autorización del dueño (rama + PR por defecto).

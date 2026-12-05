@@ -507,6 +507,42 @@ En modo AUTO, la app elige la plantilla por sus anclas; el molde activo solo
 desempata. Con `meta.origen: "operador"` tu molde nunca es reemplazado por el
 catálogo empaquetado.
 
+### Un papel, una fila (invariante desde 2026-12-05)
+
+La biblioteca IndexedDB (`almacen.ts`) clavea cada fila por el **papel que
+describe**, no por los bytes del archivo: `idDe(molde) = molde_<slug(último
+segmento de documento || nombre)>`. El `documento` del catálogo viene con prefijo
+de familia (`generico/recibo_pago`) y el molde escrito a mano suele decir
+`recibo_pago`: el prefijo es el anaquel, no la hoja, por eso la clave toma solo el
+último segmento. `mismoPapel(a, b)` es la única regla de identidad — clave de
+documento igual **o** `slug(nombre)` igual — y la comparten `guardarMolde`, el
+barrido del catálogo (`absorberDuplicados`) y el router (`dedupPapel`), para que no
+puedan contradecirse.
+
+Por qué: mientras la fila se claveó por `checksum`, cada re-guardado del mismo
+recibo abrió una fila nueva (el `geometria_ref` de la ronda #53 cambió el hash).
+Medido en el A56: **9 filas, tres del mismo recibo**, y la copia de Studio —sin
+`geometriaRef` y con anclas sin `rect`— ganaba el acta y tapaba al molde bueno.
+Un papel con dos candidatos no es «más robusto», es una lotería.
+
+Reglas que de ahí siguen:
+
+- Volver a guardar el mismo papel **actualiza la fila** en vez de acumularla, y
+  absorbe las filas huérfanas del mismo papel.
+- **La fila del operador gana**: un molde con `meta.origen: "operador"` no se
+  absorbe ni se pisa; `guardarMolde` responde `intactaPorOperador: true` y la app
+  lo dice en pantalla.
+- El `slug` es tolerante a tildes, mayúsculas, barras y espacios, así que
+  `generico/recibo_pago` y `Generico / Recibo Pago` son el mismo papel; **no** lo
+  son dos textos de documento distintos, y la autoría se corrige a mano, no
+  adivinando.
+- Duplicar un molde en Studio (`duplicar()`) **conserva** `documento` a propósito:
+  la copia declara el mismo papel y el dispositivo la absorbe, que es lo que se
+  quiere cuando estás iterando sobre una plantilla.
+- Borrar el duplicado del celular es una decisión del operador (botón BORRAR del
+  panel), no del catálogo: la protección del operador es justo lo que impide que
+  una siembra borre trabajo ajeno.
+
 Para comprobar un molde contra fotos reales antes de confiar en él:
 
 ```bash

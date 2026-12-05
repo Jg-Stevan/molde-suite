@@ -192,3 +192,46 @@ como dato para decidir, no como cambio — `universal-engine.ts` no se tocó por
 3. **Paso 7 del plan:** entregado arriba («1 de 2»), con la muestra chica que es.
 4. **Fase 3** (discriminación de trazo en `rubrica.ts:80` / `perfil.ts:169` y re-arreglar
    `UMBRAL_TINTA_DEFAULT`): aplazada por el propio plan.
+
+## Censo de la biblioteca del celular (el porqué del doble molde)
+
+Volcado CRUDO desde el A56 con `scripts/entrega/molde-unico-a56.mjs --volcar` (CDP sobre
+`adb forward tcp:9223`), archivo `scripts/resultados/molde-unico-a56-2026-12-05-17-14-12.json`
+(216 KB, con el JSON completo de cada fila: es el respaldo, no un residuo). El molde
+ACTIVO en localStorage era `Recibo de pago` · `recibo_pago` · 21 campos: el canónico.
+
+| id de fila | nombre visible | `documento` | autoría | v | campos | anclas | anclas con `rect` | `geometriaRef` |
+|---|---|---|---|---|---|---|---|---|
+| `molde_56fcf42d667c88a8` | Recibo de pago | `generico/recibo_pago` | catálogo | 1.5.0 | 12 | 5 | **0** | 0 |
+| `molde_95d6c2430ec63d4f` | Recibo de pago — real (A/B/C) | `generico/recibo_pago` | catálogo | 1.0.0 | 12 | 0 | **0** | 0 |
+| `molde_rig_a56` | Recibo de pago (REC A · impreso, firmas vacías) | `generico/recibo_pago` | **operador** | 1.0.0 | 9 | 6 | **0** | 0 |
+| `molde_4b901a658cddc984` | Comprobante de entrega — real (A/B/C) | `generico/comprobante_entrega` | catálogo | 1.0.0 | 10 | 0 | **0** | 0 |
+| `molde_633dd0af483e3e29` | Comprobante de entrega del producto | `generico/comprobante_entrega` | catálogo | 1.5.0 | 10 | 6 | **0** | 0 |
+| `molde_8c0e442498112ed6` | Acta E-14 Exterior (…Transmisión) | `acta_e14` | catálogo | 3.0.0 | 21 | 0 | **0** | 0 |
+| `molde_863c900bc302eac6` | E-24 Cuadro de resultados | `generico/e24_cuadro` | catálogo | 1.2.0 | 14 | 0 | **0** | 0 |
+| `molde_89721c8fe588b707` | E-22 Resolución de la Comisión | `generico/e22_resolucion` | catálogo | 1.2.0 | 10 | 0 | **0** | 0 |
+| `molde_10f2d179e621b405` | E-26 Acta parcial del escrutinio | `generico/e26_acta_parcial` | catálogo | 1.2.0 | 42 | 0 | **0** | 0 |
+
+Lo que dice la tabla, medido:
+
+- **Tres filas del mismo recibo y dos del mismo comprobante.** Los ids son
+  `molde_<hash16>`: la fila se claveaba por `checksum`, así que cada re-guardado de
+  bytes distintos (cualquier edición en Studio) abrió fila nueva y dejó viva la vieja.
+- **Ninguna fila de la biblioteca tiene una sola ancla con `rect`.** Con anclas sin
+  coordenada, la Fase 2 no puede reubicar un recorte: `anclaLocal` no tiene de dónde.
+  La mejora de #54 SOLO existía en el molde ACTIVO (localStorage), que sí trae 6 anclas
+  con `rect` y 89 votos de `geometriaRef`. Por eso en pantalla no aparecía
+  `recorte_guiado_por_caja`: ganaba una fila del catálogo, no la buena.
+- **Las tres filas del recibo declaran `generico/recibo_pago`; el canónico declara
+  `recibo_pago`.** Con la cadena completa eran claves distintas, y los nombres
+  tampoco coinciden entre sí («Recibo de pago» / «Recibo de pago — real (A/B/C)» /
+  «Recibo de pago (REC A · impreso, firmas vacías)»): **ni la regla por `documento`
+  ni la por `nombre` las unía**, así que el router seguía recibiendo las tres. Este
+  censo es lo que obligó a afinar la guarda: `claveDocumentoDe` toma desde hoy el
+  **último segmento** del `documento` —el prefijo `generico/` es anaquel del
+  catálogo, no papel— y el nombre normalizado queda como segunda puerta para los
+  moldes que no declaran `documento`. Con esa regla las tres filas son UN papel y
+  `guardarMolde` absorbe las dos viejas.
+- `molde_rig_a56` es `meta.origen: 'operador'`: la protección histórica es lo único que
+  impidió que el catálogo la borrara, y también lo que hace que **quede en manos del
+  dueño** sacarla del teléfono (el catálogo no puede, el operador sí).
