@@ -14,6 +14,7 @@
 // la que calibra confMin/IoU reales antes de activar por defecto.
 
 import * as ort from 'onnxruntime-web';
+import { verificarBytesModelo } from './integridad';
 import { PRESETS, type Deteccion, type MensajeWorker, type RespuestaWorker } from './tipos';
 
 const CACHE_NOMBRE = 'dla-onnx-v1';
@@ -60,6 +61,15 @@ self.onmessage = async (e: MessageEvent<MensajeWorker>) => {
       responder({ tipo: 'listo', id: msg.id });
     }
   } catch (err) {
+    // F3-015 (auditoría): el bitmap de un 'detectar' fallido también se
+    // cierra — sin esto, un error de inferencia filtraba el recurso nativo.
+    if (msg.tipo === 'detectar') {
+      try {
+        msg.bitmap.close();
+      } catch {
+        /* ya cerrado o no cerrable: nada que hacer */
+      }
+    }
     responder({ tipo: 'error', id: msg.id, mensaje: err instanceof Error ? err.message : String(err) });
   }
 };
@@ -86,7 +96,12 @@ async function crearSesion(url: string): Promise<ort.InferenceSession> {
   }
 }
 
-/** Fetch del modelo con caché Cache Storage (descarga única por versión). */
+/** Fetch del modelo con caché Cache Storage (descarga única por versión).
+ * F3-001 (auditoría): los bytes se verifican contra el contrato
+ * (bytes + SHA-256 de MODELOS_LAYOUT) ANTES de cachear — un modelo corrupto
+ * o alterado no llega a crear sesión, y la caché solo contiene bytes
+ * verificados. Los HITS no se re-hashean (costo por sesión); la verificación
+ * en la descarga es la defensa. */
 async function bufferModelo(url: string): Promise<ArrayBuffer> {
   if (typeof caches !== 'undefined') {
     const cache = await caches.open(CACHE_NOMBRE);
@@ -94,17 +109,20 @@ async function bufferModelo(url: string): Promise<ArrayBuffer> {
     if (hit) return await hit.arrayBuffer();
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`Modelo no disponible (${resp.status}): ${url}`);
-    const clon = resp.clone();
+    const buf = await resp.arrayBuffer();
+    await verificarBytesModelo(varianteLayout, buf);
     try {
-      await cache.put(url, clon);
+      await cache.put(url, new Response(buf));
     } catch {
       /* caché llena/indisponible: la sesión igual se crea */
     }
-    return await resp.arrayBuffer();
+    return buf;
   }
   const resp = await fetch(url);
   if (!resp.ok) throw new Error(`Modelo no disponible (${resp.status}): ${url}`);
-  return await resp.arrayBuffer();
+  const buf = await resp.arrayBuffer();
+  await verificarBytesModelo(varianteLayout, buf);
+  return buf;
 }
 
 /** Preproceso letterbox cuadrado (NCHW float32) y corrida de la sesión. */
@@ -415,12 +433,17 @@ function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v));
 }
 
-/** NMS clásico sobre detecciones (solo decodificador yolo). */
+/** NMS clásico sobre detecciones (solo decodificador yolo).
+ * F3-010 (auditoría): suprime con IoU >= umbral — la MISMA semántica del
+ * NMS canónico `nmsClaseAgnostico` de layout-core (con `>` estricto, un par
+ * con IoU EXACTAMENTE 0.5 daba 1 caja aquí y 2 en layout-core). El empate
+ * EXACTO de score sigue decidiéndose por orden de entrada (sort estable),
+ * decisión documentada: la lista del modelo llega ordenada por conf. */
 function nms(lista: Deteccion[], iouUmbral: number): Deteccion[] {
   const orden = [...lista].sort((a, b) => b.conf - a.conf);
   const keep: Deteccion[] = [];
   for (const d of orden) {
-    if (keep.some((k) => iou(k.caja, d.caja) > iouUmbral)) continue;
+    if (keep.some((k) => iou(k.caja, d.caja) >= iouUmbral)) continue;
     keep.push(d);
   }
   return keep;

@@ -9,6 +9,32 @@ import { PRESETS, type Deteccion } from './tipos';
 export interface DeteccionCasilla extends Deteccion {
   /** Clase dominante interpretada: ¿la casilla está marcada? */
   marcada: boolean;
+  /** F3-008 (auditoría): la clase del detector NO está en el vocabulario
+   *  conocido — la señal no es fiable y se interpreta conservadora. */
+  claseDesconocida?: boolean;
+}
+
+/** Vocabulario POSITIVO (afirma marca) del detector de casillas. */
+const CLASES_MARCADA = new Set(['marcada', 'marked', 'checked', 'si']);
+/** Vocabulario NEGATIVO (afirma blanco). */
+const CLASES_VACIA = new Set(['vacia', 'empty', 'unchecked', 'no']);
+
+/**
+ * Interpreta la clase dominante del detector. F3-008 (auditoría): default
+ * CONSERVADOR — antes, cualquier clase fuera de vocabulario (`clase_0`,
+ * nombres de otro modelo) caía en el `!includes('vacia')` y contaba como
+ * MARCADA, y con conf ≥ 0.7 el consumidor cambiaba el campo a `ok`. Ahora
+ * solo el vocabulario positivo afirma marca; lo desconocido NO afirma nada
+ * (`marcada=false` + `claseDesconocida=true`), que es la única dirección
+ * que jamás convierte una revisión en veredicto por sorpresa.
+ */
+export function interpretarCasilla(clase: string): { marcada: boolean; claseDesconocida: boolean } {
+  const c = clase.toLowerCase();
+  if (CLASES_MARCADA.has(c)) return { marcada: true, claseDesconocida: false };
+  if (CLASES_VACIA.has(c) || c.includes('vacia') || c.includes('empty') || c.includes('unchecked')) {
+    return { marcada: false, claseDesconocida: false };
+  }
+  return { marcada: false, claseDesconocida: true };
 }
 
 /** Detector de casillas (null = sin modelo configurado → señal apagada). */
@@ -17,14 +43,10 @@ export async function crearDetectorCasillas(): Promise<{
 } | null> {
   if (!configuracionLista('casillas')) return null;
   const d = await crearDetector('casillas');
-  const clasesMarcada = new Set(['marcada', 'marked', 'checked', 'si']);
   return {
     detectar: async (canvas, confMin) => {
       const lista = await d.detectar(canvas, confMin ?? PRESETS.casillas.confMin);
-      return lista.map((det) => ({
-        ...det,
-        marcada: clasesMarcada.has(det.clase.toLowerCase()) || !det.clase.toLowerCase().includes('vacia'),
-      }));
+      return lista.map((det) => ({ ...det, ...interpretarCasilla(det.clase) }));
     },
   };
 }

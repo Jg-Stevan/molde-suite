@@ -53,9 +53,20 @@ export async function crearSobreMolde(molde: MoldeUniversal): Promise<SobreMolde
 
 export type VerificacionSobre =
   | { ok: true; checksum: string }
-  | { ok: false; motivo: 'sin_crypto' | 'checksum_invalido' };
+  | {
+      ok: false;
+      motivo: 'sin_crypto' | 'checksum_invalido' | 'metadata_inconsistente';
+    };
 
-/** Verifica el sobre: recalcula el SHA-256 del cuerpo y compara (case-insensitive). */
+/**
+ * Verifica el sobre: recalcula el SHA-256 del cuerpo y compara
+ * (case-insensitive), y — F2-002 (auditoría) — valida que la metainformación
+ * declarada (version/nombre/tipo) coincida con el cuerpo firmado. El checksum
+ * solo amarra `molde`; sin esta guarda, un sobre con metadatos alterados
+ * verificaba `ok` y cualquier consumidor futuro de `sobre.version`/`nombre`
+ * confiaría en datos no íntegros. Retrocompatible: los sobres creados con
+ * `crearSobreMolde` copian los campos del molde, así que coinciden.
+ */
 export async function verificarSobreMolde(
   sobre: { checksum: string; molde: unknown },
 ): Promise<VerificacionSobre> {
@@ -65,6 +76,21 @@ export async function verificarSobreMolde(
   const recalculado = await checksumDeMolde(sobre.molde);
   if (!recalculado || recalculado.toLowerCase() !== sobre.checksum.trim().toLowerCase()) {
     return { ok: false, motivo: 'checksum_invalido' };
+  }
+  // F2-002: metadatos del sobre ↔ cuerpo (solo si el sobre los trae; la firma
+  // del tipo es `{ checksum, molde }` y los sobres viejos siempre los traen).
+  // Va DESPUÉS del checksum: si el cuerpo fue manipulado, el diagnóstico es
+  // `checksum_invalido` (la alteración fundamental), no el de metadatos.
+  const s = sobre as Record<string, unknown>;
+  const cuerpo = (sobre.molde ?? {}) as Record<string, unknown>;
+  if (typeof s.version === 'string' && s.version !== cuerpo.version) {
+    return { ok: false, motivo: 'metadata_inconsistente' };
+  }
+  if (typeof s.nombre === 'string' && s.nombre !== cuerpo.nombre) {
+    return { ok: false, motivo: 'metadata_inconsistente' };
+  }
+  if (typeof s.tipo === 'string' && s.tipo !== 'universal') {
+    return { ok: false, motivo: 'metadata_inconsistente' };
   }
   return { ok: true, checksum: recalculado };
 }

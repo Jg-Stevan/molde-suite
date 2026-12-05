@@ -11,7 +11,12 @@ de actas E-14 ni de un formulario concreto:
   cumplir y qué validaciones semánticas/aritméticas aplican.
 - **Molde Studio** crea y calibra moldes visualmente. **Tamiz** aplica el molde
   en campo: captura, detecta/endereza, hace OCR + layout y decide si el
-  documento **cumple** (ÓPTIMA / ADVERTENCIA / RECHAZADA), mostrando qué falta.
+  documento **cumple**, mostrando qué falta. El ciclo de vida es el
+  `ActaStatus` de `packages/scanner-core/dominio/types.ts`, con **6 estados**:
+  veredicto del motor `OPTIMA` / `ADVERTENCIA` / `RECHAZADA`, más
+  `EN_REVISION_HUMANA` (el operador difiere la revisión), `ENVIADA` (jornada
+  completada) y `DUPLICADA` (sin productor hoy; ver
+  `docs/adr/0003-estado-duplicada.md`).
 - El motor (captura, warp, calidad, OCR, layout ONNX, gate) es **agnóstico al
   tipo de documento**. Cambiar de documento = cambiar de molde, no de motor.
 - Todo es **offline-first**: el ciclo completo (capturar → evaluar → verificar)
@@ -118,7 +123,7 @@ Reglas de obligado cumplimiento para cualquier cambio en motor, molde o UI:
    la hoja para leerla, la imagen que ve el operador es ESA. Prohibido dibujar
    overlays con rects de un cuadro sobre una imagen de otro, y prohibido que un
    control de edición gire la foto sin re-evaluar (`rotarFoto`,
-   `apps/tamiz/src/lib/documento/store/index.ts:592` — hoy hornea la rotación «sin
+   `apps/tamiz/src/lib/documento/store/index.ts:764` — hoy hornea la rotación «sin
    re-ejecutar el pipeline», así que los chips quedan en la orientación vieja).
    *(Medido 2026-12-02 por CDP sobre el A56: una hoja importada boca abajo dio
    lecturas correctas con los `rect` en el marco rotado 180° — los caían donde no
@@ -201,7 +206,9 @@ cd apps/molde-studio && bun run typecheck && bun run lint && bun test
 # paths de `scripts/` y `packages/`. Medido 2026-12-04 (fila #55 de
 # docs/CAMBIOS.md): correr solo `bun test packages/scanner-core scripts/…` deja
 # fuera 365 tests de las dos apps, y así vivió un día entero un fallo que el
-# escáner de banderas de Tamiz ya estaba cazando.
+# escáner de banderas de Tamiz ya estaba cazando. (Auditoría F1-003,
+# 2026-12-05: quality.yml ahora SÍ corre los tests de las dos apps — el claim
+# de la unión es verdadero en el gate, no solo en local.)
 # Build de studio (checkout fresco): ANTES corre `bun run db:generate` en
 # apps/molde-studio — sin el cliente Prisma generado, `next build` falla al
 # recolectar las rutas /api/* (Cannot find module '.prisma/client/default').
@@ -260,8 +267,13 @@ de sitios donde el programa se contradice a sí mismo.
   y `packages/dla-onnx/src/worker.ts:429` ( `{x,y,w,h}` en un worker que se carga por URL).
   La única que se fundió fue la copia de `LayoutAssistant.tsx`, y en la dirección correcta: el
   barrel ya exporta `iou` (simétrica) y la Fase F-2 le agregó `contenidoEn(a,b) = inter(a,b)/área(a)`
-  (directional). **`geom.contencion` NO es ese predicado**: divide por `Math.min(área)`, así que
-  puede dar > 1 y fundirlos cambiaba decisiones de layout. Paridad fijada en
+  (directional). **`geom.contencion` NO es ese predicado**: divide por `Math.min(área)` — simétrica
+  y acotada a [0,1]: la intersección nunca excede el área menor (el repro exhaustivo de la
+  auditoría F3-3 lo confirmó con barrido aleatorio + casos adversarios). La vieja pista de esta
+  línea («así que puede dar > 1») era FALSA (auditoría F3-012); el peligro real de fundirlas es
+  SEMÁNTICO: `contencion` responde 1 cuando CUALQUIERA de las dos contiene a la otra, y eso cambia
+  decisiones respecto del directional.
+  Paridad fijada en
   `packages/layout-core/tests/geom.test.ts` (tolerancia 1e-14 por `x2-x1` vs `w*h`, más paridad de
   *decisión*, que es lo que importa).
 - `apps/tamiz/.../conversion/chandra-bridge.ts:162` tiene un quinto predicado geométrico
@@ -307,7 +319,12 @@ de sitios donde el programa se contradice a sí mismo.
 - **Regenerables fuera del índice, no del disco**: `docs/benchmark-v3/salidas/**`, la copia de
   `apps/tamiz/public/guia/` y `apps/tamiz/public/scanner/detection-worker.js` los materializa
   `bun run preparar`. Fuente de verdad: `packages/scanner-core/assets/` y el md5 de
-  `assets.lock.json`. No volver a committee-arlos ni borrarlos a mano.
+  `assets.lock.json` — el lock está en `apps/tamiz/scripts/assets.lock.json` (lo consume
+  `preparar-assets.mjs`) y su espejo de fuente en `packages/scanner-core/assets.lock.json`
+  (auditoría F1-007). **Excepción declarada (F1-008):**
+  `apps/tamiz/public/guia/molde-universal-chat.md` SÍ está versionado a propósito: no tiene
+  fuente bajo `assets/`, es una guía de autoría y no se regenera. No volver a committee-arlos
+  ni borrarlos a mano.
 - **Los shims de `apps/molde-studio/src/lib/molde/` son intención, no deuda** (ver arriba).
 - **`EditorTab.tsx` (2.306 líneas) queda sin partir** por la razón medida del AGENTS.md de
   Studio. `VerificacionTab.tsx` sí se dividió: 1.834 → 1.511 + `verificacion-veredictos.ts`
@@ -339,7 +356,7 @@ de sitios donde el programa se contradice a sí mismo.
 - **Nada de pesos de modelos al repo**: nunca commitear ONNX ni bytes de
   modelos (rompen el clone; los modelos son stock y se sirven por URL).
   **Excepción única y deliberada**: el runtime Tesseract de Studio
-  (`apps/molde-studio/public/tesseract/`, 9,6 MB: los 2 `tesseract-core*.wasm.js`
+  (`apps/molde-studio/public/tesseract/`, 13 MB: los 3 `tesseract-core*.wasm.js`
   y `lang-data/spa.traineddata.gz`). No es un peso propio: es el motor que hace
   funcionar el sitio estático por mismo origen, sin jsDelivr en runtime — el
   build `relaxedsimd` que tesseract.js elige solo está roto (hallazgo P1: el WASM
@@ -391,7 +408,8 @@ de sitios donde el programa se contradice a sí mismo.
   Regla permanente: nada de versionar imagen, recorte o salida OCR derivada de un
   documento real; y mientras se rehacen los moldes, tampoco las sintéticas. Nada
   de escribir en docs números de cédula o nombres de particulares (ni como
-  «ejemplo»). La guarda `scripts/verificar-dato-personal.mjs` corre en CI y rompe
+  «ejemplo»). La guarda `scripts/verificar-dato-personal.mjs` corre en CI, en el
+  `predev`/`prebuild` de las dos apps (auditoría F6-001: antes solo CI) y rompe
   el build si reaparece una de esas rutas o un patrón de cédula.
   **Límite MEDIDO de esa guarda (2026-12-03):** sólo conoce las cédulas y los blobs
   que se le enumeraron; un dato libre (dirección, teléfono) no lo caza. La

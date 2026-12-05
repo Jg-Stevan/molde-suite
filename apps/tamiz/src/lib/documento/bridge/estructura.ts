@@ -59,7 +59,20 @@ export async function evaluarEstructuraDelActa(
       y2: clamp01(d.caja.y + d.caja.h) * H,
     }));
     const resultado = evaluarEstructura(cajas, molde.layout.reglas, W, H, {
+      // F3-016 (auditoría): el gate evalúa SOLO la página 1 — así está el
+      // alcance hoy (las reglas del molde llevan `pagina` y las que no,
+      // cuentan como 1). Un acta multi-página declara sus reglas por página
+      // y el gate de la 1 es la única valla de entrada; extender el gate a
+      // todas las páginas es una decisión de producto (llamar esto por
+      // página y agregar), no un parámetro suelto.
       pagina: 1,
+      // F3-005 (auditoría): el modelo que corrió esta inferencia es S (único
+      // wired del preset 'layout' del worker). El `modeloPreferido` del molde
+      // es DECLARATIVO (intención del dueño): cuando plus-L se sirva para el
+      // gate, este valor debe venir de la variante EFECTIVA del worker (el
+      // regex /plus[-_]?l/ ya la distingue) — el veredicto reporta el modelo
+      // real, no el deseado.
+      modelo: 's',
     });
     // ms del ESTADIO completo (render + inferencia + evaluación): dato honesto
     // para el diagnóstico en pantalla (el watchdog mide lo mismo en msParciales).

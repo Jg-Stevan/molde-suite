@@ -190,9 +190,9 @@ function cdpArgs(): string[] {
 
 function arrancarChrome(): void {
   if (!chromePath) throw new Error("no hay Chrome instalado");
-  try { rmSync("/tmp/bench-ocr-chrome-profile", { recursive: true, force: true }); } catch {}
+  try { rmSync("/tmp/bench-ocr-chrome-profile", { recursive: true, force: true }); } catch { /* F7-003: limpieza best-effort del perfil viejo — no bloquea la corrida (intención documentada) */ }
   chromeProc = spawn(chromePath, cdpArgs(), { stdio: ["ignore", "pipe", "pipe"] });
-  chromeProc.stderr?.on("data", (d) => { try { appendFileSync("/tmp/chrome-stderr.log", String(d)); } catch {} });
+  chromeProc.stderr?.on("data", (d) => { try { appendFileSync("/tmp/chrome-stderr.log", String(d)); } catch (e) { console.error("[bench-ocr] stderr de Chrome no persistible:", e); } });
 }
 
 async function conectarArnés(): Promise<{ pagina: Cdp; t0: number }> {
@@ -322,7 +322,7 @@ async function correr(): Promise<void> {
         await new Promise((r) => setTimeout(r, 2500));
         const previo = JSON.parse(readFileSync(parcial, "utf8")) as { resultados?: unknown[] };
         for (let i = 0; i < 60; i++) {
-          try { const st = (await paginaActiva.evaluar("window.__ARNES ? window.__ARNES.estado() : null")) as { listo?: boolean } | null; if (st?.listo) break; } catch {}
+          try { const st = (await paginaActiva.evaluar("window.__ARNES ? window.__ARNES.estado() : null")) as { listo?: boolean } | null; if (st?.listo) break; } catch { /* F7-003: sondeo — el retry (60×/1.5 s) ES el manejo del fallo; romper aquí mataría la espera */ }
           await new Promise((r) => setTimeout(r, 1500));
         }
         await paginaActiva.evaluar(`window.__ARNES.inyectar(${JSON.stringify((previo.resultados ?? []))})`);

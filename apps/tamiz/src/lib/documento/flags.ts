@@ -71,7 +71,10 @@ const DEFAULTS: Flags = {
   // kill-switch disponible para el operador.
   deskew: true,
   // FASE B: OFF por defecto — requiere modelo configurado (URL) y su primera
-  // validación contra el banco (lessons/). Activable desde el Panel DEV.
+  // validación contra el banco (lessons/). F3-004 (auditoría): el comentario
+  // anterior decía «Activable desde el Panel DEV», pero NADIE escribe este
+  // flag todavía (solo se puede apagar editando estos defaults) — cuando el
+  // Panel DEV gane el toggle, este comentario vuelve a decirlo.
   dlaOnnx: false,
   importRutaCorta: true,
   heicTopeMp: 24,

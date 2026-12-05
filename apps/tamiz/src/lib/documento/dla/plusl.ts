@@ -11,7 +11,8 @@
 //    entrar a `tamiz-modelos-v1`.
 //  · El cache usa SIEMPRE la clave canónica '/models/pp_doclayout_plus_l.onnx'
 //    para que el SW (cache-first de /models/) y las cabeceras _headers
-//    (immutable) la sirvan igual venga de la URL que venga.
+//    (/models/* → max-age=86400, revalida a diario; el immutable es de
+//    /_next/static) la sirvan igual venga de la URL que venga.
 //  · La INFERENCIA con plus-L llega en una fase posterior (el preset no existe
 //    aún en dla-onnx): este módulo solo cubre descarga/verificación/borrado.
 //

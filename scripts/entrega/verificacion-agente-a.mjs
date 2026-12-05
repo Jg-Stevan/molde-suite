@@ -38,7 +38,9 @@ const progreso = (linea) => {
   console.log(linea);
   try {
     appendFileSync(LOG_SALIDA, `${new Date().toISOString()} ${linea}\n`);
-  } catch {}
+  } catch (e) {
+    console.warn('[agente-a] línea no persistible en el log de salida:', String(e).slice(0, 80));
+  }
 };
 
 const APP = "http://localhost:3100/";

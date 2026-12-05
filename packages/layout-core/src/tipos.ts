@@ -51,6 +51,12 @@ export interface ResultadoReglaLayout {
   cajas: CajaLayout[];
   /** Partes del contenedor dividido (solo reglas con `dividir`). */
   partes?: ParteReglaLayout[];
+  /** F3-003 (auditoría): el CONTENEDOR que se partió, para que el consumidor
+   *  del pool lo retire junto a sus partes. Con N>=2 cortes cada parte es
+   *  ~1/(N+1) del contenedor → IoU(parte, contenedor) < 0.5 → sin esta
+   *  referencia el contenedor sobrevivía en el pool y la regla siguiente
+   *  podía contarle DOS veces (el contenedor y sus partes). */
+  contenedorConsumido?: CajaLayout;
   /** Mejor score de las cajas aceptadas (null si no hubo ninguna). */
   score: number | null;
   /** Motivo legible cuando el estado no es ok. */
@@ -90,4 +96,10 @@ export interface OpcionesEstructura {
   /** Filtra reglas por página 1-indexada (las reglas sin `pagina` cuentan
    *  como página 1). Ausente = evalúa todas. */
   pagina?: number;
+  /** F3-005 (auditoría): el modelo que REALMENTE produjo las detecciones que
+   *  alimenta esta evaluación ('s' | 'plusL'). Antes el resultado hardcodeaba
+   *  `modelo: 's'` y el llamador debía acordarse del parche `conModelo` —
+   *  si el molde declaraba plusL, la etiqueta del veredicto mentía. Default
+   *  's' (el modelo wired del gate). */
+  modelo?: ModeloLayout;
 }

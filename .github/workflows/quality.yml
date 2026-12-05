@@ -20,9 +20,12 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        # Auditoría F6-002: actions pineadas por SHA (los tags móviles son
+        # supply-chain: un tag re-empujado ejecuta código en CI).
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Guarda de privacidad V6 (AGENTS.md): ninguna ruta, blob ni cédula del acta
       # E-14 real vuelve al repo. Barato y sin dependencias, así que va primero —
@@ -31,7 +34,9 @@ jobs:
         run: node scripts/verificar-dato-personal.mjs
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.3.14
 
       - name: Install dependencies (workspace raíz)
         run: bun install --frozen-lockfile
@@ -62,6 +67,15 @@ jobs:
 
       - name: Tests — packages/layout-core
         run: cd packages/layout-core && bun test
+
+      # Auditoría F1-003: el gate corre TAMBIÉN los tests de las dos apps
+      # (365 tests). Antes este gate solo llegaba a paquetes: el claim de
+      # AGENTS.md «el gate es la unión de todos los comandos» era falso en CI.
+      - name: Tests — apps/tamiz
+        run: cd apps/tamiz && bun run test
+
+      - name: Tests — apps/molde-studio
+        run: cd apps/molde-studio && bun test
 
       # El typecheck de las apps ya arrastra los .ts del paquete que importan,
       # pero no `src/index.ts` ni los workers: este paso cubre el resto.
