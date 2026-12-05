@@ -33,6 +33,18 @@ jobs:
       - name: Guarda de privacidad V6
         run: node scripts/verificar-dato-personal.mjs
 
+      # Guarda del índice de vigencia (docs/NOTAS.md): el inventario del 2026-12-05 midió 102 de 103
+      # notas con riesgo de mala lectura, y eso era prose que se oxida. Aquí el estado es exigible:
+      # una nota nueva sin clase deja el gate rojo. Sin dependencias, así que va antes del bun.
+      - name: Guarda de estado de notas
+        run: node scripts/verificar-estado-notas.mjs
+
+      # Riesgo nº1 del inventario: 17 números de docs/CAMBIOS.md aparecen dos veces (dos lotes en
+      # paralelo, 2026-12-03/04). Las filas viejas se quedan como están; esto impide la colisión
+      # NUEVA y exige que la leyenda que lo explica siga en el archivo.
+      - name: Guarda de numeración del log
+        run: node scripts/verificar-numeracion-cambios.mjs
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -75,7 +87,12 @@ jobs:
         run: cd apps/tamiz && bun run test
 
       - name: Tests — apps/molde-studio
-        run: cd apps/molde-studio && bun test
+        # `--isolate`: `mock.module` es global al proceso y en Bun no se
+        # revierte; sin aislamiento, un archivo que mockea ('votos-referencia')
+        # le cambia el módulo a cualquiera que se cargue después, y el resultado
+        # pasa a depender del orden de `readdir` (medido en Tamiz: 3 fallos que
+        # solo salían en CI).
+        run: cd apps/molde-studio && bun test --isolate
 
       # El typecheck de las apps ya arrastra los .ts del paquete que importan,
       # pero no `src/index.ts` ni los workers: este paso cubre el resto.

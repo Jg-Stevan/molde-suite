@@ -83,7 +83,7 @@ assets de OCR se quedan por la razón de arriba.
 
 ## Queda pendiente, no cerrado aquí
 
-- **El serial del acta real (`712005322010202`) sigue en HEAD**, en
+- **El serial del acta real (`<serial-acta-E14-p2>`) sigue en HEAD**, en
   `docs/benchmark-v3/RESULTADOS.md:161` y
   `docs/historial/2026-11-27-benchmark-v3/INFORME-SALIDAS-ESTRUCTURA.md:125`. Es el
   número impreso del acta, no un nombre ni una cédula, y la guarda V6 no lo cubre:

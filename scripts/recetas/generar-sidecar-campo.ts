@@ -190,11 +190,12 @@ async function importarTesseract(): Promise<{
   return import(pathToFileURL(ruta).href);
 }
 
-/** traineddata vendorizado de Studio: sin esto el worker intentaría bajarlo de CDN. */
+/** traineddata de Studio: sin esto el worker intentaría bajarlo de CDN. Ya no está
+ *  versionado (2026-12-05): lo materializa `bun apps/molde-studio/scripts/preparar-ocr.mjs`. */
 function langVendor(): string {
   const lang = join(RAIZ, 'apps/molde-studio/public/tesseract/lang-data');
   if (!existsSync(join(lang, 'spa.traineddata.gz'))) {
-    throw new Error(`falta el traineddata vendorizado en ${lang}`);
+    throw new Error(`falta el traineddata en ${lang} — corre \`bun apps/molde-studio/scripts/preparar-ocr.mjs\` (se genera, no se versiona)`);
   }
   return lang;
 }

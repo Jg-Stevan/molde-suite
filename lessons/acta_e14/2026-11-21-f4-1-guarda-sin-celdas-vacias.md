@@ -18,7 +18,7 @@ motivó F4 en la auditoría: una zona vacía con flash mide **0.0139**, supera e
 corte fijo 0.002 y queda clasificada como "con tinta". Con ratios
 `[0.0139, 0.079, 0.138]` la función sugería **0.0097** — el valor exacto que el
 informe de la auditoría señalaba como por debajo del ruido. La frase del
-`docs/historial/2026-11-21-envio-auditoria-y-6-fases.md` («la zona vacía con flash 0.0139 ya no puede calibrar un
+`docs/historial/2026-11-21-envio-auditoria-y-6-fases.md` (fuera del índice, `git show 8ef337a:…`) («la zona vacía con flash 0.0139 ya no puede calibrar un
 umbral bajo el ruido») sobreafirmaba lo que la variante 4.1 logra.
 
 ## Causa raíz

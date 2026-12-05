@@ -60,17 +60,17 @@ const LOCK = [
   {
     destino: "vendor/tesseract/worker.min.js",
     sha256: null,
-    origen: "apps/molde-studio/public/tesseract (comiteado)",
+    origen: "bun apps/molde-studio/scripts/preparar-ocr.mjs → public/tesseract (se genera, no se versiona)",
   },
   {
     destino: "vendor/tesseract/tesseract-core-simd-lstm.wasm.js",
     sha256: null,
-    origen: "apps/molde-studio/public/tesseract (comiteado)",
+    origen: "bun apps/molde-studio/scripts/preparar-ocr.mjs → public/tesseract (se genera, no se versiona)",
   },
   {
     destino: "vendor/tesseract/tesseract-core-lstm.wasm.js",
     sha256: null,
-    origen: "apps/molde-studio/public/tesseract (comiteado)",
+    origen: "bun apps/molde-studio/scripts/preparar-ocr.mjs → public/tesseract (se genera, no se versiona)",
   },
 ];
 

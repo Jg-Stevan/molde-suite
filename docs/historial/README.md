@@ -8,6 +8,24 @@ condensa o se retira.
 Nada de lo que hay aquí es instrucción vigente. Las instrucciones vigentes son
 [`../../AGENTS.md`](../../AGENTS.md), [`../MOLDE-UNIVERSAL.md`](../MOLDE-UNIVERSAL.md)
 y el log vivo [`CAMBIOS.md`](../CAMBIOS.md).
+> ## Qué quedó fuera del índice (2026-12-05) y cómo recuperarlo
+> 
+> 22 de los 24 documentos de esta tabla salen del **índice** de git (`git rm --cached`), no de la 
+> historia: siguen en los commits anteriores a `8ef337a`. El motivo es el del inventario de notas: 
+> un agente que abre `docs/historial/` no puede saber sin leerlos si son instrucción o evidencia, y 
+> 22 de 24 no eran instrucción. Lo que se queda es lo que aún cambia una decisión: este `README.md` 
+> y `2026-12-05-recreacion-repo-purga-v6.md` (explica por qué `main` tiene la historia reescrita; sin 
+> eso, el agente de mañana vuelve a purgar lo que ya no está).
+> 
+> ```bash
+> git show 8ef337a:docs/historial/2026-11-24-informe-migracion.md   # cualquier informe retirado
+> git log --all --oneline -- docs/historial/                        # qué versión quiero
+> ```
+> 
+> Las citas que aún nombran esas rutas (`lessons/`, `docs/PLAN-DESARROLLO.md`, `ARCHITECTURE.md`) 
+> quedan anotadas con el `git show`. **Si algún día se purga historia, estas citas pasan a ser 
+> irrecuperables**: esa es la razón de barrer solo el runtime y no los documentos.
+
 
 | Documento | Origen | Líneas | Por qué sigue aquí |
 |---|---|---|---|
