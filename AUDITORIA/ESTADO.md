@@ -10,10 +10,10 @@
 | F5 | COMPLETA | 2026-12-05 | agente-F5 (subagente) | 05-STUDIO.md | 12 | 0C/1A/3M/6B/2I. F5-001 (Alto): sin chequeo Origin/Host ni auth por defecto (CSRF/DNS rebinding). Upload bloquea traversal (repro 13/13) pero tipo solo declarativo. Server bindea 0.0.0.0 (F5-002). `bun test` studio: 125/0/11. |
 | F6 | COMPLETA | 2026-12-05 | agente-F6 (subagente) | 06-SEGURIDAD.md | 7 | 0C/0A/3M/2B/2I. Sin secretos reales (14 matches revisados a mano, todos benignos). Guarda V6 evadible por 4 vías (F6-006, repro). CI actions pinned por tag móvil (F6-002). F6-007 CIERRA F1-010: opencv-4.5.5.js es un shim de 2.803 B; el binario real es opencv-js 4.12.0 con SHA-256 verificado. CVEs: NO VERIFICADO. |
 | F7 | COMPLETA | 2026-12-05 | agente-F7 (subagente) | 07-CALIDAD.md | 11 | 0C/0A/3M/7B/1I. knip FALLA (RangeError oxc-parser, literal) → muestreo manual 24 símbolos muertos. Deuda: TODO=80, : any=35, 0 ts-ignore/eslint-disable. lessons: P1–P19 reales (README dice P1…P14 → F7-007). falsos-ok NO MEDIDO (BD/arnés ausentes). Cobertura: dla-onnx 0 tests, studio 0/6 rutas API. |
-| F8 | EN_CURSO | 2026-12-05 | sesión-principal | INFORME-FINAL.md | — | QA ≥20% en curso; consolidación. |
+| F8 | COMPLETA | 2026-12-05 | sesión-principal | INFORME-FINAL.md | 77 consolidados | QA 18/77=23.4%: 16 coinciden, 2 correcciones (F2-005 ruta core/, F7-002 alcance grep). Totales: 0C/2A/26M/41B/8I. Las 9 fases F0-F8 COMPLETAS. |
 
 # Pendientes abiertos (trabajo declarado a medias)
-- (ninguno todavía)
+- (ninguno al cierre: las 9 fases quedaron COMPLETAS; NO REVISADO consolidado en INFORME-FINAL.md §6)
 
 # Decisiones y discrepancias del plan
 - Persistencia: la copia de trabajo vive en `/home/z/my-project/molde-suite`; cada fase se commitea en la rama `auditoria` y el estado vive en este archivo. Si el sandbox se recicla, retomar leyendo este archivo y el checklist de la fase en el plan (`upload/plan-auditoria-molde-suite.md`).
