@@ -157,8 +157,8 @@ existe — los pares Table→párrafo con CER 0 lo prueban — pero la **asociac
 fila↔columna se degrada**. Consecuencia directa: **la puerta matemática de la cifra
 repartidora (175,5, pág. 5) NO se recupera desde el `.md` actual** (etiqueta y valor
 caen en tablas distintas). En E-14 p1 la rejilla de nivelación y candidatos sí se
-conservan y el código de barras impreso se lee (`712005322010102` p1,
-`712005322010202` p2). Veredicto: la ruta geométrica pura sirve para tablas sencillas;
+conservan y el código de barras impreso se lee (`<serial-acta-E14-p1>` p1,
+`<serial-acta-E14-p2>` p2). Veredicto: la ruta geométrica pura sirve para tablas sencillas;
 para la rejilla de votos hace falta **delimitar la región `Table` con layout semántico
 (PP-DocLayout S, 4,9 MB, Apache-2.0, F1 0,914 en E-14 p1) y reconstruir la rejilla
 dentro de ella** — viable en navegador vía ONNX WASM.

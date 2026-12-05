@@ -1,6 +1,6 @@
 /**
  * Tests de `dividir` y de la NMS canónica (F3-003 / F3-010 / F3-011,
- * auditoría). Conversión de los repros AUDITORIA/repros/f3-repro-1
+ * auditoría). Conversión de los repros AUDITORIA/repros/f3-repro-1 (fuera del índice desde 2026-12-05: `git show 8ef337a:<ruta>`)
  * (contenedor superviviente → doble conteo), f3-repro-5 (cortes borde →
  * partes de alto cero y 'sobrante' por aritmética) y f3-repro-4 (NMS con
  * umbral en el borde del IoU).

@@ -12,7 +12,7 @@ metrica: { veredictos_ok: "17/17 pruebas de Fase 8 + 17/17 de la ronda post-veri
 
 ## Problema observado
 
-El matiz residual de F4-1 (docs/historial/2026-11-21-correcciones-post-verificacion.md §2.2): con ratios
+El matiz residual de F4-1 (docs/historial/2026-11-21-correcciones-post-verificacion.md §2.2, fuera del índice: `git show 8ef337a:…`): con ratios
 `[0.002, 0.0139, 0.079]` de UNA corrida, la vacía limpia pegada al corte y la
 vacía con flash encima del corte pasan la guarda relativa — `minConTinta` es
 el FLASH (0.0139, no un trazo) y la sugerencia 0.0097 queda POR DEBAJO del

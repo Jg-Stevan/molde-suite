@@ -87,6 +87,15 @@ const CEDULAS_PROHIBIDAS = new Set([
   '032536b377e1d8aa376cc4883bb822f7b3ce080554eb0988cecec46f56a5dd1e',
 ]);
 
+// sha256 de los seriales impresos del acta E-14 real (las dos páginas). Como las cédulas, por
+// hash: la lista no revela el número. Por qué están aparte (2026-12-05): tienen 15 dígitos y el
+// patrón de cédulas mira rachas de 8 a 10, así que la guarda NO podía verlos ni antes ni con la
+// lista antigua —el agujero era la ventana de longitud, no el inventario.
+const DOCUMENTOS_PROHIBIDOS = new Set([
+  '3a4510fe94b11a8e2499c16b79bed7985d43989588d11dbab3525b9da82abeda',
+  'f3bb273a1801da51c742609bbd1c94248cd89048e8b119ef5c42382655a3f5b5',
+]);
+
 // Candidatos de un texto: racha de dígitos suelta O grupo con puntos/espacios de miles,
 // siempre reducido a dígitos puros antes de hashear. Por qué (2026-12-03): el patrón
 // `(?<![\d.])\d{8,10}(?![\d.])` no ve NUNCA una cédula escrita `1.098.234.567` — los
@@ -104,6 +113,7 @@ const CEDULAS_PROHIBIDAS = new Set([
 function candidatosDe(texto) {
   const out = new Set();
   for (const m of texto.matchAll(/(?<![\d.])\d{8,10}(?![\d.])/g)) out.add(m[0]);
+  for (const m of texto.matchAll(/(?<!\d)\d{11,20}(?!\d)/g)) out.add(m[0]);
   for (const m of texto.matchAll(/\d{1,3}(?:[ .]\d{2,4}){1,4}/g)) {
     const d = m[0].replace(/[ .]/g, '');
     if (d.length >= 7) out.add(d);
@@ -156,10 +166,11 @@ for (const ruta of tracked) {
   const encontradas = new Set();
   for (const cand of candidatosDe(texto)) {
     const h = createHash('sha256').update(cand).digest('hex');
-    if (CEDULAS_PROHIBIDAS.has(h)) encontradas.add(cand.length + ' dígitos');
+    if (CEDULAS_PROHIBIDAS.has(h)) encontradas.add('cédula real de un jurado');
+    if (DOCUMENTOS_PROHIBIDOS.has(h)) encontradas.add('serial del acta E-14 real');
   }
   for (const c of encontradas) {
-    fallos.push(`cédula real de un jurado publicada en ${ruta} (${c})`);
+    fallos.push(`${c} publicado en ${ruta}`);
   }
 }
 

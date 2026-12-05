@@ -1,7 +1,7 @@
 # PLAN DE DESARROLLO — molde-suite (de la conversación de mejora)
 
 **Origen:** análisis de la conversación DeepSeek (sesión 2026-11-21) sobre la auditoría técnica de `Jg-Stevan/molde-suite`.
-**Estado de este documento:** FASES 1-2 IMPLEMENTADAS y verificadas E2E (ver docs/historial/2026-11-21-envio-auditoria-y-6-fases.md). RONDA POST-VERIFICACIÓN aplicada (D1, F4-1, O1-O3 — ver docs/historial/2026-11-21-correcciones-post-verificacion.md). FASE 8 IMPLEMENTADA (clustering para el umbral — ver su sección). **FASES 3, 4, 5, 6 y 9 IMPLEMENTADAS en v3.3.0 (2026-11-25, esta entrega — motor + editor + validadores + 37 pruebas unitarias; ver docs/CAMBIOS.md). FASE 7 resuelta por DECISIÓN (ADR-0002: sin ORB/SIFT sin corpus/dependencia; deskew+homografía+anclas difusas quedan como camino oficial).**
+**Estado de este documento:** FASES 1-2 IMPLEMENTADAS y verificadas E2E (ver `docs/historial/2026-11-21-envio-auditoria-y-6-fases.md`, fuera del índice: `git show 8ef337a:…`). RONDA POST-VERIFICACIÓN aplicada (D1, F4-1, O1-O3 — ver docs/historial/2026-11-21-correcciones-post-verificacion.md). FASE 8 IMPLEMENTADA (clustering para el umbral — ver su sección). **FASES 3, 4, 5, 6 y 9 IMPLEMENTADAS en v3.3.0 (2026-11-25, esta entrega — motor + editor + validadores + 37 pruebas unitarias; ver docs/CAMBIOS.md). FASE 7 resuelta por DECISIÓN (ADR-0002: sin ORB/SIFT sin corpus/dependencia; deskew+homografía+anclas difusas quedan como camino oficial).**
 **Regla de subida:** ningún cambio se sube al repo sin autorización explícita del dueño.
 
 ---
@@ -105,7 +105,7 @@ cambio de herramienta; se retira del backlog de este repo.
 
 ## Ronda post-verificación (APLICADA — 2026-11-21)
 
-Correcciones sobre el informe de verificación del zip de mejoras (detalles y evidencia en docs/historial/2026-11-21-correcciones-post-verificacion.md):
+Correcciones sobre el informe de verificación del zip de mejoras (detalles y evidencia en `docs/historial/2026-11-21-correcciones-post-verificacion.md`, fuera del índice: `git show 8ef337a:…`):
 
 | Ítem | Severidad | Estado |
 |---|---|---|

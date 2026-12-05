@@ -15,7 +15,7 @@ packages/dla-onnx       (señales ONNX en navegador, modelos por URL)
 
 Grafo de dependencias (workspace:*): studio y tamiz dependen de los tres
 paquetes; layout-core depende de scanner-core (tipos de reglas). Ver
-`.agent/repo-map.md` para el índice completo de símbolos.
+`.agent/repo-map.md` (regenerable con `bun run agent:map`, no versionado desde 2026-12-05) para el índice completo de símbolos.
 
 ## 2. Flujo del contrato `.molde.json`
 
@@ -101,4 +101,5 @@ paquetes; layout-core depende de scanner-core (tipos de reglas). Ver
 La consolidación de la lógica duplicada y la centralización del contrato se
 ejecutaron en la rama `feat/scanner-core-absorption` (Fases 0-4). Informe
 completo con evidencia:
-[`docs/historial/2026-11-24-informe-migracion.md`](docs/historial/2026-11-24-informe-migracion.md).
+`docs/historial/2026-11-24-informe-migracion.md` (fuera del índice desde 2026-12-05,
+recuperable con `git show 8ef337a:docs/historial/2026-11-24-informe-migracion.md`).

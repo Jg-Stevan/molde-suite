@@ -26,19 +26,28 @@ una tarea abierta) · **referencia** (medición o ficha que sigue citándose) ·
 **cerrado** (registro de una fecha; no se reescribe) · **generado** (se regenera con un
 script).
 
+> **Este mapa es por carpeta; el estado fino es por archivo en
+> [`NOTAS.md`](NOTAS.md)** (2026-12-05). El inventario de notas midió 103 archivos de
+> nota con 102 declarados con riesgo de mala lectura y casi todos los riesgos salían
+> de leer el estado de la carpeta y no el del archivo: `docs/MOLDE-UNIVERSAL.md` es
+> contrato aunque viva entre «docs vigentes», y `lessons/TEMPLATE.md` es norma aunque
+> viva entre lecciones cerradas. `node scripts/verificar-estado-notas.mjs` lo exige en
+> CI: una nota nueva sin clase deja el gate rojo.
+
 ## Contrato y vivo
 
 | Doc | Fecha | Qué es |
 |---|---|---|
 | [MOLDE-UNIVERSAL.md](MOLDE-UNIVERSAL.md) | — | **El esquema del molde** (versión: constante `MOLDE_UNIVERSAL_VERSION` del paquete) y sus validadores. Destino de toda referencia que antes apuntaba a `MOLDE-SPEC.md`. |
 | [../AGENTS.md](../AGENTS.md) | — | Reglas de entrada del repo (incluida la doctrina de veredictos). |
+| [NOTAS.md](NOTAS.md) | 2026-12-05 | **Índice de vigencia archivo por archivo** (121 notas, 9 clases). Lo verifica CI; una nota nueva sin clase rompe el build. |
 | [adr/0001-reglas-layout-aditivas.md](adr/0001-reglas-layout-aditivas.md) | 2026-11-22 | El orden de las reglas de layout es semántico: no se reordena. |
 | [adr/0002-fase7-alineacion-visual.md](adr/0002-fase7-alineacion-visual.md) | 2026-11-25 | Sin ORB/SIFT sin corpus: la Fase 7 queda cerrada por decisión. |
 | [ADR-001-clasificador-titulos-tarjeta.md](ADR-001-clasificador-titulos-tarjeta.md) | 2026-11-26 | El clasificador de títulos NO se implementa (molde-enrutado). ⚠️ Choque de numeración con `adr/0001`: si se quiere numeración única, renombrar a `adr/0003-…`. |
 | [DECISION-rapidocr-fallback.md](DECISION-rapidocr-fallback.md) | 2026-11-25 | RapidOCR queda como fallback sin promoción. |
 | [adr/0003-estado-duplicada.md](adr/0003-estado-duplicada.md) | 2026-12-05 | `DUPLICADA` del ActaStatus: reservado, sin productor hoy (F2-006). |
 | [adr/0004-modelo-layout-y-decodificacion-onnx.md](adr/0004-modelo-layout-y-decodificacion-onnx.md) | 2026-12-05 | Gate: modelo por parámetro + `modeloPreferido` declarativo; decodificación ONNX exige el modelo real (F3-002/F3-005). |
-| [CAMBIOS.md](CAMBIOS.md) | 2026-11-21 → 29 | **Log de entregas** (log-append, la más nueva arriba). |
+| [CAMBIOS.md](CAMBIOS.md) | 2026-11-21 → 2026-12-05 | **Log de entregas** (log-append, la más nueva arriba). ⚠️ DOS series de numeración (tabla principal y serie `stoic-lake-swan`) con 18 filas compartiendo número: se cita «fila #NN de la tabla principal» o «Ronda #NN», nunca `#40` a secas. |
 | [PLAN-DESARROLLO.md](PLAN-DESARROLLO.md) | 2026-11-21 | Fases del motor: 1-2, 3-6, 8-9 implementadas; 7 cerrada por ADR-0002. |
 | [PROBAR-EN-EL-CEL.md](PROBAR-EN-EL-CEL.md) | — | Guía de prueba en celular real (celular del dueño = pendiente). |
 | [auditoria/2026-12-02-informe-tamiz-a56.md](auditoria/2026-12-02-informe-tamiz-a56.md) | 2026-12-02 | **Diagnóstico abierto** (solo reportar): 11 errores y sus causas en Tamiz con la cámara en vivo del A56 — quad identidad, anclas «Firma» perdidas, firma vacía que no llega a ámbar. |
@@ -58,28 +67,31 @@ script).
 | [investigacion/2026-11-22-pp-doclayout-en-navegador.md](investigacion/2026-11-22-pp-doclayout-en-navegador.md) | 2026-11-22 | Viabilidad del detector en navegador. |
 | [investigacion/2026-11-22-spike-s-estructura.md](investigacion/2026-11-22-spike-s-estructura.md) | 2026-11-22 | Spike del que salió la decisión F0 (S 16/19, 0 FP). |
 | [investigacion/pp-doclayout/](investigacion/pp-doclayout/) | — | Notas y materiales del detector. |
-| [INVENTARIO-EXPORTS.md](INVENTARIO-EXPORTS.md) | **generado** | Export por archivo. Se regenera con `bun scripts/analyze-exports.ts`; nunca se edita a mano. |
 
 ## Cerrado (registro de una fecha)
 
+Desde el 2026-12-05 esta carpeta tiene **dos** documentos versionados, no 24. El inventario de notas
+midió que 22 de los 24 eran evidencia leída como instrucción, así que salieron del índice de git
+(siguen en la historia). El resto está aquí: [`historial/README.md`](historial/README.md), que además
+lleva la receta de recuperación (`git show 8ef337a:docs/historial/<archivo>`).
+
 | Doc | Fecha | De dónde sale |
 |---|---|---|
-| [historial/README.md](historial/README.md) | — | Índice del historial condensado y qué se retiró. |
-| [historial/2026-11-21-envio-auditoria-y-6-fases.md](historial/2026-11-21-envio-auditoria-y-6-fases.md) | 2026-11-21 | Fusión de `RESUMEN-IMPLEMENTACION.md` + `RESUMEN-CAMBIOS.md`. |
-| [historial/2026-11-21-correcciones-post-verificacion.md](historial/2026-11-21-correcciones-post-verificacion.md) | 2026-11-21 | Íntegro (D1 multi-página, cuatro motivos de `sugerirUmbral`, O2). |
-| [historial/2026-11-24-recortes-forenses.md](historial/2026-11-24-recortes-forenses.md) | 2026-11-24 | Fusión de los dos `ANALISIS-*` (ley del recorte + invariante anti-trampa). |
-| [historial/2026-11-26-reporte-pruebas.md](historial/2026-11-26-reporte-pruebas.md) | 2026-11-22/26 | Decisión F0 + checklist §7 en navegador + declaración de «sin celular real». |
-| [historial/2026-11-27-benchmark-v3/](historial/2026-11-27-benchmark-v3/) | 2026-11-27 | Los 6 informes de la ronda V3, congelados íntegros. |
-| [auditoria/03-informe-final.md](auditoria/03-informe-final.md) | 2026-11-20 | La auditoría que originó las Fases 1-2. |
-| [historial/2026-11-27-reporte-agente-a.md](historial/2026-11-27-reporte-agente-a.md) · [b](historial/2026-11-27-reporte-agente-b.md) · [c](historial/2026-11-27-reporte-agente-c.md) | 2026-11-26/27 | Cierres de los tres agentes de la ronda de cierre. |
-| [historial/2026-11-27-plan-eliminacion-modo-generico.md](historial/2026-11-27-plan-eliminacion-modo-generico.md) | 2026-11-27 | Plan de Tamiz para jubilar el modo genérico (venía de `apps/tamiz/`). |
-| [historial/2026-11-27-cambios-acumulados-digielect14.txt](historial/2026-11-27-cambios-acumulados-digielect14.txt) | 2026-11-21→27 | Bitácora cruda de Tamiz (venía de `apps/tamiz/CAMBIOS.txt`). |
-| [historial/2026-11-26-handoff-perf-ocr.md](historial/2026-11-26-handoff-perf-ocr.md) | 2026-11-26 | Handoff de rendimiento del auto-envío (superado por el motor único del 29). |
-| [historial/2026-11-24-reporte-diag-auto-captura-a56.md](historial/2026-11-24-reporte-diag-auto-captura-a56.md) | 2026-11-24 | Diagnóstico de auto-captura en el A56 (venía de `apps/tamiz/`). |
-| [historial/2026-11-24-informe-migracion.md](historial/2026-11-24-informe-migracion.md) | 2026-11-24 | Informe de la migración de `scanner-core`. |
-| [historial/2026-11-24-plan-reconciliacion.md](historial/2026-11-24-plan-reconciliacion.md) | 2026-11-24 | Fase 1 de la reconciliación (ejecutada). |
-| [historial/2026-11-22-tarea-agente.md](historial/2026-11-22-tarea-agente.md) | 2026-11-22 | Pliego de la ronda de layout (cerrada; sobrevive el ADR-0001). |
-| [historial/2026-11-22-plan-agente-layout.md](historial/2026-11-22-plan-agente-layout.md) | 2026-11-22 | Plan de layout ejecutado. |
+| [historial/README.md](historial/README.md) | — | Índice del archivo: qué se condensó, qué se retiró y cómo recuperar lo que ya no está en el índice. |
+| [historial/2026-12-05-recreacion-repo-purga-v6.md](historial/2026-12-05-recreacion-repo-purga-v6.md) | 2026-12-05 | Por qué `main` tiene la historia reescrita y qué quedó declarado pendiente. Se mantiene a propósito: sin este documento, el agente de mañana vuelve a purgar lo que ya no está. |
+
+Retirados del índice (recuperables en `8ef337a`, **no** son enlaces vivos): los 6 informes de
+`historial/2026-11-27-benchmark-v3/`, los 3 `reporte-agente-{a,b,c}`, los planes y diagnósticos de
+`2026-11-21` a `2026-11-26` (`envio-auditoria-y-6-fases`, `correcciones-post-verificacion`,
+`recortes-forenses`, `reporte-pruebas`, `plan-reconciliacion`, `informe-migracion`,
+`reporte-diag-auto-captura-a56`, `handoff-perf-ocr`, `plan-eliminacion-modo-generico`,
+`tarea-agente`, `plan-agente-layout`, `plan-creador-editor-moldes`,
+`cambios-acumulados-digielect14.txt`) y la auditoría externa completa (`AUDITORIA/`, 27 archivos,
+46 de sus 77 hallazgos ya aplicados en la fila #57).
+
+Salieron también del índice, por ser **salida de script** y no documento: `.agent/repo-map.md`,
+`.agent/inventario.md` y `docs/INVENTARIO-EXPORTS.md` (285 KB). Se regeneran con `bun run agent:map`
+y `bun scripts/analyze-exports.ts`; la regla de la casa es regenerar antes de citar, no versionar.
 
 ## Retirados (no «archivados»: borrados de la raíz)
 

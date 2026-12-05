@@ -1,7 +1,7 @@
 /**
  * F2-005 (auditoría) — quads FINITOS pero degenerados atraviesan las guardas
  * del paquete y hacen LANZAR a la homografía. Conversión del repro
- * AUDITORIA/repros/f2-repro-homografia-degenerada.ts en red permanente.
+ * AUDITORIA/repros/f2-repro-homografia-degenerada.ts (fuera del índice desde 2026-12-05: `git show 8ef337a:<ruta>`) en red permanente.
  *
  * Cadena: sanearQuad SOLO reemplaza no-finitos (un quad 4-colineal pasa) →
  * quadSesgado = true manda el quad a warpPerspectiva → resolverHomografia

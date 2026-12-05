@@ -179,7 +179,7 @@ dumps: esa ruta es local y regenerable.
 | `apps/molde-studio` | Editor + calibración visual de moldes (produce el `.molde.json`) |
 | `apps/tamiz` | App de campo: captura → análisis → validación contra el molde |
 
-Ver también `ARCHITECTURE.md` (flujo de datos), `.agent/repo-map.md` (mapa
+Ver también `ARCHITECTURE.md` (flujo de datos), `.agent/repo-map.md` (mapa **generado, no versionado**: `bun run agent:map`
 determinista generado) y los `AGENTS.md` fractales que EXISTEN: raíz,
 `apps/tamiz/AGENTS.md`, `apps/molde-studio/AGENTS.md` y
 `packages/scanner-core/AGENTS.md`. `packages/layout-core` y `packages/dla-onnx`
@@ -355,13 +355,28 @@ de sitios donde el programa se contradice a sí mismo.
   IndexedDB, localStorage o ficheros.
 - **Nada de pesos de modelos al repo**: nunca commitear ONNX ni bytes de
   modelos (rompen el clone; los modelos son stock y se sirven por URL).
-  **Excepción única y deliberada**: el runtime Tesseract de Studio
-  (`apps/molde-studio/public/tesseract/`, 13 MB: los 3 `tesseract-core*.wasm.js`
-  y `lang-data/spa.traineddata.gz`). No es un peso propio: es el motor que hace
-  funcionar el sitio estático por mismo origen, sin jsDelivr en runtime — el
-  build `relaxedsimd` que tesseract.js elige solo está roto (hallazgo P1: el WASM
-  importa `DotProductSSE` que su propio build no incluye → `Aborted` en ciertos
-  CPUs). Los de Tamiz NO están en el repo: `.gitignore` deja
+  **Excepción que sigue en pie, con otro mecanismo** (reescrita 2026-12-05): el
+  runtime Tesseract de Studio —los 3 `tesseract-core*.wasm.js` y
+  `lang-data/spa.traineddata.gz`— TIENE que acabar en `public/` antes de cada
+  `dev` y de cada `build`, servido por **mismo origen, sin jsDelivr en runtime**.
+  Lo que se exige es el **artefacto en `public/`**, no el blob en git. Ahora lo
+  materializa `apps/molde-studio/scripts/preparar-ocr.mjs`, enganchado a
+  `predev` y `prebuild` y fijado por SHA-256 en `assets-ocr.lock.json`.
+  **Por qué** antes sí había que commitearlo y por qué ya no: la versión anterior de
+  esta cláusula fue lo que hizo rechazar el retiro durante la recreación (fila
+  #58 de `docs/CAMBIOS.md`, «segundo intento en falso»). Era correcto entonces —
+  el patrón del lock era `-.*-lstm` y **no cuadraba** con
+  `tesseract-core-lstm.wasm.js`, el core sin SIMD que piden los aparatos viejos,
+  así que ese archivo solo existía porque alguien lo subió a mano. Corregido el
+  patrón, medido desde un clon fresco: los 5 vuelven a salir **byte a byte
+  idénticos** a los blobs (`git hash-object` vs `rev-parse HEAD:<ruta>`). El
+  hallazgo P1 sigue vigente y es la razón de que sean los 3 cores y no uno: el
+  build `relaxedsimd` que tesseract.js elige solo está roto (el WASM importa
+  `DotProductSSE` que su propio build no incluye → `Aborted` en ciertos CPUs).
+  **Regla operativa derivada**: si un asset de runtime se versiona A LA VEZ que
+  se genera, las dos fuentes divergen en silencio y el bug aparece en el teléfono,
+  no en el build. Se versiona el GENERADOR con su hash, no la salida.
+  Los de Tamiz NO están en el repo: `.gitignore` deja
   `public/vendor/tesseract/` y `public/models/tess/`, que se bajan en el
   dispositivo.
   **Ninguna imagen de documento en el repo** (decisión del dueño, 2026-11-30,
