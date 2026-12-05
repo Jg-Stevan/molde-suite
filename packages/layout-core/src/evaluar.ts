@@ -63,14 +63,27 @@ function cumpleTamano(c: CajaLayout, r: ReglaLayout, W: number, H: number): bool
   return true;
 }
 
-/** Parte un contenedor por cortes relativos del eje y (N cortes → N+1 partes). */
+/** Parte un contenedor por cortes relativos del eje y (N cortes → N+1 partes).
+ * F3-011 (auditoría): cortes DUPLICADOS ([0.5,0.5]) y cortes fuera de [0,1]
+ * producían partes de ALTO CERO — y con `maximo` declarado, una regla
+ * 'sobrante' forzada por la aritmética y no por el documento. Ahora los
+ * cortes se deduplican (por valor ya clamped y proyectado al contenedor), los
+ * que caen en el borde se descartan, las partes de alto cero no existen y el
+ * total respeta `maximo` (mismo límite que la rama sin dividir). */
 function partirContenedor(cont: CajaLayout, r: ReglaLayout): ParteReglaLayout[] {
   const d = r.dividir!;
-  const cortes = [...d.cortes].sort((a, b) => a - b);
+  const maximo = r.maximo ?? 1;
   const alto = cont.y2 - cont.y1;
-  const limites = [cont.y1, ...cortes.map((f) => cont.y1 + clamp01(f) * alto), cont.y2];
+  const EPS = 1e-6;
+  const cortes = [...new Set(d.cortes.map((f) => cont.y1 + clamp01(f) * alto))]
+    .sort((a, b) => a - b)
+    .filter((c) => c > cont.y1 + EPS && c < cont.y2 - EPS);
+  const limites = [cont.y1, ...cortes, cont.y2];
   const partes: ParteReglaLayout[] = [];
-  for (let i = 0; i < limites.length - 1; i++) {
+  for (let i = 0; i < limites.length - 1 && partes.length < maximo; i++) {
+    const y1 = limites[i];
+    const y2 = limites[i + 1];
+    if (y2 - y1 <= EPS) continue;
     partes.push({
       etiqueta: d.etiquetas?.[i],
       campoId: d.campoIds?.[i],
@@ -78,9 +91,9 @@ function partirContenedor(cont: CajaLayout, r: ReglaLayout): ParteReglaLayout[] 
         clase: cont.clase,
         score: cont.score,
         x1: cont.x1,
-        y1: limites[i],
+        y1,
         x2: cont.x2,
-        y2: limites[i + 1],
+        y2,
       },
     });
   }
@@ -114,6 +127,7 @@ function evaluarRegla(
   const nmsInt = nmsClaseAgnostico(fuertes, opts.nmsInterno);
   const aceptadas: CajaLayout[] = [];
   let partes: ParteReglaLayout[] | undefined;
+  let contenedorConsumido: CajaLayout | undefined;
 
   if (r.dividir) {
     // Contenedor de MAYOR ÁREA (prototipo: .sort((a,b)=>area(b)-area(a))[0]).
@@ -121,6 +135,10 @@ function evaluarRegla(
     if (cont) {
       partes = partirContenedor(cont, r);
       aceptadas.push(...partes.map((p) => p.caja));
+      // F3-003 (auditoría): el contenedor se CONSUME con sus partes — sin
+      // esto sobrevivía en el pool (IoU(parte, contenedor) < 0.5 con N>=2
+      // cortes) y la regla siguiente contaba doble.
+      contenedorConsumido = cont;
     }
   } else {
     for (const c of nmsInt) {
@@ -166,6 +184,7 @@ function evaluarRegla(
     estado,
     cajas: aceptadas,
     partes,
+    contenedorConsumido,
     score: scoreMax,
     motivo,
   };
@@ -200,6 +219,9 @@ export function evaluarEstructura(
     margenDefault: opts?.margenDefault ?? DEFAULT_MARGEN,
     nmsInterno: opts?.nmsInterno ?? DEFAULT_NMS_INTERNO,
     bandaBaja: opts?.bandaBaja ?? BANDA_BAJA,
+    // F3-005 (auditoría): el modelo lo declara el llamador (el que corrió la
+    // inferencia), no un literal muerto. Default 's' = el wired del gate.
+    modelo: opts?.modelo ?? ('s' as const),
   };
   const pagina = opts?.pagina;
 
@@ -213,7 +235,10 @@ export function evaluarEstructura(
     const res = evaluarRegla(r, pool, W, H, opciones);
     resultados.push(res);
     if (res.cajas.length > 0) {
-      const consumidas = new Set(res.cajas);
+      // F3-003 (auditoría): además de las cajas aceptadas (y sus duplicados
+      // con IoU >= 0.5), se consume el CONTENEDOR dividido — la única caja
+      // que la regla "partió" pero no aceptó.
+      const consumidas = new Set([...res.cajas, ...(res.contenedorConsumido ? [res.contenedorConsumido] : [])]);
       for (let i = pool.length - 1; i >= 0; i--) {
         const c = pool[i];
         if (consumidas.has(c) || res.cajas.some((a) => iouDe(c, a) >= 0.5)) {
@@ -245,7 +270,9 @@ export function evaluarEstructura(
     (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
 
   return {
-    modelo: 's',
+    // F3-005 (auditoría): reporta el modelo que el llamador declaró haber
+    // usado — antes 's' hardcodeado con `conModelo` como parche opcional.
+    modelo: opciones.modelo,
     ms: Math.round(ms * 1000) / 1000,
     reglas: resultados,
     obligatorias_faltantes: obligatoriasFaltantes,

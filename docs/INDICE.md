@@ -36,6 +36,8 @@ script).
 | [adr/0002-fase7-alineacion-visual.md](adr/0002-fase7-alineacion-visual.md) | 2026-11-25 | Sin ORB/SIFT sin corpus: la Fase 7 queda cerrada por decisión. |
 | [ADR-001-clasificador-titulos-tarjeta.md](ADR-001-clasificador-titulos-tarjeta.md) | 2026-11-26 | El clasificador de títulos NO se implementa (molde-enrutado). ⚠️ Choque de numeración con `adr/0001`: si se quiere numeración única, renombrar a `adr/0003-…`. |
 | [DECISION-rapidocr-fallback.md](DECISION-rapidocr-fallback.md) | 2026-11-25 | RapidOCR queda como fallback sin promoción. |
+| [adr/0003-estado-duplicada.md](adr/0003-estado-duplicada.md) | 2026-12-05 | `DUPLICADA` del ActaStatus: reservado, sin productor hoy (F2-006). |
+| [adr/0004-modelo-layout-y-decodificacion-onnx.md](adr/0004-modelo-layout-y-decodificacion-onnx.md) | 2026-12-05 | Gate: modelo por parámetro + `modeloPreferido` declarativo; decodificación ONNX exige el modelo real (F3-002/F3-005). |
 | [CAMBIOS.md](CAMBIOS.md) | 2026-11-21 → 29 | **Log de entregas** (log-append, la más nueva arriba). |
 | [PLAN-DESARROLLO.md](PLAN-DESARROLLO.md) | 2026-11-21 | Fases del motor: 1-2, 3-6, 8-9 implementadas; 7 cerrada por ADR-0002. |
 | [PROBAR-EN-EL-CEL.md](PROBAR-EN-EL-CEL.md) | — | Guía de prueba en celular real (celular del dueño = pendiente). |

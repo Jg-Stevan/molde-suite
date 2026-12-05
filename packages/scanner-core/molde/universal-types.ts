@@ -614,7 +614,11 @@ export interface ReglaLayout {
 export interface LayoutMolde {
   version: 1;
   /** Modelo preferido para evaluar el gate ('s' rápido / 'plusL' fino).
-   *  La decisión S vs plus-L quedó en la Fase 0 del plan (spike con métricas). */
+   *  La decisión S vs plus-L quedó en la Fase 0 del plan (spike con métricas).
+   *  F3-005 (auditoría): campo DECLARATIVO — hoy solo S está cableado en el
+   *  worker y el veredicto reporta el modelo REAL usado (`ResultadoEstructura
+   *  .modelo`, que el llamador pasa vía `OpcionesEstructura.modelo`); no
+   *  cambia lo que corre. */
   modeloPreferido: 's' | 'plusL';
   reglas: ReglaLayout[];
   /** Huella opcional para identificación rápida (clases mínimas esperadas). */

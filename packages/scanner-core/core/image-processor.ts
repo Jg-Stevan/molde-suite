@@ -928,6 +928,32 @@ async function processImagePrecise(
   }
 }
 
+/** F2-005 (auditoría): recorte recto del bounding box del quad — la
+ * degradación que ya recibían los quads no finitos, compartida ahora por los
+ * FINITO-degenerados (esquinas colineales/repetidas que hacen lanzar a la
+ * homografía). La firma del quad es [Punto,Punto,Punto,Punto] normalizado. */
+function recorteRectoDeQuad(
+  src: HTMLCanvasElement,
+  quad: { x: number; y: number }[],
+  w: number,
+  h: number,
+): HTMLCanvasElement {
+  const xs = quad.map((p) => p.x * w);
+  const ys = quad.map((p) => p.y * h);
+  const x0 = Math.max(0, Math.floor(Math.min(...xs)));
+  const y0 = Math.max(0, Math.floor(Math.min(...ys)));
+  const x1 = Math.min(w, Math.ceil(Math.max(...xs)));
+  const y1 = Math.min(h, Math.ceil(Math.max(...ys)));
+  const cw = Math.max(1, x1 - x0);
+  const ch = Math.max(1, y1 - y0);
+  const out = document.createElement('canvas');
+  out.width = cw;
+  out.height = ch;
+  const ctx = out.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(src, x0, y0, cw, ch, 0, 0, cw, ch);
+  return out;
+}
+
 export async function processImage(
   foto: string,
   quad: Quad,
@@ -974,22 +1000,24 @@ export async function processImage(
     const anchoDoc = Math.round(anchoSalidaDeQuad(quadSano, w, h, PROCESSED_MAX_LONG_SIDE));
     // PROCESSED_MAX_LONG_SIDE = 4032 (upstream image-processor.ts:67 — bug v3
     // de CALIDAD: 3200 recortaba las fotos de 12 MP; 4032×3024 ≈ 12.2 MP).
-    out = warpPerspectiva(src, quadSano, Math.max(200, anchoDoc));
+    // F2-005 (auditoría): un quad FINITO pero degenerado atraviesa sanearQuad
+    // (solo reemplaza NaN/±Inf) y hace LANZAR a gauss8 («Homografía
+    // degenerada») — la excepción escalaba por processImage sin catch y
+    // mataba la página. Degradación honesta al recorte recto (la misma que
+    // ya reciben los no finitos), registrada: regla 4, toda revisión
+    // explicable.
+    try {
+      out = warpPerspectiva(src, quadSano, Math.max(200, anchoDoc));
+    } catch (e) {
+      logger.warn('[image-processor] homografía degenerada → recorte recto del quad', {
+        error: e instanceof Error ? e.message : String(e),
+        dims: `${w}x${h}`,
+      });
+      out = recorteRectoDeQuad(src, quadSano, w, h);
+    }
   } else {
     // Rect del quad (bounding) en px — camino equivalente al recorte histórico.
-    const xs = quadSano.map((p) => p.x * w);
-    const ys = quadSano.map((p) => p.y * h);
-    const x0 = Math.max(0, Math.floor(Math.min(...xs)));
-    const y0 = Math.max(0, Math.floor(Math.min(...ys)));
-    const x1 = Math.min(w, Math.ceil(Math.max(...xs)));
-    const y1 = Math.min(h, Math.ceil(Math.max(...ys)));
-    const cw = Math.max(1, x1 - x0);
-    const ch = Math.max(1, y1 - y0);
-    out = document.createElement('canvas');
-    out.width = cw;
-    out.height = ch;
-    const ctx = out.getContext('2d', { willReadFrequently: true })!;
-    ctx.drawImage(src, x0, y0, cw, ch, 0, 0, cw, ch);
+    out = recorteRectoDeQuad(src, quadSano, w, h);
   }
   // FASE A3 — deskew residual (≤25°, FASE 2 del plan: antes ≤10°): solo fuera
   // del recorte manual y cuando la flag del host lo habilita; el ángulo lo

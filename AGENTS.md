@@ -267,8 +267,13 @@ de sitios donde el programa se contradice a sí mismo.
   y `packages/dla-onnx/src/worker.ts:429` ( `{x,y,w,h}` en un worker que se carga por URL).
   La única que se fundió fue la copia de `LayoutAssistant.tsx`, y en la dirección correcta: el
   barrel ya exporta `iou` (simétrica) y la Fase F-2 le agregó `contenidoEn(a,b) = inter(a,b)/área(a)`
-  (directional). **`geom.contencion` NO es ese predicado**: divide por `Math.min(área)`, así que
-  puede dar > 1 y fundirlos cambiaba decisiones de layout. Paridad fijada en
+  (directional). **`geom.contencion` NO es ese predicado**: divide por `Math.min(área)` — simétrica
+  y acotada a [0,1]: la intersección nunca excede el área menor (el repro exhaustivo de la
+  auditoría F3-3 lo confirmó con barrido aleatorio + casos adversarios). La vieja pista de esta
+  línea («así que puede dar > 1») era FALSA (auditoría F3-012); el peligro real de fundirlas es
+  SEMÁNTICO: `contencion` responde 1 cuando CUALQUIERA de las dos contiene a la otra, y eso cambia
+  decisiones respecto del directional.
+  Paridad fijada en
   `packages/layout-core/tests/geom.test.ts` (tolerancia 1e-14 por `x2-x1` vs `w*h`, más paridad de
   *decisión*, que es lo que importa).
 - `apps/tamiz/.../conversion/chandra-bridge.ts:162` tiene un quinto predicado geométrico

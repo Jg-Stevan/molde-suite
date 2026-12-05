@@ -44,6 +44,32 @@ import { bandasDeTinta } from './perfil';
 import { letrasANumero, repararNumeroAmbiguo } from './letras-numero';
 import { parsearNumeroEs } from './numero';
 import { normalizarSimbolo, plegarDiacriticos } from './texto';
+import { lecturaVerificada, type EvidenciaDeCampo } from './veredicto-campo';
+
+/**
+ * F2-004 (auditoría) — métricas de lectura del resumen contando LECTURAS
+ * VERIFICADAS (regla 2 del paquete: `veredicto-campo.lecturaVerificada`) y no
+ * el estado crudo. Antes un `ok` con `conf_baja` / `sin_confianza_ocr` /
+ * `forma_sin_caja` (todas en BANDERAS_NO_LECTURA) inflaba `ok_count`, `score`
+ * y `pct_lectura`: el propio paquete lo define como lectura NO verificada.
+ * Los OBLIGATORIOS contradictorios ya iban a revisión por su ruta propia
+ * (Tamiz, desenlaces/enrutamiento); el hueco era el campo opcional. Exportada
+ * para test: `universal-engine-metricas.test.ts`.
+ */
+export function metricasDeLectura(
+  filas: readonly (EvidenciaDeCampo & { tipo: string })[],
+): { okCount: number; total: number; score: number; pctLectura: number | null } {
+  const verificadas = filas.filter((r) => lecturaVerificada(r));
+  const textos = filas.filter((r) => r.tipo === 'texto');
+  return {
+    okCount: verificadas.length,
+    total: filas.length,
+    score: filas.length ? Math.round((verificadas.length / filas.length) * 1000) / 10 : 0,
+    pctLectura: textos.length
+      ? Math.round((textos.filter((r) => lecturaVerificada(r)).length / textos.length) * 1000) / 10
+      : null,
+  };
+}
 import {
   hexTipo,
   VOTO_CONSENSO_DIST,
@@ -5277,14 +5303,12 @@ export async function evaluarDocumentoUniversal(
   endurecerRescateSinCorroborar(todos, corroborados);
 
   // ---- métricas (G-2: conceptos separados; G-13: telemetría honesta) ----
+  // F2-004 (auditoría): las métricas de lectura usan `metricasDeLectura`
+  // (regla 2: lecturaVerificada), no el estado crudo.
   const camposTinta = todos.filter((r) => r.tipo !== 'texto');
-  const camposTexto = todos.filter((r) => r.tipo === 'texto');
-  const ok = todos.filter((r) => r.estado === 'ok');
+  const metricas = metricasDeLectura(todos);
   const pctDiligenciado = camposTinta.length
     ? Math.round((camposTinta.filter((r) => r.valor === true).length / camposTinta.length) * 1000) / 10
-    : null;
-  const pctLectura = camposTexto.length
-    ? Math.round((camposTexto.filter((r) => r.estado === 'ok').length / camposTexto.length) * 1000) / 10
     : null;
   const obligatoriosFaltantes = molde.campos
     .filter((c) => c.obligatorio)
@@ -5325,10 +5349,10 @@ export async function evaluarDocumentoUniversal(
     archivo: nombreArchivo,
     paginas,
     total: todos.length,
-    ok_count: ok.length,
-    score: todos.length ? Math.round((ok.length / todos.length) * 1000) / 10 : 0,
+    ok_count: metricas.okCount,
+    score: metricas.score,
     pct_diligenciado: pctDiligenciado,
-    pct_lectura: pctLectura,
+    pct_lectura: metricas.pctLectura,
     obligatorios_faltantes: obligatoriosFaltantes,
     validaciones,
     requiere_revision: requiereRevision,

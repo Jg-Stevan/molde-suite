@@ -61,6 +61,15 @@ self.onmessage = async (e: MessageEvent<MensajeWorker>) => {
       responder({ tipo: 'listo', id: msg.id });
     }
   } catch (err) {
+    // F3-015 (auditoría): el bitmap de un 'detectar' fallido también se
+    // cierra — sin esto, un error de inferencia filtraba el recurso nativo.
+    if (msg.tipo === 'detectar') {
+      try {
+        msg.bitmap.close();
+      } catch {
+        /* ya cerrado o no cerrable: nada que hacer */
+      }
+    }
     responder({ tipo: 'error', id: msg.id, mensaje: err instanceof Error ? err.message : String(err) });
   }
 };
@@ -424,12 +433,17 @@ function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v));
 }
 
-/** NMS clásico sobre detecciones (solo decodificador yolo). */
+/** NMS clásico sobre detecciones (solo decodificador yolo).
+ * F3-010 (auditoría): suprime con IoU >= umbral — la MISMA semántica del
+ * NMS canónico `nmsClaseAgnostico` de layout-core (con `>` estricto, un par
+ * con IoU EXACTAMENTE 0.5 daba 1 caja aquí y 2 en layout-core). El empate
+ * EXACTO de score sigue decidiéndose por orden de entrada (sort estable),
+ * decisión documentada: la lista del modelo llega ordenada por conf. */
 function nms(lista: Deteccion[], iouUmbral: number): Deteccion[] {
   const orden = [...lista].sort((a, b) => b.conf - a.conf);
   const keep: Deteccion[] = [];
   for (const d of orden) {
-    if (keep.some((k) => iou(k.caja, d.caja) > iouUmbral)) continue;
+    if (keep.some((k) => iou(k.caja, d.caja) >= iouUmbral)) continue;
     keep.push(d);
   }
   return keep;
