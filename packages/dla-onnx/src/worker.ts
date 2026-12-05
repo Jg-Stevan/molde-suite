@@ -14,6 +14,7 @@
 // la que calibra confMin/IoU reales antes de activar por defecto.
 
 import * as ort from 'onnxruntime-web';
+import { verificarBytesModelo } from './integridad';
 import { PRESETS, type Deteccion, type MensajeWorker, type RespuestaWorker } from './tipos';
 
 const CACHE_NOMBRE = 'dla-onnx-v1';
@@ -86,7 +87,12 @@ async function crearSesion(url: string): Promise<ort.InferenceSession> {
   }
 }
 
-/** Fetch del modelo con caché Cache Storage (descarga única por versión). */
+/** Fetch del modelo con caché Cache Storage (descarga única por versión).
+ * F3-001 (auditoría): los bytes se verifican contra el contrato
+ * (bytes + SHA-256 de MODELOS_LAYOUT) ANTES de cachear — un modelo corrupto
+ * o alterado no llega a crear sesión, y la caché solo contiene bytes
+ * verificados. Los HITS no se re-hashean (costo por sesión); la verificación
+ * en la descarga es la defensa. */
 async function bufferModelo(url: string): Promise<ArrayBuffer> {
   if (typeof caches !== 'undefined') {
     const cache = await caches.open(CACHE_NOMBRE);
@@ -94,17 +100,20 @@ async function bufferModelo(url: string): Promise<ArrayBuffer> {
     if (hit) return await hit.arrayBuffer();
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`Modelo no disponible (${resp.status}): ${url}`);
-    const clon = resp.clone();
+    const buf = await resp.arrayBuffer();
+    await verificarBytesModelo(varianteLayout, buf);
     try {
-      await cache.put(url, clon);
+      await cache.put(url, new Response(buf));
     } catch {
       /* caché llena/indisponible: la sesión igual se crea */
     }
-    return await resp.arrayBuffer();
+    return buf;
   }
   const resp = await fetch(url);
   if (!resp.ok) throw new Error(`Modelo no disponible (${resp.status}): ${url}`);
-  return await resp.arrayBuffer();
+  const buf = await resp.arrayBuffer();
+  await verificarBytesModelo(varianteLayout, buf);
+  return buf;
 }
 
 /** Preproceso letterbox cuadrado (NCHW float32) y corrida de la sesión. */

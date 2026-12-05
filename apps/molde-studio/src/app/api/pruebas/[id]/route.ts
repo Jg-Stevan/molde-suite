@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { protegerEscritura } from '@/lib/api-guard';
+import { errorInterno, protegerEscritura } from '@/lib/api-guard';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -64,19 +64,25 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (!body.resultados) {
       return NextResponse.json({ error: 'resultados es obligatorio' }, { status: 400 });
     }
+    // F5-005: límite honesto para la columna resultados (string u objeto).
+    const resultadosStr =
+      typeof body.resultados === 'string' ? body.resultados : JSON.stringify(body.resultados);
+    if (resultadosStr.length > 5_000_000) {
+      return NextResponse.json({ error: 'resultados demasiado grandes (máximo 5 MB)' }, { status: 413 });
+    }
     const existe = await db.prueba.findUnique({ where: { id }, select: { id: true } });
     if (!existe) return NextResponse.json({ error: 'Prueba no encontrada' }, { status: 404 });
     const actualizada = await db.prueba.update({
       where: { id },
       data: {
-        resultados: typeof body.resultados === 'string' ? body.resultados : JSON.stringify(body.resultados),
+        resultados: resultadosStr,
         score: typeof body.score === 'number' ? body.score : null,
         requiereRevision: Boolean(body.requiereRevision),
       },
     });
     return NextResponse.json({ id: actualizada.id, updatedAt: actualizada.updatedAt });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return errorInterno('PUT /api/pruebas/:id', e);
   }
 }
 
@@ -93,6 +99,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await db.prueba.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return errorInterno('DELETE /api/pruebas/:id', e);
   }
 }

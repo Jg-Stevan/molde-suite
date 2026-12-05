@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { protegerEscritura } from '@/lib/api-guard';
+import { errorInterno, esUrlUploadLocal, protegerEscritura } from '@/lib/api-guard';
 import { esMoldeUniversal } from '@/lib/molde/universal-types';
 
 type Params = { params: Promise<{ id: string }> };
@@ -25,7 +25,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (typeof body.nombre === 'string') data.nombre = body.nombre;
     if (typeof body.descripcion === 'string' || body.descripcion === null) data.descripcion = body.descripcion;
     if (typeof body.documento === 'string' || body.documento === null) data.documento = body.documento;
-    if (typeof body.imagenRef === 'string' || body.imagenRef === null) data.imagenRef = body.imagenRef;
+    // F5-005: imagenRef solo puede apuntar a esta misma API (o ser null).
+    if (body.imagenRef === null) data.imagenRef = null;
+    else if (typeof body.imagenRef === 'string') {
+      if (!esUrlUploadLocal(body.imagenRef)) {
+        return NextResponse.json(
+          { error: 'imagenRef debe ser una URL /api/upload/<uuid>.<ext> de esta API' },
+          { status: 400 },
+        );
+      }
+      data.imagenRef = body.imagenRef;
+    }
     if (body.json !== undefined) {
       let parsed: unknown;
       try {
@@ -42,7 +52,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const actualizado = await db.molde.update({ where: { id }, data });
     return NextResponse.json(actualizado);
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return errorInterno('PUT /api/moldes/:id', e);
   }
 }
 
@@ -56,6 +66,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await db.molde.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return errorInterno('DELETE /api/moldes/:id', e);
   }
 }

@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { mkdir, readFile, stat, writeFile } from 'fs/promises';
 import path from 'path';
 
-import { protegerEscritura } from '@/lib/api-guard';
+import { errorInterno, protegerEscritura } from '@/lib/api-guard';
 
 // F2 (conversación de mejora — variante 2.1): las dos rutas que docs/API.md
 // documenta desde la Fase 1 viven en un solo handler con catch-all opcional
@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
       { status: 201 },
     );
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return errorInterno('POST /api/upload', e);
   }
 }
 
@@ -155,8 +155,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ fil
       status: 200,
       headers: {
         'Content-Type': EXT_MIME[ext] ?? 'application/octet-stream',
-        // Los nombres son UUID únicos e inmutables: cache agresivo correcto.
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        // F5-006: contenido de usuario. nosniff: el Content-Type es lo único
+        // interpretado. attachment: un <img>/<embed> de otra página no puede
+        // consumir el documento inline. Cache PRIVADO (una caché compartida
+        // no guarda bytes de documentos); los nombres UUID son inmutables,
+        // así que el max-age largo sigue siendo correcto.
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Disposition': `attachment; filename="${nombre}"`,
+        'Cache-Control': 'private, max-age=31536000, immutable',
       },
     });
   } catch {

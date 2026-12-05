@@ -3,7 +3,7 @@ import { createHash } from 'crypto';
 import { mkdir, readFile, rename, stat, writeFile } from 'fs/promises';
 import path from 'path';
 
-import { protegerEscritura } from '@/lib/api-guard';
+import { errorInterno, protegerEscritura } from '@/lib/api-guard';
 
 // OCR PERSISTIDO POR DOCUMENTO (recomendación 1 del dueño, 2026-11-30).
 //
@@ -257,6 +257,6 @@ export async function PUT(req: NextRequest) {
     await rename(temporal, destino);
     return NextResponse.json({ url: `/api/ocr/${uuid}`, imagenHash }, { status: 200 });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return errorInterno('PUT /api/ocr', e);
   }
 }
