@@ -72,6 +72,7 @@ declare module 'node:fs' {
   export function readFileSync(path: string): Buffer;
   export function writeFileSync(path: string, data: string | Uint8Array, options?: string | { encoding?: string }): void;
   export function appendFileSync(path: string, data: string | Uint8Array, options?: string | { encoding?: string }): void;
+  export function copyFileSync(de: string, a: string): void;
   export function existsSync(path: string): boolean;
   export function mkdirSync(path: string, options?: { recursive?: boolean }): void;
   /** Lo que usa `scripts/gestor/ciclo.test.ts` para sacar las bases de prueba fuera
@@ -87,7 +88,7 @@ declare module 'node:fs' {
   export function readdirSync(path: string): string[];
   export function readdirSync(path: string, options: { withFileTypes: true }): Dirent[];
   export function rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void;
-  export function statSync(path: string): { isDirectory(): boolean; isFile(): boolean; size: number };
+  export function statSync(path: string): { isDirectory(): boolean; isFile(): boolean; size: number; mtimeMs: number; mtime: Date };
 }
 declare module 'node:zlib' {
   export function inflateSync(data: Uint8Array): Buffer;
@@ -113,6 +114,10 @@ declare module 'node:url' {
 }
 declare module 'node:module' {
   export function createRequire(filename: string | URL): (id: string) => any;
+}
+declare module 'node:crypto' {
+  /** Lo que usa `scripts/empresa/generar.ts` para fijar el digest de cada hoja del banco. */
+  export function createHash(algoritmo: string): { update(d: string | Uint8Array): ReturnType<typeof createHash>; digest(codificacion: string): string };
 }
 declare module 'node:child_process' {
   /** Superficie usada por bench-ocr.ts (arrancar Chrome con stdio pipe). */
@@ -159,6 +164,9 @@ declare module 'bun:sqlite' {
       sql: string,
     ): { all(...params: Params): Row[]; get(...params: Params): Row | null };
     prepare<Row = any>(sql: string): Statement<Row>;
+    /** `empresa/generar.ts` la necesita: re-siembra es borrar N documentos e insertar N, y a mitad
+     *  de camino no puede quedar una base sin verdad. Bun devuelve la misma función envuelta. */
+    transaction<R, A extends unknown[]>(fn: (...args: A) => R): (...args: A) => R;
     close(): void;
   }
 }
@@ -189,7 +197,13 @@ declare module 'bun:test' {
   function describe(nombre: string, fn: () => void): void;
   // `timeout` (ms) es lo que separa un test de script-hijo — cada pasada de `ciclo.ts`
   // arranca Bun + shim + REST, ~3 s por pasada — del corte por defecto de `bun test`.
-  function test(nombre: string, fn: () => void | Promise<void>, timeout?: number): void;
+  // Las dos posiciones del timeout (después de `fn` o en medio) son válidas: medido en Bun
+  // 1.4.2, `test(n, fn, 3000)`, `test(n, {timeout}, fn)` y `test(n, fn, {timeout})` corren.
+  interface OpcionesTest {
+    timeout?: number;
+  }
+  function test(nombre: string, fn: () => void | Promise<void>, opciones?: number | OpcionesTest): void;
+  function test(nombre: string, opciones: OpcionesTest, fn: () => void | Promise<void>): void;
   const it: typeof test;
   function beforeAll(fn: () => void | Promise<void>): void;
   function afterAll(fn: () => void | Promise<void>, timeout?: number): void;

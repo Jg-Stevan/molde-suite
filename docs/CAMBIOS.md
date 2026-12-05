@@ -2701,3 +2701,464 @@ en ningún sitio recuperable, así que la comparación crudo/procesado solo es p
 [`auditoria/2026-12-02-informe-tamiz-a56.md`](auditoria/2026-12-02-informe-tamiz-a56.md)** (ronda #36,
 decisión «Solo reportar»: ningún archivo de `apps/tamiz` fue modificado). Añade la cuarta corrida —hoja
 con una firma puesta y la otra vacía— y la confirmación visual de que la caja derecha no tiene trazo.
+
+## Ronda #37 — el banco se re-siembra solo: los `.html` del banco son el molde y la verdad vive en la BD (#60)
+
+El dueño lo ordenó el 2026-12-04 (§9c): «los html son lo importante, con eso se van a crear más
+documentos con datos variables (ficticios) para validar que el proyecto sirva correctamente». Se
+ejecutó **rellenando el papel del banco, no reescribiéndolo**: `scripts/empresa/generar.ts` toma los
+dos `.html` (`Editor pagina.html` → recibo, `Comprobante de entrega molde.html` → comprobante),
+detecta cada hueco y escribe ahí un dato inventado. El CSS, la caja, los márgenes y los RÓTULOS son
+los del documento real, así que lo que se genera es el mismo formulario con otra carne.
+
+**Cómo se sabe qué es cada hueco** — y esto es lo que hace que un `.html` nuevo sirva sin tocar código:
+
+1. El hueco se detecta por **estructura** (`<b>` en el recibo, `.val` en el comprobante,
+   `<span class="dot">` con su `.etq`, el `<td>`/`.firma-linea` de las firmas), nunca por su valor: el
+   generador no necesita saber qué decía la muestra.
+2. El **rol** sale del texto **impreso** que lo precede (`con C.C`, `en calidad de`, `de la empresa`,
+   `La suma de:`, o el `.lbl`/`.mini` del comprobante). Se mira el final del contexto, que es donde
+   está el rótulo pegado al hueco.
+3. A qué **parte** pertenece (emisor o pagador) lo dice el **párrafo** (`Recibí de:` frente a `D.` a
+   secas), no un índice. Por eso «de la empresa» aparece dos veces y produce `emisor_empresa` y
+   `pagador_empresa` sin confundirse.
+4. Si un hueco no se puede clasificar **se lanza** (`hueco sin ancla reconocida`, `parte no
+   clasificable`, `hueco duplicado`). Rellenar por posición sería inventar dos veces: el dato y su
+   significado.
+
+**Lo medido.** 24 hojas = 2 tipos × 3 variantes de diligenciamiento × 4, todas 1632×2112 (carta a
+96 dpi css × escala 2, Chrome headless con perfil propio en Temp). **396 huecos declarados, 384
+rellenos**: los 12 que faltan son las casillas de firma de las 8 hojas VAR A, que van vacías a
+propósito porque ese es el papel que hoy fotografía el banco. La base queda con 24 documentos
+`origen = 'generado-banco'` y **396 filas `campo_esperado`** con los ids FINOS del GT curado
+(`emisor_dni`, `importe_letras`, `nro`, `dpto`, `fecha_emision` en largo, `fecha_pago` en corto) y el
+`match` tomado de `MATCH_POR_CAMPO` — ahora exportado—, porque dos tablas de `match` serían dos
+verdades del mismo hecho.
+
+**Determinismo, medido y no afirmado.** La semilla es `<base>|<tipo>|<variante>|<nn>`, así que
+`--n 1` y `--n 4` producen la misma hoja 01: **6/6 `md5_html` idénticos entre corridas** (recibo y
+comprobante en las tres variantes). Nombres con el token `Demo`, documentos en `9x.xxx.xxx`, CIF en
+`B-99…` ⇒ la V6 se cumple por construcción, no por limpieza.
+
+**Las variantes no son tres estilos, son tres preguntas distintas.** VAR A = todo impreso y firmas
+vacías (lo que ya había); VAR B = todo a mano firmado, que es lo que el HTR todavía no hace; VAR C =
+mixta (partes impresas, operación y cierre a mano), que es el caso real del banco y el que separa
+«el molde reconoce el papel» de «el molde sabe qué parte del papel fue escrita a mano». Qué huecos
+van a mano en cada una está en `MANUSCRITO_*` y lo consume el relleno con fuente manuscrita + leve
+giro; las firmas llevan trazo SVG determinista (`trazoDeFirma`), y la palabra «Firma» queda DENTRO de
+la celda (§9c), porque sin ese rótulo el recorte de manuscrito no se identifica a ojo.
+
+**La guarda V6 tenía un falso positivo que valía la pena arreglar, no eximir.** `fecha_anio: «2026»`
+aparecía como fuga: el papel del banco dice 2026 y el papel generado también, y mirar solo la salida
+no distingue «sobró de la muestra» de «lo acabo de escribir». `sobrevivientesDePlantilla` ahora
+recibe los valores **propios** y los enmascara antes de buscar; sin enmascarar sigue gritando. El
+test lo fija por los dos lados (`plantilla.test.ts`, «V6: lo que se rellena no es fuga; lo que queda
+de la muestra sí»), y sobre la hoja intacta reporta 14 supervivientes — o sea que la guarda no está
+adormecida, solo informada.
+
+**Qué NO ejercita este banco** (declarado en el manifiesto, no olvidado): el **IBAN** no se siembra
+porque la plantilla del recibo no tiene hueco, así que el respaldo cruzado (regla 4 de la
+especificación) no se prueba aquí; la **tinta** no es un valor (`match: 'firma'` nunca afirma, se mide
+por estado de la lectura); y nada de esto sale del A56, que sigue siendo la tanda que falta.
+
+**Efectos laterales que hay que saber.** (1) `empresa.db` estaba sembrado antes de que existiera
+`sello_demo` y `generar.ts` se negó a escribir: se añadió `base.ts --sellar`, que comprueba la HUELLA
+(empresa E1, clientes con «Demo», documentos `DEMO-*`/`GT-*`/`GEN-*`) y solo entonces escribe el
+sello — un sello regalado sería peor que ninguno, porque es lo que autoriza a `ciclo.ts` a escribir
+dentro. (2) El raster **no toca la carpeta del banco**: la primera pasada barre `03-GENERADOS/**` y
+borra lo que ya no corresponde a la semilla pedida, y aun así el borrado se imprime. (3) Del papel
+preimpreso solo se depuran el comentario `saved from url` (ruta local del dueño) y `.aviso` + fondo
+de mesa, y eso queda anotado en `depurado_de_la_plantilla`.
+
+Gate: `bunx tsc -p scripts/tsconfig.json --noEmit` 0 · `bun test scripts` **119/0 (787 asserts)**, de
+los cuales **45/0** son `scripts/empresa` (24 nuevos en `plantilla.test.ts`) · V6 **650 rastreados /
+615 de texto / 0 infracciones** (los 4 archivos entran en la guarda al stagearse: la lista sale de
+`git ls-files`, así que hasta commitear no están vigilados).
+
+## Ronda #38 — el arnés leía GIRADO el papel generado: 0 aciertos que no eran del molde
+
+La ronda #37 terminó con una contradicción: **24/24 hojas identificadas y exclusivas, 0 errores,
+0 falsos ok**, y al mismo tiempo el cotejo contra la verdad de terreno daba **0 aciertos** con
+**11 de 12 campos del recibo nunca cotejados**. Un lote así no puede ser las dos cosas, así que se
+midió la causa antes de publicar nada.
+
+**La causa estaba en el arnés, no en el banco ni en el molde.** `scripts/verificar-impresos.ts`
+probaba orientaciones en orden `[90, 270, 0, 180]` y **cortaba en cuanto una orientación identificaba
+con ≥3 anclas**. Ese orden venía del corpus fotográfico (hojas apaisadas), pero las hojas generadas
+son **verticales**: a 90° el papel sale girado y, sin embargo, **las anclas se encuentran igual** —
+porque las anclas son rótulos preimpuestos (`RECIBO DE PAGO`, `Fecha:`, `N.º Recibo:`) y sobreviven al
+giro, mientras que los VALORES no. Prueba directa, la misma hoja (`GEN-REC-A-01`) con la orientación
+ya en pié: de **`0/12 ok`** a **`4-6 ok` con confianza 91-97 %**.
+
+**El arreglo tuvo dos mitades medidas entonces y una tercera que salió de la auditoría de más abajo.**
+(1) `ORIENTACIONES = [0, 90, 270, 180]`: se prueba la
+orientación natural del papel ANTES de sentenciar; si a 0° no identifica, se sigue girando, así que el
+papel apaisado no pierde nada. (2) El corte temprano ahora exige **texto legible**, no solo anclas:
+`bastaParaCortar = exclusivo && hits ≥ 3 && conf ≥ 0,7`, con `conf = null` (regla N-9: Tesseract no
+reportó confianza) valiendo 0 y no ganando nunca. Las dos reglas salieron **exportadas y con test**
+porque la ausencia de test ES el defecto: nadie había escrito qué orientación gana. El JSON del arnés
+vuelca además `orientaciones_probadas` por hoja (`orientacion` y `confOcr` ya estaban), para que esta
+clase de bug se vea sin volver a correr nada.
+
+Ese `conf ≥ 0,7` **no es el umbral de dictamen**: producción dictamina con `CONF_MIN = 0,5`
+(`packages/scanner-core/molde/veredicto-campo.ts:31`); el 0,7 es la barra de legibilidad de página del
+arnés (la misma que `ARNES_TEXTO_CONF_MIN`) y solo decide cuándo dejar de girar. El comentario del
+código decía «solo diagnóstico; el umbral real lo aplica dictaminarCampo» y era falso desde que la
+constante pasó a gobernar el flujo: corregido aquí, no en silencio.
+
+### La verificación delegada encontró un segundo bug: el arreglo era incompleto
+
+El arreglo anterior se audita fuera de esta sesión (agente independiente, sin contexto compartido).
+Confirmó lo medido —el banco sí es autoconsistente: **0 de 12, 0 de 18 y 0 de 18 valores sembrados
+no aparecen impresos en su propio `.html`** (chequeo directo `campo_esperado` ⊂ texto del `.html`,
+hojas `GEN-CMP-A-01`, `GEN-REC-A-01`, `GEN-REC-B-01`)— y encontró que **el orden de giro no era el
+bug entero**:
+
+`mejor` exigía `exclusivo` y comparaba **por anclas**. Así que una orientación 0° legible
+(confianza 0,9) que no cerraba la exclusividad NO entraba en `mejor`, y la primera orientación girada
+que sí era exclusiva —aunque leyera fatal, con 3 anclas y confianza 0,35— se quedaba el dictamen por
+`mejor ?? mejorParcial`. El `0/12 ok` del banco generado volvía por otra puerta, y con las 24 hojas del
+banco no se veía porque ahí 0° cortaba y `break`aba antes del plan B.
+
+El criterio quedó en una función pura y con test: `decidirOrientacion(vistas)` — primer candidato que
+pasa `bastaParaCortar` sentencia y corta; si ninguno pasa, gana `ganaLectura` (**reconocimiento del
+molde primero, luego legibilidad de página, y las anclas solo para desempatar**). El bucle de OCR ahora
+no decide nada: acumula señales, llama a la función y mira si puede dejar de girar.
+
+El orden interno del plan B se fijó **midiendo**, no razonando. Con legibilidad a secas (la primera
+versión que escribí) el corpus real bajó de **21/21 a 20/21 identificadas**: en
+`comprobante-a-impreso-firmas-vacias-04.jpg` una orientación 180° con **1 ancla** y confianza 0,90
+descalificaba a la 90° con **2 anclas** y confianza 0,87 — la hoja dejaba de reconocerse por tres
+centésimas de estadística de página. Por eso `reconocido` entra antes que `conf`: la ancla dice *qué*
+papel es, la confianza dice *cuán legible* salió la página, y perder el reconocimiento por leer un poco
+mejor no es ganar nada. `scripts/orientacion-arnes.test.ts` fija los dos
+extremos: el caso del banco (`0° conf 0,9 no exclusiva` contra `90° conf 0,35 exclusiva` ⇒ dicta la 0° y
+queda `fallos: exclusividad`, que es REVISAR, no un valor leído de papel girado) y el caso del corpus
+de arriba (dicta la 90° y no la rechaza).
+
+**El arreglo dejó código muerto y el auditor lo señaló**: `ganaOrientacion` (anclas primero) se quedó
+**sin ningún llamador** al introducir `decidirOrientacion`, y 4 de sus tests cubrían una función que no
+ejecuta nada. Se borró la función y esos 4 tests; el archivo queda en **13 tests sobre las reglas que
+sí corren**. El auditor también advirtió que el plan B ya no pide `exclusivo` y afirmó que «no mordió»
+porque banco y corpus seguían dando 24/24 y 21/21 exclusivas — **eso era falso y mordió**: con la
+versión de legibilidad-pura el corpus perdió una identificación (21/21 → 20/21, la hoja de arriba). La
+regla quedó corregida con ese dato, no con la intuición, y va escrita como cambio de semántica: una
+orientación no exclusiva pero más legible puede dictar, y entonces la hoja sale con
+`fallos: exclusividad` (REVISAR) en vez de valores leídos de papel girado.
+
+**Un defecto del generador que el auditor midió y es real**: `scripts/empresa/generar.ts` anotaba en
+`MANIFIESTO.json` `totales.filas_campo_esperado = despues - antes`, y sobre `INSERT OR REPLACE` ese
+delta **siempre es 0** en una re-siembra. El manifiesto publicado dice 0 filas sembradas y la base tiene
+**396**. Corregido a contar por `documento.origen = 'generado-banco'`; el `MANIFIESTO.json` en disco
+sigue con el 0 hasta la próxima corrida del generador (no se re-corrió ahora para no tocar la base del
+dueño a mitad de mediciones). Lo demás del banco sí cerró: los 24 `md5_html` del manifiesto casan
+**24/24** con los `.html` en disco, y la guarda V6 del generador no inventa datos reales (`ficcion.ts`
+semilla con « Demo »). Agujero abierto que anoto como tarea: la guarda V6 de `plantilla.ts:300-319` solo
+mira las `muestra` de los **huecos** — el texto fijo de la plantilla no se revisa, así que un nombre o
+cédula preimpuestos fuera de hueco pasarían al generado sin que la verdad ficticia los describa.
+
+Una cosa que el auditor afirmó y **no se sostiene**: que el cotejo comparaba contra documentos de
+otros ids (`ficha_cliente`) y que por tanto los 26 inventados eran artefacto. No hay ninguna cadena
+`ficha_cliente` en `scripts/empresa` (grep = 0), el `--json` del arnés casa cada hoja con su documento
+por nombre de archivo — `comprobante_entrega/A/GEN-CMP-A-01 -> GEN-CMP-A-01` en la cabecera del
+informe, `hojas con documento en la base: 4`—, y el chequeo de aquí arriba muestra que la verdad
+sembrada está impresa literalmente en la hoja. El auditor midió con **otro denominador** (su script
+compara solo los campos que él extrae del `.html`: 18 y 11 en vez de 33 y 8) y le salió otra cifra;
+eso no invalida el cotejo publicado, pero sí obliga a decir qué se dejó fuera, que es lo siguiente.
+
+**Lo que el porcentaje NO cuenta** (va en la tabla, no en el pie de página). Recibo VAR A, el `100 %`:
+de los 12 campos del molde, **5 nunca se cotejan** — `titulo`, `datos_emisor` y `concepto` salen
+`0 ok / 4 vacío` (el arnés no los lee y el cotejo los declara «sin lectura utilizable») y `firma_emisor`
+/ `firma_pagador` son `match=firma` (la verdad no afirma texto). Quedan 7 campos × 4 hojas = 28 lecturas
+posibles, el arnés declaró `ok` en 22 y acertó las 22. Un `100 %` sobre 22 hechos convive con 6 lecturas
+que el motor no pudo responder. En VAR B es peor y por eso el número bajo es el honesto: **5 de 12**
+campos nunca se cotejan (`concepto`, `datos_emisor`, `datos_pagador`, `fecha_pago`, `importe_texto`:
+4 lecturas y ninguna en estado `ok`), más los 2 de firma.
+
+### Cifras NUEVAS del banco generado (24 hojas, arnés corregido) — estas son las citables
+
+| lote | hechos cotejados | aciertos | precisión | **inventados (regla 7)** |
+|---|---|---|---|---|
+| recibo VAR A (todo impreso) | 22 | 22 | **100,0 %** | **0** |
+| recibo VAR B (todo a mano) | 8 | 2 | 25,0 % | 6 |
+| recibo VAR C (mixta) | 16 | 13 | 81,3 % | 3 |
+| comprobante VAR A (impreso) | 33 | 32 | **97,0 %** | 1 |
+| comprobante VAR B (a mano) | 32 | 20 | 62,5 % | 12 |
+| comprobante VAR C (mixta) | 32 | 28 | 87,5 % | 4 |
+| **total** | **143** | **117** | **81,8 %** | **26** |
+
+Identificación: **24/24 hojas identificadas y exclusivas, 0 rechazos, 0 errores**, orientación elegida
+**0° en las 24** y `orientaciones_probadas = [0]` en las 24 — con el papel a pié el giro no cuesta
+nada, las pasadas extra solo aparecen cuando 0° no llega a la barra de legibilidad. El desglose por
+campo lo dice con más claridad que el promedio: en **comprobante VAR A** `calle`, `piso`,
+`departamento`, `articulo`, `numero_operacion`, `documento_comprador` y `telefono` salen **4/4 ok cada
+uno** (el único fallo de ese lote es un `nombre_comprador`); en **recibo VAR A** no hay ni un valor
+inventado.
+
+Estas cifras son de la corrida **con el criterio ya corregido** (con `decidirOrientacion`), no del
+arreglo intermedio: re-medidas las 6 carpetas, los seis renglones salieron **idénticos** a la corrida
+previa, y el auditor independiente reprodujo el primero por su cuenta corriendo `recibo VAR A` desde
+cero (4/4 identificadas, orientación 0, **22 hechos / 22 aciertos / 0 inventados**). Y no pueden mover
+las cifras los cambios posteriores del plan B: en el banco generado **ninguna hoja llega al plan B**
+(`orientaciones_probadas = [0]` en las 24, todas cortan por `bastaParaCortar`).
+
+**Qué separa esas dos columnas es la tinta, no el molde.** Los 26 inventados caen todos en VAR B/C,
+donde el valor está ESCRITO A MANO: Tesseract lee mal una cursiva, el resultado pasa el patrón del
+campo (una fecha sigue siendo `\d{2}/\d{2}/\d{4}` aunque la cifra sea otra) y `dictaminarCampo` lo
+declara `ok`. Es la prueba medida de dos cosas que estaban declaradas pero no medidas: **el HTR del
+banco no existe todavía** y **la deuda #62 es real** — un `ok` con valor que nadie leyó fiablemente
+del papel debería ser `requiere_revision`, no `ok`. Aquí se ve porque ahora hay verdad conocida para
+cada hoja: con papel ajeno no se puede.
+
+### Cifras VIEJAS (arnés con corte por anclas y 90° primero) — NO citar, solo para el contraste
+
+Lo que **sí** queda respaldado por el lote archivado en `Temp/arnes-viejo-orient90/` (los `cotejo-*.log`
+de esa tanda fueron sobrescritos por la re-medición, así que de aquí no se vuelve a comprobar):
+
+| lote | lo que decía | nota |
+|---|---|---|
+| recibo VAR A/B/C | `4/4 identificadas` pero **0 aciertos** en el cotejo | `campos que NUNCA se cotejan: 11 de 12 declarados`, con `sin lectura utilizable: 10 / 9 / 10` por variante en el log del arnés |
+| `rechazos` | **4** en recibo VAR B y **4** en VAR C | RECHAZADA sobre papel generado válido, que el propio criterio del informe declara imposible |
+| tiempo | 14,0-17,0 s por carpeta de 4 hojas | el lote nuevo tarda 17,1-20,7 s **sobre el mismo papel** |
+
+**El coste, medido, no es el que temía.** En el banco generado las 24 hojas cortan en la primera
+orientación (`orientaciones_probadas = [0]`) y las carpetas tardan **17,1-20,7 s** por 4 hojas: el mismo
+orden de magnitud que las 13-17 s del lote anterior. Las cuatro pasadas solo se pagan cuando 0° no
+llega a la barra de legibilidad, y eso es papel torcido o girado — justo el caso para el que el arnés
+estaba equivocándose. El corpus real (21 fotos) es donde sí se nota: abajo.
+
+### Corpus real (21 fotos del dueño, `3-DOCUMENTOS-IMPRESOS - copia`) re-medido con el arnés final
+
+**Cifras NUEVAS (`Temp/corpus-final2.{json,md,log}` + `Temp/cotejo-corpus-final.log`)**:
+**21/21 hojas identificadas y exclusivas · 0 rechazos · 0 falsos ok · 0 errores · 195 campos `ok` ·
+207,6 s**. Orientación dictada: **13 hojas a 0° y 8 a 90°**; pasado OCR: `probadas = [0]` en 13,
+`[0,90]` en 6 y las cuatro en 2. Ninguna hoja quedó con `fallos`.
+
+Cotejo de VALORES contra la base: **13 hechos cotejados, 12 aciertos (92,3 %), 1 inventado (regla 7),
+3 lecturas `ok` sin verdad**. Hay que leerlo con su alcance, que es la parte incómoda: de las 21 fotos
+**solo 4 tienen documento con verdad en la base** (`GT-REC-REAL-01`, `GT-REC-ESC`, `GT-COMP-REAL-01`,
+`GT-COMP-ESC`) y sobre esos 4 papeles independientes, **9 de los 17 campos cotejables salen `0 ok / 2
+vacío`** (`titulo`, `fecha_emision`, `datos_emisor`, `datos_pagador`, `importe_texto`, `concepto`,
+`calle`, `numero_direccion`, `fecha_entrega`). El 92,3 % es 12 de 13, no 12 de 26.
+
+**Cifras VIEJAS (arnés con 90° primero y corte por anclas)**: 21/21 identificadas, 0 rechazos,
+0 falsos ok, **146,7 s**. La identificación no cambia —el corpus es fotográfico y ahí las anclas sí
+coincidían— y **lo que sube es el tiempo: +61 s (+41 %)**, porque 8 hojas ahora prueban 0° antes de
+llegar a la 90° que las resuelve y 2 agotan las cuatro pasadas. Es el precio de no sentenciar sobre una
+orientación no verificada; se paga, y queda medido.
+
+Gates tras el arreglo: `bunx tsc -p scripts/tsconfig.json --noEmit` 0 · `bun test scripts`
+**144/0 (824 asserts, 9 archivos)** · V6 **652 rastreados / 617 de texto / 0 infracciones**. Commit
+local `c1e7d88` (sin empujar). **Errata del propio mensaje de commit**: anuncia «131/0 → 145/0» y lo
+medido es **144/0**; se corrige aquí y no en el historial, que ya está hecho.
+
+## Ronda #39 — las 6 celdas de la matriz: la firma resulta INERTE y lo que hunde la lectura es la letra a mano
+
+El pedido fue «crea nuevas variantes con los html para alimentar la base de datos». No era relleno de
+corpus: **la matriz `3 formas de diligenciar × 2 estados de firma` estaba a media llenar y por eso era
+ininterpretable**. La tinta solo aparecía en el papel manuscrito (`B` y `C` firmadas, `A` impresa sin
+firma), así que las dos variables venían **colineales**: cualquier resta que atribuyera algo a la firma
+restaba de paso letra a mano. Nacen **D** (todo a mano · sin tinta), **E** (mixta · sin tinta) y
+**F** (impreso · CON tinta), y `F` es la celda que corta el nudo.
+
+**Lo que hace medible el lote no es el volumen, es el emparejamiento.** La semilla se partió en dos:
+`GEMELO_POR_VARIANTE = {F:A, D:B, E:C}` + `semillaDeContenido()`, de modo que `F-01` imprime
+**exactamente los mismos nombres e importes** que `A-01` y cambia solo si la casilla lleva trazo. Se
+verificó en la base y no en el código (`ver-gemelos`: `REC A↔F`, `B↔D`, `C↔E` idénticos hoja por hoja).
+Sin esto la resta `F − A` habría restado también contenido, que es justo el defecto que tenía la
+primera corrida de D/E/F: 5 de 20 campos coincidentes entre `A-01` y `D-01`.
+
+**Cifras NUEVAS, cada una al lado de su gemela.** Mismo papel, mismas 4 hojas comparables (las hojas
+`05`/`06` son contenido sin gemelo, ver más abajo), mismo arnés ya arreglado de #38:
+
+| papel | variante | hechos cotejados | aciertos | precisión | inventados (regla 7) |
+|---|---|---|---|---|---|
+| recibo | A impreso · sin firma | 22 | 22 | 100,0 % | 0 |
+| recibo | **F impreso · CON firma** | **22** | **22** | **100,0 %** | **0** |
+| recibo | B a mano · firmado | 8 | 2 | 25,0 % | 6 |
+| recibo | **D a mano · sin firma** | **8** | **2** | **25,0 %** | **6** |
+| recibo | C mixta · firmado | 16 | 13 | 81,3 % | 3 |
+| recibo | **E mixta · sin firma** | **16** | **13** | **81,3 %** | **3** |
+| comprobante | A impreso · sin firma | 33 | 32 | 97,0 % | 1 |
+| comprobante | **F impreso · CON firma** | **33** | **32** | **97,0 %** | **1** |
+| comprobante | B a mano · firmado | 32 | 20 | 62,5 % | 12 |
+| comprobante | **D a mano · sin firma** | **32** | **20** | **62,5 %** | **12** |
+| comprobante | C mixta · firmado | 32 | 28 | 87,5 % | 4 |
+| comprobante | **E mixta · sin firma** | **32** | **28** | **87,5 %** | **4** |
+
+**Las seis parejas coinciden a la unidad**, y eso permite dos afirmaciones que con A/B/C eran
+imposibles:
+
+1. **La rúbrica no cuesta nada de lo que el cotejo mide.** `F − A = 0` hechos, `0` aciertos, `0`
+   inventados en los dos papeles. No es que moleste poco: sobre papel impreso la firma no mueve el
+   texto leído.
+2. **Lo que hunde la lectura es la letra a mano, no la tinta.** Sobre contenido idéntico: 100,0 %
+   impreso contra 25,0 % a mano en el recibo, 97,0 % contra 62,5 % en el comprobante. Esa resta estaba
+   contaminada por la colinealidad; ahora está sola.
+
+**La confianza de la página dice lo mismo.** `confOcr` media por pareja (recibo): A 0,932 / F 0,913
+(−0,019), B 0,835 / D 0,840 (+0,005), C 0,885 / E 0,885 (0,000); comprobante: A 0,928 / F 0,923,
+B 0,888 / D 0,898, C 0,885 / E 0,902. El efecto de la tinta cabe en ±0,02 y **cambia de signo** según
+la hoja: no hay señal. Lo que gobierna la confianza es cuánto texto está impreso, no si hay firma.
+
+**El lote completo (6 hojas por letra), para no mezclar denominadores**: recibo D `6/15` (40,0 %) con
+9 inventados, E `20/24` (83,3 %) con 4, F `32/32` (100,0 %) con 0; comprobante D `34/49` (69,4 %) con
+15, E `45/49` (91,8 %) con 4, F `49/50` (98,0 %) con 1. Las hojas `05`/`06` no tienen gemelo en A/B/C
+(su contenido no existe), por eso el total no es comparable con la tabla recortada de arriba y sí lo es
+la tabla recortada. Arnés sobre las 36 hojas: **36/36 identificadas, todas a 0°**, anclas 7/3 en recibo
+y 5/2 en comprobante, 0 rechazos, **0 falsos ok**, 0 errores, 20-29 s por carpeta.
+
+**Lo que la tinta sí dejó medir, casilla por casilla** (`firmas[]` del arnés contra
+`FIRMA_POR_VARIANTE`, sonda en `Temp/medir-tintas-banco.ts`): de **48 casillas que el generador dejó
+en blanco, 0 afirman tinta** — especificidad perfecta, y D/E son las primeras hojas manuscritas y mixtas
+SIN tinta del banco, el control que no existía. De **42 casillas con trazo dibujado, solo 17 se
+afirman (sensibilidad 40,5 %): 25 falsos negativos** con `ratio` medio 0,006-0,020 contra
+`umbral = 0,02`. Como `F` (papel impreso) falla igual que las firmadas a mano —8 de 12 en `F`, 6 de 8
+en `B`, 5 de 8 en `C`, recibo—, **no es la letra a mano: es que el trazo sintético es más fino que el
+umbral**. Nace la tarea de calibrar `trazoDeFirma` contra `UMBRAL_TINTA` y contra el `ratio` real de las
+21 fotos (#67).
+
+**Límite del cotejo con las firmas, dicho en claro**: `coincide('firma', …)` devuelve `false` si la
+verdad trae texto y `null` si está en blanco —la firma no es cotejable por texto a propósito—, así que
+un `ok` de firma cae en «ok sin verdad» (4 lecturas en REC F, 1 en CMP F: `valor esperado null (blanco
+a propósito)`). No suma acierto ni inventado, pero hoy tampoco suma información; si se quiere que el
+banco puntúe presencia de tinta, hay que decidir la representación antes de interpretar cualquier
+número de firmas.
+
+**Dos bugs del generador que salieron al medir, no del papel.** (1) `sembrar` borraba con
+`variante LIKE 'D —%'`, pero la etiqueta empieza con «REC »/«VAR » ⇒ **nunca casaba** y un re-lote más
+chico dejaba documentos sin PNG en disco; ahora borra por prefijo de id `GEN-{REC,CMP}-{V}-%`. (2) El
+manifiesto fusionaba las filas conservadas filtrando solo por variante, así que el lote del comprobante
+**se comía las filas D/E/F del recibo** (medido: base en 792 filas con manifiesto anunciando 36 hojas);
+la clave de fusión es ahora `(tipo, variante)`.
+
+**Crecido del banco**: 24 → **60 documentos** `generado-banco` y 396 → **990 filas** `campo_esperado`,
+con simetría comprobada (132 filas por letra en el lote viejo, 198 en el nuevo, siempre 3 verdades en
+blanco por hoja = las firmas). Cierra **#65**: el `MANIFIESTO.json` re-corrido dice
+`huecos 990 · rellenos 942 · filas_campo_esperado 990 · documentos_banco 60` y concuerda con la base.
+
+**Qué NO ejercita todavía**: sigue sin entrar una foto real —el papel generado es limpio—, y en `F`
+`titulo`, `datos_emisor` y `concepto` del recibo salen `0 ok` sobre las 6 hojas aunque el texto está
+impreso y la página va en su orientación natural. Eso no es letra ni tinta: es recorte, y apunta a
+#61/#59.
+
+**Auditoría delegada (agente fuera de sesión, leyendo el diff y la base, sin editarlo todo).** Sin
+bloqueantes, seis hallazgos accionables y **cinco aterrizados en esta ronda**:
+
+1. **`sembrar` no era atómico** —y este script afirmaba lo contrario—. Con `PRAGMA foreign_keys = ON`
+   (`base.ts:162`) y `corrida.documento_id` en `NO ACTION` (medido con `PRAGMA foreign_key_list`), si
+   un `GEN` llegara a tener corridas el `INSERT OR REPLACE` de `documento` revienta **a mitad del
+   barrido**: los documentos ya procesados quedan sin `campo_esperado` y con la fila viva, los demás
+   conservan la verdad vieja, el manifiesto no se escribe y los PNG ya están rerasterizados. Y basta un
+   `verificar.ts --db` sobre esta base para crear la condición. **Arreglado**: se consultan las corridas
+   ANTES de tocar nada, se aborta nombrando los ids y el borrado más la inserción van dentro de
+   `db.transaction()`. Verificado sobre una copia en `Temp` (la base real no se tocó): con 1 corrida
+   sembrada el generador se niega y la copia sigue en 57 documentos / 930 filas — nada borrado; sin la
+   corrida, comete.
+2. **`--sin-png` dejaba imagen vieja con verdad nueva**: el barrido metía el PNG en `vigentes` sin
+   mira si se había rasterizado, así que `documento.archivo` apuntaba al raster del lote anterior
+   mientras la fila sembrada era de otra semilla. Los PNG **no se borran** (son el activo publicado);
+   ahora se detectan por mtime contra su `.html`, se publican en `totales.png_mas_viejos_que_su_html` y
+   el script saca un `AVISO` explícito.
+3. **El suite gemelo mordía el mapa, no el papel** (`verdad-hueco.test.ts` solo contrastaba contra
+   `valoresDel*`, que es la misma lista derivada del mapa): si el `.html` del banco perdiera un hueco,
+   `rellenar` lo ignora en silencio y se sembraría verdad sin hoja, todo en verde. Nuevo bloque
+   *«la verdad concuerda con el .html del banco»* — cada id con valor tiene dónde escribirse y cada hueco
+   del papel o tiene valor o es una casilla de firma/fecha declarada. Se apoya en
+   `huecosDePlantilla()`, que devuelve **ids y ningún valor** (V6) y salta sola si el corpus no está en
+   esta máquina (§9). Medido: recibo 21 huecos en el papel / 19 con valor, comprobante 12 / 10.
+4. **Un test mío era tautológico.** El de «la hoja gemela comparte la fuente» llamaba a `rngDe` dos
+   veces con la MISMA cadena: el `===` era verdad por construcción y cambiar la semilla de contenido por
+   la de estilo en `nuevaHoja` lo dejaba verde. Se extrajo `semillasDeHoja()` — ahora el único sitio
+   donde se calculan las dos semillas— y el test lo prueba a él. **Prueba de mutación**: al sustituir
+   `contenido` por la semilla de estilo el suite pasa a **1 fail**; con el test viejo, seguía verde.
+5. Un comentario de `plantilla.ts` prometía que «la rotación y el cuerpo varían con la semilla» cuando
+   `estiloManuscrito` recibe dos giros fijos (−0,8 y −1,4). Corregido: varía la familia y el cuerpo, no
+   el giro.
+
+**Confirmado por el auditor, no por mí**: el par `A`/`F` no difiere en nada más que el `<div><svg>` del
+trazo (el `td` es de alto fijo y `vertical-align: bottom`, así que no refluye), el fix de la fusión del
+manifiesto aguanta el intento de refutación, y **aguas abajo ninguna lista hardcodea A/B/C** —
+`verificar.ts`, `cotejo.ts`, `papel.ts`, `scripts/gestor/ciclo.ts` y `packages/scanner-core` aceptan las
+6 letras, y `papelPorHoja` no fusiona gemelos porque los `GEN` no son `foto-repetida`.
+
+**Quedan, anotados sin arreglar**: el SVG de la firma del comprobante (62 px) entra en una
+`.firma-linea` de 0,55 in (52,8 px) sin `overflow:hidden` ⇒ la tinta desborda la línea (cosmético, no
+mueve contenido), y `filasConservadas` no comprueba que los archivos de las filas conservadas sigan en
+disco (aparecería si se cambia `--banco` a mano).
+
+Gates: `bunx tsc -p scripts/tsconfig.json --noEmit` **0** · `bun test scripts` **159/0 (892 asserts, 9
+archivos)** con 15 tests nuevos en `scripts/empresa/verdad-hueco.test.ts` (matriz 3×2 completa y
+separada, gemelos idempotentes, verdad idéntica entre gemelos, semillas del generador y verdad contra
+el `.html` leído) · V6 **652 rastreados / 617 de texto / 0 infracciones**. Se añadieron al shim
+`scripts/tipos-bun.d.ts` `Database.transaction` y `statSync().mtimeMs`, que el typecheck denunció al
+usarlos (misma regla de siempre: el shim se extiende, no se instalan `@types`). Commits locales, sin
+empujar.
+
+## Ronda #40 — el banco se ata a un `cliente` de la base: 20 hojas del MISMO papel con usuario propio
+
+El pedido corregido: «es lo mismo impreso pero con datos diferentes para probar que el molde funciona
+correctamente en tamiz reconociendo y clasificando el documento según el usuario de la base de datos»,
+y **los moldes los hace el dueño** ⇒ el alcance de esta ronda es el papel y su verdad, no el
+reconocimiento.
+
+**Lo que estaba roto no era la falta de hojas, era que el vínculo era declarativo.** La primera versión
+del plan hacía `UPDATE documento SET cliente_id = …`, y eso no prueba nada: medido sobre las 60 hojas
+del lote #39, **0 mencionaban a ninguno de los 5 clientes** sembrados en `base.ts`. Un `documento`
+etiquetado con un usuario cuyo papel no lo nombra es exactamente el defecto que hay que impedir,
+porque el arnés mediría «¿acierta el molde con el cliente A3?» sobre una hoja donde A3 no aparece. Así
+que el cliente entra **mutando el objeto `papel` antes de derivar valores y verdad** (`aplicarCliente`,
+en `generar.ts`), no escribiendo dos listas literales: `valoresDel*` (lo que se imprime) y `verdadDe`
+(lo que se siembra) salen del mismo objeto y por eso no pueden descuadrarse. `CLIENTES` se exporta desde
+`base.ts` porque el generador y sus tests tienen que atar las hojas a ESOS ids.
+
+**Es una columna, no una letra nueva.** Se consideró una variante `G` y se descartó: el eje usuario no
+es relleno del formulario, y una séptima letra rompería la matriz 3×2 de #39 (su test de las 6 celdas),
+los barridos por defecto y el emparejamiento gemelo. Las letras siguen siendo `A` (impreso sin tinta) y
+`F` (impreso con tinta); el usuario va en `documento.cliente_id` y rota por índice de hoja
+(`clientePara`: `(n−1) % índice`), de modo que `A-03` y `F-03` siguen siendo el mismo papel con el mismo
+cliente — que es lo que hace que restarlas siga midiendo solo tinta.
+
+**Banderas nuevas**: `--cliente auto|A2,A5|ninguno` (default `ninguno`, el lote anterior no cambia de
+comportamiento) y `--podar B,C,D,E` (borra FILAS de letras que ya no se publican sin generar hoja; la
+poda se niega si choca con `--variantes`, `barrer` NO la recibe y ningún PNG se toca). El sello de DEMO
+se comprueba **antes** de leer plantillas y rasterizar: estaba al final y una base sin sello tiraba el
+lote después de 20 Chromes.
+
+**El lote, con raster**: 20 hojas (2 papeles × `A`/`F` × 5 clientes), rotación `A1,A2,A3,A4,A5` en los
+dos formularios, 43 s en Chrome secuencial (nada paralelo, el compu del dueño va lento). Antes de
+regenerar, `03-GENERADOS` se **movió** a `BANCO-IMAGENES/_RETIRADO-2026-12-04-eje-mano` (60 PNG
+conservados, no borrados), y la base se respaldó en `Temp/wt40/empresa.db.pre-40`. Todo el procedimiento
+se probó primero sobre una copia en `Temp` (base + los dos `.html`), nunca en la viva.
+
+Sonda sobre la base viva y el banco, hoja por hoja (`documento ⋈ cliente ⋈ campo_esperado`):
+
+| medida | valor |
+|---|---|
+| documentos `generado-banco` | 20 |
+| GEN **sin** cliente | 0 |
+| descuadres cliente↔papel↔verdad (incluidos los 10 pares gemelos) | 0 |
+| `campo_esperado` huérfano | 0 |
+| corridas sobre `GEN-%` antes y después | 0 → 0 |
+| `png_mas_viejos_que_su_html` | 0 |
+| PNG / HTML en disco | 20 / 20 (solo carpetas `A` y `F`) |
+| documentos podados | 40 |
+
+Las cédulas que salen del papel son las de los clientes Demo (`9100000001`…), inventadas y aprobadas
+para versionar; las plantillas escaneadas siguen sin trasvasarse a ningún archivo del repo (V6).
+
+**Queda, dicho sin arreglar**: `no_sembrado` del manifiesto anota que **la dirección y el cargo del
+cliente no salen en el papel** — `cliente` guarda la dirección en una columna y el comprobante tiene
+cuatro huecos (calle/nro/piso/dpto), así que repartirla sería deducir (regla 7); `cliente` no tiene
+`cargo`. Del cliente se imprimen nombre, cédula, empresa, CIF y teléfono (este último solo donde el
+hueco existe). Y la métrica de clasificación por usuario está **aplazada a propósito**: necesita los
+ids de campo del molde que está creando el dueño; sin molde no hay lectura que asignar.
+
+Gates: `bunx tsc -p scripts/tsconfig.json --noEmit` **0** · `bun test scripts` **175/0 (1056 asserts,
+10 archivos)** — 8 tests nuevos en `scripts/empresa/generar-cliente.test.ts` (corre el generador como
+proceso hijo sobre una base de DEMO en `tmpdir()`: nombre y CIF **dentro** del `.html` escrito, rotación
+por índice, manifiesto↔base, gate anti-historia, `--podar`, banderas contradictorias, base sin sello) y
+8 en `verdad-hueco.test.ts` (segmento de cédula sin re-agrupar, aislamiento del resto del papel,
+verdad↔papel por cliente) · V6 **652 rastreados / 617 de texto / 0 infracciones**. Al shim
+`scripts/tipos-bun.d.ts` se añadieron `copyFileSync` y la sobrecarga `test(nombre, {timeout}, fn)`, que
+Bun 1.4.2 acepta y el typecheck no conocía. Commits locales, sin empujar.
