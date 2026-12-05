@@ -257,6 +257,7 @@ Snippets opcionales (van dentro del objeto raíz):
 | `meta` | objeto | recomendada | `{ origen: "operador", orden?, etiquetas?, etiquetaCampos? }`. `origen: "operador"` evita que el catálogo pise el molde. |
 | `paginasRef` | array | no | Solo en su forma portable `{pagina, votosRef}`: `votosRef[]` (`{texto,x,y,senalada?}`) alimenta el arnés geométrico y `texto` es un **rótulo declarado** por el molde, nunca una palabra leída del papel (§6). `imagen`/`imagenHash`/`ocrRef` no viajan — son autoría de Studio y Tamiz los rechaza al importar. El archivo completo ≤ 2 MB. |
 | `grupos`, `layout`, `fixtures`, `schemaVersion` | — | no | Avanzados (voto, layout estructural, verdad de terreno). `schemaVersion` ≤ 1. Se documentan en `apps/molde-studio/docs/FORMATO-MOLDE.md`. |
+| `geometriaRef` | array | no | **2026-12-05.** `[{ pagina, votos: [{texto, x, y, senalada?}] }]`: los rótulos de la PLANTILLA que Studio derivó de su hoja de referencia, ya sin punteros. Son el tercer aporte de votos del arnés — sin ellos, un pie de página sin rótulos a la derecha no reubica nunca su tinta. Ilegible ⇒ se ignora con aviso (`votosRefPorPaginaDe`). |
 
 > **`paginasRef` ya NO es contrato** (limpieza LOTE 1, 2026-12-04). Era el bloque
 > **Las dos mitades de `paginasRef`** (juntado del 2026-12-04; LOTE 1 de la limpieza
@@ -273,14 +274,21 @@ Snippets opcionales (van dentro del objeto raíz):
 > teléfono: medido el 2026-12-04, sin él el arnés de Tamiz votaba `votosRef: 0` frente a
 > los 46-48 votos de la verificación en Studio.
 >
-> Quién hace cumplir cada corte: `sinAutoria()` degrada el bloque a la forma portable
-> **antes** de `crearSobreMolde`, así el sobre cubre justo lo que viaja; el importador de
-> Tamiz (`traeAutoria`) rechaza con error duro cualquier `imagen`/`imagenHash`/`ocrRef` —
-> absoluta o relativa — y también el bloque vacío; `verificar-dato-personal.mjs` (pata 5)
-> rompe el build si un `.molde.json` del índice trae esas claves; y al leer,
-> `votosRefDelMolde` filtra lo que no esté declarado, de modo que un JSON ajeno o anterior
-> a esta regla consigue votar menos, nunca algo prohibido. El canal legítimo para votar con
-> el texto de la hoja en memoria sigue siendo `opts.refPaginas` del motor.
+> **Desde 2026-12-05 Studio exporta esa proyección como `geometriaRef`** (plan
+> `stoic-lake-swan` F1): su `sinAutoria()` reempaqueta `paginasRef[].votosRef` en
+> `[{ pagina, votos: [{texto,x,y,senalada?}] }]` y quita el bloque de autoría ANTES de
+> calcular el checksum, así el sobre cubre justo lo que viaja. No es dato del documento:
+> es el formato, del mismo modo que `identificacion.anclas[].texto` siempre viajó.
+>
+> Quién hace cumplir cada corte: el importador de Tamiz (`traeAutoria`) rechaza con error
+> duro cualquier `imagen`/`imagenHash`/`ocrRef` —absoluta o relativa— y también el bloque
+> vacío; `registry.sinAutoria` degrada lo que llega a la biblioteca, de modo que ningún
+> puntero se persiste; `verificar-dato-personal.mjs` (patas 5 y 5b) rompe el build si un
+> `.molde.json` del índice trae esas claves o `geometriaRef` sin estar listado con su
+> causa; al leer, `votosRefDelMolde` y `admitirRotulosDeclarados` filtran lo que no esté
+> declarado, así un JSON ajeno o anterior a esta regla consigue votar menos, nunca algo
+> prohibido. El canal legítimo para votar con el texto de la hoja en memoria sigue siendo
+> `opts.refPaginas` del motor, que Tamiz arma desde `votosRefPorPaginaDe(molde)`.
 
 ### Campo (`campos[]`)
 
@@ -318,7 +326,7 @@ visor, porque taparía datos erróneos.
 | `ancla` | El rótulo apareció en el OCR de ESTA imagen y el valor se leyó de ahí. | **sí** |
 | `respaldo` | Idem con `ancla_respaldo`. | **sí** |
 | `fija` | `zona_fija`: el dueño dibujó la caja a propósito. | **sí** |
-| `arnes` | Reubicada por proyección afín desde anclas hermanas. Requiere soporte ≥ 3/4 anclas; bandera `zona_proyectada` o `rotulo_hermanado`. | **sí** |
+| `arnes` | Reubicada por el arnés: proyección afín desde anclas hermanas (requiere soporte ≥ 3/4 anclas; bandera `zona_proyectada` o `rotulo_hermanado`) **o apoyada en la impresión del propio papel** (FASE 2, 2026-12-05 — banderas `recorte_guiado_por_regla` / `recorte_guiado_por_caja`). | **sí** |
 | `tinta` | **Nuevo (2026-11-30).** Rect MEDIDO del clúster de trazo (`packages/scanner-core/molde/rubrica.ts`) sobre el B/W de ESTA página. Insignia «UBICACIÓN: RÚBRICA MEDIDA». | **sí** |
 | `referencia` / ausente | Posición de plantilla, sin evidencia de esta imagen. | **nunca** |
 
@@ -335,7 +343,10 @@ Banderas de campo que pueden aparecer en `banderas[]`:
 | `rotacion_90_corregida` / `_180_` / `_270_` | La página se enderezó tras el sondeo (solo se dispara con **0 rótulos leídos**; el orden probado es 0→90→180→270 con empate a favor de 0). |
 | `arnes_escala_por_recorte` | El arnés relajó la banda de escala Y (0,5–1,8 en vez de 0,7–1,3) **porque la página venía marcada como recortada**. Sin señal de recorte los topes viejos siguen intactos. |
 | `ubicacion_aproximada` | Campo con `aproximada:true`: rect de plantilla **etiquetado**, no dibujado ⇒ insignia «UBICACIÓN APROXIMADA». |
-| `arnes_geometria_insuficiente` | El arnés no pudo reubicar (soporte o afín insuficientes): queda en plantilla, no se pinta. |
+| `arnes_geometria_insuficiente` | El arnés no pudo reubicar (soporte o afín insuficientes): queda en plantilla, no se pinta. **No aparece** si la caja la puso la impresión del papel (`recorte_guiado_por_*`): esa ubicación no depende del modelo global. |
+| `recorte_guiado_por_regla` | **Nuevo (FASE 2, plan `stoic-lake-swan`).** El canto inferior del recorte de tinta se apoyó en la RAYA IMPRESA que el propio documento lleva en su franja (`reglasHorizontales`). Se conserva el `w`/`h`/`x` del molde: la caja se reubica, no se redibuja. Prioridad sobre la proyección afín y sobre el sello de layout. |
+| `recorte_guiado_por_caja` | **Nuevo (FASE 2).** Dos rayas impresas encuadran la franja (recuadro o celda de tabla): el contenido queda ENTRE ellas. Es también la única lectura de reglas válida para `presencia`/`checkbox`, donde una sola raya es el separador de la fila y no ubica nada. |
+| `recorte_declarado_incoherente` | **Nuevo (FASE 2).** La ancla local y la caja declarada difieren en `recorteDelta > 0,12`: se sigue el papel (decisión del dueño) pero el campo NO se certifica — queda en `requiere_revision` porque el mapa del molde y el documento no describen la misma franja. |
 | `encuadre_ajustado` | **Nuevo (ronda #33).** El RECORTE de este campo se reescaló porque la hoja ocupa otra fracción del encuadre (`|k−1| > 0,08`). Solo en campos de tinta con ancla medida; **visual**: no cambió `rect`, ni `ratio`, ni el veredicto. |
 
 Claves nuevas de `paginas[]` (aditivas):
@@ -353,6 +364,13 @@ unión de la zona escalada con el clúster cuando `fuente:'tinta'`. Existe solo 
 tinta con ancla leída y `|k−1| > 0,08`; cuando existe, `crop`/`crop_dims` salen de ella y el
 campo lleva `encuadre_ajustado`. **No es la zona medida**: `rect` sigue mandando en
 `medirTinta`, en el `umbral` y en el veredicto.
+
+La compañera de las banderas `recorte_guiado_por_*` es **`recorteDelta`** (FASE 2,
+aditiva, SOLO en campos de tinta reubicados por el papel): distancia 0-1 de página
+entre el centro de la caja que el molde declaró y el de la caja que salió de la raya
+impresa. Es el número que hace defendible el aviso — sin él, «el papel mandó» es una
+opinión del motor. Debajo de `ANCLA_INSIGNIA` (0,015) el recorte NO se toca: un molde
+bien calibrado sale con los mismos píxeles de siempre.
 
 Las compañeras informativas de `ratio` son **`ratio_rect`** y **`negro_rect`** (ronda #34,
 aditivas, SOLO en campos `tipo:'firma'` con rect medible):
@@ -558,6 +576,42 @@ hay que devolverle al chat.
 En modo AUTO, la app elige la plantilla por sus anclas; el molde activo solo
 desempata. Con `meta.origen: "operador"` tu molde nunca es reemplazado por el
 catálogo empaquetado.
+
+### Un papel, una fila (invariante desde 2026-12-05)
+
+La biblioteca IndexedDB (`almacen.ts`) clavea cada fila por el **papel que
+describe**, no por los bytes del archivo: `idDe(molde) = molde_<slug(último
+segmento de documento || nombre)>`. El `documento` del catálogo viene con prefijo
+de familia (`generico/recibo_pago`) y el molde escrito a mano suele decir
+`recibo_pago`: el prefijo es el anaquel, no la hoja, por eso la clave toma solo el
+último segmento. `mismoPapel(a, b)` es la única regla de identidad — clave de
+documento igual **o** `slug(nombre)` igual — y la comparten `guardarMolde`, el
+barrido del catálogo (`absorberDuplicados`) y el router (`dedupPapel`), para que no
+puedan contradecirse.
+
+Por qué: mientras la fila se claveó por `checksum`, cada re-guardado del mismo
+recibo abrió una fila nueva (el `geometria_ref` de la ronda #53 cambió el hash).
+Medido en el A56: **9 filas, tres del mismo recibo**, y la copia de Studio —sin
+`geometriaRef` y con anclas sin `rect`— ganaba el acta y tapaba al molde bueno.
+Un papel con dos candidatos no es «más robusto», es una lotería.
+
+Reglas que de ahí siguen:
+
+- Volver a guardar el mismo papel **actualiza la fila** en vez de acumularla, y
+  absorbe las filas huérfanas del mismo papel.
+- **La fila del operador gana**: un molde con `meta.origen: "operador"` no se
+  absorbe ni se pisa; `guardarMolde` responde `intactaPorOperador: true` y la app
+  lo dice en pantalla.
+- El `slug` es tolerante a tildes, mayúsculas, barras y espacios, así que
+  `generico/recibo_pago` y `Generico / Recibo Pago` son el mismo papel; **no** lo
+  son dos textos de documento distintos, y la autoría se corrige a mano, no
+  adivinando.
+- Duplicar un molde en Studio (`duplicar()`) **conserva** `documento` a propósito:
+  la copia declara el mismo papel y el dispositivo la absorbe, que es lo que se
+  quiere cuando estás iterando sobre una plantilla.
+- Borrar el duplicado del celular es una decisión del operador (botón BORRAR del
+  panel), no del catálogo: la protección del operador es justo lo que impide que
+  una siembra borre trabajo ajeno.
 
 Para comprobar un molde contra fotos reales antes de confiar en él:
 

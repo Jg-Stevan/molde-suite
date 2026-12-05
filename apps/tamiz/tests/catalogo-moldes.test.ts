@@ -11,13 +11,14 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { MoldeUniversal } from "@molde-suite/scanner-core/molde/universal-types";
 
 import {
   CATALOGO_NOMBRES,
   CATALOGO_VERSION,
   decidirSiembra,
   nombresDeOperador,
-  planDeDuplicados,
+  absorberDuplicados,
   urlDelMolde,
 } from "../src/lib/documento/molde/catalogo";
 
@@ -25,6 +26,11 @@ const CARPETA_MOLDES = join(import.meta.dir, "..", "public", "moldes");
 
 /** Lista sintética: la siembra ya no trae moldes, pero su lógica sí se prueba. */
 const LISTA = ["recibo_pago", "comprobante_entrega", "e14_acta", "recibo_real"];
+
+/** Molde mínimo con nombre: al barrido solo le interesa la identidad del papel. */
+function molde(nombre: string): MoldeUniversal {
+  return { tipo: "universal", version: "1.0.0", nombre, campos: [] } as MoldeUniversal;
+}
 
 describe("catálogo de moldes empaquetados", () => {
   test("hoy el catálogo viaja vacío (los moldes se rehacen desde cero)", () => {
@@ -93,23 +99,30 @@ describe("catálogo de moldes empaquetados", () => {
     expect(urlDelMolde("recibo_pago")).toContain(`v=${CATALOGO_VERSION}`);
   });
 
-  test("planDeDuplicados: una fila por nombre visible y gana el operador", () => {
+  test("absorberDuplicados: una fila por papel y gana el operador", () => {
     // Medido en el banco del corpus impreso: v1.4.1 y v1.4.0 convivían con
     // v1.5.0 porque la limpieza comparaba la clave de archivo (`recibo_pago`)
-    // contra `fila.nombre`, que es el nombre visible del molde.
-    const ids = planDeDuplicados([
-      { id: "nueva", nombre: "Recibo de pago", origen: "catalogo" as const },
-      { id: "vieja-1", nombre: "Recibo de pago", origen: "catalogo" as const },
-      { id: "vieja-2", nombre: "Recibo de pago" },
-      { id: "humana", nombre: "Comprobante de entrega del producto", origen: "operador" as const },
-      { id: "sembrada", nombre: "Comprobante de entrega del producto", origen: "catalogo" as const },
-      { id: "otra", nombre: "Acta E-14 Exterior" },
+    // contra `fila.nombre`, que es el nombre visible del molde. Desde #55 la
+    // regla es la MISMA del almacén (`mismoPapel`), así que el barrido no puede
+    // contradecir a un re-guardado.
+    const ids = absorberDuplicados([
+      { id: "nueva", molde: molde("Recibo de pago"), origen: "catalogo" as const },
+      { id: "vieja-1", molde: molde("Recibo de pago"), origen: "catalogo" as const },
+      { id: "vieja-2", molde: molde("Recibo de pago") },
+      { id: "humana", molde: molde("Comprobante de entrega del producto"), origen: "operador" as const },
+      { id: "sembrada", molde: molde("Comprobante de entrega del producto"), origen: "catalogo" as const },
+      { id: "otra", molde: molde("Acta E-14 Exterior") },
     ]);
     expect(ids.sort()).toEqual(["sembrada", "vieja-1", "vieja-2"]);
   });
 
-  test("planDeDuplicados: sin duplicados no propone borrar nada", () => {
-    expect(planDeDuplicados([{ id: "a", nombre: "Acta E-14 Exterior" }, { id: "b", nombre: "Recibo de pago" }])).toEqual([]);
+  test("absorberDuplicados: sin duplicados no propone borrar nada", () => {
+    expect(
+      absorberDuplicados([
+        { id: "a", molde: molde("Acta E-14 Exterior") },
+        { id: "b", molde: molde("Recibo de pago") },
+      ]),
+    ).toEqual([]);
   });
 
   test("nombresDeOperador: la clave de archivo no protege (identidad = nombre visible)", () => {

@@ -31,7 +31,7 @@ import {
 } from '@molde-suite/scanner-core/molde/identificacion-molde';
 import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import type { ActaStatus, RechazoActa, ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/types';
-import { guardarMolde, listarMoldes } from './almacen';
+import { guardarMolde, listarMoldes, mismoPapel } from './almacen';
 import { moldeActivo } from './registry';
 import { clasificarDesenlace } from './desenlaces';
 
@@ -69,18 +69,27 @@ export function moldeElectoral(molde: MoldeUniversal): boolean {
  *  condicionar la ruta. Exigir `score >= UMBRAL_RUTA_SCORE` para escuchar al
  *  molde significaba que un recibo reconocido al 42 % de anclas se quedaba con
  *  el veredicto electoral y el operador NO veía los datos que la plantilla
- *  pide. Basta con que el molde HAYA LEÍDO algo (`okCount > 0`) para que su
- *  veredicto —que puede ser RECHAZADA por faltantes— sea el del acta. El score
- *  sigue siendo el insumo de `veredictoDeResumen` (semáforo) y del umbral de
- *  calidad, no una puerta de display. */
+ *  pide. Basta con que el molde HAYA LEÍDO algo para que su veredicto —que
+ *  puede ser RECHAZADA por faltantes— sea el del acta. El score sigue siendo
+ *  el insumo de `veredictoDeResumen` (semáforo) y del umbral de calidad, no una
+ *  puerta de display.
+ *
+ *  Dueño 2026-12-04 — LO LEÍDO TIENE QUE SER TEXTO: medir una hoja sin
+ *  documento producía `ok_count > 0` SOLO por las firmas, porque la tinta se
+ *  decide por densidad (`universal-engine.ts:1821`) y el speckle del binarizado
+ *  pasa cualquier umbral. Ese falso ok se convertía en `enrutado`, y como
+ *  `estaIdentificado` es `identificado || enrutado` (`ui/banner.ts:56`), la
+ *  VERIFICACIÓN DOCUMENTAL desplegaba los campos del molde sobre una foto sin
+ *  papel. `okTexto` cuenta únicamente campos `ok` con valor de texto no vacío:
+ *  una mancha que el motor llama firma no identifica un documento. */
 export function debeEnrutar(
   molde: MoldeUniversal,
   contexto: ContextoE14Acta | undefined,
   score: number,
-  okCount: number,
+  okTexto: number,
 ): boolean {
   if (moldeElectoral(molde) && contexto?.esE14) return false;
-  return okCount > 0;
+  return okTexto > 0;
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -312,6 +321,31 @@ export function veredictoDeResumen(r: ResumenMoldeActa): VeredictoMolde {
 
   const desenlace = clasificarDesenlace(r);
   if (desenlace) {
+    if (desenlace.fueraDeEncuadre.length > 0) {
+      // §C del plan 2026-12-04: el encuadre no llega hasta donde el molde tiene la
+      // tinta obligatoria. NO es ilegibilidad ni campo ausente — es un RECORTE
+      // FÍSICO (`INCOMPLETA`), y por eso pide otra foto en vez de discutir datos.
+      // Dispara aunque todos los textos se hayan leído bien: es el cambio pedido.
+      const etiquetas = [...new Set(desenlace.fueraDeEncuadre.map((c) => c.etiqueta))];
+      // Cuando el corte lo afirma la ESCALA (arnés poco confiable) se cita el número:
+      // «fuera del encuadre» sin evidencia parece un capricho del motor.
+      const escala = desenlace.fueraDeEncuadre.reduce(
+        (max, c) => (typeof c.recorteEscala === 'number' ? Math.max(max, c.recorteEscala) : max),
+        0,
+      );
+      return {
+        status: 'RECHAZADA',
+        score: scoreActa,
+        rechazo: {
+          tipo: 'INCOMPLETA',
+          detalle:
+            `ZONA DE FIRMAS FUERA DEL ENCUADRE: ${etiquetas.join(', ')}` +
+            (escala
+              ? ` (estiramiento ${escala.toFixed(2)}× — el pie de la hoja está fuera de la foto)`
+              : ''),
+        },
+      };
+    }
     if (desenlace.ausentes.length > 0) {
       const etiquetas = [...new Set(desenlace.ausentes.map((c) => c.etiqueta))];
       return rechazo(`CAMPOS OBLIGATORIOS AUSENTES: ${etiquetas.join(', ')}`);
@@ -362,6 +396,21 @@ export function veredictoDeResumen(r: ResumenMoldeActa): VeredictoMolde {
 export async function candidatosDeSesion(): Promise<MoldeUniversal[]> {
   const activo = moldeActivo();
   const enBiblioteca = (await listarMoldes()).map((f) => f.json);
-  if (!activo) return enBiblioteca;
-  return [activo, ...enBiblioteca.filter((m) => m.nombre !== activo.nombre)];
+  if (!activo) return dedupPapel(enBiblioteca);
+  // Un PAPEL, un candidato. Comparar el `nombre` literal dejaba entrar al mismo
+  // recibo declarado con otro nombre («Recibo de pago (REC A · …)»), y en el A56 eso
+  // significó que el molde sin `geometriaRef` ganara el acta y tapara al bueno.
+  return [activo, ...dedupPapel(enBiblioteca.filter((m) => !mismoPapel(activo, m)))];
+}
+
+/** Una fila por PAPEL con la MISMA regla de `guardarMolde` (`mismoPapel`), para que
+ *  el router no pueda ver lo que la biblioteca ya no guarda. Gana el primero: el
+ *  orden de entrada es la prioridad (molde activo, y dentro de la biblioteca el más
+ *  reciente — así vienen las filas de `listarMoldes`). PURA: se prueba sin IndexedDB. */
+export function dedupPapel(moldes: readonly MoldeUniversal[]): MoldeUniversal[] {
+  const unicos: MoldeUniversal[] = [];
+  for (const m of moldes) {
+    if (!unicos.some((u) => mismoPapel(u, m))) unicos.push(m);
+  }
+  return unicos;
 }

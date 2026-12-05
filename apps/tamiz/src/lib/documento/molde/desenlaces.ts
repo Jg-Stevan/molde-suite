@@ -35,6 +35,11 @@ import { nuncaOk } from '@molde-suite/scanner-core/molde/veredicto-campo';
   /** v3.4.0: firmas obligatorias EN BLANCO de un formulario válido —
    *  archivables con advertencia (no son ausencia ni incertidumbre de OCR). */
   firmasPendientes: ResumenMoldeCampo[];
+  /** Plan 2026-12-04 §C: campos de tinta cuya caja proyectada pide HOJA QUE LA
+   *  FOTO NO CONTIENE (`recorte_fuera_de_encuadre`). El papel está cortado por
+   *  donde van las firmas: no se puede afirmar ni que están ni que no están, y
+   *  el documento no es aceptable así — se rechaza con ese motivo. */
+  fueraDeEncuadre: ResumenMoldeCampo[];
   /** Regla 2: obligatorios declarados `ok` que el predicado del paquete no
    *  admite como lectura (bandera de no-lectura sin corrección humana). El
    *  documento PUEDE traer el dato; lo que falló fue la lectura — va a revisión
@@ -77,7 +82,16 @@ export function clasificarDesenlace(r: ResumenMoldeActa | null | undefined): Des
   // v3.4.0: firma obligatoria en blanco = pendiente de firma (archivable con
   // advertencia); NO es ausencia ni incertidumbre.
   const firmasPendientes = obligatoriosSinOk.filter((c) => c.estado === 'firma_pendiente');
-  const faltan = obligatoriosSinOk.filter((c) => c.estado !== 'firma_pendiente');
+  // §C: la caja de tinta que se salió del encuadre tiene su propia categoría — el
+  // documento se rechaza POR EL CORTE, no por la calidad de la lectura. Fuera de
+  // `faltan` para no contar dos veces el mismo motivo.
+  const fueraDeEncuadre = obligatoriosSinOk.filter((c) =>
+    c.banderas?.includes('recorte_fuera_de_encuadre'),
+  );
+  const fueraIds = new Set(fueraDeEncuadre.map((c) => c.id));
+  const faltan = obligatoriosSinOk.filter(
+    (c) => c.estado !== 'firma_pendiente' && !fueraIds.has(c.id),
+  );
   const presentes = new Set(filas.map((c) => c.etiqueta));
   return {
     ausentes: faltan.filter(ausenciaComprobada),
@@ -85,6 +99,7 @@ export function clasificarDesenlace(r: ResumenMoldeActa | null | undefined): Des
     sinFila: (r?.obligatoriosFaltantes ?? []).filter((e) => !presentes.has(e)),
     regla: filas.filter((c) => c.banderas?.includes('validacion_fallida')).map((c) => c.etiqueta),
     firmasPendientes,
+    fueraDeEncuadre,
     // Regla 2: un obligatorio `ok` con bandera de no-lectura y sin corrección
     // del operador se contradice a sí mismo. No se afirma que falte (está leído)
     // ni que esté bien (no verificable): lo decide un humano.

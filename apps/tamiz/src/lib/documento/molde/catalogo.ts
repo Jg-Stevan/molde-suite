@@ -23,10 +23,11 @@ import {
   esMoldeUniversal,
   erroresMolde,
 } from '@molde-suite/scanner-core/molde/universal-types';
+import type { MoldeUniversal } from '@molde-suite/scanner-core/molde/universal-types';
 import { sha256HexDeTexto } from '@molde-suite/scanner-core/core/hash';
 import { BASE_PATH } from '../../rutas';
 import { logger } from '../../logger';
-import { guardarMolde, borrarMolde, listarMoldes } from './almacen';
+import { borrarMolde, guardarMolde, listarMoldes, mismoPapel } from './almacen';
 
 /**
  * BUMP MANUAL: súbelo cuando cambie un `.molde.json` de `public/moldes/` para
@@ -135,24 +136,42 @@ export function urlDelMolde(nombre: string): string {
   origen?: 'catalogo' | 'operador';
 }
 
-/**
- * Ids duplicados a borrar: una sola fila por nombre visible. Gana la del
- * operador (el humano manda sobre el empaquetado); entre filas del catálogo la
- * más reciente (las filas de `listarMoldes` vienen ordenadas por `guardadoEn`
- * descendente). PURA para poder probar el criterio sin IndexedDB.
- */
-export function planDeDuplicados(filas: readonly FilaCatalogo[]): string[] {
-  const ganadora = new Map<string, FilaCatalogo>();
-  for (const f of filas) {
-    const actual = ganadora.get(f.nombre);
-    if (!actual || (f.origen === 'operador' && actual.origen !== 'operador')) ganadora.set(f.nombre, f);
-  }
-  return filas.filter((f) => ganadora.get(f.nombre)?.id !== f.id).map((f) => f.id);
-}
-
 /** Nombres visibles que pertenecen al operador: el catálogo no los pisa. */
 export function nombresDeOperador(filas: readonly FilaCatalogo[]): Set<string> {
   return new Set(filas.filter((f) => f.origen === 'operador').map((f) => f.nombre));
+}
+
+/**
+ * IDs duplicados a borrar, esta vez por PAPEL: la decisión la toma `mismoPapel`
+ * (almacen.ts), la MISMA regla con la que `guardarMolde` absorbe, para que el
+ * barrido del catálogo y un re-import no puedan contradecirse. Gana la fila del
+ * operador y, si no la hay, la primera (así llegan, más reciente primero).
+ * Pura por lo mismo: se prueba sin IndexedDB.
+ */
+export function absorberDuplicados(
+  filas: readonly { id: string; molde: MoldeUniversal; origen?: 'catalogo' | 'operador' }[],
+): string[] {
+  const grupos: { gana: string; origen?: 'catalogo' | 'operador'; miembros: MoldeUniversal[] }[] = [];
+  for (const f of filas) {
+    const g = grupos.find((x) => x.miembros.some((m) => mismoPapel(m, f.molde)));
+    if (!g) {
+      grupos.push({ gana: f.id, origen: f.origen, miembros: [f.molde] });
+      continue;
+    }
+    g.miembros.push(f.molde);
+    // El operador manda sobre el catálogo, pero NO sobre otro del operador:
+    // `listarMoldes` llega ordenado por `guardadoEn` descendente (almacen.ts:138),
+    // así que la primera de su clase ya es la vigente. Robar el puesto en cada
+    // coincidencia lo entregaba a la ÚLTIMA — medido en el A56 el 2026-12-05: dos
+    // filas de operador para `recibo_pago` (el canónico del dueño, 21 campos y 6
+    // anclas con `rect`, y una rig de 9 campos sin anclas) y el barrido borró el
+    // bueno porque el rig caía después en el listado.
+    if (f.origen === 'operador' && g.origen !== 'operador') {
+      g.gana = f.id;
+      g.origen = 'operador';
+    }
+  }
+  return filas.filter((f) => !grupos.some((g) => g.gana === f.id)).map((f) => f.id);
 }
 
 /** Siembra el catálogo empaquetado en la biblioteca. NUNCA lanza: si la red
@@ -175,9 +194,14 @@ export async function sembrarCatalogo(): Promise<ResultadoSiembra> {
     );
     resultado.omitidos = decision.bloqueados;
     // Barrido de duplicados heredados: las versiones anteriores a la política de
-    // actualización dejaron varias filas del mismo molde conviviendo (medido en
-    // el banco del corpus impreso: v1.4.1 y v1.4.0 junto a v1.5.0).
-    const aBorrar = planDeDuplicados(filas.map((f) => ({ id: f.id, nombre: f.nombre, origen: origen(f) })));
+    // actualización dejaron varias filas del mismo molde conviviendo (medido en el
+    // A56, 2026-12-05: NUEVE filas, TRES del mismo recibo y DOS del mismo
+    // comprobante, todas con id `molde_<hash16>` porque la fila se claveaba por
+    // `checksum`). Se barre con `mismoPapel` — documento declarado O nombre
+    // normalizado —, la MISMA regla del almacén.
+    const aBorrar = absorberDuplicados(
+      filas.map((f) => ({ id: f.id, molde: f.json, origen: origen(f) })),
+    );
     duplicados = aBorrar.length;
     for (const id of aBorrar) {
       try {
@@ -227,25 +251,19 @@ export async function sembrarCatalogo(): Promise<ResultadoSiembra> {
         resultado.omitidos.push(nombre);
         continue;
       }
-      // `idDe` (almacen.ts) sin checksum genera id con Date.now() → cada
-      // arranque duplicaría la fila. El hash del texto crudo hace el id
-      // determinista por contenido. Sin crypto.subtle (contexto inseguro) se
-      // usa una semilla estable por nombre+versión: sigue sin duplicar.
+      // `idDe` (almacen.ts) clavea por PAPEL, así que re-sembrar la versión nueva
+      // del mismo `documento` ACTUALIZA la fila en vez de abrir otra; las filas
+      // viejas del mismo papel las absorbe `guardarMolde` y las del operador no
+      // se tocan (`intactaPorOperador`). Con `sha256HexDeTexto` como checksum se
+      // conserva la trazabilidad del.bytes sembrados.
       const checksum = (await sha256HexDeTexto(texto)) ?? `cat-v${CATALOGO_VERSION}-${nombre}-${molde.version}`;
-      const fila = await guardarMolde(molde, checksum);
-      resultado.sembrados.push(nombre);
-      // Limpieza de filas del catálogo ANTERIORES del mismo molde (id viejo por
-      // checksum distinto): sin esto la biblioteca acumula copias y
-      // `moldePorNombre` depende del orden por fecha. Las del operador no.
-      for (const vieja of filas) {
-        if (vieja.nombre === fila.nombre && vieja.id !== fila.id && vieja.json.meta?.origen !== 'operador') {
-          try {
-            await borrarMolde(vieja.id);
-          } catch {
-            /* best-effort: la nueva ya quedó guardada */
-          }
-        }
+      const { fila, absorbidos, intactaPorOperador } = await guardarMolde(molde, checksum);
+      if (intactaPorOperador) {
+        resultado.omitidos.push(nombre);
+        continue;
       }
+      resultado.sembrados.push(nombre);
+      for (const id of absorbidos) logger.info('[catalogo] fila duplicada absorbida', { id, nombre: fila.nombre });
     } catch (e) {
       resultado.errores.push(`${nombre}: ${(e as Error).message}`);
     }

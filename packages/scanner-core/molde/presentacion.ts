@@ -248,6 +248,12 @@ export const LADO_LEIBLE: Record<string, string> = {
   'sup-der': 'esquina superior derecha',
   'inf-izq': 'esquina inferior izquierda',
   'inf-der': 'esquina inferior derecha',
+  // Lados nombrados por la GEOMETRÍA del arnés (plan 2026-12-04 §C): la caja de una
+  // firma pide hoja que la foto no contiene.
+  superior: 'cabeza',
+  inferior: 'pie',
+  izquierdo: 'margen izquierdo',
+  derecho: 'margen derecho',
 };
 
 /** Línea de diagnóstico del RECORTE (plan §2): «pie fuera de encuadre · …». `null` =

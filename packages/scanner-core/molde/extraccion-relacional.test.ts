@@ -16,6 +16,7 @@ import {
 } from './universal-engine';
 import type { CampoUniversal, RectNorm, ResultadoCampoUniversal } from './universal-types';
 import type { LineaOcr, PalabraOcr } from './ocr-tipos';
+import { comoCanvas, lienzo, pincel } from './canvas-falso';
 
 const W = 1000;
 const H = 1400;
@@ -335,5 +336,68 @@ describe('resolverRectCampo — ancla_rect para el overlay (aditivo)', () => {
     expect(r!.rect.y).toBeCloseTo(0.9 - 12 / H - 0.074, 3);
     expect(r!.rect.y).toBeGreaterThan(0.8);
     expect(r!.ancla_rect!.x).toBeCloseTo(245 / W, 6);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// `relacion.que === 'caja'` — cobertura que el plan `stoic-lake-swan` pedía
+// porque era el único `que:` SIN test (y porque la Fase 2 tenía que decidir si
+// el ancla local reutilizaba este camino). Se comprueba AQUÍ la promesa de
+// honestidad: con recuadro impreso dentro del faro, la caja sale del papel; sin
+// él, el campo cae a la referencia con `relacion_sin_candidato` y NUNCA se
+// inventa una caja.
+// ---------------------------------------------------------------------------
+describe("relacion.que === 'caja' — el recuadro lo pone el papel o no hay", () => {
+  /** Recuadro impreso hueco (borde de 2 px) — el mismo régimen que mide
+   *  `marca.test.ts`: bbox 20 px dentro de una ventana de 44. */
+  function cajaImpresa(c: ReturnType<typeof lienzo>, x: number, y: number): void {
+    for (let i = 0; i < 19; i++) {
+      pincel(c, x + i, y, 2, 0);
+      pincel(c, x + i, y + 18, 2, 0);
+    }
+    for (let j = 0; j < 19; j++) {
+      pincel(c, x, y + j, 2, 0);
+      pincel(c, x + 18, y + j, 2, 0);
+    }
+  }
+
+  const FARO = { x: 0.2, y: 0.5, w: 0.044, h: 0.044 };
+  const campo = (): CampoUniversal => ({
+    id: 'caja_firma',
+    etiqueta: 'Firma (recuadro impreso)',
+    pagina: 1,
+    tipo: 'firma',
+    estrategia: 'ancla_relacional',
+    zona: { x: 0, y: 0, w: 0, h: 0 }, // 0 = heredar tamaño del candidato
+    zona_busqueda: FARO,
+    ancla: { texto: 'Firma', rect: { x: 0.16, y: 0.5014, w: 0.09, h: 0.0171 } },
+    relacion: { direccion: 'abajo', que: 'caja', orden: 'mas_cercano' },
+  });
+  // Centro de la línea (205, 714) dentro del faro; el rótulo queda arriba.
+  const lineas = [linea('Firma', 714, 160)];
+
+  test('recuadro impreso DENTRO del faro: el rect es el recuadro, no la referencia', () => {
+    const c = lienzo(W, H);
+    cajaImpresa(c, 210, 730);
+    const r = resolverRectCampo(campo(), lineas, W, H, comoCanvas(c));
+    expect(r).not.toBeNull();
+    expect(r!.fuente).toBe('ancla');
+    expect(r!.banderasRelacionales ?? []).not.toContain('relacion_sin_candidato');
+    expect(r!.rect.y).toBeCloseTo(730 / H, 3);
+    expect(r!.rect.h).toBeCloseTo(20 / H, 3);
+  });
+
+  test('sin canvas no hay candidatos ⇒ referencia + bandera (jamás caja inventada)', () => {
+    const r = resolverRectCampo(campo(), lineas, W, H);
+    expect(r!.fuente).toBe('referencia');
+    expect(r!.banderasRelacionales ?? []).toContain('relacion_sin_candidato');
+  });
+
+  test('recuadro FUERA del faro no existe para el campo (regla del dueño: cero búsqueda global)', () => {
+    const c = lienzo(W, H);
+    cajaImpresa(c, 210, 900);
+    const r = resolverRectCampo(campo(), lineas, W, H, comoCanvas(c));
+    expect(r!.fuente).toBe('referencia');
+    expect(r!.banderasRelacionales ?? []).toContain('relacion_sin_candidato');
   });
 });

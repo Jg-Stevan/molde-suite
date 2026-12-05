@@ -64,7 +64,9 @@ export function paginasEsperadas(): number {
 /** Defense-in-depth: `paginasRef` puede venir en forma portable (`pagina` +
  *  `votosRef`) o con los punteros locales de Studio. Aquí no se persiste ni un
  *  puntero: se degrada el bloque a lo distribuible, y si no queda nada útil se
- *  quita la clave. Un molde ya portable sale idéctico, clave por clave. */
+ *  quita la clave. Un molde ya portable sale idéntico, clave por clave.
+ *  `geometriaRef` no se toca: son rótulos de plantilla ya sin punteros, y es lo
+ *  que alimenta `refPaginas` en el teléfono. */
 function sinAutoria(molde: MoldeUniversal): MoldeUniversal {
   const entradas = (molde as { paginasRef?: Record<string, unknown>[] }).paginasRef;
   if (!Array.isArray(entradas)) return molde;

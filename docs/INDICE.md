@@ -40,6 +40,7 @@ script).
 | [PLAN-DESARROLLO.md](PLAN-DESARROLLO.md) | 2026-11-21 | Fases del motor: 1-2, 3-6, 8-9 implementadas; 7 cerrada por ADR-0002. |
 | [PROBAR-EN-EL-CEL.md](PROBAR-EN-EL-CEL.md) | — | Guía de prueba en celular real (celular del dueño = pendiente). |
 | [auditoria/2026-12-02-informe-tamiz-a56.md](auditoria/2026-12-02-informe-tamiz-a56.md) | 2026-12-02 | **Diagnóstico abierto** (solo reportar): 11 errores y sus causas en Tamiz con la cámara en vivo del A56 — quad identidad, anclas «Firma» perdidas, firma vacía que no llega a ámbar. |
+| [auditoria/2026-12-05-ancla-local-a56.md](auditoria/2026-12-05-ancla-local-a56.md) | 2026-12-05 | Mediciones de la Fase 2 en el A56 (tres corridas + overlay + censo de la biblioteca del cel): **nueve filas, tres del mismo recibo y cero anclas con `rect`** — el origen del doble molde que cerró #55. |
 | [PROMPT-MOLDE-CHAT.md](PROMPT-MOLDE-CHAT.md) | — | Cómo pedir un molde a un chat de IA con el contrato actual. |
 | [benchmark-v3/RESULTADOS.md](benchmark-v3/RESULTADOS.md) | 2026-11-27 | Resultados consolidados del benchmark V3 (latencia, calidad, tinta, fidelidad). |
 | [benchmark-v3/MOTORES.md](benchmark-v3/MOTORES.md) | 2026-11-27 | Fichas de motores y compatibilidad `onnxruntime-web` 1.31.1; veredicto Chandra. |

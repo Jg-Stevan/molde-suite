@@ -39,16 +39,21 @@ const argDe = (n) => {
   return i > -1 ? process.argv[i + 1] : null;
 };
 const CDP = argDe("--cdp") ?? "http://127.0.0.1:9223";
-const DIR_FOTOS = join("apps", "tamiz", "public", "dev-fixtures", "reales-variantes");
 const DIR_MOLDES = join("apps", "tamiz", "public", "moldes");
 
+// FOTOS REALES importadas (dueño 2026-12-05: «vamos a trabajar con imágenes
+// reales importadas… para no crear más demos»). Antes la lista apuntaba a
+// `dev-fixtures/reales-variantes/`, una carpeta que NO existe en disco: el banco
+// pedía 6 JPG que nunca estuvieron ahí y medía 404. Ahora son las fotos reales
+// que sí sirve el dev server en `/dev-fixtures/` — las mismas de la píldora dev
+// (`PildoraEstados.tsx:32-37`), verificadas una a una contra el disco.
 const FOTOS_DEFAULT = [
-  "recibo-a-impreso-firmas-vacias-01.jpg",
-  "recibo-b-todo-mano-01.jpg",
-  "recibo-c-mixto-01.jpg",
-  "comprobante-a-impreso-firmas-vacias-01.jpg",
-  "comprobante-b-todo-mano-01.jpg",
-  "comprobante-c-mixto-01.jpg",
+  "recibo-limpia3.jpg",
+  "recibo-orig3.jpg",
+  "recibo-en-mesa.png",
+  "imp-recibo-a-impreso-firmas-vacias-01.jpg",
+  "comprobante-limpia4.jpg",
+  "acta-e14-pag1.png",
 ];
 const FOTOS = (argDe("--fotos") ?? FOTOS_DEFAULT.join(",")).split(",");
 
@@ -182,8 +187,13 @@ pagina.on("pageerror", (e) => lineas.push(`[pageerror] ${String(e).slice(0, 300)
 
 try {
   // 1) Sembrar biblioteca de moldes (router real) y quitar molde activo.
-  const filas = ["recibo_real", "comprobante_real"].map((k) => {
-    const molde = JSON.parse(readFileSync(join(DIR_MOLDES, `${k}.molde.json`), "utf-8"));
+  // Nombres del estante VERSIONADO (`apps/tamiz/public/moldes/`, ver
+  // `exportar-moldes-repo.mjs`): `public/moldes/` se había retirado el 2026-11-29 y
+  // este banco pedía `recibo_real`/`comprobante_real`, que ya no existen. Cada
+  // archivo es un SOBRE v3.4.0, así que se desenrolla antes de sembrar.
+  const filas = ["recibo_pago", "comprobante_entrega"].map((k) => {
+    const sobre = JSON.parse(readFileSync(join(DIR_MOLDES, `${k}.molde.json`), "utf-8"));
+    const molde = sobre.molde ?? sobre;
     return {
       id: `molde_real_${k}`,
       nombre: molde.nombre,
@@ -264,7 +274,7 @@ try {
           await conReloj(prepararImporte(pagina), 180_000, "preparar-importe");
           await pagina.bringToFront().catch(() => {});
           const t0 = Date.now();
-          await conReloj(seleccionarArchivo(pagina, `reales-variantes/${archivo}`), 30_000, "inyectar-archivo");
+          await conReloj(seleccionarArchivo(pagina, archivo), 30_000, "inyectar-archivo");
           const { ver, etapas } = await progresoPagina(pagina, sesion)(TIMEOUT_RUN_MS);
           const msVeredicto = ver ? ver.t : null;
           const acta = await pagina.evaluate(`(${LEE_ACTA})()`).catch(() => null);

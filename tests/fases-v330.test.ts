@@ -33,6 +33,9 @@ import {
 import {
   esMoldeUniversal,
   erroresMolde,
+  anclasGeometricasDe,
+  avisosGeometricosDe,
+  ARNES_ANCLAS_MIN,
   SCHEMA_VERSION_MOLDE,
   VOTO_CONSENSO_DIST,
 } from '@molde-suite/scanner-core/molde/universal-types';
@@ -717,6 +720,18 @@ describe('v3.3.0 — molde con todas las extensiones carga limpio', () => {
         { id: 'b', etiqueta: 'B', pagina: 1, tipo: 'firma', estrategia: 'zona_fija', zona: { x: 0.7, y: 0.6, w: 0.2, h: 0.05 }, obligatorio: true },
       ],
       herencia: { firma: { umbral: 0.0035 } },
+      // Plan 2026-12-04 §A/§E: dos firmas con zona_fija y NINGÚN ancla votante eran
+      // un molde geométricamente imposible (el arnés nunca arranca con <3 votos). La
+      // identificación con `rect` es lo que hoy le da soporte al pie de página.
+      identificacion: {
+        pagina: 1,
+        minimo: 2,
+        anclas: [
+          { texto: 'ENCABEZADO UNO', rect: { x: 0.1, y: 0.05, w: 0.3, h: 0.03 } },
+          { texto: 'CONCEPTO DOS', rect: { x: 0.55, y: 0.35, w: 0.25, h: 0.03 } },
+          { texto: 'TOTAL TRES', rect: { x: 0.1, y: 0.5, w: 0.2, h: 0.03 } },
+        ],
+      },
       grupos: [{ id: 'firmas', tipo: 'fila', miembros: ['a', 'b'] }],
       huella: { frasesClave: ['UNO', 'DOS', 'TRES'], paginas: 1 },
       fixtures: [{ id: 'f', nombre: 'limpia', esperado: { a: true } }],
@@ -724,6 +739,122 @@ describe('v3.3.0 — molde con todas las extensiones carga limpio', () => {
     expect(esMoldeUniversal(molde)).toBe(true);
     expect(erroresMolde(molde)).toHaveLength(0);
     expect(umbralEfectivo(molde.campos[0] as CampoUniversal, molde.herencia)).toBe(0.0035);
+  });
+});
+
+// ===================== PLAN 2026-12-04 §E — el validador exige geometría posible =====
+
+describe('§E — un molde con tinta necesita anclas que puedan votar', () => {
+  const base = (extra: Record<string, unknown> = {}) => ({
+    tipo: 'universal',
+    version: '3.4.0',
+    nombre: 'Geometría',
+    campos: [
+      { id: 'a', etiqueta: 'Firma A', pagina: 1, tipo: 'firma', estrategia: 'zona_fija', zona: { x: 0.1, y: 0.6, w: 0.2, h: 0.05 }, umbral: 0.02, obligatorio: true },
+      { id: 't', etiqueta: 'Total', pagina: 1, tipo: 'texto', estrategia: 'ancla_relativa', zona: { x: 0.1, y: 0, w: 0.1, h: 0.03 }, umbral: 0.1, ancla: { texto: 'TOTAL', rect: { x: 0.1, y: 0.5, w: 0.2, h: 0.03 } } },
+    ],
+    ...extra,
+  });
+
+  test('un solo ancla con rect → error accionable (no hay modelo posible)', () => {
+    const errores = erroresMolde(base());
+    expect(errores.join(' ')).toContain('pueden votar geometría');
+    expect(errores.join(' ')).toContain(String(ARNES_ANCLAS_MIN));
+  });
+
+  test('las anclas de un campo de firma NO cuentan (es lo que hay que reubicar)', () => {
+    const tresFirmas = {
+      tipo: 'universal',
+      version: '3.4.0',
+      nombre: 'Firmas solas',
+      campos: [1, 2, 3].map((n) => ({
+        id: `f${n}`, etiqueta: `Firma ${n}`, pagina: 1, tipo: 'firma', estrategia: 'ancla_relativa',
+        zona: { x: 0, y: -0.02, w: 0.2, h: 0.05 }, umbral: 0.02,
+        ancla: { texto: `FIRMA ${n}`, rect: { x: 0.1 * n, y: 0.6, w: 0.1, h: 0.03 } },
+      })),
+    };
+    expect(anclasGeometricasDe(tresFirmas as never)).toHaveLength(0);
+    expect(erroresMolde(tresFirmas).join(' ')).toContain('pueden votar geometría');
+  });
+
+  test('molde sin campos de tinta no exige anclas (regla solo de recortes geométricos)', () => {
+    const soloTexto = {
+      tipo: 'universal',
+      version: '3.4.0',
+      nombre: 'Solo texto',
+      campos: [
+        { id: 't', etiqueta: 'Total', pagina: 1, tipo: 'texto', estrategia: 'zona_fija', zona: { x: 0.1, y: 0.5, w: 0.1, h: 0.03 }, umbral: 0.1 },
+      ],
+    };
+    expect(erroresMolde(soloTexto)).toHaveLength(0);
+  });
+
+  test('las anclas de identificación con rect suman votos y deduplican posición', () => {
+    const conIden = base({
+      identificacion: {
+        pagina: 1,
+        minimo: 2,
+        anclas: [
+          { texto: 'CABECERA', rect: { x: 0.55, y: 0.05, w: 0.25, h: 0.03 } },
+          { texto: 'FECHA', rect: { x: 0.2, y: 0.35, w: 0.15, h: 0.03 } },
+          { texto: 'TOTAL', rect: { x: 0.1, y: 0.5, w: 0.2, h: 0.03 } }, // = ancla del campo t
+        ],
+      },
+    });
+    // 3 posiciones distintas: la ancla repetida del campo no cuenta dos veces.
+    expect(anclasGeometricasDe(conIden as never)).toHaveLength(3);
+    expect(erroresMolde(conIden)).toHaveLength(0);
+  });
+
+  test('las anclas de la página 1 NO sostienen la firma de la 2 (el arnés corre por página)', () => {
+    const dosPaginas = {
+      tipo: 'universal',
+      version: '3.4.0',
+      nombre: 'Dos hojas',
+      paginas: 2,
+      campos: [
+        { id: 'a', etiqueta: 'Firma A', pagina: 1, tipo: 'firma', estrategia: 'zona_fija', zona: { x: 0.1, y: 0.6, w: 0.2, h: 0.05 }, umbral: 0.02 },
+        { id: 'b', etiqueta: 'Firma B', pagina: 2, tipo: 'firma', estrategia: 'zona_fija', zona: { x: 0.1, y: 0.6, w: 0.2, h: 0.05 }, umbral: 0.02 },
+        ...[0.05, 0.35, 0.5].map((y, i) => ({
+          id: `t${i}`, etiqueta: `T${i}`, pagina: 1, tipo: 'texto', estrategia: 'ancla_relativa',
+          zona: { x: 0.1, y: 0, w: 0.1, h: 0.03 }, umbral: 0.1,
+          ancla: { texto: `ROTULO ${i}`, rect: { x: 0.1 + i * 0.2, y, w: 0.15, h: 0.03 } },
+        })),
+      ],
+    };
+    // Página 1 tiene sus 3 votos; la 2 ninguno.
+    expect(anclasGeometricasDe(dosPaginas as never, 1)).toHaveLength(3);
+    expect(anclasGeometricasDe(dosPaginas as never, 2)).toHaveLength(0);
+    // Pero NO se bloquea: medir por página rompía moldes reales ya guardados (e14: 6
+    // zonas de tinta en la 2 con 2 anclas). Es aviso, y el motor degrada honesto.
+    expect(erroresMolde(dosPaginas)).toHaveLength(0);
+    const avisos = avisosGeometricosDe(dosPaginas as never);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toContain('página 2');
+    expect(avisos[0]).toContain('Firma B');
+  });
+
+  test('aviso (no error) cuando ninguna ancla cae en la banda de la zona de tinta', () => {
+    const arriba = {
+      tipo: 'universal',
+      version: '3.4.0',
+      nombre: 'Anclas lejos',
+      campos: [
+        { id: 'a', etiqueta: 'Firma A', pagina: 1, tipo: 'firma', estrategia: 'zona_fija', zona: { x: 0.1, y: 0.9, w: 0.2, h: 0.05 }, umbral: 0.02 },
+        { id: 'b', etiqueta: 'Firma B', pagina: 1, tipo: 'firma', estrategia: 'zona_fija', zona: { x: 0.6, y: 0.9, w: 0.2, h: 0.05 }, umbral: 0.02 },
+        ...[0.02, 0.06, 0.1].map((y, i) => ({
+          id: `t${i}`, etiqueta: `T${i}`, pagina: 1, tipo: 'texto', estrategia: 'ancla_relativa',
+          zona: { x: 0.1, y: 0, w: 0.1, h: 0.03 }, umbral: 0.1,
+          ancla: { texto: `ROTULO ${i}`, rect: { x: 0.1 + i * 0.2, y, w: 0.15, h: 0.03 } },
+        })),
+      ],
+    };
+    // DOS firmas con el mismo defecto → UNA línea que las nombra a las dos.
+    const avisos = avisosGeometricosDe(arriba as never);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toContain('Firma A, Firma B');
+    // El aviso no es error: el molde sigue siendo aplicable (solo no proyectable).
+    expect(erroresMolde(arriba)).toHaveLength(0);
   });
 });
 

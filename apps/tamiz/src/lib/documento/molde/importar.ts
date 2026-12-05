@@ -13,14 +13,20 @@
 //  · Límite de entrada: 2 MB — lo que exceda se rechaza ANTES de parsear.
 //  · JAMÁS eval: validación puramente estructural (esMoldeUniversal/erroresMolde
 //    de scanner-core) + chequeos de campo.
-//  · paginasRef → rechazo DURO cuando trae punteros de la máquina de autoría
-//    (`imagen`, `imagenHash`, `ocrRef`) o cuando el bloque viene vacío. Lo que sí
-//    viaja es `{pagina, votosRef}`: rótulos DECLARADOS del molde con su posición
-//    medida, que es el prior geométrico con el que el teléfono alinea sin sidecar.
+//  · paginasRef (la referencia de autoría de Studio) → rechazo DURO cuando trae
+//    punteros de esta máquina (`imagen`, `imagenHash`, `ocrRef`) o viene vacía,
+//    absoluta o relativa: un molde distribuido no puede señalar un archivo real.
+//    Lo que sí viaja son las dos capas derivadas, ambas sin dato del papel:
+//      - `{pagina, votosRef}` dentro de `paginasRef`: rótulos DECLARADOS del molde
+//        con su posición medida (#75), el prior geométrico del teléfono.
+//      - `geometriaRef` (2026-12-05, plan `stoic-lake-swan` F1): los mismos rótulos
+//        reempaquetados por `sinAutoria` de Studio. Ilegible ⇒ se ignora (aviso),
+//        nunca invalida el molde.
 
 import {
   esMoldeUniversal,
   erroresMolde,
+  votosRefPorPaginaDe,
   type MoldeUniversal,
 } from '@molde-suite/scanner-core/molde/universal-types';
 import { esSobreConMolde, verificarSobreMolde } from '@molde-suite/scanner-core/contract/sobre';
@@ -129,6 +135,15 @@ export async function importarMoldeDesdeTexto(texto: string): Promise<ResultadoI
   // Validación estructural del contrato universal v3 (motor compartido).
   if (!esMoldeUniversal(cuerpo)) {
     return { ok: false, errores: erroresMolde(cuerpo) };
+  }
+
+  // La geometría de referencia es ADITIVA: si no trae ni un voto usable el molde sigue
+  // siendo válido, pero hay que decirlo — sin votos la tinta queda en su zona declarada
+  // y desde la app eso se parece demasiado a un fallo del motor.
+  if (cuerpo.geometriaRef !== undefined && !votosRefPorPaginaDe(cuerpo)) {
+    avisos.push(
+      'El molde trae "geometriaRef" vacía o ilegible: los recortes de tinta quedan en su zona declarada (re-guarda desde Studio).',
+    );
   }
 
   return { ok: true, molde: cuerpo, avisos, checksum };

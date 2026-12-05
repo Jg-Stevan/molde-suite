@@ -75,6 +75,11 @@ const NOMBRE_LADO: Record<string, string> = {
   "sup-der": "superior derecho",
   "inf-izq": "inferior izquierdo",
   "inf-der": "inferior derecho",
+  // Lados que nombra la GEOMETRÍA del arnés (plan 2026-12-04 §C).
+  superior: "superior",
+  inferior: "inferior",
+  izquierdo: "izquierdo",
+  derecho: "derecho",
 };
 
 function itemOk(id: string, etiqueta: string, detalle: string): ItemChecklist {
@@ -178,8 +183,26 @@ function grupoIntegridad(acta: Acta): GrupoChecklist {
   const d = acta.diagnostico;
   const items: ItemChecklist[] = [];
 
-  // Papel completo (guard-borde: diagnostico.gate.completa o veto INCOMPLETA).
-  if (d) {
+  // Recorte DEMOSTRADO POR LA GEOMETRÍA (plan 2026-12-04 §C): la caja de una firma,
+  // proyectada con las anclas leídas en ESTA foto, pide hoja que la foto no
+  // contiene. Manda sobre el «bordes dentro del cuadro» del gate porque ese detector
+  // mira tinta en el filo; acá lo que falta es papel donde debía estar la tinta.
+  const cortadaPorArn = (acta.evaluacionMolde?.campos ?? []).filter((c) =>
+    c.banderas?.includes("recorte_fuera_de_encuadre"),
+  );
+  if (cortadaPorArn.length) {
+    const lados = acta.evaluacionMolde?.geometria?.recorte?.lados ?? [];
+    const nombres = [...new Set(lados.map((l) => NOMBRE_LADO[l] ?? l))];
+    items.push(
+      itemFallo(
+        "papel",
+        "Papel completo",
+        nombres.length
+          ? `Hoja cortada · ${nombres.join(" · ")} fuera del encuadre`
+          : "Hoja cortada · la zona de firma no cabe en el encuadre",
+      ),
+    );
+  } else if (d) {
     items.push(
       d.gate.completa
         ? itemOk("papel", "Papel completo", "Bordes dentro del cuadro")

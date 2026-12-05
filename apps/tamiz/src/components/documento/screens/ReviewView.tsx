@@ -241,7 +241,8 @@ function CajasCampos({ cajas }: { cajas: CajaCampo[] }) {
                 className="absolute left-0 max-w-[240px] overflow-hidden text-ellipsis whitespace-nowrap rounded-[3px] px-1 py-[1px] font-mono text-s1 font-bold leading-tight"
                 style={{
                   top: 0,
-                  transform: etiquetaDentro ? undefined : "translateY(-50%)",
+                  transform: `scale(var(--fit-k, 1))${etiquetaDentro ? '' : ' translateY(-50%)'}`,
+                  transformOrigin: 'left top',
                   color: tono,
                   backgroundColor: "color-mix(in srgb, var(--color-ink-0) 85%, transparent)",
                   border: `1px solid ${tono}`,
@@ -263,6 +264,12 @@ function CajasCampos({ cajas }: { cajas: CajaCampo[] }) {
         style={{
           left: `${c.x * 100}%`,
           top: `${c.y * 100}%`,
+          /* FitScale encoge la HOJA (la foto es evidencia: su escala es la
+           * verdad geométrica del OCR). La etiqueta es cromo: se compensa con
+           * el inverso para medirse en px de CSS, anclada a la esquina de la
+           * palabra para no moverla un píxel de donde se leyó. */
+          transform: 'scale(var(--fit-k, 1))',
+          transformOrigin: 'left top',
           color: tono,
           backgroundColor: "color-mix(in srgb, var(--color-ink-0) 78%, transparent)",
           border: `1px solid ${tono}`,
@@ -752,6 +759,9 @@ export function ReviewView() {
       if (acta.rechazo?.tipo === "SIN_VOTOS")
         return { texto: `${scoreTxt} · ${DOCUMENTO_NO_RECONOCIDO}`, tono: "crit" as const };
       if (acta.rechazo?.tipo === "MOLDE") {
+        // El recorte GEOMÉTRICO (§C plan 2026-12-04) NO llega acá: sale como
+        // `INCOMPLETA`, que es el rechazo físico ya resuelto arriba con «pedir otra
+        // foto». Repetirlo aquí sería un sinónimo (regla 7).
         const faltan = acta.evaluacionMolde?.obligatoriosFaltantes ?? [];
         return {
           texto: `${scoreTxt} RECHAZADA${faltan.length > 0 ? ` · FALTA ${faltan.join(" / ").toUpperCase()}` : ""}`,

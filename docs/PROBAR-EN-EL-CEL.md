@@ -46,6 +46,34 @@ Ciclo completo que se quiere validar:
    Junto con `public/moldes/recibo_pago.molde.json` de control, los tres pasan
    `esMoldeUniversal` del contrato v3.4.0.
 
+## Con qué imágenes se prueba
+
+Dueño, 2026-12-05: **«vamos a trabajar con imágenes reales importadas, para no
+crear más demos»**. Regla permanente: una verificación en el A56 se hace con
+fotos de papel real que existan en disco. **No** generar recortes ni variantes
+sintéticas (ni con `sharp`, ni con `ImageGen`): un `PASS` sacado de un collage
+fabricado por nosotros mismos no prueba nada del mundo real.
+
+Las seis reales servidas por el dev server, todas verificadas `200` en
+`http://localhost:3120/dev-fixtures/<nombre>` desde el PC (el teléfono llega por
+`adb reverse tcp:3100 tcp:3120`):
+
+| Archivo | Qué es |
+|---|---|
+| `recibo-limpia3.jpg` | recibo de pago, plano y legible |
+| `recibo-orig3.jpg` | el mismo papel, foto original (peor) |
+| `recibo-en-mesa.png` | recibo sobre mesa, perspectiva |
+| `imp-recibo-a-impreso-firmas-vacias-01.jpg` | impreso, firmas en blanco |
+| `comprobante-limpia4.jpg` | comprobante de entrega |
+| `acta-e14-pag1.png` | acta E-14, página 1 |
+
+Están en `apps/tamiz/public/dev-fixtures/`, carpeta **gitignoreada**
+(`.gitignore:104`): son locales, nunca versionadas, y por eso hay que
+comprobarlas en disco antes de un lote — el banco no debe pedir JPGs que no
+existen (así nació el `404` fantasma de `reales-variantes/`, ya eliminado).
+Las listas vivas son `FIXTURES` en `scripts/entrega/ancla-local-a56.mjs`,
+`FOTOS_DEFAULT` en `scripts/entrega/medir-fases-a56.mjs` y `PildoraEstados.tsx:32-37`.
+
 ## Pasos en el celular
 
 1. Abrir `http://<IP>:3100` en Chrome (Android) o Safari (iPhone). Sin HTTPS:

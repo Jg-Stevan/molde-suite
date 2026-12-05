@@ -138,12 +138,39 @@ async function manejarNavegacion(request) {
   }
 }
 
+/** ¿La respuesta se declaró a sí misma inmutable? Next en DESARROLLO sirve todo
+ *  con `no-cache, must-revalidate` y REUTILIZA el nombre del chunk, así que un
+ *  cache-first puro deja al teléfono corriendo código viejo mientras el PC ya
+ *  tiene el nuevo (medido 2026-12-05: las banderas nuevas del motor no aparecían
+ *  en el celular). Sin cabecera se asume inmutable: es el caso del export de
+ *  producción y el comportamiento de siempre. */
+function esInmutable(respuesta) {
+  const cc = (respuesta && respuesta.headers && respuesta.headers.get('cache-control')) || '';
+  return !/no-store|no-cache|must-revalidate|max-age=0/i.test(cc);
+}
+
 /** CACHE-FIRST: el cache manda; la red llena el cache la primera vez. Los
  *  respuestas opacas (CDN) y ok se escriben; los errores de red devuelven 504. */
 async function cachePrimero(request, nombreCache) {
   const cache = await caches.open(nombreCache);
   const golpe = await cache.match(request);
-  if (golpe) return golpe;
+  if (golpe) {
+    // Único caso con revalidación: el SHELL (JS/CSS) cuando lo guardado se
+    // declaró no-inmutable. Los MODELOS son content-addressed y siguen
+    // cache-first puro: re-bajar 10 MB en cada recarga no es un precio justo.
+    if (nombreCache === CACHE_SHELL && !esInmutable(golpe)) {
+      try {
+        const fresca = await fetch(request);
+        if (fresca && (fresca.ok || fresca.type === 'opaque')) {
+          await cache.put(request, fresca.clone());
+          return fresca;
+        }
+      } catch {
+        /* sin red: se sirve la copia guardada (offline intacto) */
+      }
+    }
+    return golpe;
+  }
   try {
     const respuesta = await fetch(request);
     if (respuesta && (respuesta.ok || respuesta.type === 'opaque')) {

@@ -52,10 +52,36 @@ pintar el lienzo, navegar páginas, resolver el sidecar y hacer GC de blobs. Eso
 
 Consecuencia práctica: `sinAutoria()` se llama **antes** de `crearSobreMolde`, así el
 checksum cubre exactamente lo que viaja; y Tamiz rechaza cualquier `paginasRef`,
-absoluta o relativa. Los votos de la hoja de referencia siguen llegando al arnés por
-el canal legítimo —`opts.refPaginas` inyectado por el host en memoria—, que no toca
-el disco. La guarda `scripts/verificar-dato-personal.mjs` falla si un `.molde.json`
-rastreado trae `"paginasRef"` o `"votosRef"`.
+absoluta o relativa. La guarda `scripts/verificar-dato-personal.mjs` falla si un
+`.molde.json` rastreado trae `"paginasRef"` o `"votosRef"`.
+
+### `geometriaRef`: la capa derivada SÍ viaja (2026-12-05, plan `stoic-lake-swan` F1)
+
+`sinAutoria()` ya no tira el bloque entero: reempaqueta
+`paginasRef[].votosRef` → **`geometriaRef: [{ pagina, votos: [{texto,x,y,senalada?}] }]`**,
+que desde esa fecha es parte del contrato (`MoldeUniversal.geometriaRef`). Lo que se
+queda en Studio son los punteros —`imagen`, `imagenHash`, `ocrRef`—; lo que viaja son
+rótulos del **formato** con su centro 0-1, el mismo tipo de dato que
+`identificacion.anclas[].texto`, que siempre viajó.
+
+Por qué: el arnés geométrico vota con anclas de campo, anclas de identificación y
+`opts.refPaginas`. Medido el 2026-12-05, Tamiz armaba **cero** `refPaginas` —necesita el
+sidecar local, que solo existe aquí—: `votosRef` 17 en Studio / 0 en Tamiz. Por eso en un
+pie de página sin rótulos a la derecha la tinta nunca se reubicaba. Con la clave en el
+JSON, `apps/tamiz/src/lib/documento/molde/evaluacion.ts` arma `refPaginas` con
+`votosRefPorPaginaDe(molde)` en los cuatro caminos de evaluación.
+
+Reglas de la casa:
+
+- `votosRefPorPaginaDe` filtra **por lectura**: un bloque ilegible no invalida el molde,
+  simplemente no vota (y el importado avisa). Tope `GEOMETRIA_REF_VOTOS_MAX` por página.
+- El exporte es determinista: `sinAutoria` preserva el orden de claves y añade
+  `geometriaRef` al final, para que `JSON.stringify` del sobre sea idéntico byte a byte.
+- Al entrar la clave cambia el checksum ⇒ el molde re-importado ocupa una **fila nueva**
+  en la biblioteca (`almacen.ts` deriva el id del checksum).
+- Commitear un `.molde.json` con `geometriaRef` falla el guard V6: la hoja de referencia
+  puede haberse fotografiado rellena. Lista de permitidas con causa en
+  `scripts/verificar-dato-personal.mjs`.
 
 ## Campo
 
@@ -116,6 +142,15 @@ Banderas: `ancla_no_encontrada`, `ancla_respaldo`, `sin_rect`, `zona_invalida` (
 Banderas **v3.2.0 (modo relacional)**: `ancla_fuera_de_zona` (el texto del ancla existe PERO fuera del faro — el mapa está mal puesto o el documento es otra variante; el campo cae al rect de referencia, la búsqueda global NO resuelve), `relacion_sin_candidato` (nada en la dirección pedida dentro del faro → fallback de referencia), `relacion_ambigua` (2 candidatos a <10% de distancia — **jamás pick silencioso**: el campo termina en `requiere_revision`).
 
 Banderas **v3.2.0 (firmas)**: `firma_ausente` (firma esperada — `tipo: 'firma'` o `firma_esperada: true` — sin NINGÚN trazo significativo), `trazos_insuficientes` (trazos < `min_trazos`) — ambas solo endurecen: un `ok` con estas banderas degrada a `requiere_revision`; jamás convierten un vacío en ok. El resultado del campo incluye `firma: { trazos, densidad, extension }` para el forense.
+
+Banderas **FASE 2 (ancla local, 2026-12-05)**: `recorte_guiado_por_regla` y
+`recorte_guiado_por_caja` — la caja de tinta se apoyó en la impresión del PROPIO papel
+(la raya `______` sobre la que se firma, o el recuadro entre dos rayas), con su número en
+`recorteDelta`; `recorte_declarado_incoherente` cuando ese desplazamiento pasa de 0,12
+(manda el papel, pero el campo no se certifica). Ninguna es editable desde Studio: es
+lectura de píxeles en tiempo de evaluación, así que **no hay nada que calibrar** — aplica
+por igual a los moldes existentes y a los que se creen mañana. El Editor dibuja la zona
+como siempre; el motor la corrige contra el papel y lo dice.
 
 ## Importación desde Chandra (datalab-convert) — flujo v3.2.0
 

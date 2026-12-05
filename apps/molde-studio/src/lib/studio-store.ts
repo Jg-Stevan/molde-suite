@@ -7,9 +7,10 @@ import { create } from 'zustand';
 import {
   MOLDE_UNIVERSAL_VERSION,
   erroresMolde,
+  avisosGeometricosDe,
 } from '@/lib/molde/universal-types';
 import { repo } from '@/lib/repo';
-import { empaquetarVotosRef } from '@/lib/molde/votos-referencia';
+import { empaquetarVotosRef, empaquetarRectsIdentificacion } from '@/lib/molde/votos-referencia';
 import type { MoldeDeAutoria } from '@/lib/molde/autoría';
 import { sospechaDeDatoVariable } from '@/lib/molde/universal-engine';
 import type { MoldeDB, PruebaDB } from '@/lib/repo-types';
@@ -141,6 +142,11 @@ export const useStudio = create<StudioState>((set, get) => ({
     // puede abrirla — su arnés votaba con 0 votos frente a los 46-48 de acá.
     // Es dato DERIVADO: se recalcula en cada guardado, nunca se edita a mano.
     const conVotos = await empaquetarVotosRef(molde);
+    // §A del plan 2026-12-04: los rótulos que identifican el papel llevan además su
+    // POSICIÓN declarada, medida en la hoja de referencia. Es lo único que puede
+    // sostener la geometría del pie de página en Tamiz (sin `paginasRef`), y por lo
+    // tanto el recorte de las firmas.
+    const rects = await empaquetarRectsIdentificacion(conVotos);
     // El arnés solo vota rótulos declarados, pero la autoría puede declarar un DATO
     // como ancla (entonces vota, y eso es memoria de documento). Se avisa aquí, en
     // el único momento en que aún se puede corregir: el guardado. No corta.
@@ -156,10 +162,16 @@ export const useStudio = create<StudioState>((set, get) => ({
           (sospechosos.length > 3 ? ` … (+${sospechosos.length - 3})` : ''),
       });
     }
-    const r = await repo.actualizarMolde(moldeId, { json: conVotos, nombre: molde.nombre });
+    const r = await repo.actualizarMolde(moldeId, { json: rects.molde, nombre: molde.nombre });
     if (r.ok) {
       await get().cargarMoldes();
-      toast({ title: 'Molde guardado', description: molde.nombre });
+      // §E del plan 2026-12-04: el molde ya es válido, pero puede no tener un solo
+      // rótulo cerca de su franja de tinta — eso no bloquea el guardado, se AVISA.
+      const avisos = avisosGeometricosDe(rects.molde);
+      const partes = [molde.nombre];
+      if (rects.sin_posicion.length) partes.push(`sin posición medida: ${rects.sin_posicion.join(', ')}`);
+      if (avisos.length) partes.push(avisos.join(' · '));
+      toast({ title: 'Molde guardado', description: partes.join(' · ') });
       return true;
     }
     toast({ title: 'Error al guardar', description: r.error, variant: 'destructive' });

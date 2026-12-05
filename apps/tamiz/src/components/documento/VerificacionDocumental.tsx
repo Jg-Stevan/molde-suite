@@ -222,27 +222,6 @@ export function VerificacionDocumental({
   const tono = tonoDeStatus(acta.status);
   const piel = TONO_TARJETA[tono];
 
-  // ── AUTO (2026-11-27): el despliegue de los campos los manda la IDENTIFICACIÓN
-  // (`evaluacionMolde.identificado`: la biblioteca reconoció el papel por sus
-  // anclas), no el veredicto. Antes la puerta era `enrutado` — que exigía score
-  // ≥ umbral — así que un recibo reconocido al 42 % NO mostraba los datos que
-  // su propia plantilla pide. El checklist se construye de las FILAS del motor
-  // universal con el semáforo de siempre (B.3); el nombre del documento vive en
-  // el banner.
-  const molde = (mandaElMolde(acta) ? acta.evaluacionMolde : null) ?? null;
-  // Plan primera ola (Fase 4): molde evaluado que NO manda (acta E-14 con
-  // clasificación real → el check list curado conserva la autoridad) → pista de
-  // una línea (el % y las filas del checklist NO cambian).
-  const moldeAditivo = acta.evaluacionMolde && !molde ? acta.evaluacionMolde : null;
-  // Filas del motor universal → items del checklist (derivación barata; el
-  // compilador de React memoiza automáticamente). Fase 3 (multipágina):
-  // `filtroPagina` restringe la verificación a la página capturada.
-  const filasMolde = useMemo(() => {
-    const filas = molde?.campos ?? [];
-    if (filtroPagina == null) return filas;
-    return filas.filter((c) => (c.pagina ?? 1) === filtroPagina);
-  }, [molde, filtroPagina]);
-
   // ── P4 — NADA QUE LISTAR: la biblioteca no reconoció el papel y la
   // clasificación no trae ni un dato real. Se decide con los MISMOS predicados
   // que eligen el nombre de la píldora (`textoDelBanner`), así el rótulo y el
@@ -255,6 +234,32 @@ export function VerificacionDocumental({
   // imposible de cuadrar con el `0.0/10` de la píldora (regla 5, un solo cuadro).
   const sinPlantilla =
     !estaIdentificado(acta.evaluacionMolde) && !estaClasificado(acta.clasificacion);
+
+  // ── AUTO (2026-11-27): el despliegue de los campos los manda la IDENTIFICACIÓN
+  // (`evaluacionMolde.identificado`: la biblioteca reconoció el papel por sus
+  // anclas), no el veredicto. Antes la puerta era `enrutado` — que exigía score
+  // ≥ umbral — así que un recibo reconocido al 42 % NO mostraba los datos que
+  // su propia plantilla pide. El checklist se construye de las FILAS del motor
+  // universal con el semáforo de siempre (B.3); el nombre del documento vive en
+  // el banner.
+  const molde = (mandaElMolde(acta) ? acta.evaluacionMolde : null) ?? null;
+  // Plan primera ola (Fase 4): molde evaluado que NO manda (acta E-14 con
+  // clasificación real → el check list curado conserva la autoridad) → pista de
+  // una línea (el % y las filas del checklist NO cambian).
+  // Dueño 2026-12-04: la pista se quita cuando NO HAY identificación. Nombrar
+  // «MOLDE: RECIBO DE PAGO · 0% · 0/9» sobre una hoja sin documento afirmaba una
+  // plantilla que la biblioteca no había reconocido, y cambiaba el diseño de la
+  // tarjeta sin autorización. Sin lectura no hay nombre que mostrar (regla 7).
+  const moldeAditivo =
+    !sinPlantilla && acta.evaluacionMolde && !molde ? acta.evaluacionMolde : null;
+  // Filas del motor universal → items del checklist (derivación barata; el
+  // compilador de React memoiza automáticamente). Fase 3 (multipágina):
+  // `filtroPagina` restringe la verificación a la página capturada.
+  const filasMolde = useMemo(() => {
+    const filas = molde?.campos ?? [];
+    if (filtroPagina == null) return filas;
+    return filas.filter((c) => (c.pagina ?? 1) === filtroPagina);
+  }, [molde, filtroPagina]);
 
   // Dos listas del mock: bloqueantes (huellas + obligatorios) e informativos
   // (integridad + variables). Los grupos ausentes no aportan items.

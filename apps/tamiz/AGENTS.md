@@ -4,6 +4,15 @@
 > todos los datos definidos y legibles NUNCA se rechaza; solo se detiene si falta
 > o no se entiende un dato o una firma) en el `AGENTS.md` de la raíz. El veredicto
 > negativo solo se justifica por contenido ausente/ilegible, nunca por geometría.
+>
+> Lectura operativa de esa frase, para que no se discuta en cada ronda: la
+> geometría es **medio de prueba** del contenido ausente, nunca motivo por sí
+> misma. Si la hoja está cortada y la banda de firmas no está en la foto
+> (`recorte_fuera_de_encuadre` / `recorte_por_escala`), lo que falta es la firma
+> ⇒ el rechazo se sostiene. Si lo único que discrepa es el **mapa** — el papel
+> imprime la raya en otro sitio que la zona declarada
+> (`recorte_declarado_incoherente`) — el documento **no se rechaza**: el campo
+> pasa a `requiere_revision` con el delta visible (`recorteDelta`).
 
 ## Papel de la app
 
@@ -65,6 +74,15 @@ Estado del motor, decisiones tomadas y pendientes abiertos: `lessons/`
   dispositivo (IndexedDB/localStorage) y ninguna etapa del ciclo necesita
   servidor. Esto es un requisito de funcionamiento, no una prohibición de añadir
   sincronización en el futuro — ver «Offline-first es el contrato» en la raíz.
+- **Un papel, un molde** (dueño 2026-12-05): la biblioteca IndexedDB se clavea por
+  el documento que describe (`almacen.ts:claveDocumentoDe`), no por el checksum ni
+  por el nombre de archivo. Guardar dos veces el mismo papel **actualiza** la fila y
+  absorbe las del mismo papel; `mismoPapel` es la única regla de identidad y la
+  comparten el almacén, el barrido del catálogo (`absorberDuplicados`) y el router
+  (`dedupPapel`). La excepción es deliberada y no se toca: una fila del operador
+  (`meta.origen: "operador"`) jamás la absorbe el catálogo. Dos candidatos del mismo
+  papel no son tolerancia, son lotería — medido: tres filas del mismo recibo y el
+  peor ganando el acta.
 - Los modelos ONNX no van en el repo ni se modifican; se configuran por URL
   (`NEXT_PUBLIC_DLA_*`) y sin URL el Nivel 1 sigue funcionando igual.
 - Push a `main` solo con autorización del dueño (rama + PR por defecto).

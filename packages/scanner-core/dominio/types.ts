@@ -140,6 +140,11 @@ export interface ResumenMoldeActa {
       residuo?: number;
       /** Votos que aportó el texto de la hoja de referencia. */
       votosRef?: number;
+      /** Votos que aportaron los rótulos de identificación con `rect` (plan
+       *  2026-12-04 §A). */
+      votosIden?: number;
+      /** Lados del encuadre que se comen una caja de tinta proyectada (§C). */
+      fuera?: string[];
     };
     /** Recorte medido por el host sobre esta página (tinta tocando el filo). */
     recorte?: { recortada: boolean; lados?: string[] };
@@ -240,6 +245,15 @@ export interface ResumenMoldeCampo {
   ratio_rect?: number | null;
   /** Fracción de píxeles <128 del recuadro completo, sin filtros (diagnóstico). */
   negro_rect?: number | null;
+  /** Escala X que prueba el pie de la hoja fuera del encuadre (§C, plan 2026-12-04):
+   *  viaja para que el rechazo cite el número, no una opinión. */
+  recorteEscala?: number;
+  /** FASE 2 (plan `stoic-lake-swan`, 2026-12-05): desplazamiento 0-1 de página entre
+   *  la caja que el molde declaró y la que puso la IMPRESIÓN del papel (la raya de
+   *  firmar o su recuadro). Acompaña a `recorte_guiado_por_regla`/`_por_caja`; por
+   *  encima de 0,12 el motor añade `recorte_declarado_incoherente` y el campo no se
+   *  certifica. */
+  recorteDelta?: number;
   /**
    * Ronda #35 — fracción de píxeles <128 de la BANDA QUE SE MIDIÓ (el rect menos la franja
    * del rótulo). Es la cifra que sostiene la guarda `firma_fuera_de_papel`: si el fondo no es

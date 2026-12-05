@@ -525,10 +525,15 @@ export default function MoldesTab() {
     }
     molde.nombre = `${molde.nombre} (copia)`;
     molde.campos = molde.campos.map((c) => ({ ...c, id: nuevoIdCampo() }));
+    // El `documento` NO se toca a propósito: es la clave con la que el dispositivo
+    // identifica el PAPEL, así que la copia instalada absorbe a la original en vez de
+    // ponerse a competir con ella al OCR (medido el 2026-12-05: dos filas del mismo
+    // recibo, y ganaba la que no tenía geometría). Aquí sí son dos borradores.
+    const mismoPapel = molde.documento ? ` Declaran el mismo documento («${molde.documento}»): en el teléfono una absorbe a la otra.` : '';
     const r = await repo.crearMolde({ json: molde });
     if (r.ok) {
       await cargarMoldes();
-      toast({ title: 'Molde duplicado' });
+      toast({ title: 'Molde duplicado', description: mismoPapel.trim() || 'Sin documento declarado: el teléfono las tratará como papeles distintos.' });
     } else {
       toast({ title: 'No se pudo duplicar', description: r.error, variant: 'destructive' });
     }

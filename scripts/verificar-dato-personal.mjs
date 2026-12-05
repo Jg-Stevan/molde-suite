@@ -242,6 +242,32 @@ for (const ruta of tracked) {
   }
 }
 
+// --- 5b. GEOMETRÍA DE REFERENCIA, AUDITADA (excepción de 2026-12-05) ---
+// `geometriaRef` (plan `stoic-lake-swan` F1) es la EXCEPCIÓN deliberada a la pata 5:
+// los rótulos de la PLANTILLA que Studio derivó de su hoja de referencia, ya sin
+// punteros a imagen ni sidecar. Distribuida SÍ puede ir (el arnés del teléfono la
+// necesita para no extrapolar); commiteada en el índice es un riesgo distinto — si la
+// hoja de referencia se fotografió rellena, ahí dentro hay nombres y cifras reales.
+// Por eso la clave no pasa desapercibida: solo pueden traerla los archivos listados,
+// con su causa escrita al lado.
+const CLAVE_GEOMETRIA_REF = /"geometriaRef"\s*:/;
+const GEOMETRIA_REF_PERMITIDA = new Set([
+  // vacío a 2026-12-05: ningún `.molde.json` del índice trae geometría de referencia.
+]);
+for (const ruta of tracked) {
+  if (!/\.molde\.json$/.test(ruta)) continue;
+  let texto;
+  try {
+    texto = readFileSync(ruta, 'utf8');
+  } catch {
+    continue;
+  }
+  if (CLAVE_GEOMETRIA_REF.test(texto) && !GEOMETRIA_REF_PERMITIDA.has(ruta)) {
+    fallos.push(
+      `molde commiteado con 'geometriaRef' (${ruta}): el OCR de la referencia solo viaja en moldes importados por el operario; si este archivo es plantilla limpia, añade la ruta a GEOMETRIA_REF_PERMITIDA con su causa.`,
+    );
+  }
+}
 // --- 6. MEMORIA DEL PAPEL EN PROSA Y MOLDES (medido 2026-12-04, auditoría #42) ---
 // La lista negra por sha256 solo castiga lo que YA se sabe real; el lote de pruebas del
 // dueño está excluido a propósito (comentario de `candidatosDe`). Pero la regla del dueño

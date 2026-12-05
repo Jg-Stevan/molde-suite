@@ -131,6 +131,12 @@ export const BANDERAS_DE_EVIDENCIA: readonly string[] = [
   'umbral_al_borde',
   'firma_ausente',
   'firma_dudosa',
+  // El pie de la hoja quedó fuera de la foto (§C, 2026-12-04) o la caja declarada y la
+  // raya impresa no describen la misma franja (#3). Afirmaciones sobre la CAJA: el motor
+  // ya dicta `requiere_revision` / rechazo al emitirlas, así que no entran en
+  // `BANDERAS_NO_LECTURA` — declaradas para que el censo del paquete sea cerrado.
+  'recorte_fuera_de_encuadre',
+  'recorte_declarado_incoherente',
   'pagina_faltante',
   'posible_pagina_equivocada',
   'rotacion_180_corregida',
@@ -158,6 +164,7 @@ export const BANDERAS_DE_PROCEDENCIA: readonly string[] = [
   'anclas_de_la_pagina_ausentes',
   'arnes_geometria_insuficiente',
   'arnes_escala_por_recorte',
+  'recorte_por_escala',
   // Rótulo compartido con un campo vecino o tomado de otra fuente.
   'rotulo_hermanado',
   'valor_de_respaldos',

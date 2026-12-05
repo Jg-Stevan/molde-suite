@@ -229,6 +229,20 @@ export function PanelMoldes({ onCambio }: Props) {
     if (!previa) return;
     const r = activarMolde(previa.molde);
     if (r.ok) {
+      // AUTO-GUARDA (dueño 2026-12-05: «hasta que no se guarden automáticamente no
+      // seguimos con más»): ACTIVAR es un gesto del operador, y un molde que solo
+      // vive en `tamiz.moldeActivo.v1` no entra ni al router ni al lote multipágina —
+      // medido en el A56, el canónico tenía 6 anclas con `rect` y la biblioteca no
+      // tenía ni una. Mismo sello y mismo `checksum` que el botón GUARDAR.
+      try {
+        await guardarMolde(
+          { ...previa.molde, meta: { ...previa.molde.meta, origen: 'operador' as const } },
+          previa.checksum,
+        );
+      } catch {
+        /* activo en localStorage ya está; la biblioteca se reintenta al guardar */
+      }
+      void refrescarGuardados();
       setEstado(`MOLDE ACTIVO: ${r.nombre}`);
       setPrevia(null);
       onCambio?.();
@@ -246,8 +260,13 @@ export function PanelMoldes({ onCambio }: Props) {
         ...previa.molde,
         meta: { ...previa.molde.meta, origen: 'operador' as const },
       };
-      const fila = await guardarMolde(molde, previa.checksum);
-      setEstado(`Guardado en el dispositivo: ${fila.nombre}`);
+      const { fila, absorbidos, intactaPorOperador } = await guardarMolde(molde, previa.checksum);
+      setEstado(
+        intactaPorOperador
+          ? `Ya había un molde tuyo para ese documento: se conservó "${fila.nombre}" (${fila.version}).`
+          : `Guardado en el dispositivo: ${fila.nombre}` +
+            (absorbidos.length > 0 ? ` · absorbido ${absorbidos.length} duplicado(s) del mismo papel.` : ''),
+      );
       void refrescarGuardados();
     } catch (err) {
       setErrores([`No se pudo guardar: ${(err as Error).message}`]);
@@ -281,12 +300,11 @@ export function PanelMoldes({ onCambio }: Props) {
       <p className="mt-1 text-s1 leading-relaxed text-white/40">
         AUTO: la app elige la plantilla SOLA por sus anclas. El catálogo
         empaquetado está VACÍO por diseño ({CATALOGO_NOMBRES.length} moldes): la
-        biblioteca se llena creando o importando moldes, y un nombre ya
-        importado NUNCA se pisa. El MOLDE ACTIVADO solo desempata (gana a igual
-        ratio) y sirve de respaldo si ninguna plantilla coincide.
-        biblioteca al primer escaneo y un nombre ya importado NUNCA se pisa. El
-        MOLDE ACTIVADO solo desempata (gana a igual ratio) y sirve de respaldo
-        si ninguna plantilla coincide.
+        biblioteca se llena creando o importando moldes. UN PAPEL, UN MOLDE:
+        guardar dos veces el mismo documento reemplaza la fila y absorbe las
+        viejas; la tuya (importada acá) nunca la pisa el catálogo. El MOLDE
+        ACTIVADO solo desempata (gana a igual ratio) y sirve de respaldo si
+        ninguna plantilla coincide.
       </p>
 
       {/* Importar archivo */}

@@ -41,6 +41,20 @@ const BANDERA_LEIBLE: Record<string, string> = {
   rubrica_detectada: 'rúbrica detectada',
   firma_dudosa: 'firma dudosa',
   arnes_geometria_insuficiente: 'geometría insuficiente',
+  // Plan 2026-12-04 §C: la caja de tinta proyectada pide hoja que la foto no
+  // tiene. No es «firma ausente»: es un encuadre que no llega al pie.
+  recorte_fuera_de_encuadre: 'fuera de encuadre (hoja cortada)',
+  // ...y cuando el corte lo afirma la ESCALA del afín (arnés poco confiable), no la
+  // proyección de la caja. El operador necesita saber qué evidencia hay detrás.
+  recorte_por_escala: 'hoja cortada (medida por escala del papel)',
+  // FASE 2 (plan `stoic-lake-swan`): la caja la puso la IMPRESIÓN del propio papel —
+  // la raya sobre la que se firma (una sola línea) o el recuadro entre dos rayas.
+  // Es la evidencia más fuerte que hay y por eso manda sobre la proyección global.
+  recorte_guiado_por_regla: 'recorte apoyado en la raya impresa del papel',
+  recorte_guiado_por_caja: 'recorte encuadrado por el recuadro impreso',
+  // El papel y el molde no describen la misma franja (|delta| > 0,12): se sigue el
+  // papel, pero el mapa está mal puesto y hay que mirarlo. Nunca se certifica solo.
+  recorte_declarado_incoherente: 'el recorte declarado no coincide con el papel',
   rotulo_hermanado: 'rótulo hermanado',
   zona_proyectada: 'zona proyectada',
   // REGLA 7 de AGENTS.md: lo inferido se nombra como inferido. Estas cuatro
