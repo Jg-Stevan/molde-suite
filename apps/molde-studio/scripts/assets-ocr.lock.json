@@ -4,7 +4,7 @@
     { "paquete": "tesseract.js", "origen": "dist/worker.min.js", "destino": "public/tesseract/worker.min.js" }
   ],
   "copias_npm_patron": [
-    { "paquete": "tesseract.js-core", "patron": "^tesseract-core-.*-lstm\\.wasm\\.js$", "destinoDir": "public/tesseract" }
+    { "paquete": "tesseract.js-core", "patron": "^tesseract-core(?:-[a-z]+)?-lstm\\.wasm\\.js$", "destinoDir": "public/tesseract", "_nota": "El patrón anterior (-.*-lstm) NO cuadraba con tesseract-core-lstm.wasm.js —el core sin SIMD, que es el que pide tesseract.js en aparatos viejos— así que ese asset solo existía porque estaba versionado a mano. Corregido el 2026-12-05 al des-versionar." }
   ],
   "copias_locales": [
     {

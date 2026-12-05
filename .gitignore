@@ -160,3 +160,31 @@ scripts/resultados/
 
 # volcado temporal de la tabla Prueba usado por scripts de calibración
 apps/molde-studio/.pruebas-tmp.json
+
+# ─── Regenerables que salen del índice (2026-12-05, índice docs/NOTAS.md) ───
+# Misma decisión ya tomada para /docs/benchmark-v3/salidas/: lo que produce un
+# script no se versiona, se regenera antes de citarlo. Aquí hay dos casos y la
+# razón es distinta en cada uno.
+#
+# (1) Runtime del OCR: 12,6 MB en 5 archivos. LOS GENERA
+#     apps/molde-studio/scripts/preparar-ocr.mjs, que corre en `predev` y
+#     `prebuild` y ya está fijado por SHA-256 en assets-ocr.lock.json. El propio
+#     script lo dice: «lo que ya viene en npm … no se versiona: un .wasm viejo
+#     con la lib nueva rompe en runtime, no en el build». Versionarlo era la
+#     contradicción; quitarlo no cambia la conducta.
+/apps/molde-studio/public/tesseract/
+#
+# (2) Mapas de consulta: `.agent/` (252 KB) y el inventario de exports. Los
+#     producen `bun run agent:map` y `bun run analyze-exports`. Son clase
+#     `generado` en docs/NOTAS.md: cero reglas, regenerar antes de citar.
+/.agent/
+/docs/INVENTARIO-EXPORTS.md
+
+# (3) Evidencia cerrada: sale del índice para que un agente no la lea como instrucción, pero NO se
+#     purga de la historia — las citas de `lessons/` y `docs/PLAN-DESARROLLO.md` se resuelven con
+#     `git show 8ef337a:<ruta>`. Se quedan dos: el índice del archivo y la nota de la recreación, que
+#     es lo que explica por qué `main` tiene la historia reescrita.
+/AUDITORIA/
+/docs/historial/*
+!/docs/historial/README.md
+!/docs/historial/2026-12-05-recreacion-repo-purga-v6.md

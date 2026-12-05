@@ -179,7 +179,7 @@ dumps: esa ruta es local y regenerable.
 | `apps/molde-studio` | Editor + calibración visual de moldes (produce el `.molde.json`) |
 | `apps/tamiz` | App de campo: captura → análisis → validación contra el molde |
 
-Ver también `ARCHITECTURE.md` (flujo de datos), `.agent/repo-map.md` (mapa
+Ver también `ARCHITECTURE.md` (flujo de datos), `.agent/repo-map.md` (mapa **generado, no versionado**: `bun run agent:map`
 determinista generado) y los `AGENTS.md` fractales que EXISTEN: raíz,
 `apps/tamiz/AGENTS.md`, `apps/molde-studio/AGENTS.md` y
 `packages/scanner-core/AGENTS.md`. `packages/layout-core` y `packages/dla-onnx`

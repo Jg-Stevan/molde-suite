@@ -1,7 +1,7 @@
 /**
  * Tests de las métricas de lectura del motor (F2-004, auditoría) y del
  * contrato REAL de statusDeScore (F2-003). Conversión del repro
- * AUDITORIA/repros/f2-repro-dictamen-conf-null.ts y
+ * AUDITORIA/repros/f2-repro-dictamen-conf-null.ts (fuera del índice desde 2026-12-05: `git show 8ef337a:<ruta>`) y
  * f2-repro-status-de-score.ts en red permanente.
  *
  * F2-004: antes el score contaba `estado === 'ok'` crudo — un campo opcional

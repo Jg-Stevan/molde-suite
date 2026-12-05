@@ -4,7 +4,8 @@
 // Ejecutar desde apps/molde-studio:  bun test tests/fase8-clustering.test.ts
 //
 // Cubre:
-//   Matiz residual (docs/historial/2026-11-21-correcciones-post-verificacion.md §2.2) — vacía limpia
+//   Matiz residual (docs/historial/2026-11-21-correcciones-post-verificacion.md §2.2, fuera del
+//   índice: `git show 8ef337a:docs/historial/…`) — vacía limpia
 //     pegada al corte + vacía con flash encima del corte, resuelto con
 //     corridas acumuladas: el corte sale de los DATOS (clustering), no del
 //     corte fijo 0.002.

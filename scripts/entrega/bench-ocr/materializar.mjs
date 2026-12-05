@@ -54,7 +54,16 @@ let errores = 0;
 for (const [origen, destino, esperado] of COPIAS) {
   const src = join(RAIZ, origen);
   const dst = join(BENCH, destino);
-  if (!existsSync(src)) { console.error(`FALTA origen ${origen}`); errores++; continue; }
+  if (!existsSync(src)) {
+    // El runtime de Studio ya no está versionado (2026-12-05): lo materializa
+    // preparar-ocr.mjs en predev/prebuild. Sin ese paso el árbol está a medio armar.
+    const pista = origen.startsWith("apps/molde-studio/public/tesseract/")
+      ? " → corre `bun apps/molde-studio/scripts/preparar-ocr.mjs` (no se versiona, se genera)"
+      : "";
+    console.error(`FALTA origen ${origen}${pista}`);
+    errores++;
+    continue;
+  }
   mkdirSync(dirname(dst), { recursive: true });
   copyFileSync(src, dst);
   if (esperado) {
