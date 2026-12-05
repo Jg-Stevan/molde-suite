@@ -11,6 +11,7 @@
     "./manuscrito": "./src/manuscrito.ts"
   },
   "dependencies": {
+    "@jg-stevan/layout-core": "workspace:*",
     "onnxruntime-web": "^1.20.1"
   }
 }

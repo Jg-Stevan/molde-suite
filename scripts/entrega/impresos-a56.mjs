@@ -253,7 +253,7 @@ function estadoDispositivo() {
       req.onerror = () => rej(req.error);
     });
     const salida = { archivadas: null, historial: null, moldes: null, sw: null, enRevision: null };
-    try { salida.sw = (await navigator.serviceWorker.getRegistrations()).length; } catch {}
+    try { salida.sw = (await navigator.serviceWorker.getRegistrations()).length; } catch (e) { console.warn('[a56] serviceWorker no legible:', String(e).slice(0, 60)); }
     try {
       const db = await abrir('e14-jornada-v1');
       const estado = await pedir(db.transaction('estado','readonly').objectStore('estado').get('jornada'));
@@ -262,13 +262,17 @@ function estadoDispositivo() {
       const acta = await pedir(db.transaction('acta','readonly').objectStore('acta').get('en-revision'));
       salida.enRevision = acta ? String(acta.evaluacionMolde && acta.evaluacionMolde.moldeNombre || acta.estado || 'acta') : null;
       db.close();
-    } catch {}
+    } catch (e) {
+      console.warn('[a56] jornada IDB no legible:', String(e).slice(0, 60));
+    }
     try {
       const db = await abrir('tamiz-moldes-v1');
       const filas = await pedir(db.transaction('moldes','readonly').objectStore('moldes').getAll());
       salida.moldes = filas.map((f) => ({ nombre: f.nombre, version: f.version, origen: (f.json && f.json.meta) ? f.json.meta.origen : null }));
       db.close();
-    } catch {}
+    } catch (e) {
+      console.warn('[a56] catálogo de moldes no legible:', String(e).slice(0, 60));
+    }
     salida.marcaCatalogo = localStorage.getItem('tamiz.catalogoMoldes.v1');
     salida.url = location.href;
     return salida;

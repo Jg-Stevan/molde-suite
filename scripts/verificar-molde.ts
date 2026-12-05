@@ -414,7 +414,10 @@ Pasos que automatiza (referencia manual):
     console.error('[arnés] Fallo:', err);
     try {
       await pagina.screenshot({ path: resolve(DIR_SALIDA, `fallo-${Date.now()}.png`), fullPage: true });
-    } catch {}
+    } catch (e) {
+      // F7-003: el fallo de la evidencia se reporta (antes: catch vacío).
+      console.error('[arnés] evidencia del fallo no capturada:', e);
+    }
     await navegador.close();
     process.exit(5);
   }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { protegerEscritura } from '@/lib/api-guard';
+import { errorInterno, esUrlUploadLocal, protegerEscritura } from '@/lib/api-guard';
 
 // GET /api/pruebas?moldeId=&take=&cursor= — historial de corridas (sin
 // resultados pesados). N-7a: `take` configurable (default 100, máx. 500) y
@@ -72,6 +72,38 @@ export async function POST(req: NextRequest) {
     if (!body.moldeId || !body.archivo || !body.resultados) {
       return NextResponse.json({ error: 'moldeId, archivo y resultados son obligatorios' }, { status: 400 });
     }
+    // F5-005: formas y límites de lo que entra a la BD. Las referencias solo
+    // apuntan a esta misma API; nada de URLs externas ni cadenas kilométricas.
+    if (typeof body.moldeId !== 'string' || body.moldeId.length > 64) {
+      return NextResponse.json({ error: 'moldeId inválido' }, { status: 400 });
+    }
+    if (typeof body.archivo !== 'string' || !body.archivo || body.archivo.length > 300) {
+      return NextResponse.json({ error: 'archivo debe ser un nombre de ≤300 caracteres' }, { status: 400 });
+    }
+    if (body.fuenteUrl != null && !esUrlUploadLocal(body.fuenteUrl)) {
+      return NextResponse.json(
+        { error: 'fuenteUrl debe ser una URL /api/upload/<uuid>.<ext> de esta API' },
+        { status: 400 },
+      );
+    }
+    if (body.fuenteUrls != null) {
+      if (
+        !Array.isArray(body.fuenteUrls) ||
+        body.fuenteUrls.length < 2 ||
+        body.fuenteUrls.length > 50 ||
+        !body.fuenteUrls.every(esUrlUploadLocal)
+      ) {
+        return NextResponse.json(
+          { error: 'fuenteUrls debe ser un array de 2..50 URLs /api/upload/<uuid>.<ext>' },
+          { status: 400 },
+        );
+      }
+    }
+    const resultadosStr =
+      typeof body.resultados === 'string' ? body.resultados : JSON.stringify(body.resultados);
+    if (resultadosStr.length > 5_000_000) {
+      return NextResponse.json({ error: 'resultados demasiado grandes (máximo 5 MB)' }, { status: 413 });
+    }
     const molde = await db.molde.findUnique({ where: { id: body.moldeId }, select: { id: true } });
     if (!molde) return NextResponse.json({ error: 'Molde no encontrado' }, { status: 404 });
     const creado = await db.prueba.create({
@@ -89,13 +121,13 @@ export async function POST(req: NextRequest) {
           body.fuenteUrls.every((u: unknown) => typeof u === 'string' && u)
             ? JSON.stringify(body.fuenteUrls)
             : null,
-        resultados: typeof body.resultados === 'string' ? body.resultados : JSON.stringify(body.resultados),
+        resultados: resultadosStr,
         score: typeof body.score === 'number' ? body.score : null,
         requiereRevision: Boolean(body.requiereRevision),
       },
     });
     return NextResponse.json({ id: creado.id }, { status: 201 });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return errorInterno('POST /api/pruebas', e);
   }
 }

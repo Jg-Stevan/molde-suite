@@ -79,6 +79,7 @@
         "@types/react-dom": "^19",
         "eslint": "^10",
         "eslint-config-next": "^16.1.1",
+        "fake-indexeddb": "^6.2.9",
         "onnxruntime-web": "1.31.1",
         "tailwindcss": "^4",
         "typescript": "^5.9.3",
@@ -89,6 +90,7 @@
       "name": "@jg-stevan/dla-onnx",
       "version": "0.1.0",
       "dependencies": {
+        "@jg-stevan/layout-core": "workspace:*",
         "onnxruntime-web": "^1.20.1",
       },
     },
@@ -881,6 +883,8 @@
     "express-rate-limit": ["express-rate-limit@8.7.5", "", { "dependencies": { "debug": "^4.4.3", "ip-address": "^10.2.0" }, "peerDependencies": { "express": ">= 4.11" } }, "sha512-wi+v38cx2EqD0JnhE/e74o5tFqKWUOAPFJIgyEiqJ8v2MNpoOAA3kI2hXYOI+YM+HE5yqbdAlVxm2GqOIeYOgA=="],
 
     "exsolve": ["exsolve@1.2.0", "", {}, "sha512-h1pQPR9XoeSMdntRNCjyTznaume4UpfXrULBnlkZ2CUM/G5eSa+pBByGldO5uR8dxbPC+OuJXsPPNf+JZ81ADg=="],
+
+    "fake-indexeddb": ["fake-indexeddb@6.2.9", "", {}, "sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg=="],
 
     "fast-check": ["fast-check@3.23.2", "", { "dependencies": { "pure-rand": "^6.1.0" } }, "sha512-h5+1OzzfCC3Ef7VbtKdcv7zsstUQwUDlYpUTvjeUsJAssPgLn7QzbboPtL5ro04Mq0rPOsMzl7q5hIbRs2wD1A=="],
 

@@ -29,6 +29,7 @@ import {
   votosRefPorPaginaDe,
   type MoldeUniversal,
 } from '@molde-suite/scanner-core/molde/universal-types';
+import { erroresContrato } from '@molde-suite/scanner-core/contract';
 import { esSobreConMolde, verificarSobreMolde } from '@molde-suite/scanner-core/contract/sobre';
 
 const MAX_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -102,6 +103,16 @@ export async function importarMoldeDesdeTexto(texto: string): Promise<ResultadoI
           ],
         };
       }
+      // F2-002 (auditoría): metainformación del sobre alterada (el checksum del
+      // cuerpo está bien, pero version/nombre/tipo no corresponden al molde).
+      if (v.motivo === 'metadata_inconsistente') {
+        return {
+          ok: false,
+          errores: [
+            'La metainformación del sobre (version/nombre/tipo) no coincide con el molde firmado: archivo alterado.',
+          ],
+        };
+      }
       return {
         ok: false,
         errores: ['El checksum no coincide (archivo corrompido o alterado).'],
@@ -135,6 +146,15 @@ export async function importarMoldeDesdeTexto(texto: string): Promise<ResultadoI
   // Validación estructural del contrato universal v3 (motor compartido).
   if (!esMoldeUniversal(cuerpo)) {
     return { ok: false, errores: erroresMolde(cuerpo) };
+  }
+
+  // F2-001 (auditoría): la guarda de CONTRATO (version semver + campos no
+  // vacío) ya tiene consumidor real. Un molde fuera de política no entra,
+  // aunque la estructura del motor lo acepte (antes: `campos: []` y
+  // `version: "tres"` se importaban sin aviso y el motor daba score 0/0).
+  const erroresDeContrato = erroresContrato(cuerpo);
+  if (erroresDeContrato.length > 0) {
+    return { ok: false, errores: erroresDeContrato };
   }
 
   // La geometría de referencia es ADITIVA: si no trae ni un voto usable el molde sigue

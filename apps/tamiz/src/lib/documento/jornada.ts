@@ -367,14 +367,13 @@ export async function guardarActaEnRevision(acta: Acta | null): Promise<void> {
 }
 
 /**
- * TODO (sin decidir por el dueño): restaurar el acta en revisión al abrir la app.
- *
- * `guardarActaEnRevision` sí se llama (store/edicion.ts:117 y store/index.ts:706),
- * pero NADIE llama a esta lectura ni consulta `acta/en-revision` en todo el repo:
- * hoy el slot se escribe en cada edición —costando compactar fotos de MB en un
- * móvil barato— y nunca se vuelve a leer. Es la mitad de una función de
- * restauración sin cablear. No se borra ninguna de las dos porque ambas mitades
- * son recuperables; hay que decidir si la restauración entra en el producto.
+ * F4-002 (auditoría): la mitad lectora del slot en-revisión, CABLEADA. El
+ * store (`arrancarJornada`) la llama al arrancar y recupera `actaActual` +
+ * vista «revision» si hay acta en el slot: la escritura por edición de
+ * `guardarActaEnRevision` (store/edicion.ts) deja de ser write-only de MB
+ * que nadie lee — es la persistencia de crash de la REVISIÓN que ahora sí
+ * restaura. El dueño puede cerrar la mitad contraria (no restaurar) borrando
+ * esta llamada y el slot se limpia solo en `reiniciarJornada`.
  */
 export async function leerActaEnRevision(): Promise<Acta | null> {
   try {
@@ -453,6 +452,35 @@ export async function guardarCrudaEnIdb(entrada: {
     // §6.10 — las fotos son MB: un QuotaExceededError sale por el callback.
     notificarFallo("acta", err);
     return null;
+  }
+}
+
+/**
+ * F4-001 (auditoría): ruta de BORRADO para el store «crudas» — las fotos
+ * originales archivadas sin verificación no tenían ninguna salida. La llama
+ * `reiniciarJornada` (store/index.ts) junto al resto de vaciados: derecho al
+ * olvido local completo. Devuelve cuántos registros había; fallo de IDB
+ * sale por el callback §6.10 y devuelve 0 (no tumba el reinicio).
+ */
+export async function borrarCrudasDeIdb(): Promise<number> {
+  try {
+    const db = await abrirJornada();
+    const total = await pedir<number>(
+      db.transaction(STORE_CRUDAS, "readonly").objectStore(STORE_CRUDAS).count(),
+      "IDB_CRUDAS_CONTAR",
+    );
+    if (total === 0) return 0;
+    const tx = db.transaction(STORE_CRUDAS, "readwrite");
+    tx.objectStore(STORE_CRUDAS).clear();
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("IDB_CRUDAS_BORRAR"));
+      tx.onabort = () => reject(tx.error ?? new Error("IDB_CRUDAS_BORRAR_ABORTADA"));
+    });
+    return total;
+  } catch (err) {
+    notificarFallo("acta", err);
+    return 0;
   }
 }
 

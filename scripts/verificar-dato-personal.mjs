@@ -113,7 +113,21 @@ function candidatosDe(texto) {
 
 const TEXTO = /\.(md|json|jsonc|ts|tsx|js|jsx|mjs|cjs|txt|html|yml|yaml|css|py|sql|diff|csv)$/i;
 
-const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
+// Anclada a la RAÍZ del repo (auditoría F6-001): `git ls-files` respeta el cwd,
+// y desde `apps/<app>` (predev/prebuild) solo vería esa app. Resolvemos la raíz
+// y corremos ahí, para que la guarda sea idéntica en CI y en local.
+const RAIZ_REPO = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+  encoding: 'utf8',
+}).trim();
+
+// Las rutas de `git ls-files` son relativas a la raíz: todo el resto del script
+// lee con esas rutas, así que nos movemos a la raíz una sola vez.
+process.chdir(RAIZ_REPO);
+
+const tracked = execFileSync('git', ['ls-files', '-z'], {
+  encoding: 'utf8',
+  cwd: RAIZ_REPO,
+})
   .split('\0')
   .filter(Boolean);
 

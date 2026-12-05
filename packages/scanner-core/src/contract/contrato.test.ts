@@ -23,7 +23,7 @@ describe('contrato del molde .json (golden fixtures)', () => {
   });
 
   // El acta E26 entra al repo por la misma puerta que la E14: saneada por la receta, sin
-  // anclar ninguna firma en el nombre del firmante. El gate de隐私/rotularía vive en
+  // anclar ninguna firma en el nombre del firmante. El gate de privacidad/rotularía vive en
   // `scripts/recetas/sanear-molde.test.ts` (es la receta la que declara su vocabulario).
   test('fixture e26_acta_parcial (v2.0.0, saneado) pasa el contrato y viaja en sobre', async () => {
     const molde = fixture('e26_acta_parcial.molde.json') as MoldeUniversal;

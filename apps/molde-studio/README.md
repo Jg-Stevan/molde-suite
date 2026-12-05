@@ -8,11 +8,10 @@ Editor de plantillas y moldes de documentos: diseño visual de moldes sobre docu
 - **Prisma** + **SQLite** (archivo local `db/custom.db`)
 - **Tailwind CSS 4** + componentes shadcn/ui (Radix)
 - **Tesseract.js** (OCR en el navegador), **pdfjs-dist** (procesado de PDF)
-- **z-ai-web-dev-sdk** (extracción de datos asistida por IA)
 
 ## Requisito importante: necesita servidor
 
-La aplicación usa **rutas de API** (`src/app/api`), **base de datos** y autenticación, por lo que **no puede ejecutarse en GitHub Pages** (que solo sirve archivos estáticos). Para usar la aplicación hay que ejecutarla en un servidor (local, VPS, Vercel, etc.).
+La aplicación usa **rutas de API** (`src/app/api`) y **base de datos** local (SQLite), por lo que **no puede ejecutarse en GitHub Pages** (que solo sirve archivos estáticos). Para usar la aplicación hay que ejecutarla en un servidor (local, VPS, Vercel, etc.).
 
 ## Desarrollo local
 

@@ -9,7 +9,7 @@ El proyecto es una **plataforma genérica de validación documental**, no una ap
 | App | Carpeta | Qué es |
 | --- | --- | --- |
 | **Molde Studio** | `apps/molde-studio/` | Editor de moldes y plantillas de documentos: diseño visual sobre documentos escaneados, calibración asistida por OCR y generación del molde `.json` que describe cada tipo de documento. App completa (Next.js 16 + Prisma + SQLite). |
-| **Tamiz** | `apps/tamiz/` | El **digitalizador automático**: escaneo inmersivo (cámara / importación / simulación), análisis con detección de bordes, calidad y OCR, verificación documental contra el molde e historial de escaneos con estados **ÓPTIMA / ADVERTENCIA / RECHAZADA**. Ejecutable (decisión D8-B: núcleo mínimo `packages/scanner-core` + módulos de runtime propios). |
+| **Tamiz** | `apps/tamiz/` | El **digitalizador automático**: escaneo inmersivo (cámara / importación / simulación), análisis con detección de bordes, calidad y OCR, verificación documental contra el molde e historial de escaneos con los 6 estados de `ActaStatus` (**ÓPTIMA / ADVERTENCIA / RECHAZADA / EN_REVISION_HUMANA / ENVIADA / DUPLICADA** — ver ARCHITECTURE §3). Ejecutable (decisión D8-B: núcleo mínimo `packages/scanner-core` + módulos de runtime propios). |
 
 ## Apps publicadas (GitHub Pages)
 
@@ -46,9 +46,8 @@ molde-suite/
 │   ├── scanner-core/   ← contrato del molde + motor universal v3 (compartido)
 │   ├── layout-core/    ← gate de estructura (reglas de layout, NMS, dividir)
 │   └── dla-onnx/       ← detector PP-DocLayout sobre onnxruntime-web
-├── lessons/            ← causas raíz por tipo de documento (P1…P14)
+├── lessons/            ← causas raíz por tipo de documento (P1…P19)
 ├── docs/               ← toda la documentación (índice en docs/INDICE.md)
-├── moldes-finales/     ← moldes exportados
 ├── scripts/            ← arnés de verificación y benchmarks
 ├── tests/              ← pruebas del paquete y de las fases
 ├── index.html          ← landing del proyecto (GitHub Pages)
@@ -65,7 +64,7 @@ La raíz tiene **solo los cuatro documentos de contrato**; el resto está en
 | [`AGENTS.md`](AGENTS.md) | Reglas de trabajo: doctrina de veredictos, qué no se toca, límites de datos. **Leer primero.** |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Capas, frontera `packages/` ↔ `apps/` y contrato del molde. |
 | [`SECURITY.md`](SECURITY.md) | Superficie expuesta, tokens de API y política de datos. |
-| [`docs/MOLDE-UNIVERSAL.md`](docs/MOLDE-UNIVERSAL.md) | Esquema vigente del molde v3.4.0 y sus validadores. |
+| [`docs/MOLDE-UNIVERSAL.md`](docs/MOLDE-UNIVERSAL.md) | Esquema vigente del molde (versión: constante `MOLDE_UNIVERSAL_VERSION`) y sus validadores. |
 | [`docs/CAMBIOS.md`](docs/CAMBIOS.md) | Log de entregas (una entrada por ronda). |
 | [`docs/historial/`](docs/historial/README.md) | Informes cerrados: causa raíz, mediciones y decisiones de fechas pasadas. |
 

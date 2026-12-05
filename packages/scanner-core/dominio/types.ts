@@ -390,7 +390,11 @@ export interface HistorialRow {
    * SIN verificación (auto-recorte mal / rechazo persistente) — NO cuenta como
    * envío verificado; la UI la marca «CRUDA · NO VERIFICADA».
    */
-  estado: "ENVIADO" | "REVISION_HUMANA" | "RESCANEO_REQUERIDO" | "GUARDADO_CRUDO" | (string & {});
+  estado:
+    | "GUARDADO_LOCAL" // envio.ts:143 — foto archivada verificada, sin envío
+    | "REVISION_HUMANA" // envio.ts:386 — la revisión humana guardó la fila
+    | "GUARDADO_CRUDO" // envio.ts:367 — foto archivada SIN verificación
+    | (string & {});
   hora: string | null;
   nota?: string | null;
 }
@@ -425,7 +429,15 @@ export interface ProgresoAnalisis {
 
 /**
  * Status por score (escala del mantenedor 0..10): ≥ UMBRAL_ADMISIBLE → OPTIMA,
- * ≥ UMBRAL_RECHAZO_SCORE → ADVERTENCIA, si no RECHAZADA.
+ * si no ADVERTENCIA.
+ *
+ * F2-003 (auditoría) — contrato REAL de 2 ramas, antes documentado como 3
+ * ramas con un UMBRAL_RECHAZO_SCORE que no existe en este paquete. El rechazo
+ * por score vive en Tamiz (politica/umbrales.ts: `UMBRAL_RECHAZO_SCORE = 6.5`
+ * + gate de captura `evaluarGate`, consumido por real-core-bridge): este
+ * paquete NUNCA devuelve RECHAZADA por score — `statusDeScore(0)` es
+ * ADVERTENCIA, no RECHAZADA. Si se quiere el rechazo aquí, es un cambio de
+ * firma con decisión aparte (no hacerlo en silencio).
  */
 export const UMBRAL_ADMISIBLE_SCORE = 8.5;
 

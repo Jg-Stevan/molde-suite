@@ -1,15 +1,26 @@
 # Sidecar DLA (Nivel 3) — dependencias
 # Instalar dentro del venv del sidecar: pip install -r requirements.txt
+#
+# F6-003 (auditoría): versiones FIJADAS — sin pin, una reinstalación cambia
+# debajo del servicio y deja de ser reproducible. Fijadas 2026-12-05 desde
+# una venv limpia (Python 3.12, pip 26.3) que instaló las cuatro y pasó el
+# smoke de imports (`import fastapi, uvicorn, multipart, rapidocr_onnxruntime`).
+# Subir un pin = decisión manual con prueba del sidecar antes de subir.
 
 # Núcleo del servicio (FastAPI en 127.0.0.1:3070)
-fastapi
-uvicorn[standard]
-python-multipart
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+python-multipart==0.0.34
 
 # OCR local. Opcionales en runtime: /salud reporta honestamente si están
 # disponibles; sin ellos los endpoints correspondientes responden 503
 # con un mensaje claro (nunca se inventan resultados).
-rapidocr-onnxruntime
+rapidocr-onnxruntime==1.4.4
+
+# Transitivas relevantes que trae esa resolución de referencia (no se declara
+# el árbol completo: pip lo resuelve desde los pins de arriba):
+#   onnxruntime==1.32.0 · opencv-python==5.1.0.95 · numpy==2.5.5 ·
+#   pydantic==2.14.4
 
 # Opcionales adicionales (descomentar solo si se necesitan):
 # pdf2image      # rasterizar PDFs en /ocr (requiere poppler instalado en el sistema)

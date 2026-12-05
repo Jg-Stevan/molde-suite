@@ -62,19 +62,28 @@ paquetes; layout-core depende de scanner-core (tipos de reglas). Ver
   Desde 2026-12-05 el saneo **reempaqueta** en vez de desechar: su capa derivada
   — los rótulos del formato con centro 0-1 — viaja como `geometriaRef` (clave del
   contrato; los punteros a imagen local no).
-- `version` del motor: `MOLDE_UNIVERSAL_VERSION = '3.4.0'` (identificación por
-  anclas exclusivas; la 3.2.0 trajo `ancla_relacional` con faro). Los moldes
-  vivos van v3.0.0 (e14) y v1.3.x (genéricos): el validador es retrocompatible.
+- `version` del motor: constante `MOLDE_UNIVERSAL_VERSION`
+  (`packages/scanner-core/molde/universal-types.ts`). Los moldes vivos van v3.0.0
+  (e14) y v1.3.x (genéricos): el validador es retrocompatible. **Los docs no
+  llevan la versión literal: citan la constante** (auditoría F1-002: había tres
+  versiones divergentes en docs).
 - `campos[]`: `{ id, etiqueta, pagina, tipo, estrategia (ancla_relativa |
   ancla_relacional | x_absoluto), zona, ancla?, patron?, umbral, ... }`.
 - `layout`: reglas estructurales evaluadas por `layout-core` (v3.1+, opcional).
 - Especificación completa: `docs/MOLDE-UNIVERSAL.md` y
-  `apps/molde-studio/docs/FORMATO-MOLDE.md`; moldes calibrados:
-  `moldes-finales/` (espejo en `apps/tamiz/public/moldes/`) — HOY VACÍAS: los 36
-  moldes versionados se retiraron el 2026-11-30 para rehacerlos desde cero y
-  verificados en Tamiz. Ya no hay
+  `apps/molde-studio/docs/FORMATO-MOLDE.md`. Hoy **no existe** ningún directorio
+  `moldes-finales/` ni espejo `apps/tamiz/public/moldes/`: los 36 moldes
+  versionados se retiraron el 2026-11-30 para rehacerlos desde cero — los
+  moldes nuevos nacen en el Editor de Studio y se verifican en Tamiz antes de
+  documentarse. Ya no hay
   `MOLDE-SPEC.md` ni `TEMPLATES.md`: retirados el 2026-11-29 al rehacer los
   moldes desde cero (ver `AGENTS.md`, regla 4 de «Antes y después de trabajar»).
+- Ciclo de vida del acta (`ActaStatus`, `packages/scanner-core/dominio/types.ts`):
+  **6 estados**. Productor del veredicto base: `OPTIMA`, `ADVERTENCIA`,
+  `RECHAZADA` (motor universal). `EN_REVISION_HUMANA`: el operador difiere la
+  revisión y el acta queda en el slot en-revisión. `ENVIADA`: la jornada
+  completó el envío/export. `DUPLICADA`: definido en el contrato; **sin
+  productor hoy** (decisión pendiente, ver `docs/adr/0003-estado-duplicada.md`).
 
 ## 4. Fronteras (invariantes)
 

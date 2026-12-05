@@ -18,10 +18,12 @@ import { veredictoDeResumen } from '../molde/enrutamiento';
 import type { ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/types';
 import type { DocumentoEnCurso } from './tipos';
 import {
+  borrarCrudasDeIdb,
   cargarJornada,
   enFalloEscrituraJornada,
   guardarActaEnRevision,
   guardarJornada,
+  leerActaEnRevision,
   TOPE_HISTORIAL,
 } from '../jornada';
 import { ErrorRescateHeic } from '@molde-suite/scanner-core/core/image-processor';
@@ -891,6 +893,21 @@ function crearJornada(
       } catch {
         logger.warn('[store] jornada ilegible: arranca limpia');
       }
+      // F4-002 (auditoría): la mitad lectora del slot en-revisión, cableada.
+      // El slot persiste el actaActual REAL (CAMARA/ARCHIVO — la regla del
+      // módulo jornada excluye SIMULACIÓN y MASIVA) para sobrevivir a un
+      // crash; ahora se recupera al arrancar: el operador encuentra la
+      // revisión donde la dejó, en vez de que las fotos se escriban MB a MB
+      // y jamás se lean. Fallo de IDB ≠ arranque roto: sin slot legible, la
+      // revisión arranca vacía (mismo criterio del bloque de arriba).
+      try {
+        const actaEnRevision = await leerActaEnRevision();
+        if (actaEnRevision) {
+          set({ actaActual: actaEnRevision, vista: 'revision' });
+        }
+      } catch {
+        logger.warn('[store] slot en-revisión ilegible: revisión arranca vacía');
+      }
     },
     reiniciarJornada: async () => {
       set({
@@ -922,6 +939,10 @@ function crearJornada(
         motivosNoEnvio: {},
       });
       await guardarActaEnRevision(null);
+      // F4-001 (auditoría): reiniciar la jornada TAMBIÉN vacía el store
+      // «crudas» — las fotos originales archivadas sin verificación ya no
+      // quedan huérfanas para siempre (derecho al olvido local completo).
+      await borrarCrudasDeIdb();
     },
     contarMotivoNoEnvioActa: (acta) => {
       const motivo = acta.status === 'RECHAZADA' ? 'RECHAZADA' : acta.status;

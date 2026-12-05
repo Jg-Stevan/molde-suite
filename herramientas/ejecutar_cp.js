@@ -4,11 +4,24 @@
  * Cada caso: selecciona molde → sube imágenes → VERIFICAR → espera veredicto
  * → captura PNG completa → intercepta la descarga del reporte JSON → valida.
  */
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
 const path = require('path');
 const fs = require('fs');
 
-const RAIZ = '/home/z/molde-suite-work';
+// F6-005 (auditoría): rutas absolutas del dueño → parametrizadas. `CP_RAIZ`
+// (variable de entorno) manda; si no, la raíz histórica del dueño SI EXISTE;
+// si no, salidas bajo scripts/resultados/cp del repo. El require de
+// playwright prueba el paquete normal antes del path global absoluto.
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  ({ chromium } = require('/home/z/.npm-global/lib/node_modules/playwright'));
+}
+
+const RAIZ_DEFECTO_DUENO = '/home/z/molde-suite-work';
+const RAIZ =
+  process.env.CP_RAIZ ||
+  (fs.existsSync(RAIZ_DEFECTO_DUENO) ? RAIZ_DEFECTO_DUENO : path.join(__dirname, '..', 'scripts', 'resultados', 'cp'));
 const INSUMOS = path.join(RAIZ, 'insumos-cp');
 const EVID = path.join(RAIZ, 'evidencias');
 const REPORTES = path.join(RAIZ, 'reportes');
@@ -153,14 +166,19 @@ async function main() {
       fila.error = String(e).slice(0, 300);
       try {
         await page.screenshot({ path: path.join(EVID, `${cid}.png`), fullPage: true });
-      } catch {}
+      } catch (e) {
+        // F7-003: sin catch vacío — el fallo de la evidencia se reporta.
+        console.log(`  (sin captura de evidencia: ${String(e).slice(0, 80)})`);
+      }
       console.log(`  -> ERROR ${String(e).slice(0, 180)}`);
       try {
         await page.evaluate(() => {
           const b = [...document.querySelectorAll('button')].find((x) => /Nueva captura/.test(x.textContent));
           if (b) b.click();
         });
-      } catch {}
+      } catch (e) {
+        console.log(`  (sin botón Nueva captura: ${String(e).slice(0, 80)})`);
+      }
       await page.waitForTimeout(600);
     }
     resumen.push(fila);
@@ -184,7 +202,10 @@ async function main() {
         vistasVisitadas.push(vista);
         const texto = await page.evaluate(() => document.body.innerText.toUpperCase());
         if (texto.includes('MOLDES INCLUIDOS') || texto.includes('VERIFICAR CON MOLDES INCLUIDOS')) enlaceGenerico = true;
-      } catch {}
+      } catch (e) {
+        // F7-003: una vista que no abre se registra — no se traga en silencio.
+        vistasVisitadas.push(`(${vista} no abrió: ${String(e).slice(0, 60)})`);
+      }
     }
     const textoFinal = await page.evaluate(() => document.body.innerText.toUpperCase());
     const sinErrores = !textoFinal.includes('APPLICATION ERROR');
