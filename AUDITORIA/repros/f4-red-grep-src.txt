@@ -1,0 +1,9 @@
+src/lib/documento/molde/catalogo.ts:207:      const respuesta = await fetch(urlDelMolde(nombre));
+src/lib/documento/bridge/captura.ts:56:  const blob = await (await fetch(dataUrl)).blob();
+src/lib/documento/puente/envio.ts:63:    const res = await fetch(`${hub}/api/puente/ping`, { method: 'HEAD' });
+src/lib/documento/dla/plusl.ts:80:    respuesta = await fetch(fuente);
+src/components/documento/hooks/useDestello.ts:272:        const blob = await (await fetch(scaledUrl)).blob();
+src/components/documento/screens/ReviewView.tsx:62:// la exporta → helper de módulo con fetch(dataUrl).blob() (data URLs son
+src/components/documento/screens/ReviewView.tsx:65:  const res = await fetch(dataUrl);
+src/components/documento/dev/PildoraEstados.tsx:179:    const resp = await fetch(`/dev-fixtures/${archivo}`);
+src/components/documento/PanelMoldes.tsx:156:        const res = await fetch(limpio);
