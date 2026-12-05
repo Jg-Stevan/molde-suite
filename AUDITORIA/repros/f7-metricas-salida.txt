@@ -1,0 +1,968 @@
+===== 0. CONTEXTO =====
+54b681a auditoria: fases F2-F5 COMPLETAS (subagentes paralelos)
+auditoria
+--- ls AUDITORIA ---
+00-BASELINE.md
+01-DOC-VS-REALIDAD.md
+02-SCANNER-CORE.md
+03-DLA-LAYOUT.md
+04-TAMIZ.md
+05-STUDIO.md
+ESTADO.md
+repros
+--- ls AUDITORIA/repros ---
+f0-env-bun-install.log
+f0-privacidad.log
+f0-studio-db-generate.log
+f0-studio-lint.log
+f0-studio-typecheck.log
+f0-tamiz-lint.log
+f0-tamiz-typecheck.log
+f0-test-layout-contract.log
+f0-test-layout-core-full.log
+f0-test-scanner-core-full.log
+f0-test-scanner-core-molde-dominio.log
+f0-test-tests-raiz.log
+f2-bun-test-scanner-core.log
+f2-repro-contrato-guarda.log
+f2-repro-contrato-guarda.ts
+f2-repro-dictamen-conf-null.log
+f2-repro-dictamen-conf-null.ts
+f2-repro-homografia-degenerada.log
+f2-repro-homografia-degenerada.ts
+f2-repro-status-de-score.log
+f2-repro-status-de-score.ts
+f3-repro-1-dividir-contenedor-superviviente.ts
+f3-repro-2-modelo-hardcoded-s.ts
+f3-repro-3-contencion-cota-1.ts
+f3-repro-4-nms-empates-umbral.ts
+f3-repro-5-dividir-cortes-borde.ts
+f4-red-grep-src.txt
+f4-test-tamiz.log
+f4-urls-literales.txt
+f5-upload-saneo.mjs
+===== 1. HEADERS de informes F2-F5 (para localizar mapas) =====
+--- 02-SCANNER-CORE ---
+6:## 0. Inventario del paquete (medido en esta sesión)
+34:## 1. Mapa de exports real (paso 1 del plan)
+65:## 2. Contrato del molde `.molde.json` (paso 2 del plan)
+67:### 2.1 Cómo se construye el sobre y se calcula/verifica el checksum
+85:### 2.2 Qué validan las guardas
+109:### 2.3 ¿Puede un molde corrupto/truncado pasar la guarda?
+127:### 2.4 ¿Qué pasa si el `version` del molde no coincide?
+133:### 2.5 Sobre: qué NO cubre el checksum
+144:### 2.6 Qué garantizan los fixtures golden (`src/contract/__fixtures__/`, 5 archivos)
+156:## 3. Motor universal v3 (paso 3 del plan): flujo, veredictos y OCR vacío/parcial
+158:### 3.1 Flujo de evaluación (entrada → gate → veredicto), con citas
+176:### 3.2 Condiciones de cada veredicto de campo
+189:### 3.3 `statusDeScore` y UMBRAL_ADMISIBLE_SCORE=8.5 — la pregunta del plan
+210:### 3.4 Manejo de OCR vacío/parcial (verificado por lectura)
+218:### 3.5 Pistas de F0/F1 re-verificadas (líneas actuales, no las históricas)
+235:## 4. Matemática (paso 4 del plan)
+237:### 4.1 `molde/homografia.ts` (leído completo, 347 líneas)
+245:### 4.2 `molde/imageproc.ts` (leído completo, 473 líneas)
+255:### 4.3 Umbrales mágicos: inventario con y sin fuente (muestreo del motor, no exhaustivo)
+271:## 5. Los 6 `ActaStatus` rastreados en TODO el repo (paso 5 del plan)
+298:## 6. Calidad: duplicaciones, consistencia y deuda visible
+309:## 7. Tests: mapa módulo↔test del paquete (paso 7 del plan)
+350:## 8. Análisis por módulo (clasificación obligatoria)
+388:## 9. Hallazgos (plantilla §5 completa)
+390:### [F2-001] La guarda de contrato `erroresContrato` no la llama ningún consumidor real: Tamiz importa moldes con `version` no-semver y `campos: []`
+400:### [F2-002] El checksum del sobre no cubre `sobre.version` ni `sobre.nombre` (ni valida `tipo`)
+410:### [F2-003] `statusDeScore` nunca devuelve RECHAZADA: su docstring documenta un contrato de 3 ramas con `UMBRAL_RECHAZO_SCORE` que no existe en el paquete
+420:### [F2-004] La regla 2 del paquete (BANDERAS_NO_LECTURA) no la aplica el motor al puntuar: `ok_count`/`score`/`pct_lectura` cuentan campos `ok` con `conf_baja`/`sin_confianza_ocr`
+430:### [F2-005] Un quad finito pero degenerado atraviesa las guardas y hace lanzar a la homografía: `processImage` no atrapa el throw
+440:### [F2-006] `DUPLICADA` es un estado del contrato sin productor en todo el repo (estado muerto con justificación interna)
+450:### [F2-007] Duplicaciones matemáticas heredadas: tabla de meses ×2 (y parser de fecha por duplicación) + 4 implementaciones de IoU + homografía duplicada en el worker
+460:### [F2-008] `PATRON_CABECERA` del clasificador no matchea "ESCRUTINIO" (escritura correcta del término)
+470:### [F2-009] Comentario de la documentación del contrato con texto en caracteres chinos ("隐私")
+480:### [F2-010] Tratamientos inconsistentes de `conf === null` (regla pendiente autodeclarada) y citas de línea caducadas dentro del propio paquete
+490:### [F2-011] 31 de 68 módulos del paquete no son importados por NINGÚN test del repo; el grueso de conversion/, obs-base/, qr/ y dominio/ corre sin red de tests
+504:## 10. Repros ejecutados (todos en esta sesión)
+518:## 11. Lo que NO se hizo
+527:## 12. Supuestos (R7)
+536:## 13. Checklist DoD de la fase F2 (plan §6)
+--- 03-DLA-LAYOUT ---
+8:## 1. Entorno y re-medición de la fase (R11)
+23:## 2. Clasificación de módulos
+25:### 2.1 `packages/layout-core` (8 src + 2 tests + 5 fixtures)
+43:### 2.2 `packages/dla-onnx` (7 src)
+58:### 2.3 Puntos de integración en Tamiz
+78:## 3. `layout-core` — análisis por módulo
+80:### 3.1 `geom.ts` — IoU/contención (la "fuente única")
+95:### 3.2 `nms.ts` — NMS clase-agnóstica
+116:### 3.3 `evaluar.ts` — el evaluador de reglas (gate)
+145:### 3.4 `matcher.ts` — métricas contra GT
+149:### 3.5 `clases.ts` — normalización de clases
+163:### 3.6 `modelos.ts` — contratos de los modelos (sin modelo en el repo)
+183:### 3.7 `tipos.ts` e `index.ts`
+189:## 4. `dla-onnx` — `worker.ts` analizado completo
+191:### 4.1 Protocolo de mensajes
+195:### 4.2 Sesión y carga del modelo
+210:### 4.3 Preprocesamiento
+215:### 4.4 Decodificación de la salida del modelo (layout)
+239:### 4.5 Decodificadores yolo / detr (presets casillas y manuscrito)
+247:### 4.6 `runtime.ts` — cliente del worker
+251:### 4.7 `regiones.ts`, `casillas.ts`, `manuscrito.ts`
+257:### 4.8 ¿De dónde salen los nombres de clase del modelo?
+263:## 5. Modelo ausente — trazabilidad completa del comportamiento sin ONNX
+284:## 6. Kill-switch `dlaOnnx` — verificación end-to-end
+333:## 7. Mapa módulo ↔ test
+335:### 7.1 `packages/layout-core` (`bun test packages/layout-core/` → 20 pass / 2 files)
+348:### 7.2 `packages/dla-onnx`
+354:### 7.3 Integración Tamiz (puntos F3)
+360:## 8. Hallazgos
+362:### [F3-001] El worker de dla-onnx cachea el modelo SIN verificar sha256/bytes, contradiciendo el contrato de `modelos.ts`; `verificarContratoModelo` no tiene ningún llamador
+381:### [F3-002] Contrato interno autocontradictorio sobre la salida del modelo: `clasePorNombre: true` vs decodificación por ÍNDICE con arrays hardcodeados; el orden real del exporte es NO DETERMINADO
+397:### [F3-003] Tras una regla `dividir` con ≥ 2 cortes, el contenedor sobrevive al consumo codicioso y puede ser aceptado por la regla siguiente (doble conteo)
+414:### [F3-004] La vía de encendido documentada del kill-switch ("Panel DEV") no existe: nadie escribe `dlaOnnx`, solo edición manual de localStorage; y `sanearFlags` no blinda el flag
+424:### [F3-005] `modeloPreferido` del contrato no tiene ningún consumidor y `evaluarEstructura` hardcodea `modelo:'s'`; Tamiz reporta esa etiqueta sin corregir
+434:### [F3-006] `packages/dla-onnx` no tiene ni un test
+444:### [F3-007] Vendor de ORT huérfano: nadie configura `wasmPaths`; el comentario del vendor cita a RapidOCR (retirado); con DLA encendida el WASM de ORT depende de chunk/CDN
+454:### [F3-008] Segunda opinión de casillas: una clase desconocida cuenta como `marcada=true`, y con conf ≥ 0.7 cambia el campo a `ok`
+464:### [F3-009] Rama muerta en `decodificarDetr`: `yaNorm` con las DOS ramas idénticas; salida en píxeles se aplastaría con `clamp01` sin denormalizar
+485:### [F3-010] Las dos NMS de DLA difieren en el borde del umbral (`>` vs `>=`) y el comentario del `nms` del worker está obsoleto
+495:### [F3-011] `dividir` ignora `minimo/maximo` al partir: N cortes producen siempre N+1 partes; cortes duplicados o fuera de [0,1] generan partes de alto cero y fuerzan `sobrante`
+--- 04-TAMIZ ---
+10:## 1. Inventario de red — 100 % de las llamadas clasificadas (R2/R3)
+36:### Tabla maestra de clasificación (8 llamadas únicas; las 10 líneas del grep se resuelven en estos 8 sitios)
+66:## 2. Auditoría de `public/sw.js` completo (185 líneas) — claims ↔ código
+85:## 3. Mapa de persistencia local (qué se persiste y qué no, rutas de borrado)
+87:### 3.1 IndexedDB — `e14-jornada-v1` (jornada.ts:39-45)
+103:### 3.2 IndexedDB — `tamiz-moldes-v1` (molde/almacen.ts:20-21) y Cache Storage
+108:### 3.3 localStorage
+118:### 3.4 RAM de sesión (NO persiste)
+123:### 3.5 Derecho al olvido local — rutas de borrado existentes y hueco
+133:### 3.6 Derogación del anillo de evidencia (AGENTS.md:137-144)
+140:## 4. Pipeline: fases, fallos por fase, timeouts, doble procesamiento
+142:### 4.1 Flujo (`pipeline.ts:108-441` `correrPipelineL2`, orquestado por `real-core-bridge.ts:125-294` `escanearActa`)
+146:### 4.2 Qué pasa cuando cada fase falla
+166:### 4.3 Doble procesamiento (guards)
+173:### 4.4 Claim AGENTS L117-125 sobre `rotarFoto` (hoy store/index.ts:764) — verificado
+190:### 4.5 Umbrales: `politica/` vs `UMBRAL_ADMISIBLE_SCORE = 8.5`
+200:## 5. Los 6 `ActaStatus` rastreados en la UI
+217:## 6. Tests de Tamiz (`bun run test` = `bun test` desde apps/tamiz)
+233:## 7. `public/_headers`, manifest y offline.html (contenido, nota para F6)
+245:## 8. Hallazgos F4 (plantilla §5 del plan)
+247:### [F4-001] Las fotos originales del store IndexedDB «crudas» no tienen ninguna ruta de borrado (derecho al olvido local incompleto)
+264:### [F4-002] El slot «en-revision» escribe fotos de MB en IndexedDB en cada edición, pero la lectura de restauración (`leerActaEnRevision`) no tiene ni un llamador
+283:### [F4-003] El comentario de privacidad de sw.js describe mal la app: «Las fotos viven en memoria / dataURLs» — también duermen como Blobs en IndexedDB
+303:### [F4-004] AGENTS.md (regla 5) sostiene que `rotarFoto` deja «los chips en la orientación vieja»: hoy el código gira foto y rects juntos
+324:### [F4-005] Los comentarios de `recortar`/`mejorarResolucion` prometen «Timeout 15 s»; el código usa 30 s
+342:### [F4-006] El toggle del puente en ResumenView muestra un mensaje de error en la ruta de éxito (limpiar el hub) y tiene una rama inalcanzable
+367:### [F4-007] Vocabulario de `HistorialRow.estado` con tres valores sin productor en Tamiz: «ENVIADO», «CAPTURA_ARCHIVADA», «RESCANEO_REQUERIDO»
+386:### [F4-008] La descarga de molde por QR desde la red local es incompatible con la CSP del deploy oficial (`connect-src 'self'`)
+405:### [F4-009] El SW clasifica cacheabilidad solo por pathname (sin comprobar `url.origin`): una descarga QR de LAN con path coincidente queda cacheada
+427:### [F4-010] El comentario «ONNX Runtime viene de un chunk o de CDN» queda sin cerrar para el flujo DLA (kill-switch apagado); si viniera de CDN, primer fetch exige red y CSP `script-src 'self'` lo bloquearía en Pages
+448:## 9. Lo que NO se hizo (R4/R9)
+457:## 10. Supuestos (R7)
+463:## 11. Checklist DoD de F4 (§6 del plan)
+474:## 12. Conteo por severidad
+485:## 13. Handoff para F6/F8
+--- 05-STUDIO ---
+8:## 1. Verificación del claim de AGENTS.md (handoff F1)
+20:## 2. `prisma/schema.prisma` completo (50 líneas, leídas todas)
+28:## 3. Análisis POR RUTA API (las 6, todos los route.ts leídos completos)
+30:### 3.1 `src/app/api/moldes/route.ts` (47 líneas) — GET / POST
+34:### 3.2 `src/app/api/moldes/[id]/route.ts` (61 líneas) — GET / PUT / DELETE
+39:### 3.3 `src/app/api/pruebas/route.ts` (101 líneas) — GET / POST
+43:### 3.4 `src/app/api/pruebas/[id]/route.ts` (98 líneas) — GET / PUT / DELETE
+48:### 3.5 `src/app/api/upload/[[...file]]/route.ts` (165 líneas) — GET / POST
+61:### 3.6 `src/app/api/ocr/[[...file]]/route.ts` (262 líneas) — GET / PUT
+66:## 4. Modelo de amenaza LOCAL (app en localhost sin auth)
+68:### 4.1 ¿Hay chequeo de Origin? NO.
+74:### 4.2 CSRF desde otra pestaña (superficie, no explotada — sin server)
+80:### 4.3 Archivos subidos servidos de vuelta (XSS almacenado local)
+85:### 4.4 ¿Escucha solo en localhost? NO — binding a todas las interfaces
+90:### 4.5 Rate-limit
+93:## 5. Repro ejecutado (sin servidor)
+108:## 6. OCR
+116:## 7. Build standalone (cp -R) y scripts
+124:## 8. `pdfjs-dist` doble versión (bun.lock)
+130:## 9. Tests de la app (`bun test` ejecutado)
+141:## 10. Cobertura src/lib (leído vs NO REVISADO)
+151:## 11. Hallazgos
+153:### [F5-001] Escrituras de la API sin chequeo de Origin ni auth por defecto: superficie CSRF + DNS rebinding sobre un CRUD abierto (y el scaffold contempla exponerlo)
+163:### [F5-002] El servidor NO escucha solo en localhost: `next dev -p 3000` y el standalone hacen bind a todas las interfaces
+173:### [F5-003] README de Studio afirma "autenticación" (no existe ninguna) y "z-ai-web-dev-sdk" (no está en el proyecto)
+183:### [F5-004] Ruta de la BD inconsistent entre 3 documentos: AGENTS.md raíz dice `prisma/db/custom.db`, `.env.example` usa `../db/custom.db` y el README del Studio sugiere `./db/custom.db`
+193:### [F5-005] moldes/pruebas aceptan del cliente strings y JSON sin límite de tamaño ni formato: `imagenRef`, `fuenteUrl`, `fuenteUrls`, `archivo`, `resultados` y el bloque `paginasRef` del json entran a la BD tal cual
+203:### [F5-006] GET /api/upload sirve contenido sin validar (solo extensión/MIME declarado), sin nosniff/Content-Disposition/CSP y con `Cache-Control: public, immutable`
+213:### [F5-007] El rate-limit por IP confía en `x-forwarded-for`/`x-real-ip` del cliente → 60/min bypaseable con un header
+223:### [F5-008] Las 6 rutas devuelven `(e as Error).message` crudo en sus 500s → mensajes de fs/Prisma pueden filtrar rutas del sistema
+233:### [F5-009] El runtime de Studio NO es 100 % same-origin: LiteRT descarga ~34 MB de HuggingFace + jsdelivr y pdf.js carga su worker desde jsdelivr (Tesseract sí es same-origin)
+243:### [F5-010] `typescript.ignoreBuildErrors: true` en ambos modos y `scripts/` excluido del typecheck
+253:### [F5-011] El `mkdir -p` del build standalone enmascara un standalone ausente, y `dev`/`start` con `| tee` pierden el exit code de Next
+263:### [F5-012] Esquema Prisma sin `@@index([moldeId])` en Prueba; DELETE de moldes/pruebas no limpia `uploads/` (sin GC en modo servidor)
+273:## 12. Lo que NO se hizo
+283:## 13. Checklist DoD (F5)
+295:## 14. Conteo por severidad
+299:## 15. Handoff para F6/F8
+===== 2. DEUDA MARCADA (conteo total por patrón, repo sin node_modules) =====
+PATRON [TODO] = 80
+PATRON [FIXME] = 0
+PATRON [HACK] = 0
+PATRON [XXX] = 0
+PATRON [@ts-ignore] = 0
+PATRON [@ts-expect-error] = 0
+PATRON [as any] = 14
+PATRON [: any] = 35
+PATRON [eslint-disable] = 0
+===== 2b. Deuda por carpeta raíz (unión de patrones) =====
+     24 apps
+     16 packages
+     13 scripts
+      1 tests
+      1 herramientas
+===== 2c. TOP 12 archivos con más marcas (unión, por línea coincidente) =====
+./scripts/gestor/glpi-shim.ts:25
+./scripts/entrega/bench-ocr/motores.ts:12
+./packages/scanner-core/molde/universal-engine.ts:10
+./apps/tamiz/src/lib/documento/politica/auto-guardado.ts:4
+./scripts/recetas/generar-sidecar-campo.ts:3
+./packages/scanner-core/qr/identidad-qr.ts:3
+./packages/scanner-core/molde/universal-types.ts:3
+./packages/scanner-core/assets/scanner/detection-worker.js:3
+./apps/tamiz/src/lib/documento/store/index.ts:3
+./apps/tamiz/src/components/documento/screens/ActasView.tsx:3
+./scripts/tipos-bun.d.ts:2
+./scripts/nuevo-molde.ts:2
+===== 2d. Muestra de citas @ts-ignore/@ts-expect-error/as any (primeras 12) =====
+===== 3. CATCH VACÍOS =====
+--- catch { } literal ---
+./herramientas/ejecutar_cp.js:156:      } catch {}
+./herramientas/ejecutar_cp.js:163:      } catch {}
+./herramientas/ejecutar_cp.js:187:      } catch {}
+./herramientas/ejecutar_cp.py:172:    eval_js("(()=>{window.__cap=null;const orig=URL.createObjectURL;URL.createObjectURL=function(b){try{b.text().then(t=>{window.__cap=t;}).catch(()=>{});}catch(e){}return orig(b);};return 'hook';})()")
+./scripts/verificar-molde.ts:417:    } catch {}
+./scripts/entrega/bench-ocr/bench-ocr.ts:193:  try { rmSync("/tmp/bench-ocr-chrome-profile", { recursive: true, force: true }); } catch {}
+./scripts/entrega/bench-ocr/bench-ocr.ts:195:  chromeProc.stderr?.on("data", (d) => { try { appendFileSync("/tmp/chrome-stderr.log", String(d)); } catch {} });
+./scripts/entrega/bench-ocr/bench-ocr.ts:325:          try { const st = (await paginaActiva.evaluar("window.__ARNES ? window.__ARNES.estado() : null")) as { listo?: boolean } | null; if (st?.listo) break; } catch {}
+./scripts/entrega/verificacion-agente-a.mjs:41:  } catch {}
+./scripts/entrega/impresos-a56.mjs:256:    try { salida.sw = (await navigator.serviceWorker.getRegistrations()).length; } catch {}
+./scripts/entrega/impresos-a56.mjs:265:    } catch {}
+./scripts/entrega/impresos-a56.mjs:271:    } catch {}
+./apps/molde-studio/public/tesseract/tesseract-core-lstm.wasm.js:2:if(ca){var fs=require("fs");ha=a=>{a=ia(a)?new URL(a):a;return fs.readFileSync(a)};fa=async a=>{a=ia(a)?new URL(a):a;return fs.readFileSync(a,void 0)};1<process.argv.length&&(da=process.argv[1].replace(/\\/g,"/"));process.argv.slice(2);ea=(a,b)=>{process.exitCode=a;throw b;}}else if(aa||ba){try{new URL(".",_scriptName)}catch{}ba&&(ha=a=>{var b=new XMLHttpRequest;b.open("GET",a,!1);b.responseType="arraybuffer";b.send(null);return new Uint8Array(b.response)});fa=async a=>{if(ia(a))return new Promise((c,
+./apps/molde-studio/public/tesseract/tesseract-core-lstm.wasm.js:22:(a.Hf=null,a.Mf=0):(c=a.Hf,a.Hf=new Uint8Array(b),c&&a.Hf.set(c.subarray(0,Math.min(b,a.Mf))),a.Mf=b)))},lookup(){y.lg||(y.lg=new x.Ef(44),y.lg.stack="<generic error, no stack>");throw y.lg;},Wf(a,b,c,d){return y.createNode(a,b,c,d)},rename(a,b,c){try{var d=nb(b,c)}catch(h){}if(d){if(z(a.mode))for(var f in d.Hf)throw new x.Ef(55);ob(d)}delete a.parent.Hf[a.name];b.Hf[c]=a;a.name=c;b.ctime=b.mtime=a.parent.ctime=a.parent.mtime=Date.now()},unlink(a,b){delete a.Hf[b];a.ctime=a.mtime=Date.now()},rmdir(a,
+./apps/molde-studio/public/tesseract/tesseract-core-lstm.wasm.js:31:function Db(a){var b=["r","w","rw"][a&3];a&512&&(b+="w");return b}function zb(a,b){if(x.Gg)return 0;if(!b.includes("r")||a.mode&292){if(b.includes("w")&&!(a.mode&146)||b.includes("x")&&!(a.mode&73))return 2}else return 2;return 0}function Eb(a,b){if(!z(a.mode))return 54;try{return nb(a,b),20}catch(c){}return zb(a,"wx")}
+./apps/molde-studio/public/tesseract/tesseract-core-lstm.wasm.js:46:b){if(!$a(a))throw new x.Ef(44);var c=A(b,{parent:!0}).node;if(!c)throw new x.Ef(44);b=Va(b);var d=Eb(c,b);if(d)throw new x.Ef(d);if(!c.Ff.symlink)throw new x.Ef(63);return c.Ff.symlink(c,b,a)},rename(a,b){var c=Ua(a),d=Ua(b),f=Va(a),h=Va(b);var k=A(a,{parent:!0});var m=k.node;k=A(b,{parent:!0});k=k.node;if(!m||!k)throw new x.Ef(44);if(m.Kf!==k.Kf)throw new x.Ef(75);var u=nb(m,f);a=ab(a,d);if("."!==a.charAt(0))throw new x.Ef(28);a=ab(b,c);if("."!==a.charAt(0))throw new x.Ef(55);try{var t=nb(k,h)}catch(C){}if(u!==
+./apps/molde-studio/public/tesseract/tesseract-core-lstm.wasm.js:56:"/dev/stdin");b?x.Yf("/dev","stdout",null,b):x.symlink("/dev/tty","/dev/stdout");c?x.Yf("/dev","stderr",null,c):x.symlink("/dev/tty1","/dev/stderr");x.open("/dev/stdin",0);x.open("/dev/stdout",1);x.open("/dev/stderr",1)},Sh(){x.rg=!1;for(var a of x.streams)a&&x.close(a)},Jh(a,b){try{var c=A(a,{Of:!b});a=c.path}catch(h){}var d=!1,f=null;try{c=A(a,{parent:!0}),Va(a),c=A(a,{Of:!b}),d=!0,f=c.node}catch(h){}return d?f:null},Yf(a,b,c,d){a=Wa("string"==typeof a?a:Bb(a),b);b=pb(!!c,!!d);var f;(f=x.Yf).ug??
+./apps/molde-studio/public/tesseract/tesseract-core-lstm.wasm.js:78:106==d?ta[c>>3]:105==d?n[c>>2]:sa[c>>3]);c+=f?8:4}return fc[a](...Yb)},L:()=>Date.now(),u:a=>{var b=l.length;a>>>=0;if(2147483648<a)return!1;for(var c=1;4>=c;c*=2){var d=b*(1+.2/c);d=Math.min(d,a+100663296);a:{d=(Math.min(2147483648,65536*Math.ceil(Math.max(a,d)/65536))-pa.buffer.byteLength+65535)/65536|0;try{pa.grow(d);va();var f=1;break a}catch(h){}f=void 0}if(f)return!0}return!1},F:(a,b)=>{var c=0,d=0,f;for(f of ac()){var h=b+c;p[a+d>>2]=h;c+=db(f,l,h,Infinity)+1;d+=4}return 0},G:(a,b)=>{var c=
+./apps/molde-studio/public/tesseract/tesseract-core-simd-lstm.wasm.js:2:if(ca){var fs=require("fs");ha=a=>{a=ia(a)?new URL(a):a;return fs.readFileSync(a)};fa=async a=>{a=ia(a)?new URL(a):a;return fs.readFileSync(a,void 0)};1<process.argv.length&&(da=process.argv[1].replace(/\\/g,"/"));process.argv.slice(2);ea=(a,b)=>{process.exitCode=a;throw b;}}else if(aa||ba){try{new URL(".",_scriptName)}catch{}ba&&(ha=a=>{var b=new XMLHttpRequest;b.open("GET",a,!1);b.responseType="arraybuffer";b.send(null);return new Uint8Array(b.response)});fa=async a=>{if(ia(a))return new Promise((c,
+./apps/molde-studio/public/tesseract/tesseract-core-simd-lstm.wasm.js:22:(a.Hf=null,a.Mf=0):(c=a.Hf,a.Hf=new Uint8Array(b),c&&a.Hf.set(c.subarray(0,Math.min(b,a.Mf))),a.Mf=b)))},lookup(){y.lg||(y.lg=new x.Ef(44),y.lg.stack="<generic error, no stack>");throw y.lg;},Wf(a,b,c,d){return y.createNode(a,b,c,d)},rename(a,b,c){try{var d=nb(b,c)}catch(h){}if(d){if(z(a.mode))for(var f in d.Hf)throw new x.Ef(55);ob(d)}delete a.parent.Hf[a.name];b.Hf[c]=a;a.name=c;b.ctime=b.mtime=a.parent.ctime=a.parent.mtime=Date.now()},unlink(a,b){delete a.Hf[b];a.ctime=a.mtime=Date.now()},rmdir(a,
+--- catch solo con comentario ---
+./scripts/empresa/papel.ts:305:    try { rmSync(PERFIL, { recursive: true, force: true }); } catch { /* Chrome aún lo tiene: no es un fallo del papel */ }
+./scripts/empresa/generar.ts:651:    try { rmSync(PERFIL, { recursive: true, force: true }); } catch { /* Chrome aún lo tiene: no es un fallo del papel */ }
+./scripts/empresa/generar-cliente.test.ts:57:      } catch { /* reintenta */ }
+./scripts/entrega/verificar-qr-capa0.mjs:46:  } catch { /* sin LS el run fallará visible */ }
+./scripts/entrega/bench-ocr/medir.mjs:245:    } catch { /* adb ocupado: se ignora la muestra */ }
+./scripts/entrega/bench-ocr/medir.mjs:268:        try { cdp.ws.close(); } catch { /* ya cerrada */ }
+./scripts/entrega/bench-ocr/medir.mjs:270:    } catch { /* Chrome aún arrancando */ }
+./scripts/entrega/bench-ocr/medir.mjs:297:  } catch { /* sin diag */ }
+./scripts/entrega/bench-ocr/medir.mjs:499:    try { cdp.ws.close(); } catch { /* ya cerrado */ }
+./scripts/entrega/bench-ocr/medir.mjs:585:  try { cdp.ws.close(); } catch { /* ya cerrado */ }
+--- todos los catch en apps (muestra 25 para muestreo manual) ---
+apps/tamiz/src/lib/documento/flags.ts:132:  } catch {
+apps/tamiz/src/lib/documento/molde/registry.ts:29:  } catch {
+apps/tamiz/src/lib/documento/molde/registry.ts:91:  } catch {
+apps/tamiz/src/lib/documento/molde/registry.ts:102:  } catch {
+apps/tamiz/src/lib/documento/molde/edicion.ts:65:  } catch {
+apps/tamiz/src/lib/documento/molde/edicion.ts:93:  } catch {
+apps/tamiz/src/lib/documento/molde/almacen.ts:68:  } catch {
+apps/tamiz/src/lib/documento/molde/almacen.ts:140:  } catch {
+apps/tamiz/src/lib/documento/molde/catalogo.ts:111:  } catch {
+apps/tamiz/src/lib/documento/molde/catalogo.ts:185:      } catch {
+apps/tamiz/src/lib/documento/molde/catalogo.ts:189:  } catch (e) {
+apps/tamiz/src/lib/documento/molde/catalogo.ts:244:          } catch {
+apps/tamiz/src/lib/documento/molde/catalogo.ts:249:    } catch (e) {
+apps/tamiz/src/lib/documento/molde/catalogo.ts:271:  } catch {
+apps/tamiz/src/lib/documento/molde/ocr-proveedor.ts:54:      if (pagina) await worker.setParameters({ user_defined_dpi: '0' }).catch(() => undefined);
+apps/tamiz/src/lib/documento/molde/enrutamiento.ts:179:  } catch {
+apps/tamiz/src/lib/documento/molde/importar.ts:72:  } catch (err) {
+apps/tamiz/src/lib/documento/molde/evaluacion.ts:247:  } catch (e) {
+apps/tamiz/src/lib/documento/molde/evaluacion.ts:324:    } catch (e) {
+apps/tamiz/src/lib/documento/molde/evaluacion.ts:475:      } catch (e) {
+apps/tamiz/src/lib/documento/molde/evaluacion.ts:513:    } catch (e) {
+apps/tamiz/src/lib/documento/molde/evaluacion.ts:636:  } catch {
+apps/tamiz/src/lib/documento/ocr/tesseract.ts:15:    .catch(() => {
+apps/tamiz/src/lib/documento/ui/ZoomableVisor.tsx:33: *     setPointerCapture try/catch + arranque de comparación intactos.
+apps/tamiz/src/lib/documento/ui/ZoomableVisor.tsx:370:        } catch {
+===== 3b. PROMISES .then sin .catch en apps (heurística por archivo) =====
+apps/tamiz/src/lib/documento/ocr/tesseract.ts then=1 catch=1
+apps/tamiz/src/lib/documento/fachada.ts then=2 catch=0
+apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts then=4 catch=2
+apps/tamiz/src/lib/documento/bridge/ocr-worker.ts then=1 catch=1
+apps/tamiz/src/lib/documento/puente/enganche.ts then=1 catch=2
+apps/tamiz/src/lib/documento/core/frame-loop.ts then=3 catch=2
+apps/tamiz/src/lib/documento/core/camara-principal.ts then=2 catch=3
+apps/tamiz/src/app/page.tsx then=5 catch=0
+apps/tamiz/src/components/documento/hooks/useDestello.ts then=1 catch=0
+apps/tamiz/src/components/documento/QuadEditor.tsx then=1 catch=1
+apps/tamiz/src/components/documento/PwaRegister.tsx then=1 catch=1
+apps/tamiz/src/components/documento/screens/ResumenView.tsx then=1 catch=0
+apps/tamiz/src/components/documento/screens/ReviewView.tsx then=1 catch=0
+apps/tamiz/src/components/documento/PanelClasificacion.tsx then=1 catch=0
+apps/tamiz/src/components/documento/PanelMoldes.tsx then=1 catch=0
+apps/tamiz/public/vendor/opencv-4.5.5.js then=3 catch=0
+apps/molde-studio/src/lib/ocr/ocr-tesseract.ts then=2 catch=3
+apps/molde-studio/src/lib/ocr/ocr-client.ts then=1 catch=3
+apps/molde-studio/src/lib/repo-idb.ts then=1 catch=1
+apps/molde-studio/src/lib/repo.ts then=1 catch=1
+apps/molde-studio/src/components/studio/hooks/useCapaOcr.ts then=1 catch=0
+apps/molde-studio/src/components/studio/hooks/useRecorteCampo.ts then=1 catch=0
+apps/molde-studio/src/components/studio/hooks/useRectRelacional.ts then=1 catch=0
+apps/molde-studio/src/components/studio/VerificacionTab.tsx then=3 catch=0
+apps/molde-studio/src/components/studio/TabPropiedades.tsx then=1 catch=0
+apps/molde-studio/src/components/studio/EditorTab.tsx then=4 catch=1
+apps/molde-studio/src/components/studio/TabJson.tsx then=1 catch=0
+apps/molde-studio/public/tesseract/tesseract-core-lstm.wasm.js then=1 catch=1
+apps/molde-studio/public/tesseract/tesseract-core-simd-lstm.wasm.js then=1 catch=1
+apps/molde-studio/public/tesseract/worker.min.js then=1 catch=1
+apps/molde-studio/public/tesseract/tesseract-core-relaxedsimd-lstm.wasm.js then=1 catch=1
+===== 4. TESTS: conteo por workspace =====
+TESTFILES [packages/scanner-core] = 27
+TESTFILES [packages/layout-core] = 2
+TESTFILES [packages/dla-onnx] = 0
+TESTFILES [apps/tamiz] = 24
+TESTFILES [apps/molde-studio] = 11
+TESTFILES [tests] = 2
+TOTAL test.ts repo = 66
+--- test files dla-onnx ---
+===== 5. LESSONS =====
+--- archivos .md por carpeta ---
+LESSON [lessons/acta_e14] = 7
+LESSON [lessons/app_tamiz] = 7
+LESSON [lessons/comprobante_entrega] = 1
+LESSON [lessons/recibo_pago] = 16
+--- total lessons md ---
+33
+--- P-headers en lessons/INDEX.md ---
+13:## P1 — Matcher difuso acepta la etiqueta vecina (F1)
+32:## P2 — Corrida sin archivo fuente (F2/N1)
+41:## P3 — Umbral calibrado por debajo del ruido (F4/F4-1)
+61:## P4 — Manuscritos ilegibles (comportamiento correcto, no fallo)
+67:## P5 — Geometría normalizada ≠ referencia (canvas recortado/escala distinta)
+91:## P6 — Confianza geométrica medida con residual de modelo exacto (F5)
+104:## P7 — Overlay con coordenadas de OTRA foto (procesada vs cruda)
+120:## P8 — Ancla repetida (dos «Firma») rechazada por penalización posicional
+141:## P9 — Variantes del mismo papel impreso: empate de anclas y verde falso
+182:## P10 — Multipágina: veredicto del documento como criterio de página
+202:## P11 — Layout re-escalado: medir sin cambiar el viewport
+223:## P12 — Entorno fresco ≠ entorno probado: assets fetch() fuera del manifiesto
+240:## P13 — gitignore no des-rastrea: privacidad se verifica con git ls-files (V6)
+263:## P14 — filter-repo sin --invert-paths borra TODO menos lo pedido (Opción B)
+285:## P15 — Un banco E2E que falla en silencio parece una app congelada
+311:## P16 — Un arnés que vota las palabras del papel se endereza con memoria
+337:## P17 — La tinta se mide fuera del papel y el `ok` afirma una firma que no existe
+370:## P18 — El instrumento de guarda existía; el comando del gate no lo corría
+393:## P19 — Un faro medido en la página normalizada no existe en la foto sin warp
+COUNT P-headers = 19
+--- README L45-52 (claim P1..P14) ---
+├── packages/
+│   ├── scanner-core/   ← contrato del molde + motor universal v3 (compartido)
+│   ├── layout-core/    ← gate de estructura (reglas de layout, NMS, dividir)
+│   └── dla-onnx/       ← detector PP-DocLayout sobre onnxruntime-web
+├── lessons/            ← causas raíz por tipo de documento (P1…P14)
+├── docs/               ← toda la documentación (índice en docs/INDICE.md)
+├── moldes-finales/     ← moldes exportados
+├── scripts/            ← arnés de verificación y benchmarks
+--- INDEX.md completo (para validar enlaces) ---
+# lessons/INDEX.md — Patrones de fallo recurrentes
+
+Índice de las lecciones por patrón. Si un patrón aparece en ≥3 lecciones
+verificadas, se sube a `AGENTS.md` como restricción dura (antes iba a
+`MOLDE-SPEC.md` §5, retirado el 2026-11-29).
+
+> **2026-11-30:** las fichas describen calibraciones de moldes que ya NO están
+> en el repo (los 36 `.molde.json` y las 52 imágenes del banco se retiraron para
+> rehacerlos desde cero). La causa raíz y el remedio del motor siguen vigentes;
+> los números de versión de plantilla son histórico. Contexto: V6 en
+> `AGENTS.md` y la nota de retiro en `docs/INDICE.md`.
+
+## P1 — Matcher difuso acepta la etiqueta vecina (F1)
+
+**Patrón:** bloques de etiquetas que difieren SOLO en un dígito ("FIRMA
+JURADO 1..4", "FILA 1..N"). El OCR pierde la etiqueta correcta y el match
+difuso (tolerancia 35% de la longitud + penalización de posición suave)
+acepta la vecina con score 0.72-0.77, desplazando la zona en silencio.
+
+**Síntomas:** campo con veredicto "ok" pero crop que muestra la etiqueta/valor
+de OTRO campo; dos campos con crops idénticos.
+
+**Mitigaciones (ya en el motor tras la conversación de mejora):**
+- Penalización de dígitos ×3 en la distancia de edición (opción 1.3).
+- Dedupe de rects IoU > 0.8 → bandera `ancla_colision` + `requiere_revision`
+  (variante 1.1).
+- `desambiguadores` por campo (opción 1.2) para exigir contexto cercano.
+
+**Lecciones:** acta_e14/2026-11-21-cairo-fp-jurado4.md,
+acta_e14/2026-11-21-frankfurt-colision-anclas.md
+
+## P2 — Corrida sin archivo fuente (F2/N1)
+
+**Patrón:** si la corrida se guarda sin `fuenteUrl` (ruta de upload faltante,
+fallo de red), "Probar Plantilla" degrada a un no-op silencioso.
+
+**Mitigaciones (ya implementadas):** ruta `/api/upload` POST+GET; toast
+explícito cuando no hay corrida re-ejecutable; bandera one-shot que solo se
+consume cuando el disparo ocurre.
+
+## P3 — Umbral calibrado por debajo del ruido (F4/F4-1)
+
+**Patrón:** zona vacía con ruido de papel/flash mide ratio 0.0139; si se
+calibra con esa corrida, el umbral sugerido queda bajo el ruido y la firma
+vacía pasa a "firmada". Dos sub-casos: (a) la vacía con flash queda ENCIMA del
+corte 0.002 y el historial NO tiene ninguna vacía medida (ruido desconocido);
+(b) hay vacía limpia pegada al corte JUNTO a la vacía con flash.
+
+**Mitigaciones (ya en el motor):** `sugerirUmbral` exige
+`max(sin tinta) < 0.5 × min(con tinta)` antes de sugerir (4.1) y, desde la
+ronda post-verificación, NO sugiere tampoco cuando no hay NINGUNA medición ≤
+0.002 (`motivo: 'sin_celdas_vacias'` — F4-1, caso (a)). El caso (b) quedó
+RESUELTO por la Fase 8: `sugerirUmbralClustering` separa las clases por los
+datos (k-means k=2 en log10 + brecha máxima log, ambos con las mismas
+guardas y `TECHO_RUIDO = 0.02`) acumulando los ratios de TODAS las corridas
+(≥ 3) — con menos corridas conserva el comportamiento anterior.
+
+**Lecciones:** acta_e14/2026-11-21-f4-1-guarda-sin-celdas-vacias.md,
+acta_e14/2026-11-21-fase8-clustering-umbral.md
+
+## P4 — Manuscritos ilegibles (comportamiento correcto, no fallo)
+
+Tesseract no lee escritura a mano: los campos `htr` quedan en
+`requiere_revision` con conf 0-0.64. NO es un bug del molde: es la filosofía
+anti-invención. No intentes "arreglarlo" bajando umbrales de confianza.
+
+## P5 — Geometría normalizada ≠ referencia (canvas recortado/escala distinta)
+
+**Patrón:** el documento prueba es un recorte o tiene proporción distinta de la
+referencia del molde (recibo tachado: 1700×1519 vs 1700×2200). Las anclas con
+match textual PERFECTO (d=0) se RECHAZAN por la penalización de posición
+(`1/(1+3·(dx+dy))` con dy 0.16-0.21 → < 0.72) y el campo cae al fallback de
+referencia silencioso; además, los tachones/revelados rompen la SEGMENTACIÓN
+de líneas del OCR global (líneas enteras sin ancla posible).
+
+**Síntomas:** ancla_no_encontrada con la etiqueta visiblemente impresa en la
+página; 5 campos del mismo bloque central con el mismo desplazamiento;
+`rescate_fallido` en todos los rescates locales.
+
+**Mitigaciones (ya en el motor tras la corrección post-verificación):**
+- Bypass posicional para match textual perfecto y único (`ancla_solo_textual`):
+  la penalización solo decide entre candidatos ambiguos.
+- Mapa OCR de rescate perezoso (`ancla_rescate_anti_tachon` /
+  `valor_rescate_anti_tachon`): 2ª pasada OCR sobre el canvas con limpieza
+  morfológica, solo si el mapa primario perdió anclas/valores.
+- `ok: null` en validaciones no degrada campos individuales
+  (`validacion_no_evaluable` ≠ `validacion_fallida`).
+
+**Lecciones:** recibo_pago/2026-11-24-tachado-posicion-ancla.md
+
+## P6 — Confianza geométrica medida con residual de modelo exacto (F5)
+
+**Síntomas:** el arnés de proyección nunca dispara (`confProy` ≈ 0.3-0.4 pese a
+anclas coherentes), 0 campos con `fuente: 'arnes'`; con 3-4 anclas el residuo
+es 0 SIEMPRE (modelo exacto) y no discrimina un voto dellado de tres buenos.
+
+**Mitigación (ya en el motor, FASE 5):** confianza = fracción de votos
+soportados en leave-one-out (tolerancia `ARNES_VOTO_TOL` 0.02); el modelo
+final se reajusta solo sobre votos soportados. Adopción `ok` además exige
+patrón + conf OCR ≥ 0.7 (votación 2/3), nunca geometría sola.
+
+**Lecciones:** recibo_pago/2026-11-25-arnes-loo-soporte.md
+
+## P7 — Overlay con coordenadas de OTRA foto (procesada vs cruda)
+
+**Síntomas:** las cajas/palabras del molde no aparecen o caen desplazadas; el
+acta está RECHAZADA y el visor muestra la foto CRUDA mientras los rects fueron
+normalizados sobre la PROCESADA (warp + filtro); al ampliar, el overlay
+desaparece porque el visor modal no acepta capa del consumidor.
+
+**Mitigación (Tamiz, 2026-11-25):** si hay rects que pintar
+(`evaluacionMolde.campos` con `rect`/`ancla_rect`), se fuerza la foto
+PROCESADA en pantalla; el visor gana la prop aditiva `overlay` montada DENTRO
+del wrapper de zoom, con la caja del `<img>` medida por `ResizeObserver`
+(escala/panea con la foto y se oculta al comparar el original).
+
+**Lecciones:** recibo_pago/2026-11-25-overlay-campos-escritorio.md,
+recibo_pago/2026-11-25-firma-resaltada-rotulo.md
+
+## P8 — Ancla repetida (dos «Firma») rechazada por penalización posicional
+
+**Patrón:** etiquetas idénticas para campos distintos (firma emisor/pagador).
+En un canvas recortado verticalmente las dos etiquetas se desplazan (dy ≈
+0.27); el score posicional cae < 0.72 y el bypass `solo_textual` no aplica
+porque hay ≥2 matches perfectos → fallback a la banda de referencia, que en
+el recorte queda a media página.
+
+**Síntomas:** `firma_emisor`/`firma_pagador` con `fuente: 'referencia'` y rect
+y ≈ 0.548 (la banda del molde) mientras las palabras «Firma» impresas están
+al pie; el overlay pinta las etiquetas de firma a media página.
+
+**Mitigación (motor v1.4.1, 2026-11-25):** desambiguación por COLUMNA — con
+≥2 perfectos y score posicional bajo el corte, `ancla_solo_textual` se
+concede si exactamente un perfecto cae en la columna esperada (`|dx| ≤ 0.1`)
+y `|dy| ≤ 0.3`; unicidad juzgada por `dx` sobre todos los perfectos. El bypass
+en campos de tinta sigue demolido a `requiere_revision`
+(`ancla_sin_geometria`) — jamás un `ok` falso.
+
+**Lecciones:** recibo_pago/2026-11-25-firma-ancla-columna.md
+
+## P9 — Variantes del mismo papel impreso: empate de anclas y verde falso
+
+**Patrón:** varias «variantes» (A impreso / B en blanco / C mixto) del MISMO
+formulario impreso. Empatan en ratio de anclas y geometría → el router elige a
+ciegas la primera fila de la biblioteca. Y las zonas `htr` calibradas solo
+sobre la variante llena empiezan encima de la etiqueta impresa (`zona.x = 0`)
+→ miden tinta de la impresión → VERDE falso en el formulario en blanco.
+
+**Síntomas:** todas las fotos de una familia enrutan al mismo molde «vecino»;
+formulario en blanco con bandas verdes; scores repetidos entre fotos
+distintas (sonda leyendo el historial); overlay 0/0 en fotos giradas 90°
+(recorte sello).
+
+**Mitigaciones (2026-11-26):**
+- Un molde por familia con unión de `htr`/`obligatorio`; semáforo de
+  manuscritos por `tinta` medida (v1.5.1), nunca por lectura.
+- Calibración de zonas con NEGATIVO en blanco del mismo papel (ratio ≈ 0
+  requisito duro) + positivo con relleno; desplazamiento mínimo que cumple
+  ambos (`scripts/entrega/validar-moldes.ts` + probe de calibración).
+- Rescate con `realce` omitido en `zona_vacia` (motor): un vacío medido no
+  inventa glifos.
+- Banco CDP: despertar + Chrome al frente, `bringToFront` por poll, sonda
+  atada al acta renderizada, enderezado con «Rotar 90°».
+
+**Lecciones:** recibo_pago/2026-11-26-variantes-mismo-papel-tinta.md
+
+**Ampliación (2026-11-27, AUTO + catálogo sembrado):** el patrón VOLVIÓ por
+otra puerta — el catálogo empaquetado siembra `recibo_pago` Y `recibo_real`
+(una sola fila por nombre, sin variantes A/B/C). No empatan: `recibo_real` gana
+con ratio **1.0** contra **0.6**, porque sus anclas son las etiquetas impresas
+que están en TODAS las variantes del papel. El ratio mide «¿es este papel?», no
+«¿extrae este papel?», así que el AUTO elige la plantilla que saca **3/12**
+sobre la que saca **5/12** (medido con
+`TAMIZ_SIN_LIMPIEZA=1 TAMIZ_BIBLIOTECA_SIN="real" node
+scripts/entrega/auto-molde-a56.mjs recibo`). Regla nueva: **una sola plantilla
+sembrada por familia de papel**; las variantes calibradas para manuscrito se
+importan a mano. Y `requiere_revision` no es «FALTA»: el motor leyó el valor,
+pide confirmación — el banner debe decirlo así.
+
+**Lecciones (ampliación):** recibo_pago/2026-11-27-catalogo-dos-plantillas-mismo-papel.md
+
+## P10 — Multipágina: veredicto del documento como criterio de página
+
+**Patrón:** con un molde de >1 páginas, la evaluación POR PÁGINA del bridge
+corre el molde COMPLETO sobre esa foto y devuelve RECHAZADA tipo MOLDE
+(faltan campos de otras páginas). Si esa señal decide si la captura se
+acumula, ningún documento multipágina avanza (0/N para siempre).
+
+**Síntomas:** progreso congelado en 0/N; «REPETIR» eterno; el lote nunca se
+evalúa; una página casi vacía (rechazo físico 0.0) o un fixture válido dan
+el mismo resultado.
+
+**Mitigación (Fase 3, e4ef18b):** acumular por validez FÍSICA (foto presente,
+con tinta, sin rechazo INCOMPLETA/ILEGIBLE/SIN_VOTOS/BAJO/TIMEOUT) y emitir
+el veredicto UNA vez sobre el lote (`evaluarMoldeMultipagina` +
+`veredictoDeResumen`). Historial: UNA fila por documento, título = nombre del
+molde. Verificar historial en la MISMA sesión (es memoria de sesión; HMR lo
+vacía).
+
+**Lecciones:** app_tamiz/2026-11-25-multipagina-tamiz.md
+
+## P11 — Layout re-escalado: medir sin cambiar el viewport
+
+**Patrón:** cuando un componente escala su contenido para caber
+(FitScale/`transform: scale`), cualquier `setDeviceMetricsOverride` entre dos
+mediciones de `getBoundingClientRect()` invalida la comparación: el delta que
+sale es del viewport, no del cambio de UI. Además, en un acordeón
+`grid-rows-[0fr]→[1fr]` el padding del item que colapsa NO desaparece con el
+`0fr` — deja una franja visible (12 px con `p-1.5`).
+
+**Síntomas:** «no empuja la imagen» parece fallar en el e2e (`dH 29 / dW 31`)
+con el bloque ya absoluto; raya del borde del panel asomando sobre la foto con
+la tarjeta cerrada.
+
+**Mitigación (FASE 4, plan rosy-meadow-swan):** fijar las métricas ANTES de
+medir cerrado y abierto y mover las capturas al final; poner el inset en el
+contenedor ABSOLUTO portalizado (`absolute inset-1.5`), nunca como padding del
+item colapsable. Portal al visor resuelto en effect: mientras el host es `null`
+el acordeón está en `0fr`, así que no hay salto de layout.
+
+**Lecciones:** app_tamiz/2026-11-26-overlay-verificacion-documental.md
+
+## P12 — Entorno fresco ≠ entorno probado: assets fetch() fuera del manifiesto
+
+**Patrón:** `public/models/**` es gitignored a propósito; cualquier binario que
+el motor trae con `fetch()` debe declararse en `apps/tamiz/scripts/assets.lock.json`
+(URL + SHA-256). Si falta, el clon fresco degrada en silencio (cascada Tesseract)
+hasta que una ruta solo-Rapid toca suelo.
+
+**Síntomas:** `ESCANEO_FALLIDO` genérico en ~4 s con motivo real
+`ppocr_keys.txt HTTP 404` en `logger.warn`; los IMPORT «sí» dan veredicto
+(10-15 s vía Tesseract) — nadie se entera hasta el caso solo-Rapid.
+
+**Mitigación (Agente A, 2026-11-26):** `ppocr_keys.txt` añadido al manifiesto
+con SHA-256 fijado; la verificación de navegador §7 ahora incluye un caso SIM
+solo-Rapid (detecta esta familia en 5 s).
+
+**Lecciones:** app_tamiz/2026-11-26-ppocr-keys-404.md
+
+## P13 — gitignore no des-rastrea: privacidad se verifica con git ls-files (V6)
+
+**Patrón:** el repo es PÚBLICO y NADA de material de documentos reales se
+versiona. La regla `scripts/resultados/` llegó al `.gitignore` un día
+DESPUÉS de que ~200 archivos reales (recortes `20261123_*`, banco A56 con el
+recibo visible, lecturas con nombres/DNI, un informe de calibración con datos
+personales) ya estuvieran en el índice con `git add` explícito.
+
+**Síntomas:** el equipo leía el `.gitignore` («ya está ignorado») mientras
+`git ls-files` seguía sirviendo el banco real completo en un repo público.
+Ningún test de CI lo detectaba: gitignore no cambia archivos trackeados.
+
+**Mitigación (Agente C, 2026-11-27):** `git rm -r --cached` de los 200
+(c1502ce; en disco el banco A56 sigue usable), `.gitignore` ampliado con
+patrones ANCLADOS para lo que faltaba fuera de `scripts/resultados/`
+(`/dev-fixtures/`, `/herramientas/informe-calibracion.json`, 12 arneses de
+`scripts/entrega/`), saneo de datos personales en
+`apps/molde-studio/scripts/test-faro-relacional.ts`, y la verificación de
+privacidad (grep de patrones sobre `git ls-files`) incorporada al checklist
+§1.3 del plan V6 — verificar el ÍNDICE, no la intención.
+
+**Lecciones:** recibo_pago/2026-11-27-gitignore-no-desrastrea.md
+
+## P14 — filter-repo sin --invert-paths borra TODO menos lo pedido (Opción B)
+
+**Patrón:** purga de blobs con `git filter-repo --paths-from-file <lista>`
+sin `--invert-paths`. La semántica por defecto es INCLUSIVA: la historia
+queda reducida a SOLO la lista — en una purga de privacidad, SOLO los
+documentos reales — y el árbol de HEAD pasa al árbol vacío (`4b825dc`).
+
+**Síntomas:** tras el rewrite, `git rev-parse main^{tree}` devuelve el árbol
+vacío y el working tree pierde el contenido trackeado. Objetivo exacto
+inverso al buscado.
+
+**Mitigación (dueño vía sandbox, 2026-11-27):** fijar el SHA del árbol
+esperado de HEAD antes del rewrite y verificarlo después; snapshot de refs,
+SHAs y conteos de disco; el remoto intacto como copia maestra (descartar
+`.git` corrupto, re-clonar, repetir con `--invert-paths`); verificación en 3
+capas (paths = 0 · escaneo de contenido de todos los blobs contrastado con el
+clon pre-purge · SHAs viejos irrecuperables); `--replace-text` validado por
+simulación byte-idéntica antes de ejecutar; protección de rama guardada por
+API, `allow_force_pushes` temporal y restauración verificada idéntica.
+
+**Lecciones:** recibo_pago/2026-11-27-filter-repo-invert-paths.md
+
+## P15 — Un banco E2E que falla en silencio parece una app congelada
+
+**Patrón:** el sondeo de espera del banco A56 metía `VEREDICTOS` —constante del
+módulo Node— dentro de la función que se serializa y se evalúa en la pestaña.
+En la página ese identificador no existe ⇒ `ReferenceError` en **cada** poll, y
+`await sondeo().catch(() => null)` lo convertía en «todavía no está». El banco
+esperó 669 s una tarjeta que sí estaba en pantalla (`resumen.json`: `texto`
+contenía «RECHAZADA», `banner` en `null`). Tres corridas seguidas reportaron
+«FALLAS» que no eran de la app.
+
+**Síntomas:** timeout de veredicto de 10 minutos sin ningún log de motor; la
+captura muestra el resultado; el `consoleAPICalled` no emite nada nuevo. Variante
+relacionada: tras limpiar el service worker, Chromium dispara `updatefound`
+(también en la primera instalación) y el toast «Nueva versión disponible» deja
+la pestaña en el shell anterior — el escaneo se mide contra una app vieja.
+
+**Mitigación:** (1) toda función in-page es **autocontenida**, los valores de
+Node entran por parámetro (`cdp.js((patron) => …, VEREDICTOS.source)`, como ya
+se hacía con `PROHIBIDAS`/`CLAVES`, que nunca fallaron); (2) ningún `catch` de
+sondeo sin registrar el mensaje y volcar el `innerText` cada ~12 s; (3)
+`descartarActualizar()` pulsa «RECARGAR AHORA» y re-espera el input antes de
+importar; (4) `Network.clearBrowserCache()` y **nunca** `setCacheDisabled(true)`
+— re-baja ~48 MB de ONNX y el escaneo pasa de 26 s a 669 s.
+
+**Lecciones:** app_tamiz/2026-11-27-cdp-constante-node-in-page.md
+
+## P16 — Un arnés que vota las palabras del papel se endereza con memoria
+
+**Patrón:** el paquete de votos de referencia se construyó con *todas* las
+palabras del OCR de la hoja de referencia. Esa hoja es un documento ya impreso
+con sus datos, así que nombres, importes, números de identidad e IBAN entraron
+como votos —y con peso doble, porque una hoja legible los marcaba `senalada`— y
+el afín de mínimos cuadrados se ajustó a ellos. `confProyeccion` subió y la
+métrica no denunció nada.
+
+**Síntomas:** confianza alta en la verificación de Studio y degradación al correr
+otro papel del mismo formato; `votosRef` contiene cadenas que no están en
+`vocabDeRotulos`; al emparejar contra otra foto casa una fracción pequeña de los
+votos (medido 2026-12-03: de los 103 empaquetados, 97 no son ningún rótulo declarado;
+que solo casaban 26 en otro recibo es cifra de la pantalla de verificación, no del repo).
+
+**Mitigación (orden del dueño, 2026-12-03):** los votos se **construyen** desde
+las anclas declaradas (`votosAnclasRef` sobre `vocabDeRotulos`; la posición la
+mide `ocurrenciasDeFrase` en el OCR de la referencia, exacta y con aparición única)
+y el motor **readmite** solo
+cadenas declaradas (`votosDeArnés`, que cubre el JSON del molde y también el
+paquete que el host pase por `opts.refPaginas`). La prueba queda fijada como
+test: dos fotos del mismo formato con datos distintos tienen que dar **los mismos
+pares de votos**.
+
+**Lecciones:** recibo_pago/2026-12-03-votos-arnes-memoria-papel.md
+
+## P17 — La tinta se mide fuera del papel y el `ok` afirma una firma que no existe
+
+**Patrón:** el veredicto de firma vivía solo en el arnés y se apoyaba en una
+densidad de trazo. `binarizeNoLines` umbraliza **contra la propia zona recortada**
+(deSauvo/local), así que una caja a mitad de papel y mitad de sombra tiene dos
+modos oscuros, el corte cae en medio y todo lo más oscuro que el papel sale como
+«trazo». La densidad pasa a ser propiedad del fondo, no de la tinta: el instrumento
+con el que se aprueba declaraba `firma_con_tinta` sobre una hoja sin rúbrica.
+
+**Síntomas:** densidades «imposibles» (medido 2026-12-04: 0,0632 y 0,0474 contra
+umbral 0,020) acompañadas de negro crudo de banda 0,553–1,000; el falso ok aparece
+en la foto cuyo archivo se autodenomina `firmas-vacias`; y las hojas hermanas del
+mismo papel tenían el mismo fondo pero `no_encontrado` — por casualidad, no por
+guarda. Un gate que filtra `falsosOk()` por `tipo === 'texto'` no lo ve.
+
+**Mitigación (regla 7, sin re-bajar el umbral de tinta):** medir el **negro crudo
+de la banda descontando el rótulo** (`fraccionNegro` sobre `rectTintaEfectivo`) y,
+si pasa el corte, mandar la caja a `requiere_revision` con bandera nominal
+`firma_fuera_de_papel` en vez de ajustar `umbral`: bajar el umbral convierte las
+hojas en `no_encontrado` por otro motivo y no nombra la causa. El corte se publica
+con su margen medido (6,8× por debajo, 0,053 por encima ⇒ umbral defensivo sobre 2
+cajas, no constante del documento). Dos guardas acompañantes: el gate por banderas
+recorre **todos los tipos de campo**, y lo que NO sirve queda escrito — la caja de
+papel por Otsu (`fuera` 1,00 en una hoja y −0,00 en las que fallaban) y descontar el
+rótulo impreso (cero efecto, el rótulo cae debajo del rect).
+
+Desde `MOLDE_UNIVERSAL_VERSION 3.6.0` la guarda **no es del instrumento**: `PISO_NO_PAPEL`
+vive en `molde/imageproc.ts`, `medirFondoZona` la aplica en los tres caminos que cierran una
+firma en `ok` (presencia, posición proyectada y escalón de tinta) y `negro_banda` viaja motor →
+acta → tarjeta. Un veredicto corregido solo en el arnés deja el producto exactamente como estaba.
+
+**Lecciones:** recibo_pago/2026-12-04-tinta-fuera-de-papel-niega-ok.md
+
+## P18 — El instrumento de guarda existía; el comando del gate no lo corría
+
+**Patrón:** se escribe una guarda cuya única red es una prueba que vive en un paquete
+que el comando del gate no incluye. El fallo queda vivo y verde: la métrica publicada
+(«415 pass · 0 fail») es cierta para el subset ejecutado y vacía como afirmación sobre
+el repo. `AGENTS.md:187-191` documenta el gate como la UNIÓN de los comandos de cada
+paquete y app; el atajo con paths de `scripts/` + `packages/` deja fuera 365 tests.
+
+**Síntomas:** una suite que estaba verde en la última entrega y ahora tiene 1 fallo que
+no se menciona en ningún lado; banderas que salen en `snake_case` a la pantalla (el
+escáner de `forense-fila.test.ts` las caza y nadie lo ejecutó); y una cifra llevada al
+producto (#54: `negro_banda`) cuyo viaje motor → acta → tarjeta no tiene aserción, o sea
+puede volver a perderse como `fuente:'tinta'` en la ronda #36.
+
+**Mitigación:** publicable = **el comando, no el número**. Cada fila de `docs/CAMBIOS.md`
+que dice «suites» lista los tres comandos con sus conteos (415 · 269 · 96). Cuando una
+señal se lleva al producto se ancla en el test del puente (`proyeccion-forense.test.ts`:
+viaja, no se inventa, y la tarjeta la nombra), no solo en el test del motor. Y antes de
+cerrar una auditoría externa, se re-corre su verificación con el JSON del día: el caso C9
+se cerró midiendo (15 · 4 sin-verdad → **0 · 0**), y la hipótesis del auditor —«las 11
+casan columnas de la base, son actas»— cayó con `select count(*)`: 9 documentos de 2 tipos,
+cero actas, ninguna tabla `acta`.
+
+## P19 — Un faro medido en la página normalizada no existe en la foto sin warp
+
+**Patrón:** la `identificacion` de una hoja encuentra 7/7 anclas y, en la MISMA imagen, ningún
+campo lee (`ancla_no_encontrada` en los 42). No falta texto: falta ventana. Las cotas de
+`ancla.rect` se midieron en el marco de la app (quad + margen recortado) y el arnés mira la foto
+entera, así que el centro real cae 0,10–0,35 fuera de un faro de 0,007 de alto.
+
+**Síntomas:** pendiente ≠ 1 al ajustar `y_arnés` contra `y_molde` hoja a hoja (medido 0,03–0,94
+con cortes +0,12..+0,44); y el contraste de que un ancla sin `rect` sí case en el mismo OCR.
+
+**Mitigación:** la cota del faro se declara **en el marco donde se va a leer**
+(`docs/RECETA-MOLDE.md` R18). Quitar los faros NO es arreglo: medido, el mismo molde sin ventanas
+pasa de 0/21 a 5/21 lecturas pero las cuatro hojas caen en `RECHAZADA` con `falso_rechazo` — sin
+ventana el matcher toma otra aparición de la palabra y el campo obligatorio sale `sin_lectura`.
+Antes de acusar a un molde, comprobar si la identificación de esa hoja ve esas palabras: si sí, el
+problema es geométrico, no de ancla. Ficha: `acta_e14/2026-12-04-saneado-sin-nombres-y-la-cota-del-faro.md`.
+
+===== 5b. Validación de enlaces de lessons/INDEX.md =====
+===== 6. CAMBIOS.md =====
+3164 docs/CAMBIOS.md
+--- últimas 30 líneas ---
+
+| medida | valor |
+|---|---|
+| documentos `generado-banco` | 20 |
+| GEN **sin** cliente | 0 |
+| descuadres cliente↔papel↔verdad (incluidos los 10 pares gemelos) | 0 |
+| `campo_esperado` huérfano | 0 |
+| corridas sobre `GEN-%` antes y después | 0 → 0 |
+| `png_mas_viejos_que_su_html` | 0 |
+| PNG / HTML en disco | 20 / 20 (solo carpetas `A` y `F`) |
+| documentos podados | 40 |
+
+Las cédulas que salen del papel son las de los clientes Demo (`9100000001`…), inventadas y aprobadas
+para versionar; las plantillas escaneadas siguen sin trasvasarse a ningún archivo del repo (V6).
+
+**Queda, dicho sin arreglar**: `no_sembrado` del manifiesto anota que **la dirección y el cargo del
+cliente no salen en el papel** — `cliente` guarda la dirección en una columna y el comprobante tiene
+cuatro huecos (calle/nro/piso/dpto), así que repartirla sería deducir (regla 7); `cliente` no tiene
+`cargo`. Del cliente se imprimen nombre, cédula, empresa, CIF y teléfono (este último solo donde el
+hueco existe). Y la métrica de clasificación por usuario está **aplazada a propósito**: necesita los
+ids de campo del molde que está creando el dueño; sin molde no hay lectura que asignar.
+
+Gates: `bunx tsc -p scripts/tsconfig.json --noEmit` **0** · `bun test scripts` **175/0 (1056 asserts,
+10 archivos)** — 8 tests nuevos en `scripts/empresa/generar-cliente.test.ts` (corre el generador como
+proceso hijo sobre una base de DEMO en `tmpdir()`: nombre y CIF **dentro** del `.html` escrito, rotación
+por índice, manifiesto↔base, gate anti-historia, `--podar`, banderas contradictorias, base sin sello) y
+8 en `verdad-hueco.test.ts` (segmento de cédula sin re-agrupar, aislamiento del resto del papel,
+verdad↔papel por cliente) · V6 **652 rastreados / 617 de texto / 0 infracciones**. Al shim
+`scripts/tipos-bun.d.ts` se añadieron `copyFileSync` y la sobrecarga `test(nombre, {timeout}, fn)`, que
+Bun 1.4.2 acepta y el typecheck no conocía. Commits locales, sin empujar.
+===== 7. SCRIPTS RAÍZ: package.json + knip.json =====
+  "scripts": {
+    "agent:map": "bun run scripts/agent-map.ts",
+    "inventario": "bun run scripts/inventario.ts",
+    "medir:tintas": "bun run scripts/medir-tinta-firmas.ts",
+    "studio:db": "cd apps/molde-studio && bun run db:generate && bun run db:push",
+    "studio:dev": "cd apps/molde-studio && bun run db:generate && bun run dev",
+    "privacidad": "node scripts/verificar-dato-personal.mjs",
+    "falsos-ok": "bun scripts/medir-falsos-ok-lab.ts"
+  },
+  "devDependencies": {
+    "@molde-suite/scanner-core": "workspace:*",
+    "knip": "^6.50.0",
+    "typescript": "^5"
+  }
+}
+--- knip.json ---
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [
+    "apps/tamiz/public/**",
+    "apps/molde-studio/public/**",
+    "packages/scanner-core/assets/**",
+    "packages/scanner-core/qr/vendor/**",
+    "docs/**",
+    "herramientas/**"
+  ],
+  "workspaces": {
+    ".": {
+      "ignore": ["scripts/**", "tests/**"]
+    },
+    "apps/tamiz": {
+      "ignore": [
+        "scripts/**",
+        "tests/**",
+        "src/lib/documento/bridge/ocr-worker.ts",
+        "src/**/*.d.ts"
+      ]
+    },
+    "apps/molde-studio": {
+      "ignore": ["scripts/**", "tests/**", "mini-services/**", "src/components/ui/**"]
+    },
+    "packages/scanner-core": {
+      "ignore": ["**/*.test.ts", "scripts/**", "workers/**"]
+    },
+    "packages/dla-onnx": {
+      "ignore": ["**/*.test.ts", "scripts/**"]
+    },
+    "packages/layout-core": {
+      "ignore": ["**/*.test.ts", "scripts/**"]
+    }
+  }
+}
+===== 7b. ¿Qué hace agent:map? (solo inspección, NO ejecutar) =====
+script def: "agent:map": "bun run scripts/agent-map.ts"
+archivo: scripts/agent-map.ts
+/**
+ * scripts/agent-map.ts — Mapa de repositorio determinista para agentes (Fase 4).
+ *
+ * Uso: bun run agent:map   (o: bun run scripts/agent-map.ts)
+ * Genera .agent/repo-map.md con:
+ *   1. Grafo de dependencias entre workspaces (desde los package.json).
+ *   2. Índice de símbolos exportados de cada paquete (archivo:línea + firma,
+ *      sin cuerpos de función) vía ts.createProgram.
+ *
+ * Determinismo estricto: salida ordenada alfabéticamente, rutas relativas al
+ * repo, sin timestamps. Dos ejecuciones seguidas sin cambios de código
+ * producen diff vacío. Sin dependencias nuevas (usa el `typescript` ya
+ * instalado en el monorepo).
+ */
+
+import ts from 'typescript';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const RAIZ = process.cwd();
+const relativa = (p: string) => relative(RAIZ, p).replaceAll('\\', '/');
+const DIRS_EXCLUIDOS = new Set(['node_modules', '__fixtures__', 'tests', '.next', '.agent']);
+const DESTINO = join(RAIZ, '.agent', 'repo-map.md');
+
+// ---------- 1. Grafo de dependencias de workspaces ----------
+
+type Workspace = { nombre: string; ruta: string; deps: string[]; priv: boolean };
+
+function workspaces(): Workspace[] {
+  const out: Workspace[] = [];
+  for (const grupo of ['apps', 'packages']) {
+    const dir = join(RAIZ, grupo);
+    for (const nombre of readdirSync(dir, { withFileTypes: true })) {
+      if (!nombre.isDirectory()) continue;
+      const ruta = `${grupo}/${nombre.name}`;
+      const pkgPath = join(RAIZ, ruta, 'package.json');
+      try {
+        const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+        const todas = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+        const deps = Object.entries(todas)
+===== 7c. Cabeza de scripts de inventario y falsos-ok =====
+/**
+ * scripts/inventario.ts — Inventario AST de llamadas, botones y duplicados.
+ *
+ * Uso:
+ *   bun run scripts/inventario.ts                 # escribe .agent/inventario.md
+ *   bun run scripts/inventario.ts <ruta> [...]    # raíces custom
+ *
+ * Complementa a scripts/agent-map.ts (que solo indexa exports de packages/*) y
+ * a graphify (grafo de imports/llamadas, pero sin UI ni duplicados). Cubre lo
+ * que ninguno de los dos da:
+ *   1. Qué llama cada función (solo destinos dentro del proyecto).
+ *   2. Qué hace cada botón (onClick → acción → funciones que dispara).
+ *   3. Funciones repetidas: idénticas (hash exacto) y copias con nombres
+ *      cambiados (hash estructural, identificadores normalizados).
+ *
+ * Determinista: sin dependencias nuevas, salida ordenada, sin timestamps.
+ */
+
+import ts from 'typescript';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+
+const RAIZ = process.cwd();
+const REL = (p: string) => relative(RAIZ, p).replaceAll('\\', '/');
+// sf.fileName llega absoluto con barras diagonales; las rutas de entrada son
+---
+// Cuántos `ok` del laboratorio violan la regla 2, medido sobre lo YA corrido.
+//
+// Por qué: el único número publicado de «falsos ok» venía de
+// `scripts/verificar-impresos.ts::falsosOk`, que mira valor vacío y patrón pero
+// NUNCA `banderas` ni `conf`. O sea midió menos de lo que la regla 2 del AGENTS
+// prohíbe. Este script cuenta la regla real (importada del paquete, no copiada)
+// sobre las corridas que Studio ya persistió en SQLite, así que la Fase A da un
+// número sin volver a pasar una sola imagen por el OCR.
+//
+// READ-ONLY: abre la base con `{ readonly: true }`, no escribe, no borra, no
+// migra. Sale siempre con código 0: es medición, no puerta.
+//
+// Uso:
+//   bun scripts/medir-falsos-ok-lab.ts [--db <ruta.sqlite>] [--pruebas N] [--todo]
+
+import { existsSync } from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Database } from 'bun:sqlite';
+import {
+  motivosContraOk,
+  nuncaOk,
+  sinConfianza,
+  BANDERAS_NO_LECTURA,
+} from '@molde-suite/scanner-core/molde/veredicto-campo';
+===== 8. Módulos fuente vs tests en scanner-core (re-verificación F2-011) =====
+--- módulos .ts en molde/ y dominio/ ---
+32
+--- tests en molde/ y dominio/ ---
+22
+--- módulos sin test adyacente (molde+dominio) ---
+24
+FIN F7-METRICAS
