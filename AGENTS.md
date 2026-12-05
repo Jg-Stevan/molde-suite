@@ -362,7 +362,7 @@ de sitios donde el programa se contradice a sí mismo.
   Lo que se exige es el **artefacto en `public/`**, no el blob en git. Ahora lo
   materializa `apps/molde-studio/scripts/preparar-ocr.mjs`, enganchado a
   `predev` y `prebuild` y fijado por SHA-256 en `assets-ocr.lock.json`.
-  por qué antes sí había que commitearlo y por qué ya no: la versión anterior de
+  **Por qué** antes sí había que commitearlo y por qué ya no: la versión anterior de
   esta cláusula fue lo que hizo rechazar el retiro durante la recreación (fila
   #58 de `docs/CAMBIOS.md`, «segundo intento en falso»). Era correcto entonces —
   el patrón del lock era `-.*-lstm` y **no cuadraba** con
