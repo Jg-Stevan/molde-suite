@@ -30,13 +30,13 @@ script).
 
 | Doc | Fecha | Qué es |
 |---|---|---|
-| [MOLDE-UNIVERSAL.md](MOLDE-UNIVERSAL.md) | v3.4.0 | **El esquema del molde** y sus validadores. Destino de toda referencia que antes apuntaba a `MOLDE-SPEC.md`. |
+| [MOLDE-UNIVERSAL.md](MOLDE-UNIVERSAL.md) | — | **El esquema del molde** (versión: constante `MOLDE_UNIVERSAL_VERSION` del paquete) y sus validadores. Destino de toda referencia que antes apuntaba a `MOLDE-SPEC.md`. |
 | [../AGENTS.md](../AGENTS.md) | — | Reglas de entrada del repo (incluida la doctrina de veredictos). |
 | [adr/0001-reglas-layout-aditivas.md](adr/0001-reglas-layout-aditivas.md) | 2026-11-22 | El orden de las reglas de layout es semántico: no se reordena. |
 | [adr/0002-fase7-alineacion-visual.md](adr/0002-fase7-alineacion-visual.md) | 2026-11-25 | Sin ORB/SIFT sin corpus: la Fase 7 queda cerrada por decisión. |
 | [ADR-001-clasificador-titulos-tarjeta.md](ADR-001-clasificador-titulos-tarjeta.md) | 2026-11-26 | El clasificador de títulos NO se implementa (molde-enrutado). ⚠️ Choque de numeración con `adr/0001`: si se quiere numeración única, renombrar a `adr/0003-…`. |
 | [DECISION-rapidocr-fallback.md](DECISION-rapidocr-fallback.md) | 2026-11-25 | RapidOCR queda como fallback sin promoción. |
-| [CAMBIOS.md](CAMBIOS.md) | 2026-11-21 → 29 | **Log de entregas** (13 entradas, log-append, la más nueva arriba). |
+| [CAMBIOS.md](CAMBIOS.md) | 2026-11-21 → 29 | **Log de entregas** (log-append, la más nueva arriba). |
 | [PLAN-DESARROLLO.md](PLAN-DESARROLLO.md) | 2026-11-21 | Fases del motor: 1-2, 3-6, 8-9 implementadas; 7 cerrada por ADR-0002. |
 | [PROBAR-EN-EL-CEL.md](PROBAR-EN-EL-CEL.md) | — | Guía de prueba en celular real (celular del dueño = pendiente). |
 | [auditoria/2026-12-02-informe-tamiz-a56.md](auditoria/2026-12-02-informe-tamiz-a56.md) | 2026-12-02 | **Diagnóstico abierto** (solo reportar): 11 errores y sus causas en Tamiz con la cámara en vivo del A56 — quad identidad, anclas «Firma» perdidas, firma vacía que no llega a ámbar. |

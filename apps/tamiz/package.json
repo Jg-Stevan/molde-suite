@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "preparar": "bun scripts/preparar-assets.mjs && bun scripts/sincronizar-vendor.mjs && bun scripts/construir-workers.mjs",
-    "predev": "bun run preparar",
-    "prebuild": "bun run preparar",
+    "predev": "node ../../scripts/verificar-dato-personal.mjs && bun run preparar",
+    "prebuild": "node ../../scripts/verificar-dato-personal.mjs && bun run preparar",
     "dev": "next dev -p 3100",
     "build": "next build",
     "start": "next start -p 3100",

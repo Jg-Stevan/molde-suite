@@ -336,7 +336,7 @@ export class RealCoreBridge implements E14Bridge {
    * `fotoOriginal` con el quad del editor (F5-MANUAL: `manual: true` respeta
    * el quad al píxel, sin refine) y devuelve el acta ACTUALIZADA. El acta
    * conserva IDENTIDAD (fuente/intento/maxIntentos/paginación/título…) — el
-   * rescate NO es una captura nueva, no consume intento. Timeout 15 s igual
+   * rescate NO es una captura nueva, no consume intento. Timeout 30 s igual
    * que escanearActa: resuelve un acta RECHAZADA ILEGIBLE controlada.
    * F4/D37: `rotacionOverride` (4º parámetro) hornea la rotación LOCAL del
    * editor — el retorno de pipelineRecorte fija `rotation: rotacionUsada`.

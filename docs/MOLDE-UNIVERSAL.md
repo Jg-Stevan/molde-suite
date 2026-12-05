@@ -1,4 +1,8 @@
-# Molde universal v3.4.0 — formato para autoría desde un chat de IA
+# Molde universal — formato para autoría desde un chat de IA
+
+> Versión vigente del formato: constante `MOLDE_UNIVERSAL_VERSION` en
+> `packages/scanner-core/molde/universal-types.ts` (hoy `3.6.0`). Este doc no
+> lleva la versión literal: citar la constante (auditoría F1-002).
 
 Este documento define **el único archivo que Tamiz necesita para clasificar y
 verificar un documento**: el molde `.json`. Está escrito para que se lo pases
