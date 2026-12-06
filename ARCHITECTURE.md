@@ -42,7 +42,7 @@ paquetes; layout-core depende de scanner-core (tipos de reglas). Ver
         │  registry (localStorage) / almacen (IndexedDB): moldes instalados │
         │  enrutamiento.ts: elige el molde por ratio de anclas (score)      │
         │                                                                   │
-        │  bridge/real-core-bridge.ts (E14Bridge, host):                    │
+        │  bridge/real-core-bridge.ts (BridgeAnalisis, host):               │
         │      captura → processImage (warp/filtros, scanner-core)          │
         │      → calidad (core/calidad) → gate estructural (layout-core     │
         │      + dla-onnx) → OCR (worker Tesseract de la app)               │

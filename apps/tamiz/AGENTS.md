@@ -25,7 +25,7 @@ ciclo completo funciona sin conexión y sin cuentas.
 
 | Capa | Ruta | Contenido |
 |---|---|---|
-| Bridge (host del paquete) | `src/lib/documento/bridge/` | `real-core-bridge.ts` implementa `E14Bridge` (watchdog, rescate, política de producto); OCR Tesseract (worker compartido `ocr-worker.ts`); gate estructural delega en `@jg-stevan/layout-core` |
+| Bridge (host del paquete) | `src/lib/documento/bridge/` | `real-core-bridge.ts` implementa `BridgeAnalisis` (watchdog, rescate, política de producto); OCR Tesseract (worker compartido `ocr-worker.ts`); gate estructural delega en `@jg-stevan/layout-core` |
 | Molde | `src/lib/documento/molde/` | Importación/verificación del `.molde.json` (usa `contract/sobre`), registry (localStorage), almacén (IndexedDB), enrutamiento universal, evaluación (registra el proveedor OCR y llama al motor universal) |
 | Store | `src/lib/documento/store/` | Zustand: sesiones, navegación, envío (capa host — NUNCA al paquete) |
 | Observabilidad | `src/lib/documento/obs/` | Breadcrumbs (consume `obs-base/breadcrumbs` del paquete), LCP/CLS, hang, dispositivo |

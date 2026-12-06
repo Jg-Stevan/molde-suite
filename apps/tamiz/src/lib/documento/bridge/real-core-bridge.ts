@@ -47,7 +47,7 @@ import type {
 import { ocrTextIsValid } from "@molde-suite/scanner-core/core/ocr";
 import { estadoDeScore } from "@molde-suite/scanner-core/dominio/types";
 import type { Documento, ProgresoAnalisis } from "@molde-suite/scanner-core/dominio/types";
-import type { E14Bridge, OpcionesEscaneo } from "@molde-suite/scanner-core/dominio/bridge";
+import type { BridgeAnalisis, OpcionesEscaneo } from "@molde-suite/scanner-core/dominio/bridge";
 import { IMAGENES_SIMULADAS } from "../simulacion-imagenes";
 // KIT e14-ocr-tessbest-v1 (GO-B): presupuesto del ESCANEO por tier — el
 // default lo resuelve `presupuestoEscaneoEfectivo()` (adaptacion/plan.ts).
@@ -113,7 +113,7 @@ function dosDigitos(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-export class RealCoreBridge implements E14Bridge {
+export class RealCoreBridge implements BridgeAnalisis {
   private contador = 0;
 
   async escanearActa(opciones: OpcionesEscaneoConTimeout): Promise<Documento> {
