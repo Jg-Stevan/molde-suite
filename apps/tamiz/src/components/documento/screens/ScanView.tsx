@@ -361,7 +361,7 @@ export function ScanView() {
   const vistaPrevia = useDocumentoStore((s) => s.vistaPrevia);
   const navegar = useDocumentoStore((s) => s.navegar);
   const volverAlApp = useCallback(() => {
-    navegar(vistaPrevia === "actas" || vistaPrevia === "resumen" ? vistaPrevia : "actas");
+    navegar(vistaPrevia === "historial" || vistaPrevia === "resumen" ? vistaPrevia : "historial");
   }, [vistaPrevia, navegar]);
 
   /** KIT e14-simulacion-imagenes-v1: abrir la galería de imágenes simuladas

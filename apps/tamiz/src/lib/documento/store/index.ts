@@ -31,9 +31,9 @@ import { DETALLE_TIMEOUT } from '../bridge/protocolo';
 import { leerFlags } from '../flags';
 import { datosDeActa, decidirAutoGuardado, procedeArchivadoAutomatico } from '../politica/auto-guardado';
 import { editarCampoActa } from './edicion';
-import type { E14Get, E14Set, E14Store } from './tipos';
+import type { E14Get, E14Set, DocumentoStore } from './tipos';
 
-export type { E14Store } from './tipos';
+export type { DocumentoStore } from './tipos';
 
 // ---------------------------------------------------------------------------
 // Slice de CAPTURA + ANÁLISIS + EDICIÓN (la parte que faltaba del store).
@@ -127,10 +127,10 @@ function reciclarWorkersPostEscaneo(): void {
 }
 
 function crearCaptura(
-  set: (partial: Partial<E14Store> | ((s: E14Store) => Partial<E14Store>)) => void,
-  get: () => E14Store,
+  set: (partial: Partial<DocumentoStore> | ((s: DocumentoStore) => Partial<DocumentoStore>)) => void,
+  get: () => DocumentoStore,
 ): Pick<
-  E14Store,
+  DocumentoStore,
   | 'documentoActual'
   | 'paginaObjetivo'
   | 'fuente'
@@ -865,9 +865,9 @@ function crearCaptura(
 // ---------------------------------------------------------------------------
 
 function crearJornada(
-  set: (partial: Partial<E14Store> | ((s: E14Store) => Partial<E14Store>)) => void,
-  get: () => E14Store,
-): Pick<E14Store, 'arrancarJornada' | 'reiniciarJornada' | 'contarMotivoNoEnvioActa'> {
+  set: (partial: Partial<DocumentoStore> | ((s: DocumentoStore) => Partial<DocumentoStore>)) => void,
+  get: () => DocumentoStore,
+): Pick<DocumentoStore, 'arrancarJornada' | 'reiniciarJornada' | 'contarMotivoNoEnvioActa'> {
   return {
     arrancarJornada: async () => {
       try {
@@ -945,7 +945,7 @@ function crearJornada(
 // Composición del store.
 // ---------------------------------------------------------------------------
 
-export const useDocumentoStore = create<E14Store>()((set, get) => ({
+export const useDocumentoStore = create<DocumentoStore>()((set, get) => ({
   ...crearNavegacion(set, get),
   ...crearEnvio(set, get),
   ...crearCaptura(set, get),

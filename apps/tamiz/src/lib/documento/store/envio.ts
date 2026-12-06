@@ -12,7 +12,7 @@ import { sha256HexDeDataUrl } from "../hash";
 import type { HistorialRow } from "@molde-suite/scanner-core/dominio/types";
 import { loadImageMemo } from "@molde-suite/scanner-core/dominio/image-utils";
 import { guardarCrudaEnIdb } from "../jornada";
-import type { E14Get, E14Set, E14Store } from "./tipos";
+import type { E14Get, E14Set, DocumentoStore } from "./tipos";
 
 /** FIX (auditoría 2-a #10): contador de ids de historial — dos filas creadas
  *  en el MISMO milisegundo (envío auto + escalación) colisionaban como React
@@ -192,7 +192,7 @@ export function crearEnvio(
   set: E14Set,
   get: E14Get,
 ): Pick<
-  E14Store,
+  DocumentoStore,
   | "completadas"
   | "historial"
   | "colaOffline"

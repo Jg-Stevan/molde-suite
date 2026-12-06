@@ -50,7 +50,7 @@ export function BottomNav({
       >
         <span className="relative">
           <Icon className="h-5 w-5" />
-          {v === "actas" && actasSesion > 0 && (
+          {v === "historial" && actasSesion > 0 && (
             <span className="absolute -right-2.5 -top-1.5 rounded-full bg-marca px-1.5 py-px font-mono text-s1 font-bold text-ok-tinta tabular-nums">
               {actasSesion}
             </span>

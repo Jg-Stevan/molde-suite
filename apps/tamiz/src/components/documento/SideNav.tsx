@@ -105,7 +105,7 @@ export function SideNav() {
                   {hint}
                 </span>
               </span>
-              {v === "actas" && actasSesion > 0 && (
+              {v === "historial" && actasSesion > 0 && (
                 <span className="shrink-0 px-1.5 py-0.5 bg-marca text-black font-mono font-bold text-s2 rounded-full shadow-sm tabular-nums">
                   {actasSesion}
                 </span>

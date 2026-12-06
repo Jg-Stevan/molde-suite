@@ -20,7 +20,7 @@ import type { ImagenSimuladaId } from "../simulacion-imagenes";
 
 // NOTA (eliminación del módulo masiva): la vista "masiva" salió de la unión
 // junto con la cola/bandeja (src/lib/documento/masiva/ y MasivaView retirados).
-export type Vista = "escanear" | "analizando" | "revision" | "actas" | "resumen";
+export type Vista = "escanear" | "analizando" | "revision" | "historial" | "resumen";
 
 /** KIT e14-simulacion-imagenes-v1: opciones de simulación por imagen.
  *  SOLO store↔dispararEscaneo; el bridge resuelve el File por
@@ -31,7 +31,7 @@ interface OpcionesSimEscaneo {
   imagenSimulada: ImagenSimuladaId;
 }
 
-export interface E14Store {
+export interface DocumentoStore {
   vista: Vista;
   /** MOCK 2026-11-16 (escaneo libre y limpio): última vista APP visitada
    *  antes de la actual — destino del botón VOLVER del visor (el escáner
@@ -340,9 +340,9 @@ export interface DocumentoEnCurso {
 // ─── R-27: forma de los SET/GET que zustand entrega a cada slice ───
 // Cada slice de `store/` recibe el set/get de la MISMA tienda (patrón de
 // composición de la fachada `store.ts`): escribir cualquier campo y leer el
-// estado COMPLETO (E14Store) sin importar la fachada (cero ciclos).
+// estado COMPLETO (DocumentoStore) sin importar la fachada (cero ciclos).
 
-/** set de la tienda e14 (mismo tipo que pasa `create<E14Store>`). */
-export type E14Set = StoreApi<E14Store>["setState"];
+/** set de la tienda e14 (mismo tipo que pasa `create<DocumentoStore>`). */
+export type E14Set = StoreApi<DocumentoStore>["setState"];
 /** get de la tienda e14 — siempre devuelve el estado completo. */
-export type E14Get = StoreApi<E14Store>["getState"];
+export type E14Get = StoreApi<DocumentoStore>["getState"];

@@ -23,7 +23,7 @@ const ESCANEAR: ItemNav = {
 };
 
 const ACTAS: ItemNav = {
-  vista: "actas",
+  vista: "historial",
   label: "Historial",
   hint: "Documentos de la sesión",
   Icon: StitchClockIcon,

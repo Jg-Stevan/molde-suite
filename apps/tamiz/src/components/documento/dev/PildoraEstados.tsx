@@ -37,7 +37,7 @@ const BANCO = [
   { archivo: 'acta-e14-pag1.png', etiqueta: 'ACTA E-14 · pág 1' },
 ];
 
-const VISTAS: Vista[] = ['escanear', 'analizando', 'revision', 'actas', 'resumen'];
+const VISTAS: Vista[] = ['escanear', 'analizando', 'revision', 'historial', 'resumen'];
 
 const AVISOS = [
   { motivo: 'ESCANEO_FALLIDO', accion: 'reintentar' },

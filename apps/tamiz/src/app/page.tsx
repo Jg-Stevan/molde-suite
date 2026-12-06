@@ -158,7 +158,7 @@ export default function Page() {
         return;
       if (document.querySelector('[role="dialog"]')) return;
       if (e.key === "1") navegar("escanear");
-      else if (e.key === "2") navegar("actas");
+      else if (e.key === "2") navegar("historial");
       else if (e.key === "3") navegar("resumen");
       else if (e.key === "?" || e.key === "h" || e.key === "H") abrirAyuda();
     };
@@ -193,7 +193,7 @@ export default function Page() {
               {vista === "escanear" && <ScanView />}
               {vista === "analizando" && <AnalyzingView />}
               {vista === "revision" && <ReviewView />}
-              {vista === "actas" && <HistorialView />}
+              {vista === "historial" && <HistorialView />}
               {vista === "resumen" && <ResumenView />}
             </div>
           </main>
@@ -207,7 +207,7 @@ export default function Page() {
           {vista !== "analizando" && vista !== "escanear" && (
             <div className="lg:hidden shrink-0">
               <BottomNav
-                mode={vista === "actas" || vista === "resumen" ? "app" : "dark"}
+                mode={vista === "historial" || vista === "resumen" ? "app" : "dark"}
               >
                 {vista === "revision" && <ReviewCtas />}
               </BottomNav>
