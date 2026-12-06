@@ -64,9 +64,9 @@ Después de cambios en `packages/*`: `bun run agent:map` desde la raíz.
 
 Estado del motor, decisiones tomadas y pendientes abiertos: `lessons/`
 (fichas por tipo de documento) y [`docs/INDICE.md`](../../docs/INDICE.md).
-*(El diagnóstico de auto-captura del A56 quedó registrado en
-[`docs/historial/2026-11-24-reporte-diag-auto-captura-a56.md`](../../docs/historial/2026-11-24-reporte-diag-auto-captura-a56.md).
-`scripts/resultados/` es local y regenerable: salió del repo el 2026-11-30.)*
+*(El diagnóstico de auto-captura del A56 salió del repo con la purga v6: se
+recupera del historial de git. `scripts/resultados/` es local y regenerable:
+salió del repo el 2026-11-30.)*
 
 ## Restricciones duras
 

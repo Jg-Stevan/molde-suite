@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    // DOM: la interfaz del detector (tipos.ts) declara HTMLCanvasElement —
+    // el evaluador es puro, pero el CONTRATO que comparte con dla-onnx
+    // describe canvas del navegador. WebWorker: mismo criterio de dla-onnx.
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": [],
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  // Todo el fuente del paquete. Los tests corren con `bun test` directo y el
+  // mismo criterio de scanner-core/dla-onnx los excluye del typecheck
+  // (2026-12-06, plan de correcciones: el paquete entra al gate de CI).
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "**/*.test.ts"]
+}

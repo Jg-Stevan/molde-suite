@@ -5,6 +5,7 @@
 // Fase E-3: la pestaña Verificación puede pedir el TECHO del motor (1600, sin
 // agrandar) para medir tinta y OCR sobre la misma imagen que ve Tamiz.
 import { dimsSinAgrandar, LADO_OCR_MOTOR } from '@molde-suite/scanner-core/molde/escala-ocr';
+import { urlAssetPublico } from '@molde-suite/scanner-core/dominio/entorno';
 
 // Las calibraciones del molde v2 (blockSize 31, area_min 150, umbrales de tinta)
 // fueron ajustadas sobre paginas de 1000 px de ancho: mantener esa escala.
@@ -24,8 +25,19 @@ const TARGET_WIDTH = 1000;
 
 async function loadPdfjs() {
   const pdfjs = await import('pdfjs-dist');
-  pdfjs.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+  // Runtime 100% same-origin (misma regla que tesseract): el worker se copia a
+  // `public/pdfjs/` por `preparar-ocr.mjs` (assets-ocr.lock.json). Antes
+  // apuntaba a jsDelivr: sin red, TODO el flujo de PDF fallaba.
+  pdfjs.GlobalWorkerOptions.workerSrc = urlAsset('/pdfjs/pdf.worker.min.mjs');
   return pdfjs;
+}
+
+/** Igual que el cierre de ocr-tesseract.ts: `blob:`/base-path no resuelven
+ *  rutas relativas, el asset sale absoluto desde el origen actual. */
+function urlAsset(ruta: string): string {
+  const conBase = urlAssetPublico(ruta);
+  if (typeof location === 'undefined') return conBase;
+  return new URL(conBase, location.href).href;
 }
 
 function dibujarEn(source: HTMLCanvasElement, w: number, h: number): HTMLCanvasElement {

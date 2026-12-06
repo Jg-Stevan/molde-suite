@@ -2,16 +2,16 @@
 //
 // Por qué existe este archivo: la regla 2 vivía solo en prosa, y alrededor de ella
 // crecieron CUATRO listas de banderas que no coincidían entre sí —
-//   · AGENTS.md:101-104            → 7 banderas (prosa, no ejecutable)
-//   · scripts/verificar-molde.ts   → 5 (le faltaban lectura_degenerada, conf_baja,
-//                                    ancla_sin_geometria; agregaba forma_sin_caja a
-//                                    propósito, §9.3 de docs/historial/2026-11-24)
-//   · Studio verificacion-veredictos.ts:49 → 2 (umbral_al_borde, zona_vacia)
-//   · Tamiz molde/edicion.ts:148-153      → 3, todas de validación
-// `ResultadoCampoUniversal.banderas` es `string[]` sin tipo (universal-types.ts:669),
+//   · AGENTS.md (regla 2, prosa)     → 7 banderas (no ejecutable)
+//   · scripts/verificar-molde.ts     → 5 (le faltaban lectura_degenerada, conf_baja,
+//                                      ancla_sin_geometria; agregaba forma_sin_caja a
+//                                      propósito, §9.3 de docs/historial/2026-11-24)
+//   · Studio verificacion-veredictos.ts → 2 (umbral_al_borde, zona_vacia)
+//   · Tamiz molde/edicion.ts         → 3, todas de validación
+// `ResultadoCampoUniversal.banderas` es `string[]` sin tipo (universal-types.ts),
 // así que el compilador no podía protestar nunca. Inventariado con script sobre los
-// 297 .ts/.tsx versionados: 62 literales estáticos + 2 familias dinámicas
-// (`si_no_diferencial_*` en :1490, `region_manuscrita_*` en evaluacion.ts:494).
+// .ts/.tsx versionados: 62 literales estáticos + 2 familias dinámicas
+// (`si_no_diferencial_*` en el motor, `region_manuscrita_*` en la evaluación de Tamiz).
 //
 // Límites deliberados: NO se tipa `banderas` como unión (tocaría todo el motor y los
 // fixtures golden, y la regla 2 se cumple igual con el predicado); NO se cambia ninguna
@@ -19,14 +19,13 @@
 // nueva y no la declara aquí, que es lo que la prosa no podía garantizar.
 
 /**
- * Umbral de confianza. Ocho literales `0.5` vivían en el motor
- * (universal-engine.ts:1346, 1657, 1714, 1724, 1744, 1866, 2172, 2742) con tres
+ * Umbral de confianza. Ocho literales `0.5` vivían en el motor con tres
  * tratamientos distintos del `null`: `confFinal === null || confFinal < 0.5`,
- * `(r.conf ?? 1) < 0.5` (:2172, que lee «sin confianza» como confianza máxima) y
- * `conf >= 0.5` (:1866, el inverso exacto de :1744). El valor sigue donde está —
+ * `(r.conf ?? 1) < 0.5` (que lee «sin confianza» como confianza máxima) y
+ * `conf >= 0.5` (el inverso exacto del segundo). El valor sigue donde está —
  * unificar los tratamientos cambia salidas y va en la fase de motor, con conteo
  * delante — pero el NÚMERO ya tiene nombre. Precedente: `CONF_MIN_BANDA`
- * (banda-fina.ts:33).
+ * (banda-fina.ts).
  */
 export const CONF_MIN = 0.5;
 
@@ -34,17 +33,17 @@ export const CONF_MIN = 0.5;
  * Banderas que anulan la lectura: si alguna está presente, un `estado === 'ok'` es
  * falso. Son la regla 2 (7) más dos que la prosa no nombra y el código ya emitía:
  *
- * · `sin_confianza_ocr` (:1640) — el OCR entregó valor sin reportar confianza. Es
+ * · `sin_confianza_ocr` (motor) — el OCR entregó valor sin reportar confianza. Es
  *   literalmente «no sé cuánto confío en esto»; la regla 2 la describe como `conf_baja`
  *   y el motor las emite por separado, así que la laguna es de documentación.
- * · `forma_sin_caja` (:1479) — firma «sí» medida sin caja impresa detectada: la tinta
- *   puede ser texto vecino. No es de la regla 2 sino del arnés (§9.3, CAMBIOS.md:1274),
+ * · `forma_sin_caja` (motor) — firma «sí» medida sin caja impresa detectada: la tinta
+ *   puede ser texto vecino. No es de la regla 2 sino del arnés (§9.3, CAMBIOS 2026-11-24),
  *   y la decisión era explícitamente «descuenta el SCORE sin tocar veredictos». Entra
  *   porque es la misma afirmación: sin caja no se puede afirmar el estado de la casilla.
  *
  * `ancla_no_encontrada` / `ocr_vacio` / `zona_vacia` / `fallback_no_verificado` las
- * empuja el endurecedor real de la regla (`endurecerFallbackNoVerificado` :2153-2187,
- * llamado en :2972 y :3019) — el motor ya cumple la regla; lo que faltaba era que el
+ * empuja el endurecedor real de la regla (`endurecerFallbackNoVerificado`, llamado
+ * desde el pipeline del documento) — el motor ya cumple la regla; lo que faltaba era que el
  * display y la medición la consultaran.
  */
 export const BANDERAS_NO_LECTURA: readonly string[] = [

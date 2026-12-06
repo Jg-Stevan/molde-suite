@@ -1,8 +1,8 @@
 'use client';
 
-// Tarjeta de recorte forense (diseno Stitch): chip de tipo, crop real, metricas de
-// tinta y barra de presencia con el umbral marcado. Extraida de
-// VerificacionTab.tsx; la decision de veredicto sigue en verificacion-veredictos.
+// Tarjeta de recorte forense (diseño Stitch): chip de tipo, crop real, métricas de
+// tinta y barra de presencia con el umbral marcado. Extraída de
+// VerificacionTab.tsx; la decisión de veredicto sigue en verificacion-veredictos.
 import { type ReactNode } from 'react';
 import { Crop, PenOff } from 'lucide-react';
 import type { EncuadrePagina, ResultadoCampoUniversal } from '@/lib/molde/universal-types';

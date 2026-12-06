@@ -54,6 +54,8 @@ script).
 | [auditoria/2026-12-06-revision-codigo.md](auditoria/2026-12-06-revision-codigo.md) | 2026-12-06 | Auditoría archivo por archivo (P0/P1/D1-D9 ejecutados: CAMBIOS #72). |
 | [auditoria/2026-12-06-inventario-documentacion.md](auditoria/2026-12-06-inventario-documentacion.md) | 2026-12-06 | Inventario de docs y comentarios con densidades medidas y recomendaciones D1-D8. |
 | [auditoria/2026-12-06-plan-reduccion.md](auditoria/2026-12-06-plan-reduccion.md) | 2026-12-06 | Plan de reducción con decisiones del dueño (clase `vigente`) y tabla de vigencia D8. |
+| [auditoria/2026-12-06-plan-correcciones.md](auditoria/2026-12-06-plan-correcciones.md) | 2026-12-06 | Plan de correcciones de la revisión externa (clase `vigente`): fases A-D, vetos de la fila #72 respetados. |
+| [PLANTILLA-PROGRESO-SESION.md](PLANTILLA-PROGRESO-SESION.md) | — | Plantilla del protocolo «Continuidad de sesión» (AGENTS.md raíz); la copia viva en la raíz NO se versiona. |
 | [PROMPT-MOLDE-CHAT.md](PROMPT-MOLDE-CHAT.md) | — | Cómo pedir un molde a un chat de IA con el contrato actual. |
 | [benchmark-v3/RESULTADOS.md](benchmark-v3/RESULTADOS.md) | 2026-11-27 | Resultados consolidados del benchmark V3 (latencia, calidad, tinta, fidelidad). |
 | [benchmark-v3/MOTORES.md](benchmark-v3/MOTORES.md) | 2026-11-27 | Fichas de motores y compatibilidad `onnxruntime-web` 1.31.1; veredicto Chandra. |

@@ -30,6 +30,13 @@ import { logger } from '../../logger';
 export async function evaluarEstructuraDelActa(
   fotoProcesada: string,
 ): Promise<EstructuraActa | null> {
+  // FUENTE DEL MOLDE (contrato de orden, revisión 2026-12-06): este gate corre
+  // ANTES del OCR (pipeline.ts, etapa LAYOUT — «un documento equivocado no debe
+  // gastar un OCR completo») y la identificación corre DESPUÉS del OCR. En esta
+  // etapa el único molde posible ES el activo: un acta identificada más adelante
+  // sin molde activo se salta este gate. Alinear con `evaluarMoldeMultipagina`
+  // (que sí usa el IDENTIFICADO) exigiría re-correr el gate tras identificar —
+  // decisión de producto, no un cambio de fuente aquí.
   const molde = moldeActivo();
   if (!molde?.layout || molde.layout.reglas.length === 0) return null; // etapa saltada
   if (!leerFlags().dlaOnnx) return null; // señales ONNX apagadas por el operador

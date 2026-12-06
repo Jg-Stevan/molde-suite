@@ -90,7 +90,9 @@ export interface Repo {
   crearMolde(input: MoldeInput): Promise<Resultado<{ id: string }>>;
   actualizarMolde(id: string, patch: MoldePatch): Promise<Resultado<undefined>>;
   eliminarMolde(id: string): Promise<Resultado<undefined>>;
-  listarPruebas(moldeId?: string): Promise<Resultado<PruebaDB[]>>;
+  /** `total` = X-Total del filtro (puede exceder `data.length`: lista truncada
+   *  por `take` — el aviso de truncado lo decide la UI, no la capa de datos). */
+  listarPruebas(moldeId?: string): Promise<Resultado<PruebaDB[]> & { total?: number }>;
   obtenerPrueba(id: string): Promise<Resultado<PruebaDetalleDB>>;
   crearPrueba(input: PruebaInput): Promise<Resultado<{ id: string }>>;
   actualizarPrueba(id: string, patch: PruebaPatch): Promise<Resultado<undefined>>;

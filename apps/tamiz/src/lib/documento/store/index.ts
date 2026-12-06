@@ -229,7 +229,8 @@ function crearCaptura(
         fuente,
         frameActual: frame,
         intento: intentoArg ?? 1,
-        maxIntentos: 3,
+        // (maxIntentos usa el default del bridge — ??: 3; pasar el mismo
+        // número era duplicar la constante en dos capas.)
         imagenSimulada: sim?.imagenSimulada,
         onProgreso: (p: ProgresoAnalisis) => set({ progresoAnalisis: p }),
         onRescateTardio: (real, tiempoRealMs) => {
@@ -695,7 +696,6 @@ function crearCaptura(
           quad,
           (p) => set({ progresoAnalisis: p }),
           rotacionNueva,
-          undefined,
           true,
         );
         set({ documentoActual: actaNueva, progresoAnalisis: null, recortando: false });

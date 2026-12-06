@@ -1,7 +1,8 @@
 {
   "_comentario": "Assets del OCR del verificador de Molde Studio: warp (OpenCV) + Tesseract fast PSM 3. Runtime 100% same-origin. Lo que ya viene en npm se copia del árbol instalado; lo que no (OpenCV core, traineddata) se descarga UNA vez fijado por SHA-256 — si el origen cambia, el script PARA. Mismos archivos probados que apps/tamiz (assets.lock.json), sin dependencias npm nuevas.",
   "copias_npm": [
-    { "paquete": "tesseract.js", "origen": "dist/worker.min.js", "destino": "public/tesseract/worker.min.js" }
+    { "paquete": "tesseract.js", "origen": "dist/worker.min.js", "destino": "public/tesseract/worker.min.js" },
+    { "paquete": "pdfjs-dist", "origen": "build/pdf.worker.min.mjs", "destino": "public/pdfjs/pdf.worker.min.mjs", "_nota": "worker de pdf.js same-origin (antes apuntaba a jsDelivr: sin red, el flujo de PDF fallaba). El `workerSrc` lo resuelve pdf-client.ts con urlAssetPublico; sin hash a propósito — va atado a la versión instalada de pdfjs-dist, igual que el worker de tesseract." }
   ],
   "copias_npm_patron": [
     { "paquete": "tesseract.js-core", "patron": "^tesseract-core(?:-[a-z]+)?-lstm\\.wasm\\.js$", "destinoDir": "public/tesseract", "_nota": "El patrón anterior (-.*-lstm) NO cuadraba con tesseract-core-lstm.wasm.js —el core sin SIMD, que es el que pide tesseract.js en aparatos viejos— así que ese asset solo existía porque estaba versionado a mano. Corregido el 2026-12-05 al des-versionar." }

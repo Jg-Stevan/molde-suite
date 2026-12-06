@@ -8,14 +8,11 @@
 //  · Cada fila: { id, nombre, guardadoEn (ISO), version, json (molde plano),
 //    checksum? } — el json se guarda SIN sobre (ya validado al importar).
 //  · API cruda de IndexedDB, sin dependencias nuevas.
-//  · activarGuardado NO revalida: delega en activarMolde() del registry
-//    (misma validación que siempre — un solo camino de verdad).
-//  · migrarDesdeLocalStorage(): si hay un molde activo viejo en localStorage,
-//    lo copia a la biblioteca (idempotente — mismo contenido, misma id).
+//  · (2026-12-06, revisión externa): `activarGuardado` y `migrarDesdeLocalStorage`
+//    salieron — su único consumidor era PanelMoldes, retirado con la liquidación.
 
 import type { MoldeUniversal } from '@molde-suite/scanner-core/molde/universal-types';
 import { pedir } from '../idb';
-import { activarMolde } from './registry';
 
 const DB_NOMBRE = 'tamiz-moldes-v1';
 const STORE = 'moldes';
@@ -211,33 +208,4 @@ export async function moldePorNombre(nombre: string): Promise<MoldeUniversal | n
   if (!nombre) return null;
   const fila = (await listarMoldes()).find((f) => f.nombre === nombre);
   return fila?.json ?? null;
-}
-
-/** Carga la fila y activa su molde vía el registry EXISTENTE (validación
- *  única — aquí no se duplica esMoldeUniversal). */
-export async function activarGuardado(
-  id: string,
-): Promise<{ ok: boolean; errores: string[]; nombre?: string }> {
-  const db = await abrirDb();
-  const fila = await pedir(db.transaction(STORE, 'readonly').objectStore(STORE).get(id) as IDBRequest<GuardadoMolde | undefined>);
-  db.close();
-  if (!fila) return { ok: false, errores: ['El molde guardado ya no existe en el dispositivo.'] };
-  return activarMolde(fila.json);
-}
-
-/** Migra el molde activo viejo (localStorage `tamiz.moldeActivo.v1`) a la
- *  biblioteca IndexedDB. Silencioso y UNIFORME: pasa por `guardarMolde`, así la
- *  copia migada cae en la misma fila del documento (id por `documento`) en vez de
- *  abrir una segunda con prefijo `molde_local_` — que era otra fuente de duplicados. */
-export async function migrarDesdeLocalStorage(): Promise<void> {
-  try {
-    if (typeof window === 'undefined') return;
-    const crudo = window.localStorage.getItem('tamiz.moldeActivo.v1');
-    if (!crudo) return;
-    const molde = JSON.parse(crudo) as MoldeUniversal;
-    if (typeof molde?.nombre !== 'string' || typeof molde?.campos === 'undefined') return;
-    await guardarMolde(molde);
-  } catch {
-    /* migración best-effort: nunca bloquea el panel */
-  }
 }

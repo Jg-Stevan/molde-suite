@@ -270,7 +270,7 @@ export function useSesionCamara(config: Config): {
 
   // ---- loop de frames (anillo + calidad viva) ----
   // P2-D (tarea D — plan agente externo): con el flag `frameLoop`
-  // (tamiz.flags.v1, DEFAULT OFF) el bucle lo lleva CameraFrameLoop del core
+  // (tamiz.flags.v1) el bucle lo lleva CameraFrameLoop del core
   // (rVFC + detección OpenCV en worker + disparo k-de-n + compuerta de
   // quietud MotionStabilizer) y live.corners queda cableado al overlay del
   // quad. Con el flag OFF el camino es el rAF propio de 250 ms, EXACTO al

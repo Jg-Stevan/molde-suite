@@ -38,7 +38,6 @@ import {
   ErrorRescateHeic,
   processImage,
 } from "@molde-suite/scanner-core/core/image-processor";
-import type { OrigenQuad } from "@molde-suite/scanner-core/core/image-processor";
 import { defaultQuad } from "@molde-suite/scanner-core/core/types";
 import type {
   PageFilter,
@@ -341,11 +340,6 @@ export class RealCoreBridge implements BridgeAnalisis {
     quad: Quad,
     onProgreso?: (p: ProgresoAnalisis) => void,
     rotacionOverride?: number,
-    // KIT quad-sobel-v1 (P1 §4-B): origen del quad cuando la detección
-    // corrió (mejorarResolución). El recorte MANUAL del editor (store) no lo
-    // pasa — el quad lo puso el usuario, ninguna detección corrió → undefined
-    // → token ausente (n/d no miente).
-    quadOrigen?: OrigenQuad | "pagina-completa" | null,
     // KIT esquinas-suaves-v1 (Q2): recorte del editor = decisión CON VISTA.
     manual = false,
   ): Promise<Documento> {
@@ -392,7 +386,6 @@ export class RealCoreBridge implements BridgeAnalisis {
         quad,
         rotacion,
         emitir,
-        quadOrigen,
         manual,
         parcial,
       ).then(
@@ -434,15 +427,13 @@ export class RealCoreBridge implements BridgeAnalisis {
     //    Sobel del core — MISMA vía del pipeline de escaneo). Si no detecta
     //    (imagen sin bordes), quad identidad: la foto entera es el acta —
     //    degradación honesta (§0: sin datos reales no se inventa).
-    //    KIT quad-sobel-v1 (P1 §4-B): el origen viaja con el quad — y en
-    //    el catch el origen es null (ni siquiera corrió el Sobel — n/d no
-    //    miente, misma filosofía del T-A).
+    //    (revisión 2026-12-06: el `quadOrigen` que viajaba desde aquí salió —
+    //    el pipeline de recorte nunca lo consumía; el origen que SÍ se registra
+    //    vive en el pipeline de análisis.)
     let quad: Quad;
-    let quadOrigen: OrigenQuad | "pagina-completa" | null = null;
     try {
       const detalle = await detectarQuadDeFoto(fotoNueva);
       quad = detalle.quad;
-      quadOrigen = detalle.origen;
     } catch {
       // sin detección sobre la foto nueva: quad identidad — la foto entera es el acta (degradación honesta)
       quad = defaultQuad();
@@ -452,7 +443,7 @@ export class RealCoreBridge implements BridgeAnalisis {
     //    es la ORIGINAL del disparo (identidad); su fotoOriginal pasa a ser
     //    la full-res que aterrizó.
     const actaBase: Documento = { ...acta, fotoOriginal: fotoNueva };
-    return this.recortar(actaBase, quad, onProgreso, undefined, quadOrigen);
+    return this.recortar(actaBase, quad, onProgreso, undefined);
   }
 
   /**

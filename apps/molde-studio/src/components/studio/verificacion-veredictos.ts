@@ -17,11 +17,8 @@ import { motivosContraOk } from '@molde-suite/scanner-core/molde/veredicto-campo
 export {
   cajaPintada,
   chipEncuadre,
-  deltaMedicion,
-  ENCUADRE_CHIP_MIN,
   filasMedicionBruta,
   insigniaUbicacion,
-  LADO_LEIBLE,
   pct,
   recorteVisible,
   rotuloDocumentoNoIdentificado,

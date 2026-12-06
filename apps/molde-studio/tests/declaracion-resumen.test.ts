@@ -8,7 +8,6 @@ import {
   agregarDeclaracion,
   campoDeclaradoDesdePalabras,
   faroDeDeclaracion,
-  quitarDeclaracion,
 } from '@/lib/molde/declaracion-resumen';
 import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 
@@ -116,7 +115,7 @@ describe('campoDeclaradoDesdePalabras — geometría y relación', () => {
   });
 });
 
-describe('agregarDeclaracion / quitarDeclaracion — lista explícita', () => {
+describe('agregarDeclaracion — lista explícita', () => {
   test('append en orden, rótulo por id y limpieza de ocultos', () => {
     const c1 = agregarDeclaracion(undefined, 'campo_a', 'Emisor');
     expect(c1.campos).toEqual(['campo_a']);
@@ -128,16 +127,5 @@ describe('agregarDeclaracion / quitarDeclaracion — lista explícita', () => {
     const c3 = agregarDeclaracion(c2, 'campo_a', 'Pagador');
     expect(c3.campos).toEqual(['campo_b', 'campo_a']);
     expect(c3.etiquetas).toEqual({ campo_a: 'Pagador', campo_b: 'Receptor' });
-  });
-
-  test('quitar saca el id y su rótulo; la lista queda vacía, no ausente', () => {
-    const c = agregarDeclaracion(undefined, 'campo_a', 'Emisor');
-    const q = quitarDeclaracion(c, 'campo_a');
-    expect(q.campos).toEqual([]);
-    expect(q.etiquetas).toBeUndefined();
-  });
-
-  test('sin config previa, quitar devuelve lista vacía (no undefined)', () => {
-    expect(quitarDeclaracion(null, 'campo_x').campos).toEqual([]);
   });
 });

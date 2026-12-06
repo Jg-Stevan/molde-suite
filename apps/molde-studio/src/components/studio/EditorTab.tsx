@@ -874,19 +874,9 @@ export default function EditorTab() {
 
 
   async function guardar() {
-    // G-10: no se puede guardar un molde que el motor no pueda ejecutar
-    // (ancla_relativa con ancla vacía o zonas inválidas).
-    if (molde) {
-      const problemas = erroresMolde(molde);
-      if (problemas.length) {
-        toast({
-          title: 'El molde tiene problemas',
-          description: problemas.slice(0, 3).join(' · ') + (problemas.length > 3 ? ` … (+${problemas.length - 3})` : ''),
-          variant: 'destructive',
-        });
-        return;
-      }
-    }
+    // G-10 se cumple en UNA sola capa: `guardarMoldeActual` (studio-store)
+    // valida con `erroresMolde` y avisa con el mismo toast — validar aquí
+    // también duplicaba el cálculo y el aviso (N2: una sola ruta de guardado).
     setGuardando(true);
     try {
       await guardarMoldeActual();
