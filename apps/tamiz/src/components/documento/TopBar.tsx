@@ -18,16 +18,6 @@ import { useDocumentoStore } from "@/lib/documento/store";
 import type { Documento, EstadoDocumento } from "@/lib/documento/fachada";
 import { textoDelBanner } from "@/lib/documento/ui/banner";
 import { StitchArrowLeftIcon, StitchCloudCheckIcon } from "./icons";
-// KIT e14-observabilidad-v1 (agente 2 · C2): badge DEV — chip no intrusivo
-// que recuerda que el modo de diagnóstico está activo. Re-render barato:
-// evento DOM intra-pestaña + storage cross-pestaña (CERO timers — dev/puente).
-import { useModoDev } from "./dev/puente";
-// TEMPORAL-DEV-CONVERSION: chip espejo del badge DEV — abre el visor de la
-// conversión datalab en una pestaña nueva (reemplaza al bloque de exportación
-// retirado de ReviewView). Visible en modo dev y, SIN modo dev, en capturas
-// RECHAZADAS (debido 2026-11-27: ver qué se leyó cuando el documento se cayó).
-// Retirable borrando esta línea y el JSX del bloque.
-import { BotonConversionDev } from "./dev/BotonConversionDev";
 
 /** D1: estilo por estado — SOLO lo que el consumidor lee (`pill`, `dot`,
  *  `ping`). Limpieza 2026-12-03: caían los campos `palabra` y `score`, que
@@ -119,8 +109,6 @@ export function TopBar() {
   const alternarConexion = useDocumentoStore((s) => s.alternarConexion);
   const navegar = useDocumentoStore((s) => s.navegar);
   const acta = useDocumentoStore((s) => s.documentoActual);
-  // KIT e14-observabilidad-v1 (agente 2 · C2): modo dev reactivo.
-  const modoDev = useModoDev();
 
   const nube = acta ? nubeTransmision(acta.status, online) : null;
 
@@ -135,8 +123,6 @@ export function TopBar() {
         >
           <StitchArrowLeftIcon />
         </button>
-        {/* KIT e14-observabilidad-v1 (agente 2 · C2): badge DEV en la esquina
-            del contenido central — jamás intrusivo, solo recuerda el modo. */}
         <div className="relative min-w-0">
           {acta ? (
             <PillEstado acta={acta} />
@@ -145,19 +131,6 @@ export function TopBar() {
               REVISIÓN DE DOCUMENTO
             </h1>
           )}
-          {modoDev && (
-            <span
-              title="Modo desarrollador activo"
-              className="absolute -top-2 -right-2 pointer-events-none font-mono text-s1 font-black tracking-widest px-1.5 py-px rounded-md border border-marca/60 bg-ink-1 text-marca shadow-sm"
-            >
-              DEV
-            </span>
-          )}
-          {/* TEMPORAL-DEV-CONVERSION — chip espejo (-bottom-2) del badge DEV.
-              Dueño 2026-11-29: visible SIEMPRE que haya acta, en cualquier
-              estado y sin modo dev — es cómo se ve qué leyó el motor en crudo
-              (HTML renderizado + .md/.json en texto plano). */}
-          {acta && <BotonConversionDev />}
         </div>
         {nube ? (
           <button
