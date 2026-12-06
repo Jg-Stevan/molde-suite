@@ -121,8 +121,8 @@ Reglas de obligado cumplimiento para cualquier cambio en motor, molde o UI:
    comparten SIEMPRE el mismo sistema de coordenadas. Si el motor gira o rectifica
    la hoja para leerla, la imagen que ve el operador es ESA. Prohibido dibujar
    overlays con rects de un cuadro sobre una imagen de otro, y prohibido que un
-   control de edición gire la foto sin re-evaluar (`rotarFoto`,
-   `apps/tamiz/src/lib/documento/store/index.ts:764` — hoy hornea la rotación «sin
+   control de edición gire la foto sin re-evaluar (`rotarFoto` en
+   `apps/tamiz/src/lib/documento/store/index.ts` — hoy hornea la rotación «sin
    re-ejecutar el pipeline», así que los chips quedan en la orientación vieja).
    *(Medido 2026-12-02 por CDP sobre el A56: una hoja importada boca abajo dio
    lecturas correctas con los `rect` en el marco rotado 180° — los caían donde no
@@ -180,9 +180,9 @@ dumps: esa ruta es local y regenerable.
 
 Ver también `ARCHITECTURE.md` (flujo de datos), `.agent/repo-map.md` (mapa **generado, no versionado**: `bun run agent:map`
 determinista generado) y los `AGENTS.md` fractales que EXISTEN: raíz,
-`apps/tamiz/AGENTS.md`, `apps/molde-studio/AGENTS.md` y
-`packages/scanner-core/AGENTS.md`. `packages/layout-core` y `packages/dla-onnx`
-**no tienen el suyo**: sus reglas viven aquí y en `docs/adr/`.
+`apps/tamiz/AGENTS.md`, `apps/molde-studio/AGENTS.md`,
+`packages/scanner-core/AGENTS.md`, `packages/layout-core/AGENTS.md` y
+`packages/dla-onnx/AGENTS.md`.
 
 ## Comandos verificados (usa EXACTAMENTE estos)
 
@@ -257,7 +257,8 @@ de sitios donde el programa se contradice a sí mismo.
   y los tests de Tamiz no tienen shim de DOM; añadirlo es dependencia nueva (prohibida sin el
   dueño). La paridad que sí existe es la de filtros: `apps/tamiz/tests/filtros-paridad.test.ts`.
 - **`MESES` no es una tabla duplicada**: `molde/respaldos.ts:93` es un `Record` de nombres
-  completos (incluida la variante `setiembre`) y `molde/universal-engine.ts:1949` es un array
+  completos (incluida la variante `setiembre`) y el `const MESES` local de
+  `molde/universal-engine.ts` es un array
   **local** de abreviaturas de 3 letras indexadas por posición. Unificarlas altera qué fechas
   se parsean. Los parsers siguen siendo distintos a propósito (`transformarFechaMesAnio`
   exige «de» y acepta hasta 2200; `parsearFechaTexto` lo hace opcional y valida 1900–2100).
@@ -277,9 +278,6 @@ de sitios donde el programa se contradice a sí mismo.
   Paridad fijada en
   `packages/layout-core/tests/geom.test.ts` (tolerancia 1e-14 por `x2-x1` vs `w*h`, más paridad de
   *decisión*, que es lo que importa).
-- `apps/tamiz/.../conversion/chandra-bridge.ts:162` tiene un quinto predicado geométrico
-  (`lineaEnRect` sobre tuplas `BBox`, suelo `Math.max(1, área)` y corte 0.6) que **no es una IoU**:
-  decide si una línea de OCR cae dentro de una caja del molde. No se fusiona con nada.
 - **Los tres números de resolución ya no son tres reglas** (Fase E): **1600** es un techo compartido
   (`scanner-core/molde/escala-ocr`: `LADO_OCR_MOTOR`, `escalaSinAgrandar`, `dimsSinAgrandar`) y
   **nunca agranda**; **2048** es el techo de layout compartido (`core/canvas-imagen: LADO_LAYOUT`);
@@ -291,15 +289,13 @@ de sitios donde el programa se contradice a sí mismo.
   del encuadre caiga en el borde). El `clamp01` del barrel y el del worker sí son el mismo y siguen siendo dos, porque
   fundirlos exige añadir `layout-core` como dependencia de `dla-onnx` y tocar un worker cargado por
   URL. Renombrar quitó el falso positivo; la duplicación restante está acotada y es barata.
-- **Pares que el AST agrupa y no son duplicación real**: `pareceChandra` vs `pareceChandraPropio`,
-  `apps/tamiz/.../core/quality.ts` vs `core/calidad.ts`, `useArrastreZonas` vs `QuadEditor`,
+- **Pares que el AST agrupa y no son duplicación real**: `apps/tamiz/.../core/quality.ts` vs
+  `core/calidad.ts`, `useArrastreZonas` vs `QuadEditor`,
   `fechaDeTexto` (Tamiz, lee el .md) vs `fechaLegible` (Studio, formatea un valor), `veredictoDe`
   (display de Studio) vs `clasificarDesenlace` (motor de Tamiz), y el cuarto `pedir`
-  (`almacen.ts:35-40`, 6 líneas, radio prohibido). Los tipos Chandra tampoco: `BloqueChandra` /
-  `ConversionChandra` del paquete describen lo que **Tamiz emite**; `BloqueChandra` /
-  `ChandraConvert` de `importar-chandra.ts` describen lo que **el parser del laboratorio acepta**
-  (aridades incompatibles: `number[][][]` vs `Punto[]`). Fundirlos obligaría a tipar como válido lo
-  que el runtime rechaza (Fase F-4).
+  (`almacen.ts:35-40`, 6 líneas, radio prohibido).
+  *(Los pares Chandra salieron de esta lista con la vía datalab: `chandra-bridge.ts` e
+  `importar-chandra.ts` se retiraron el 2026-12-06 — D1 + decisión del dueño, CAMBIOS #72.)*
 - **Falsos positivos del censo de exports (Fase G), para no re-medirlos**: los 8 exports residuales
   de `apps/molde-studio/src/components/ui/*` son librería vendida por shadcn (`components.json` está
   en el repo y la CLI regenera esos archivos), no superficie propia. Y `comoXYXY` aparece duplicada
@@ -309,8 +305,8 @@ de sitios donde el programa se contradice a sí mismo.
   con `packages/layout-core/src/nms.ts` porque el worker se carga suelto en el navegador.
 - **`bridge/ocr.ts` vs `molde/ocr-proveedor.ts` no están duplicados**: el primero fija y
   restaura el PSM por un bug real documentado en su propio archivo.
-- **`apps/tamiz/src/lib/documento/flags.ts:88 warpCompartido: false`** es un kill-switch
-  documentado (lo consume `pipeline.ts:160-163`), no deuda.
+- **`warpCompartido: false` en `apps/tamiz/src/lib/documento/flags.ts`** es un kill-switch
+  documentado (lo consume el bloque de warp de `pipeline.ts`), no deuda.
 - **Cuatro cosas que el análisis creía muertas y no lo estaban**: `scripts/entrega/bench-ocr`
   lo ancla el `createRequire` de `scripts/verificar-impresos.ts` (es lo que hace reproducibles
   los números del banco); (`importar-chandra.ts` se RETIRÓ entero el 2026-12-06 — D1 + decisión del dueño, ver CAMBIOS #72);
@@ -558,9 +554,10 @@ Una sesión de agente que muere a mitad de refactor pierde el trabajo que no
 está en disco. Protocolo:
 
 1. **Al empezar un trabajo multi-paso**, deja un `PROGRESO-SESION.md` en la
-   raíz: objetivo, checklist por fase, rutas tocadas, comando de verificación
-   y «cómo reanudar». Si lo versionas, añade su fila a `docs/NOTAS.md` (clase
-   `vigente`) o el guard romperá el build.
+   raíz (plantilla: `docs/PLANTILLA-PROGRESO-SESION.md`): objetivo, checklist
+   por fase, rutas tocadas, comando de verificación y «cómo reanudar». El
+   archivo NO se versiona (está en `.gitignore`): es memoria de trabajo vivo,
+   no registro — la memoria permanente es la fila de `CAMBIOS.md`.
 2. **Checkpoint en disco a cada paso** — nada del estado vive solo en la
    conversación; el archivo se actualiza con cada checkbox cerrado.
 3. **Al cerrar**: la fila de `CAMBIOS.md` (+ lección si hubo causa raíz) y el

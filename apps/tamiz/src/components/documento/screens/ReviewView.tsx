@@ -900,35 +900,11 @@ export function ReviewView() {
           completa (ZoomableVisor, hasta 6×).
           max-w-md centrado aquí y en la zona fija. */}
       <div className="flex-1 min-h-0 overflow-hidden max-w-md lg:max-w-2xl xl:max-w-3xl mx-auto w-full px-4 lg:px-6 py-3 space-y-3 lg:space-y-4 flex flex-col">
-        {/* Banner de ubicación RETIRADO (dueño 2026-12-03): el nombre del
-            documento pasó a la píldora de la TopBar y estos ~48 px (fila 36 +
-            gap 12) se los llevó la foto. */}
-
-        {/* Mantenedor (2026-11-17): los chips TRANSMISIÓN / MESA / PÁG se
-            RETIRARON — duplicaban datos que ahora lista el CHECK LIST (grupo
-            «Campos Obligatorios»: cabecera, tipo, mesa, página). Solo quedó el
-            banner de ubicación (nombre del puesto) arriba de la tarjeta. */}
-
-        {/* LÍNEA DE ID («KIT --- · --- · -/-» + «MESA · POR KIT») — ELIMINADA
-            a pedido del mantenedor. La identidad del acta sigue VIVA en el resto de
-            la app: check list (Campos Obligatorios), clasificación
-            (dedup, infoTitulo) e informe ZIP. Cero cambios de
-            lógica: solo se retiró el bloque visual del KIT consenso-frankfurt
-            (Task 122, FASE 5 §6.2). */}
-
-        {/* G4 (KIT gate-v2): el banner informativo del envío manual
-            fue ELIMINADO — el recorte es un flujo NORMAL: re-evalúa y si
-            da OPTIMA se auto-envía (aplicarRecorte → mismo camino de
-            analisisCompletado). OPTIMA es un estado TRANSITORIO: nunca se
-            renderiza en REVISIÓN. */}
-
-        {/* EN_RH (no cubierto por mocks — §2) — AUTO (2026-11-27): el bloque
-            habla del DOCUMENTO, no de la clasificación electoral. «CLASIFICACIÓN
-            PENDIENTE · INTENTO x DE y» salió: para un recibo era ruido, y
-            repetir la foto no cambia una biblioteca sin plantilla para ese papel.
-            El aviso en sí se fue a la ZONA FIJA, pegado encima del CTA (dueño
-            2026-12-04): arriba del todo competía con «Datos extraídos» y dejaba
-            el motivo lejos del botón que lo resuelve. */}
+        {/* Fuera de esta columna (decisiones del dueño 2026-11/12, ver
+            CAMBIOS): banner de ubicación (vive en la TopBar), chips
+            TRANSMISIÓN/MESA/PÁG (viven en el check list), línea de ID, banner
+            del envío manual (OPTIMA es transitorio, se auto-envía) y el aviso
+            EN_RH (vive en la zona fija, junto al CTA). No reañadirlos aquí. */}
 
         {/* Fase 3 (multipágina): documento en curso con páginas PENDIENTES —
             bloque de progreso (mock «paginas faltantes») ARRIBA de todo. */}

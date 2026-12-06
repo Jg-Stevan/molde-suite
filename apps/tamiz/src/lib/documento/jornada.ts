@@ -1,7 +1,7 @@
 /**
  * KIT L6 (ROADMAP fase lógica): persistencia de la JORNADA — IndexedDB
- * VANILLA (mismo patrón de masiva/cola.ts: cero dependencias nuevas, kit
- * §0.3) para que un cierre de navegador / pestaña matada / batería agotada
+ * VANILLA (cero dependencias nuevas — kit §0.3) para que un cierre de
+ * navegador / pestaña matada / batería agotada
  * NO pierda el turno del operador.
  *
  * Qué persiste:
@@ -12,8 +12,8 @@
  *    para restaurar un crash a mitad de REVISIÓN. Solo actas reales
  *    (fuente CAMARA/ARCHIVO); SIMULACIÓN jamás ocupa el slot. KIT e69: las
  *    fotos ya NO duermen como dataURLs base64 (+33 % de inflación sobre los
- *    bytes reales, 2.4–16.9 MB por acta) sino como Blobs NATIVOS — mismo
- *    patrón e68 de masiva/cola.ts: compactar al escribir, materializar al
+ *    bytes reales, 2.4–16.9 MB por acta) sino como Blobs NATIVOS — patrón
+ *    e68: compactar al escribir, materializar al
  *    leer; el contrato Documento en RAM queda INTACTO (consumidores con dataURLs).
  *    Desenlace ENVIADA → fotoOriginal fuera (liberada — §3 del plan e68).
  *
@@ -307,10 +307,10 @@ export async function guardarJornada(estado: EstadoJornada): Promise<void> {
 }
 
 // ─── e69-blob-jornada-v1 — MIGRACIÓN base64 → Blob (fotos del slot) ───
-// Mismo patrón e68 de masiva/cola.ts (compactar al escribir, materializar
-// al leer) — helpers DUPLICADOS a propósito: extraerlos tocaría cola.ts y
-// los QA del repo escanean literales de código ahí (jamás romper suites
-// por una refactorización). El contrato Documento NO cambia (consumidores con
+// Patrón e68 (compactar al escribir, materializar al leer) — helpers
+// DUPLICADOS a propósito: son la frontera IDB de ESTE archivo; moverlos a un
+// módulo compartido tocaría suites que escanean literales de código aquí
+// (jamás romper suites por una refactorización). El contrato Documento NO cambia (consumidores con
 // dataURLs en RAM) — la transformación vive SOLO en la frontera IDB.
 
 /** e69 — envoltorio del slot: el acta DUERME sin dataURLs (salen del
@@ -331,7 +331,7 @@ function esSlotActa(registro: unknown): registro is SlotActa {
 
 /** dataURL → Blob: los bytes EXACTOS del base64 (Uint8Array → Blob con su
  *  MIME). null si no parsea (el caller CONSERVA el string — jamás perder
- *  una foto por un parseo). Gemelo de cola.ts (comentario arriba). */
+ *  una foto por un parseo). Conversión e68 de la frontera IDB (comentario arriba). */
 function dataUrlABlob(dataUrl: string): Blob | null {
   // Sin flag `s` (target < es2018): el base64 de canvas/FileReader jamás
   // trae saltos de línea.
@@ -350,7 +350,7 @@ function dataUrlABlob(dataUrl: string): Blob | null {
 
 /** Blob → dataURL (FileReader del navegador — determinista: mismos bytes +
  *  MIME ⇒ mismo string; null si falla — el caller sigue sin foto y los
- *  guards existentes degradan honesto). Gemelo de cola.ts. */
+ *  guards existentes degradan honesto). Conversión e68 inversa. */
 function blobADataUrl(blob: Blob): Promise<string | null> {
   return new Promise((resolve) => {
     try {

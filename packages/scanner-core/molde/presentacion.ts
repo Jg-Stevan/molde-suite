@@ -1,9 +1,9 @@
-// Presentacion forense del resultado del motor (ronda #37): las reglas de COMO se
-// muestra una corrida —que veredicto le toca, que caja se pinta, que dicen los chips—
-// vivian solo en Molde Studio, asi que Tamiz no podia decir lo mismo sobre la misma
-// hoja. Se trasladan aqui SIN tocar una asercion: son puras de modulo y no dependen de
-// React ni de iconos, asi que las dos apps las comparten. Lo que si queda por app es lo
-// estetico: `COLOR_VEREDICTO`, `PruebaDetalle` y `detalleObligatorio` (clases CSS e
+// Presentación forense del resultado del motor (ronda #37): las reglas de CÓMO se
+// muestra una corrida —qué veredicto le toca, qué caja se pinta, qué dicen los chips—
+// vivían solo en Molde Studio, así que Tamiz no podía decir lo mismo sobre la misma
+// hoja. Se trasladan aquí SIN tocar una aserción: son puras de módulo y no dependen de
+// React ni de iconos, así que las dos apps las comparten. Lo que sí queda por app es lo
+// estético: `COLOR_VEREDICTO`, `PruebaDetalle` y `detalleObligatorio` (clases CSS e
 // iconos de lucide) siguen en cada `verificacion-veredictos.ts`.
 import { PISO_NO_PAPEL } from './imageproc';
 import { nuncaOk } from './veredicto-campo';

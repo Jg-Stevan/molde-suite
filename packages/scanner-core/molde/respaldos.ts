@@ -250,8 +250,9 @@ export function aplicarRespaldos(
         // está en revisión (o ausente), el valor derivado es una inferencia y se
         // marca como tal. Medido en el lote del comprobante de entrega (2026-12-03):
         // `calle` en `requiere_revision` conf 0,21 dejaba `numero_direccion` en `ok`.
-        // (`endurecerLecturaInferida` corre en :4645, ANTES de `aplicarRespaldos`
-        // en :4718, así que el barrido de durezas ya no alcanza a este campo.)
+        // (`endurecerLecturaInferida` corre ANTES de `aplicarRespaldos` en el
+        // pipeline de `evaluarDocumentoUniversal`, así que el barrido de durezas
+        // ya no alcanza a este campo.)
         destino.estado = origenFiable && !sinAnclaPropia ? 'ok' : 'requiere_revision';
         if (sinAnclaPropia) destino.banderas.push('respaldo_sin_ancla_propia');
         destino.origen = 'respaldo';
