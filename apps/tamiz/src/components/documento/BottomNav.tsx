@@ -17,9 +17,10 @@
  * chrome de la app, no dato del papel. Activo = `marca` con puntito de 3px;
  * inactivo = `tinta-2`. El marcador ocupa altura siempre para que el layout no
  * baile. SIN indicador home — `pb-safe` conserva la zona segura iOS. El badge
- * de conteo de la sesión sobrevive sobre HISTORIAL (data-driven, solo si
- * documentosSesion > 0). El slot `children` (CTAs de ReviewCtas en REVISIÓN) se
- * conserva sobre la barra, igual que antes.
+ * de conteo de la sesión se retiró (inventario P1: el contador nunca se
+ * incrementa — el conteo visible vive en el SideNav de escritorio). El slot
+ * `children` (CTAs de ReviewCtas en REVISIÓN) se conserva sobre la barra,
+ * igual que antes.
  */
 import type { ReactNode } from "react";
 import { useDocumentoStore } from "@/lib/documento/store";
@@ -35,7 +36,6 @@ export function BottomNav({
 }) {
   const vista = useDocumentoStore((s) => s.vista);
   const navegar = useDocumentoStore((s) => s.navegar);
-  const documentosSesion = useDocumentoStore((s) => s.documentosSesion);
 
   const itemLateral = ({ vista: v, label, Icon }: ItemNav) => {
     const activo = vista === v;
@@ -50,11 +50,6 @@ export function BottomNav({
       >
         <span className="relative">
           <Icon className="h-5 w-5" />
-          {v === "historial" && documentosSesion > 0 && (
-            <span className="absolute -right-2.5 -top-1.5 rounded-full bg-marca px-1.5 py-px font-mono text-s1 font-bold text-ok-tinta tabular-nums">
-              {documentosSesion}
-            </span>
-          )}
         </span>
         <span
           className={`text-s2 leading-none tracking-[0.16em] transition-colors ${

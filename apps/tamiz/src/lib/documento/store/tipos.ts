@@ -12,7 +12,6 @@
  * ENVIADO, franja del visor, feedback en botón).
  */
 import type { StoreApi } from "zustand";
-import type { PaginaObjetivo } from "@molde-suite/scanner-core/dominio/bridge";
 import type { Documento, FuenteCaptura, HistorialRow, ProgresoAnalisis } from "@molde-suite/scanner-core/dominio/types";
 import type { PageFilter, Quad } from "@molde-suite/scanner-core/core/types";
 import type { AvisoOperador, MotivoOperador } from "../errores";
@@ -45,19 +44,10 @@ export interface DocumentoStore {
   destelloKey: number;
   online: boolean;
   documentoActual: Documento | null;
-  /** Página de mesa apuntada por el escaneo en curso (D7). */
-  paginaObjetivo: PaginaObjetivo | null;
   /** Fuente de captura del próximo escaneo (D35: SIMULACIÓN = pipeline real). */
   fuente: FuenteCaptura;
   /** Archivo elegido para la fuente ARCHIVO (L2 lo consume). */
   archivoPendiente: File | null;
-  /** KIT remediacion-movil-v1 (D4 — P2 #24): bandera SÍNCRONA del
-   *  IMPORTAR — nace en el `onChange` del input file (el procesamiento del
-   *  archivo es async ~1-2 s antes de setArchivoPendiente) y BLOQUEA el
-   *  disparo automático de la cámara mientras vuela. Si el disparo automático
-   *  ya ocurrió, el operador ve el aviso explícito (cero descartes
-   *  silenciosos — el archivo importado se perdía sin avisar). */
-  importPendiente: boolean;
   /** Video vivo de la fuente CÁMARA (L3: grab del frame si el disparo no trae foto). */
   framePendiente: HTMLVideoElement | null;
   /** Último evento de progreso del pipeline (alimenta ANALIZANDO, §7.2). */
@@ -88,9 +78,6 @@ export interface DocumentoStore {
    *  p. ej. «MESA 02 · TRANSMISIÓN P1 ✓» (feedback bajo MESAS SIMULADAS). */
   simUltima: string | null;
   completadas: number;
-  asignadasHoy: number;
-  colaOffline: number;
-  solicitudesRescaneo: number;
   historial: HistorialRow[];
   /** Fase 2 (guardar cruda): rechazos CONSECUTIVOS del turno (crucen capturas —
    *  repetirFoto NO lo resetea; cualquier desenlace no-RECHAZADA lo pone a 0).
@@ -102,11 +89,6 @@ export interface DocumentoStore {
    *  `evaluarMoldeMultipagina` y el veredicto resultante manda en el acta.
    *  `null` = flujo de una página de siempre. */
   documentoEnCurso: DocumentoEnCurso | null;
-  /** KIT optimizacion-v1 (T5): contador en memoria de sesión «por qué
-   *  no se envió» — espejo PASIVO de desenlaces YA ocurridos. Sin
-   *  persistencia (igual que historial): se resetea al recargar. Claves:
-   *  advertencia:<techo> · revision:clasif-<nivel> · rechazo:<tipo>. */
-  motivosNoEnvio: Record<string, number>;
 
   navegar: (vista: Vista) => void;
   /** MODO SIMULACIÓN (regla del mantenedor): alterna el toggle «SIM» de ACTAS.
@@ -120,9 +102,6 @@ export interface DocumentoStore {
   avanzarSimulacion: () => void;
   setFuente: (fuente: FuenteCaptura) => void;
   setArchivoPendiente: (archivo: File | null) => void;
-  /** KIT remediacion-movil-v1 (D4): setea/limpia la bandera síncrona del
-   *  IMPORTAR (llamar SIEMPRE en el onChange, antes de cualquier await). */
-  setImportPendiente: (v: boolean) => void;
   /** Registra el <video> vivo de la cámara (null al detener el stream). */
   setFramePendiente: (frame: HTMLVideoElement | null) => void;
   alternarConexion: () => void;
@@ -217,10 +196,6 @@ export interface DocumentoStore {
    * (títulos en mayúsculas = estilo de toasts de Tamiz, descripciones verbatim).
    */
   reconocerTextoActa: () => Promise<void>;
-  /** Contador «por qué no se envió» (extraído de analisisCompletado —
-   *  kit optimizacion-v1 T5 A2): MISMAS claves, mismo Set anti-dup por
-   *  id, mismo incremento. Lo llama el flujo normal (analisisCompletado). */
-  contarMotivoNoEnvioActa: (acta: Documento) => void;
   /** KIT errores-operador-v1 (plan 3.1 — U1/C5): aviso PERSISTENTE del visor.
    *  Lo setean el catch de dispararEscaneo, la cuota IDB (6.10-parte) y la
    *  reanudación de cámara fallida (3.3). Los de tipo "error" NO se

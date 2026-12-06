@@ -6,7 +6,7 @@
  *
  * Qué persiste:
  *  · store «estado» (registro «jornada»): el estado LIVIANO del turno —
- *    historial (tope 200), contadores y motivosNoEnvio. SIN fotos, SIN
+ *    historial (tope 200) y contadores. SIN fotos, SIN
  *    documentos completos.
  *  · store «acta» (registro «en-revision»): el documentoActual CON sus fotos
  *    para restaurar un crash a mitad de REVISIÓN. Solo actas reales
@@ -30,6 +30,7 @@ import type { HistorialRow } from "@molde-suite/scanner-core/dominio/types";
 // Pedidos IDB promisifyados — helper compartido con molde/almacen.ts (gemelo
 // fundido; cada callsite conserva su texto de contexto, ver ./idb.ts).
 import { pedir } from "./idb";
+import { logger } from "../logger";
 
 /** DECISIÓN del dueño (inventario P1): la base deja de llamarse
  *  `e14-jornada-v1` (resto del dominio electoral) → `tamiz-jornada-v1`.
@@ -61,11 +62,7 @@ interface EstadoJornada {
   version: number;
   historial: HistorialRow[];
   completadas: number;
-  asignadasHoy: number;
   documentosSesion: number;
-  colaOffline: number;
-  solicitudesRescaneo: number;
-  motivosNoEnvio: Record<string, number>;
 }
 
 /** Registro del formato 1 (pre-renombre): el contador de la sesión se
@@ -75,10 +72,29 @@ type EstadoJornadaV1 = Omit<EstadoJornada, "documentosSesion"> & { actasSesion: 
 /** VERSION_FORMATO 2 en caliente: v1 llega con `actasSesion` y sale con
  *  `documentosSesion` (el store entero ya usa el nombre nuevo). */
 function normalizarEstadoJornada(registro: EstadoJornada): EstadoJornada | null {
-  if (registro.version === VERSION_FORMATO) return registro;
+  // Poda al leer (inventario P1): registros viejos pueden traer campos ya
+  // retirados del estado (asignadasHoy/colaOffline/solicitudesRescaneo/
+  // motivosNoEnvio) — se descartan: el formato vivo es solo lo de abajo.
+  const podado = (r: {
+    version: number;
+    historial: HistorialRow[];
+    completadas: number;
+    documentosSesion: number;
+  }): EstadoJornada => ({
+    version: r.version,
+    historial: r.historial,
+    completadas: r.completadas,
+    documentosSesion: r.documentosSesion,
+  });
+  if (registro.version === VERSION_FORMATO) return podado(registro);
   if (registro.version === 1) {
-    const { actasSesion, ...resto } = registro as unknown as EstadoJornadaV1;
-    return { ...resto, documentosSesion: actasSesion ?? 0, version: VERSION_FORMATO };
+    const { actasSesion } = registro as unknown as EstadoJornadaV1;
+    return podado({
+      version: VERSION_FORMATO,
+      historial: registro.historial,
+      completadas: registro.completadas,
+      documentosSesion: actasSesion ?? 0,
+    });
   }
   return null;
 }
@@ -404,7 +420,7 @@ function compactarActa(acta: Documento): SlotActa {
   // §4 — observabilidad: bytes REALES que duermen en IDB (Blob.size = el
   // monitor de IDB deja de reportar len×4/3 del base64). Solo con foto.
   if (slot.fotoOriginalBlob || slot.fotoProcesadaBlob || fotoOriginal || fotoProcesada) {
-    console.info("[tamiz] memoria acta", {
+    logger.info("[tamiz] memoria acta", {
       statusActa: acta.status,
       fuente: acta.fuente ?? null,
       fotoOriginalBytes: slot.fotoOriginalBlob?.size ?? 0,

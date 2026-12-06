@@ -10,7 +10,8 @@
  *    pasar por el gestor de archivos del celular) + descarga de la GUÍA
  *    (public/guia/molde-universal-chat.md) para que un chat externo arme el
  *    molde con 2 fotos — ambas entradas pasan por la MISMA puerta que
- *    PanelMoldes (importarMoldeDesdeTexto → activarMolde en el registry +
+ *    PanelMoldes retirado (inventario P1): la puerta de carga es
+ *    registrarMolde (importarMoldeDesdeTexto → activarMolde en el registry +
  *    guardado en IndexedDB); los metadatos (nombre, tamaño, fecha) quedan en
  *    localStorage.
  *  · MOLDE VINCULADO AL DISPOSITIVO: la plantilla ACTIVA leída del registry
@@ -41,7 +42,6 @@ import {
   esOrigenLocal,
   fijarHubLocal,
 } from "@/lib/documento/puente/envio";
-import { contarPendientes } from "@/lib/documento/puente/cola";
 import { DocLineIcon, StitchDocIcon } from "../icons";
 import { importarMoldeDesdeTexto } from "@/lib/documento/molde/importar";
 import { activarMolde, desactivarMolde, moldeActivo } from "@/lib/documento/molde/registry";
@@ -103,7 +103,6 @@ export function ResumenView() {
   // singleton (snapshot COPIA) + cola pendiente real + feedback inline del
   // botón (sin modales ni toasts — D2 del redesign).
   const [puenteEstado, setPuenteEstado] = useState<EstadoPuente | null>(null);
-  const [puentePendientes, setPuentePendientes] = useState(0);
   const [puenteSincronizando, setPuenteSincronizando] = useState(false);
   const [puenteFeedback, setPuenteFeedback] = useState<string | null>(null);
   // E2E LOCAL — el flujo celular → computador del mismo equipo. Solo aparece
@@ -117,7 +116,6 @@ export function ResumenView() {
       setEnRedLocal(esOrigenLocal());
       setHubUsado(hubEnUso());
       setPuenteEstado(estadoPuente());
-      void contarPendientes().then((n) => setPuentePendientes(n));
     } catch {
       /* silencioso — la vista jamás rompe por almacenamiento bloqueado */
     }
@@ -144,7 +142,6 @@ export function ResumenView() {
       const resumen = await sincronizarAhora();
       setPuenteFeedback(resumen.detalle);
       setPuenteEstado(estadoPuente());
-      setPuentePendientes(await contarPendientes());
     } catch {
       // el fallo ya sube a la tarjeta del puente como feedback visible
       setPuenteFeedback("Error: no se pudo sincronizar");
@@ -201,7 +198,8 @@ export function ResumenView() {
   const obligatorios = previewMolde.obligatorios;
   const opcionales = previewMolde.opcionales;
 
-  // ── Carga del molde personalizado: la MISMA puerta que PanelMoldes
+  // ── Carga del molde personalizado: la misma puerta que tenía PanelMoldes
+  // (retirado, inventario P1) — registrarMolde abajo.
   // (importarMoldeDesdeTexto valida el sobre/checksum del contrato). Antes
   // solo se guardaba nombre/tamaño/fecha en localStorage y el JSON se
   // descartaba: el motor nunca veía el molde y Tamiz seguía en la base documento.
@@ -538,7 +536,7 @@ export function ResumenView() {
                 )}
                 <div className="text-s3 font-mono text-tinta-2 flex flex-col gap-1">
                   <span>
-                    {puentePendientes} pendientes · {puenteEstado?.enviadasOk ?? 0} enviadas
+                    {puenteEstado?.enviadasOk ?? 0} enviadas
                     {puenteEstado?.ultimaSyncTs
                       ? ` · última ${new Date(puenteEstado.ultimaSyncTs).toLocaleTimeString()}`
                       : ""}

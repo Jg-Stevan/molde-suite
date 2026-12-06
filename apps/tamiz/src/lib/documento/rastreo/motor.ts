@@ -10,7 +10,3 @@ export function iniciarRastreo(): void {
   sesionId = `ses-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   document.documentElement.dataset.sesionId = sesionId;
 }
-
-export function sesionActual(): string {
-  return sesionId;
-}

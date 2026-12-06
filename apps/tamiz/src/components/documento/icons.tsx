@@ -13,17 +13,6 @@ export const CameraNavIcon = ({ className = "w-4 h-4" }: IconProps) => (
   </svg>
 );
 
-
-export const RefreshIcon = ({ className = "w-3.5 h-3.5" }: IconProps) => (
-  <svg
-    className={`${className} fill-none stroke-current stroke-2`}
-    viewBox="0 0 24 24"
-    aria-hidden
-  >
-    <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-  </svg>
-);
-
 export const WarnTriangleIcon = ({ className = "w-3.5 h-3.5" }: IconProps) => (
   <svg
     className={`${className} stroke-current stroke-2 fill-none`}
@@ -85,22 +74,6 @@ export const DocScannerIcon = ({ className = "w-9 h-9" }: IconProps) => (
   </svg>
 );
 
-export const CheckIcon = ({
-  className = "w-3.5 h-3.5",
-  strokeWidth = 2,
-}: IconProps & { strokeWidth?: number }) => (
-  <svg
-    className={`${className} stroke-current fill-none`}
-    style={{ strokeWidth }}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    viewBox="0 0 24 24"
-    aria-hidden
-  >
-    <path d="M20 6L9 17l-5-5" />
-  </svg>
-);
-
 export const DownloadIcon = ({ className = "w-3.5 h-3.5" }: IconProps) => (
   <svg
     className={`${className} fill-none stroke-current stroke-2`}
@@ -110,9 +83,6 @@ export const DownloadIcon = ({ className = "w-3.5 h-3.5" }: IconProps) => (
     <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
   </svg>
 );
-
-/** Sliders (F2 — gatillo FILTROS de la barra de revisión; trazo calca el
- *  `sliders-horizontal` de lucide, mismo patrón SVG inline del archivo). */
 
 /** Sparkles (F4 — DETECCIÓN AUTOMÁTICA del editor de recorte; trazo calca el
  *  `sparkles` de lucide, mismo patrón SVG inline del archivo). */
@@ -130,29 +100,11 @@ export const SparklesIcon = ({ className = "w-4 h-4" }: IconProps) => (
   </svg>
 );
 
-/** ScanText (F-OCR/D39 — botón TEXTO de la barra + título del sheet; trazo
- *  calca el `scan-text` de lucide, mismo patrón SVG inline del archivo). */
-
 /** Copy (F-OCR/D39 — botón «Copiar texto» del sheet; trazo calca el `copy`
  *  de lucide, mismo patrón SVG inline del archivo). */
 
 /** LoaderCircle (F-OCR/D39 — spinner «Reconociendo texto…»; trazo calca el
  *  `loader-circle` de lucide; se usa con clase animate-spin). */
-
-/** MapPin (SPEC-cabecera-clasificacion §5 — cabecera del panel de corrección
- *  de ubicación; trazo calca el `map-pin` de lucide, mismo patrón SVG inline). */
-export const MapPinIcon = ({ className = "w-4 h-4" }: IconProps) => (
-  <svg
-    className={`${className} stroke-current stroke-2 fill-none`}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    viewBox="0 0 24 24"
-    aria-hidden
-  >
-    <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
-    <circle cx="12" cy="10" r="3" />
-  </svg>
-);
 
 /** FolderInput (SPEC-cyber-neon-captura §1/§8 — botón IMPORTAR de la fila
  *  de disparo: carpeta con flecha entrando; trazo calca el `folder-input` de
@@ -191,12 +143,6 @@ export const StitchGridIcon = ({ className = "w-4 h-4" }: IconProps) => (
     <rect x="14" y="14" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
   </svg>
 );
-
-/** SPRINT-B (B3): StitchFrameIcon BORRADO — su único consumidor era el botón
- *  amarillo del menú §6.3 perdido en el zip 4f9c871 (audit #7: derivado).
- *  grep src/ scripts/ = solo esta definición; el import muerto ya se había
- *  quitado en 2c011a2 (bucket A). El mantenedor confirma el abandono del menú
- *  (el segmented CÁMARA/SIM/SUBIR es la UI vigente). */
 
 /** Importar del dock (mock 1: documento con flecha descendente). */
 export const StitchImportIcon = ({ className = "w-6 h-6" }: IconProps) => (

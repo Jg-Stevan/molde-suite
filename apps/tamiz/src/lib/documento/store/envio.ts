@@ -51,7 +51,6 @@ export async function registrarEnvio(
   // Bloque 2.6 — SIN servidor: no hay cola falsa ni dicotomía online. El
   // hash SHA-256 REAL es integridad LOCAL de la evidencia (C-08 intacto:
   // jamás un relleno — doctrina sin-relleno).
-  const colaOffline = 0;
   const hash = actaFuente?.fotoProcesada
     ? ((await sha256HexDeDataUrl(actaFuente.fotoProcesada)) ?? undefined)
     : undefined;
@@ -81,7 +80,6 @@ export async function registrarEnvio(
     historial: [fila, ...historial],
     pdfLibro,
     completadas: completadas + 1,
-    colaOffline,
     documentoActual:
       actaFuente === documentoActual && documentoActual
         ? {
@@ -180,10 +178,11 @@ export async function archivarCaptura(
 }
 
 export function tituloPaginaActual(get: DocumentoGet): string {
-  const { paginaObjetivo, documentoActual } = get();
+  const { documentoActual } = get();
   const nombre = documentoActual?.evaluacionMolde?.moldeNombre || documentoActual?.titulo || "DOCUMENTO";
-  const pagina = paginaObjetivo?.pagina ?? 1;
-  return `${nombre} — P${pagina}`;
+  // El selector de página objetivo se retiró de REVISIÓN (FASE 5 §6.1): el
+  // registro de fila es siempre de la página 1 del documento en curso.
+  return `${nombre} — P1`;
 }
 
 /** Slice envío: estado inicial (jornada a cero — KIT sin-relleno-v1) +
@@ -195,16 +194,12 @@ export function crearEnvio(
   DocumentoStore,
   | "completadas"
   | "historial"
-  | "colaOffline"
-  | "solicitudesRescaneo"
   | "guardarCruda"
   | "escalarRevisionHumana"
 > {
   const bridge = getBridge();
   return {
     completadas: 0,
-    colaOffline: 0,
-    solicitudesRescaneo: 0,
     historial: [],
 
     guardarCruda: async () => {

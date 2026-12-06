@@ -132,10 +132,8 @@ function crearCaptura(
 ): Pick<
   DocumentoStore,
   | 'documentoActual'
-  | 'paginaObjetivo'
   | 'fuente'
   | 'archivoPendiente'
-  | 'importPendiente'
   | 'framePendiente'
   | 'progresoAnalisis'
   | 'analisisResuelto'
@@ -154,7 +152,6 @@ function crearCaptura(
   | 'autoCapturaDesarmada'
   | 'setFuente'
   | 'setArchivoPendiente'
-  | 'setImportPendiente'
   | 'setFramePendiente'
   | 'dispararEscaneo'
   | 'destellar'
@@ -178,10 +175,8 @@ function crearCaptura(
 > {
   return {
     documentoActual: null,
-    paginaObjetivo: null,
     fuente: 'CAMARA',
     archivoPendiente: null,
-    importPendiente: false,
     framePendiente: null,
     progresoAnalisis: null,
     analisisResuelto: false,
@@ -199,7 +194,6 @@ function crearCaptura(
 
     setFuente: (fuente) => set({ fuente }),
     setArchivoPendiente: (archivo) => set({ archivoPendiente: archivo }),
-    setImportPendiente: (v) => set({ importPendiente: v }),
     setFramePendiente: (frame) => set({ framePendiente: frame }),
 
     destellar: () => set((s) => ({ destelloKey: s.destelloKey + 1 })),
@@ -236,7 +230,6 @@ function crearCaptura(
         frameActual: frame,
         intento: intentoArg ?? 1,
         maxIntentos: 3,
-        objetivo: get().paginaObjetivo,
         imagenSimulada: sim?.imagenSimulada,
         onProgreso: (p: ProgresoAnalisis) => set({ progresoAnalisis: p }),
         onRescateTardio: (real, tiempoRealMs) => {
@@ -867,7 +860,7 @@ function crearCaptura(
 function crearJornada(
   set: (partial: Partial<DocumentoStore> | ((s: DocumentoStore) => Partial<DocumentoStore>)) => void,
   get: () => DocumentoStore,
-): Pick<DocumentoStore, 'arrancarJornada' | 'reiniciarJornada' | 'contarMotivoNoEnvioActa'> {
+): Pick<DocumentoStore, 'arrancarJornada' | 'reiniciarJornada'> {
   return {
     arrancarJornada: async () => {
       try {
@@ -876,11 +869,7 @@ function crearJornada(
           set({
             historial: registro.historial.slice(-TOPE_HISTORIAL),
             completadas: registro.completadas,
-            asignadasHoy: registro.asignadasHoy,
             documentosSesion: registro.documentosSesion,
-            colaOffline: registro.colaOffline,
-            solicitudesRescaneo: registro.solicitudesRescaneo,
-            motivosNoEnvio: registro.motivosNoEnvio,
           });
         }
       } catch {
@@ -906,11 +895,7 @@ function crearJornada(
       set({
         historial: [],
         completadas: 0,
-        asignadasHoy: 0,
         documentosSesion: 0,
-        colaOffline: 0,
-        solicitudesRescaneo: 0,
-        motivosNoEnvio: {},
         rechazosConsecutivos: 0,
         documentoEnCurso: null,
         documentoActual: null,
@@ -920,23 +905,13 @@ function crearJornada(
         version: 1,
         historial: [],
         completadas: 0,
-        asignadasHoy: 0,
         documentosSesion: 0,
-        colaOffline: 0,
-        solicitudesRescaneo: 0,
-        motivosNoEnvio: {},
       });
       await guardarActaEnRevision(null);
       // F4-001 (auditoría): reiniciar la jornada TAMBIÉN vacía el store
       // «crudas» — las fotos originales archivadas sin verificación ya no
       // quedan huérfanas para siempre (derecho al olvido local completo).
       await borrarCrudasDeIdb();
-    },
-    contarMotivoNoEnvioActa: (acta) => {
-      const motivo = acta.status === 'DOCUMENTO_NO_RECONOCIDO' ? 'DOCUMENTO_NO_RECONOCIDO' : acta.status;
-      set((s) => ({
-        motivosNoEnvio: { ...s.motivosNoEnvio, [motivo]: (s.motivosNoEnvio[motivo] ?? 0) + 1 },
-      }));
     },
   };
 }
@@ -954,11 +929,7 @@ export const useDocumentoStore = create<DocumentoStore>()((set, get) => ({
   documentosSesion: 0,
   pdfLibro: [],
   completadas: 0,
-  asignadasHoy: 0,
-  colaOffline: 0,
-  solicitudesRescaneo: 0,
   historial: [],
-  motivosNoEnvio: {},
 }));
 
 /** §6.10 — fallos de escritura de la jornada EXPUESTOS: sin este cable, un
@@ -988,11 +959,7 @@ if (typeof window !== 'undefined') {
       version: 1,
       historial: s.historial.slice(-TOPE_HISTORIAL),
       completadas: s.completadas,
-      asignadasHoy: s.asignadasHoy,
       documentosSesion: s.documentosSesion,
-      colaOffline: s.colaOffline,
-      solicitudesRescaneo: s.solicitudesRescaneo,
-      motivosNoEnvio: s.motivosNoEnvio,
     }).catch(() => undefined);
   });
 }

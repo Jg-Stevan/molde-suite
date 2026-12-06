@@ -59,7 +59,12 @@ describe("migración de la base legada (inventario P1)", () => {
     expect(estado?.version).toBe(2);
     expect(estado?.documentosSesion).toBe(7);
     expect(estado?.completadas).toBe(3);
-    expect(estado?.motivosNoEnvio).toEqual({ firma: 2 });
+    // Poda al leer (inventario P1): los campos retirados del formato no
+    // sobreviven a la normalización, ni siquiera si el registro los trae.
+    expect("motivosNoEnvio" in (estado as object)).toBe(false);
+    expect("asignadasHoy" in (estado as object)).toBe(false);
+    expect("colaOffline" in (estado as object)).toBe(false);
+    expect("solicitudesRescaneo" in (estado as object)).toBe(false);
     expect("actasSesion" in (estado as object)).toBe(false);
   });
 

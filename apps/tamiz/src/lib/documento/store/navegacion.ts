@@ -5,7 +5,6 @@
  * ex tienda-dios `src/lib/documento/store.ts` — mismo estado, mismas acciones,
  * cero cambio de comportamiento.
  */
-import { sha256HexDeDataUrl } from "../hash";
 import type { DocumentoGet, DocumentoSet, DocumentoStore } from "./tipos";
 
 /** Slice navegación: estado inicial + acciones de vista/conexión. */
@@ -40,32 +39,12 @@ export function crearNavegacion(
     destellar: () => set((s) => ({ destelloKey: s.destelloKey + 1 })),
 
     alternarConexion: () => {
-      const { online, colaOffline, documentoActual } = get();
-      if (online) {
-        set({ online: false });
-        return;
-      }
-      set({ online: true });
-      if (colaOffline > 0) {
-        set({ colaOffline: 0 });
-        // C-08 — al volver la red, el hash «EN COLA» se sustituye por el
-        // SHA-256 REAL de la evidencia (jamás un relleno). Guard de
-        // identidad: si el acta cambió mientras volaba el hash, no pisa.
-        if (documentoActual?.hashSha256 === "EN COLA") {
-          const objetivo = documentoActual;
-          void (async () => {
-            const hash = objetivo.fotoProcesada
-              ? await sha256HexDeDataUrl(objetivo.fotoProcesada)
-              : null;
-            if (!hash) return;
-            const actual = get().documentoActual;
-            if (actual !== objetivo || actual.hashSha256 !== "EN COLA") return;
-            set({ documentoActual: { ...actual, hashSha256: hash } });
-          })().catch(() => {
-            /* sin crypto.subtle → el campo queda «EN COLA» (honesto) */
-          });
-        }
-      }
+      // Toggle de sesión (mock): la app es offline-first y NO transmite —
+      // sin cola falsa (registrarEnvio guarda local; el hash es SHA-256
+      // real desde el envío). `online` solo alimenta la píldora de red
+      // del shell; el desenlace nunca dependió de ella (C-08 intacto).
+      const online = get().online;
+      set({ online: !online });
     },
   };
 }
