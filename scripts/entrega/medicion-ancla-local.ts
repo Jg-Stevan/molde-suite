@@ -19,11 +19,14 @@
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { anclaLocal, RECORTE_INCOHERENCIA } from '../../packages/scanner-core/molde/ancla-local';
 import { reglasHorizontales } from '../../packages/scanner-core/molde/tabla-imagen';
 import type { RectNorm } from '../../packages/scanner-core/molde/universal-types';
 
-const RAIZ = resolve(import.meta.dirname, '..', '..');
+// (inventario P1: scripts/ entra al gate de typecheck) `import.meta.dirname`
+// no está en los types del tsconfig de scripts/ — la ruta propia va por URL.
+const RAIZ = resolve(fileURLToPath(import.meta.url), '..', '..');
 const arg = (n: string, d?: string) => {
   const i = process.argv.indexOf(`--${n}`);
   return i > -1 ? process.argv[i + 1] : d;
@@ -32,7 +35,7 @@ const arg = (n: string, d?: string) => {
 const CANVAS = arg(
   'canvas',
   'node_modules/.bun/@napi-rs+canvas@1.1.1/node_modules/@napi-rs/canvas',
-);
+)!; // siempre hay default (linea de arriba)
 // Import por path absoluto: el paquete vive en el store de bun y NO es
 // dependencia del proyecto (ningún package.json se toca).
 const { loadImage, createCanvas } = (await import(resolve(RAIZ, CANVAS))) as unknown as {
@@ -42,7 +45,7 @@ const { loadImage, createCanvas } = (await import(resolve(RAIZ, CANVAS))) as unk
 
 const ANCHO = Number(arg('w', '1600'));
 const DIR_FIX = 'apps/tamiz/public/dev-fixtures';
-const RUTA_MOLDE = resolve(RAIZ, arg('molde', `${DIR_FIX}/Recibo_de_pago.molde.json`));
+const RUTA_MOLDE = resolve(RAIZ, arg('molde', `${DIR_FIX}/Recibo_de_pago.molde.json`)!);
 const FIXTURES = (
   arg('fixtures') ??
   [

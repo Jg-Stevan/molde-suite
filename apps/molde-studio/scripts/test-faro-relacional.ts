@@ -318,7 +318,7 @@ console.log('Validadores — sin faro no hay estrategia; campos nuevos aceptados
 // ---------- Resumen ----------
 console.log('');
 if (fallos === 0) {
-  console.log('OK — corpus v3.2.0 completo en verde (faro + validadores + Chandra).');
+  console.log('OK — corpus v3.2.0 completo en verde (faro + validadores; el importador Chandra salió con D1).');
 } else {
   console.error(`FALLOS: ${fallos} check(s) en rojo.`);
   process.exit(1);

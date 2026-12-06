@@ -101,7 +101,9 @@ campos más ya tienes un molde útil.
 Notas de por qué cada pieza está ahí:
 
 - `"tipo": "universal"` y `nombre` son los únicos obligatorios de nivel raíz.
-- `version` no se valida, pero usa `"3.4.0"` (la versión del contrato).
+- `version` no se valida; usa como convención el valor de la constante
+  `MOLDE_UNIVERSAL_VERSION` del contrato (no lo cites literal en documentos:
+  este doc tampoco lo hace, auditoría F1-002).
 - `meta.origen: "operador"` es **obligatorio en la práctica**: sin él, la
   biblioteca trata el molde como sembrado por el catálogo y puede reemplazarlo
   al actualizarse la app. Con `"operador"`, nadie lo pisa.
@@ -316,7 +318,7 @@ Snippets opcionales (van dentro del objeto raíz):
 | `desambiguadores` | string[] | no | Textos que deben aparecer **cerca** del ancla para aceptar el hit (evita confundir «Fecha» de cabecera con «Fecha de pago» del pie). |
 | `htr` | boolean | no | Campo manuscrito: nunca se da por bueno automáticamente. |
 | `realce` | boolean | no | Reintento con realce si la primera lectura falla (fotos de baja calidad). |
-| `firma_esperada` / `min_trazos` | boolean / entero ≥ 1 | no | Endurecimiento de firmas: sin tinta suficiente ⇒ bandera, nunca `ok` silencioso. En el escalón de rúbrica, si el molde no declaró `min_trazos` el piso de la casa es **2** (`universal-engine.ts:3205`); los candidatos que solo se *publican* sí admiten 1 trazo, para que el operador los vea. |
+| `firma_esperada` / `min_trazos` | boolean / entero ≥ 1 | no | Endurecimiento de firmas: sin tinta suficiente ⇒ bandera, nunca `ok` silencioso. En el escalón de rúbrica, si el molde no declaró `min_trazos` el piso de la casa es **2** (constante `RUBRICA_FIRMA_MIN_TRAZOS` en `molde/rubrica.ts` — citar por símbolo, no por línea); los candidatos que solo se *publican* sí admiten 1 trazo, para que el operador los vea. |
 | `destacado` | boolean | no | Resalta el valor en la lista de datos. |
 
 ### Salida (`resultados` de una corrida)
@@ -458,7 +460,7 @@ referencia en Studio: desde un chat, no las uses.
 
 ## 6. Trampas medidas (no las repitas)
 
-Salió de medir con papeles reales (ver `lessons/INDEX.md`, patrones P1–P15):
+Salió de medir con papeles reales (ver `lessons/INDEX.md`, patrones P1–P19):
 
 - **El molde no es el papel.** Los rótulos del molde pueden no existir en la
   variante real: se midió un comprobante sin «DATOS DEL COMPRADOR» y sin
@@ -537,20 +539,21 @@ Ciclo completo desde el celular:
    distintos**. La FASE A muestra qué es fijo vs variable, propone campos y
    **recomienda cuáles deben ser obligatorios**; con la confirmación, la FASE B
    entrega el `.molde.json`.
-3. **Cargar en Tamiz** — dos caminos, ambos validan con
-   `importarMoldeDesdeTexto` (límite 2 MB, sin `eval`, sin URLs remotas):
-   - **Pantalla RESUMEN**: «Seleccionar archivo local», o pegar el JSON en
-     «o pega el JSON (generado por un chat de IA)» → «Usar JSON pegado».
-   - **Panel DEV → «MOLDES (UNIVERSAL v3)»**: IMPORTAR ARCHIVO o «APLICAR JSON
-     PEGADO» → GUARDAR EN EL DISPOSITIVO → ACTIVAR.
+3. **Cargar en Tamiz** — por `importarMoldeDesdeTexto` (límite 2 MB, sin `eval`,
+   sin URLs remotas), desde la pantalla RESUMEN: «Seleccionar archivo local», o
+   pegar el JSON en «o pega el JSON (generado por un chat de IA)» → «Usar JSON
+   pegado». (El panel DEV de moldes salió del repo con la limpieza del
+   2026-12-06: la puerta de carga es la de RESUMEN, `registrarMolde`.)
 4. **Probar**: el escáner identifica el papel y muestra los datos extraídos
    campo por campo.
-5. **Segunda ronda (casi siempre hace falta)**: no escribas la lista a mano. En
-   el panel de verificación de Tamiz pulsa **«COPIAR DIAGNÓSTICO PARA EL CHAT»**
-   y pégalo tal cual en el chat: ya trae el molde, cuántos campos salió `ok`, y
-   por cada campo que falló el valor que Tamiz mostró y sus banderas
-   (`ancla_no_encontrada`, `patron_no_cumple`, `relacion_ambigua`, `ancla_colision`,
-   `valor_es_rotulo`). Pide que corrija **solo** eso. Medido en 5 fotos reales
+5. **Segunda ronda (casi siempre hace falta)**: no escribas la lista a mano.
+   Abre el documento en REVISIÓN y cópiale al chat, por cada campo que falló,
+   el valor mostrado y sus banderas (`ancla_no_encontrada`, `patron_no_cumple`,
+   `relacion_ambigua`, `ancla_colision`, `valor_es_rotulo`) — todo eso está en
+   el panel de verificación. Pide que corrija **solo** eso. (El botón «COPIAR
+   DIAGNÓSTICO PARA EL CHAT» salió del panel por decisión del dueño
+   2026-12-03 — va al visor «VER LO LEÍDO», aún pendiente — y con la limpieza
+   del 2026-12-06 su módulo de texto se retiró con D1.) Medido en 5 fotos reales
    de un recibo: molde de chat de primera entrega → 2/5 papeles identificados y
    1/8 campos `ok`; tras una ronda de diagnóstico con las líneas OCR de verdad →
    5/5 identificados y 5-7/8 campos `ok`. En ambos casos **0 falsos `ok`**:
@@ -633,7 +636,7 @@ bun scripts/verificar-impresos.ts --corpus "C:/ruta/al/corpus"
 - `docs/PROBAR-EN-EL-CEL.md` — checklist de prueba real en el celular por LAN.
 - `apps/molde-studio/docs/FORMATO-MOLDE.md` — referencia completa del contrato
   (incluye `grupos`, `layout`, `fixtures`, `si_no`, voto de anclas).
-- `lessons/INDEX.md` — patrones de fallo medidos (P1-P15); sustituyen al
-  retirado `MOLDE-SPEC.md`. Regla de documentación: un molde solo se documenta
+- `lessons/INDEX.md` — patrones de fallo medidos (P1–P19) y sus mitigaciones,
+  con la tabla de fichas condensadas (D5 2026-12-06); sustituyen al retirado
+  `MOLDE-SPEC.md`. Regla de documentación: un molde solo se documenta
   cuando funciona y está verificado en Tamiz.
-- `lessons/INDEX.md` — patrones de fallo medidos (P1–P15) y sus mitigaciones.

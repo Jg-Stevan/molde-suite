@@ -62,7 +62,7 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `apps/molde-studio/docs/API.md` | `vigente` | vivo (doc OCR más fresca de Studio) | Dueño → consumidores de la API |
 | `apps/molde-studio/docs/FIX-OCR-P1.md` | `vigente` | cerrado (histórico con regla permanente) | Registro del dueño (diagnóstico externo + paquete de fix) |
 | `apps/tamiz/PLAN-AJUSTES-VISUALES.md` | `vigente` | cerrado (registro de un port EJECUTADO) | Dueño/agente de sesión; mandato «cámara y footer EXACTOS como están» |
-| `docs/CAMBIOS.md` | `vigente` | vivo (log append, no se reescribe) | Mixta: texto del dueño citado literalmente + ejecución de agentes + auditorías |
+| `docs/CAMBIOS.md` | `vigente` | vivo (log append; rotación D9 2026-12-06: lo ≤2026-11-30 vive en `historial/2026-12-06-cambios-rotados.md` con los mismos números) | Mixta: texto del dueño citado literalmente + ejecución de agentes + auditorías |
 | `docs/DECISION-rapidocr-fallback.md` | `vigente` | referencia (decisión del 25-11) | Cierre de entrega de agente |
 | `docs/DLA-INTEGRACION.md` | `vigente` | referencia (blueprint implementado) | Informe técnico de agente |
 | `docs/INDICE.md` | `vigente` | vivo (el índice de vigencia) | Dueño / acordado con agentes |
@@ -79,7 +79,7 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `lessons/app_tamiz/2026-11-26-regla-de-oro-auto-guardado.md` | `leccion` | vivo (REGLA DE ORO §4/§5) | Doctrina del repo (plan del dueño) ejecutada por Agente B |
 | `lessons/app_tamiz/2026-11-27-cdp-constante-node-in-page.md` | `leccion` | cerrada (bug del arnés) | Ronda feat/auto-molde (entrega 7) |
 | `lessons/comprobante_entrega/2026-12-03-r8-fila-fusionada-r9-marco-de-pagina.md` | `leccion` | vivo (receta vNN.NN.NN, pendientes declarados) | Auditoría externa V6 + «orden del dueño» explícita; la ficha más explícita en autoría |
-| `lessons/INDEX.md` | `leccion` | vivo (índice P1-P19) | Dueño + agentes; P16 «orden del dueño», P14 «dueño vía sandbox» |
+| `lessons/INDEX.md` | `leccion` | vivo (índice P1-P19 + tabla de fichas condensadas D5) | Dueño + agentes; P16 «orden del dueño», P14 «dueño vía sandbox» |
 | `lessons/recibo_pago/2026-11-24-ancla-unica-offset-intralinea.md` | `leccion` | cerrada (molde NN.NN.NN → NN.NN.NN) | Sin autoría personal («solo molde, motor intacto») |
 | `lessons/recibo_pago/2026-11-24-tachado-posicion-ancla.md` | `leccion` | cerrada (con re-verificación independiente) | Re-verificación independiente en primera persona |
 | `lessons/recibo_pago/2026-11-25-arnes-loo-soporte.md` | `leccion` | cerrada (FASE 5-6) | Ronda feat/arnes-geometrico |
@@ -110,15 +110,19 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `docs/benchmark-v3/LEEME-RESULTADOS.md` | `referencia` | referencia (regenerable) | Nota de agente (subida por pedido del dueño) |
 | `docs/benchmark-v3/MOTORES.md` | `referencia` | referencia (estado del 27-11) | Investigación documental de agentes |
 | `docs/benchmark-v3/RESULTADOS.md` | `referencia` | referencia consolidada | Informe de dos agentes bajo doctrina del dueño |
-| `docs/investigacion/2026-11-22-pp-doclayout-en-navegador.md` | `referencia` | referencia | Spike técnico (dossier de traspaso) |
-| `docs/investigacion/2026-11-22-spike-s-estructura.md` | `referencia` | referencia (cifras históricas) | Spike técnico |
-| `docs/investigacion/pp-doclayout/README.md` | `referencia` | referencia (tabla desactualizada) | Nota técnica de agente |
 | `packages/scanner-core/conversion/README.md` | `referencia` | vivo (con fases pendientes) | Dueño → quienes toquen el módulo |
 | `packages/scanner-core/PROVENANCE.md` | `referencia` | histórico-vigente (SHAs congelados + nota 2026-11-30) | Dueño → auditoría y agentes que duden de la procedencia |
 | `docs/historial/2026-12-05-recreacion-repo-purga-v6.md` | `histórico` | cerrado (acta de purga, pendientes declarados) | Orden explícita del dueño (recreación y borrado del remoto viejo) |
 | `docs/historial/README.md` | `histórico` | cerrado (meta-documento del archivo) | Decisión del dueño |
 | `apps/tamiz/public/guia/molde-universal-chat.md` | `público` | vivo (material distribuido) | Dueño → usuarios finales con IA externa |
 | `.github/PULL_REQUEST_TEMPLATE.md` | `plantilla` | plantilla | Dueño |
+| `docs/auditoria/2026-12-06-revision-codigo.md` | `referencia` | referencia (auditoría fechada, análisis archivo por archivo) | Auditoría 2026-12-06 (agente sobre pedido del dueño) |
+| `docs/auditoria/2026-12-06-inventario-documentacion.md` | `referencia` | referencia (auditoría fechada de docs y comentarios) | Auditoría 2026-12-06 |
+| `docs/auditoria/2026-12-06-plan-reduccion.md` | `vigente` | vivo (plan aprobado por el dueño y ejecutado — decisiones D1-D9 registradas; ver CAMBIOS #72) | Auditoría 2026-12-06 → ejecución |
+| `docs/investigacion/LEEME.md` | `referencia` | referencia (condensación D7 de los 3 dossier de prosa; los JSON de pp-doclayout son evidencia no regenerable) | Auditoría 2026-12-06 sobre dossieres de agentes |
+| `docs/historial/2026-12-06-cambios-rotados.md` | `histórico` | cerrado (rotación D9: filas y secciones ≤2026-11-30 del log, mismos números) | Auditoría 2026-12-06 |
+| `packages/layout-core/AGENTS.md` | `contrato` | contrato | Dueño → agentes del paquete |
+| `packages/dla-onnx/AGENTS.md` | `contrato` | contrato | Dueño → agentes del paquete |
 
 ## Las cuatro trampas que este índice intenta cerrar
 

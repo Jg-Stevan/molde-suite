@@ -80,8 +80,6 @@ página; 5 campos del mismo bloque central con el mismo desplazamiento;
 - `ok: null` en validaciones no degrada campos individuales
   (`validacion_no_evaluable` ≠ `validacion_fallida`).
 
-**Lecciones:** recibo_pago/2026-11-24-tachado-posicion-ancla.md
-
 ## P6 — Confianza geométrica medida con residual de modelo exacto (F5)
 
 **Síntomas:** el arnés de proyección nunca dispara (`confProy` ≈ 0.3-0.4 pese a
@@ -92,8 +90,6 @@ es 0 SIEMPRE (modelo exacto) y no discrimina un voto dellado de tres buenos.
 soportados en leave-one-out (tolerancia `ARNES_VOTO_TOL` 0.02); el modelo
 final se reajusta solo sobre votos soportados. Adopción `ok` además exige
 patrón + conf OCR ≥ 0.7 (votación 2/3), nunca geometría sola.
-
-**Lecciones:** recibo_pago/2026-11-25-arnes-loo-soporte.md
 
 ## P7 — Overlay con coordenadas de OTRA foto (procesada vs cruda)
 
@@ -107,8 +103,6 @@ desaparece porque el visor modal no acepta capa del consumidor.
 PROCESADA en pantalla; el visor gana la prop aditiva `overlay` montada DENTRO
 del wrapper de zoom, con la caja del `<img>` medida por `ResizeObserver`
 (escala/panea con la foto y se oculta al comparar el original).
-
-**Lecciones:** recibo_pago/2026-11-25-overlay-campos-escritorio.md,
 recibo_pago/2026-11-25-firma-resaltada-rotulo.md
 
 ## P8 — Ancla repetida (dos «Firma») rechazada por penalización posicional
@@ -129,8 +123,6 @@ concede si exactamente un perfecto cae en la columna esperada (`|dx| ≤ 0.1`)
 y `|dy| ≤ 0.3`; unicidad juzgada por `dx` sobre todos los perfectos. El bypass
 en campos de tinta sigue demolido a `requiere_revision`
 (`ancla_sin_geometria`) — jamás un `ok` falso.
-
-**Lecciones:** recibo_pago/2026-11-25-firma-ancla-columna.md
 
 ## P9 — Variantes del mismo papel impreso: empate de anclas y verde falso
 
@@ -155,8 +147,6 @@ distintas (sonda leyendo el historial); overlay 0/0 en fotos giradas 90°
   inventa glifos.
 - Banco CDP: despertar + Chrome al frente, `bringToFront` por poll, sonda
   atada al acta renderizada, enderezado con «Rotar 90°».
-
-**Lecciones:** recibo_pago/2026-11-26-variantes-mismo-papel-tinta.md
 
 **Ampliación (2026-11-27, AUTO + catálogo sembrado):** el patrón VOLVIÓ por
 otra puerta — el catálogo empaquetado siembra `recibo_pago` Y `recibo_real`
@@ -191,8 +181,6 @@ el veredicto UNA vez sobre el lote (`evaluarMoldeMultipagina` +
 molde. Verificar historial en la MISMA sesión (es memoria de sesión; HMR lo
 vacía).
 
-**Lecciones:** app_tamiz/2026-11-25-multipagina-tamiz.md
-
 ## P11 — Layout re-escalado: medir sin cambiar el viewport
 
 **Patrón:** cuando un componente escala su contenido para caber
@@ -212,8 +200,6 @@ contenedor ABSOLUTO portalizado (`absolute inset-1.5`), nunca como padding del
 item colapsable. Portal al visor resuelto en effect: mientras el host es `null`
 el acordeón está en `0fr`, así que no hay salto de layout.
 
-**Lecciones:** app_tamiz/2026-11-26-overlay-verificacion-documental.md
-
 ## P12 — Entorno fresco ≠ entorno probado: assets fetch() fuera del manifiesto
 
 **Patrón:** `public/models/**` es gitignored a propósito; cualquier binario que
@@ -228,8 +214,6 @@ hasta que una ruta solo-Rapid toca suelo.
 **Mitigación (Agente A, 2026-11-26):** `ppocr_keys.txt` añadido al manifiesto
 con SHA-256 fijado; la verificación de navegador §7 ahora incluye un caso SIM
 solo-Rapid (detecta esta familia en 5 s).
-
-**Lecciones:** app_tamiz/2026-11-26-ppocr-keys-404.md
 
 ## P13 — gitignore no des-rastrea: privacidad se verifica con git ls-files (V6)
 
@@ -252,8 +236,6 @@ patrones ANCLADOS para lo que faltaba fuera de `scripts/resultados/`
 privacidad (grep de patrones sobre `git ls-files`) incorporada al checklist
 §1.3 del plan V6 — verificar el ÍNDICE, no la intención.
 
-**Lecciones:** recibo_pago/2026-11-27-gitignore-no-desrastrea.md
-
 ## P14 — filter-repo sin --invert-paths borra TODO menos lo pedido (Opción B)
 
 **Patrón:** purga de blobs con `git filter-repo --paths-from-file <lista>`
@@ -273,8 +255,6 @@ capas (paths = 0 · escaneo de contenido de todos los blobs contrastado con el
 clon pre-purge · SHAs viejos irrecuperables); `--replace-text` validado por
 simulación byte-idéntica antes de ejecutar; protección de rama guardada por
 API, `allow_force_pushes` temporal y restauración verificada idéntica.
-
-**Lecciones:** recibo_pago/2026-11-27-filter-repo-invert-paths.md
 
 ## P15 — Un banco E2E que falla en silencio parece una app congelada
 
@@ -300,8 +280,6 @@ sondeo sin registrar el mensaje y volcar el `innerText` cada ~12 s; (3)
 importar; (4) `Network.clearBrowserCache()` y **nunca** `setCacheDisabled(true)`
 — re-baja ~48 MB de ONNX y el escaneo pasa de 26 s a 669 s.
 
-**Lecciones:** app_tamiz/2026-11-27-cdp-constante-node-in-page.md
-
 ## P16 — Un arnés que vota las palabras del papel se endereza con memoria
 
 **Patrón:** el paquete de votos de referencia se construyó con *todas* las
@@ -325,8 +303,6 @@ cadenas declaradas (`votosDeArnés`, que cubre el JSON del molde y también el
 paquete que el host pase por `opts.refPaginas`). La prueba queda fijada como
 test: dos fotos del mismo formato con datos distintos tienen que dar **los mismos
 pares de votos**.
-
-**Lecciones:** recibo_pago/2026-12-03-votos-arnes-memoria-papel.md
 
 ## P17 — La tinta se mide fuera del papel y el `ok` afirma una firma que no existe
 
@@ -358,8 +334,6 @@ Desde `MOLDE_UNIVERSAL_VERSION 3.6.0` la guarda **no es del instrumento**: `PISO
 vive en `molde/imageproc.ts`, `medirFondoZona` la aplica en los tres caminos que cierran una
 firma en `ok` (presencia, posición proyectada y escalón de tinta) y `negro_banda` viaja motor →
 acta → tarjeta. Un veredicto corregido solo en el arnés deja el producto exactamente como estaba.
-
-**Lecciones:** recibo_pago/2026-12-04-tinta-fuera-de-papel-niega-ok.md
 
 ## P18 — El instrumento de guarda existía; el comando del gate no lo corría
 
@@ -401,3 +375,39 @@ ventana el matcher toma otra aparición de la palabra y el campo obligatorio sal
 Antes de acusar a un molde, comprobar si la identificación de esa hoja ve esas palabras: si sí, el
 problema es geométrico, no de ancla.
 
+---
+
+## Fichas — resumen a 1 línea + veredicto (D5, decisión del dueño 2026-12-06)
+
+Cada ficha se condensó a su lección en 1 línea + veredicto de vigencia (revisión ficha por
+ficha contra el motor y el AGENTS.md vigentes). El texto completo de cada ficha está en el
+historial de git (`git log --follow lessons/<ruta>`): el resumen NO reemplaza la evidencia,
+la indexa. `TEMPLATE.md` sigue siendo la norma para fichas NUEVAS — una ficha que nazca de
+ahora en adelante se escribe completa y se condensa en la siguiente revisión de vigencia.
+
+| Ficha | Patrón | Lección (1 línea) | Veredicto 2026-12-06 |
+|---|---|---|---|
+| [`app_tamiz/2026-11-25-multipagina-tamiz.md`](app_tamiz/2026-11-25-multipagina-tamiz.md) | P10 | Multipágina: acumular captura por validez FÍSICA y emitir el veredicto UNA vez sobre el lote (evaluarMoldeMultipagina), jamás por página. | CERRADA — fix e4ef18b en el motor/store; mitigación vigente. |
+| [`app_tamiz/2026-11-26-overlay-verificacion-documental.md`](app_tamiz/2026-11-26-overlay-verificacion-documental.md) | P11 | Medir layout sin cambiar el viewport entre mediciones; el inset va en el contenedor absoluto portalizado, nunca como padding del item colapsable. | CERRADA — parte pedida al dueño fue RECHAZADA explícitamente y así quedó registrado. |
+| [`app_tamiz/2026-11-26-perf-f4-f2-a56.md`](app_tamiz/2026-11-26-perf-f4-f2-a56.md) | — | Presupuestos de móvil A56 (≤10 s del dueño): kill-switches ocrReciclarPostEscaneo/frameLoop y techos por tier — OFF por defecto. | VIGENTE — kill-switches OFF por defecto; se re-mide con cada cambio de pipeline. |
+| [`app_tamiz/2026-11-26-ppocr-keys-404.md`](app_tamiz/2026-11-26-ppocr-keys-404.md) | P12 | Binario que el motor trae con fetch() debe estar en assets.lock.json (URL+SHA-256): sin eso el clon fresco degrada en silencio (dict CTC ausente). | CERRADA — fix Agente A: clave en el manifiesto con SHA fijado. |
+| [`app_tamiz/2026-11-26-ppocr-keys-faltante-y-offline-dev-sw.md`](app_tamiz/2026-11-26-ppocr-keys-faltante-y-offline-dev-sw.md) | P12 | Segunda puerta del mismo patrón (entorno fresco + SW offline en dev): el manifiesto y el toast de «versión nueva» deciden si se mide la app vieja. | CERRADA — rama/agente distinto del 404; verificación de navegador con caso solo-Rapid. |
+| [`app_tamiz/2026-11-26-regla-de-oro-auto-guardado.md`](app_tamiz/2026-11-26-regla-de-oro-auto-guardado.md) | — | REGLA DE ORO §4/§5: decidirAutoGuardado (puro, testeado) decide; documento legible → SE GUARDA SOLO, sin botón de envío. | VIGENTE — política del repo; 26/26 tests + §7 en navegador. |
+| [`app_tamiz/2026-11-27-cdp-constante-node-in-page.md`](app_tamiz/2026-11-27-cdp-constante-node-in-page.md) | P15 | Función serializada a la pestaña = autocontenida: los valores de Node entran por parámetro (una constante externa era ReferenceError silencioso por poll). | CERRADA — bug del arnés corregido; sondeo con registro y volcado de innerText. |
+| [`comprobante_entrega/2026-12-03-r8-fila-fusionada-r9-marco-de-pagina.md`](comprobante_entrega/2026-12-03-r8-fila-fusionada-r9-marco-de-pagina.md) | — | Fila fusionada (r8) y marco de página (r9): `m[1] ?? m[0]` conservando valor_limpiado — bandera que NO degrada el veredicto. | VIGENTE — receta v3.4.0 con pendientes declarados del dueño. |
+| [`recibo_pago/2026-11-24-ancla-unica-offset-intralinea.md`](recibo_pago/2026-11-24-ancla-unica-offset-intralinea.md) | P5 | Ancla única con offset intra-línea: la penalización de posición tumbaba matches perfectos — bypass `ancla_solo_textual` cuando el match es perfecto y único. | CERRADA — molde 1.3.3; mitigación en el motor. |
+| [`recibo_pago/2026-11-24-tachado-posicion-ancla.md`](recibo_pago/2026-11-24-tachado-posicion-ancla.md) | P5 | Tachado/revelado rompen la segmentación del OCR: mapa OCR de rescate perezoso (`ancla_rescate_anti_tachon`) como segunda pasada con limpieza morfológica. | CERRADA — con re-verificación independiente; mitigación en el motor. |
+| [`recibo_pago/2026-11-25-arnes-loo-soporte.md`](recibo_pago/2026-11-25-arnes-loo-soporte.md) | P6 | Confianza geométrica = fracción de votos soportados en leave-one-out (tolerancia 0.02), no residual de modelo exacto; adopción exige patrón + conf OCR ≥ 0.7. | CERRADA — FASE 5-6 del plan; en el motor. |
+| [`recibo_pago/2026-11-25-firma-ancla-columna.md`](recibo_pago/2026-11-25-firma-ancla-columna.md) | P8 | Dos «Firma» idénticas: desambiguación por COLUMNA (exactamente un perfecto en la columna esperada); el bypass en campos de tinta sigue demolido a revisión — jamás ok falso. | CERRADA — motor v1.4.1. |
+| [`recibo_pago/2026-11-25-firma-resaltada-rotulo.md`](recibo_pago/2026-11-25-firma-resaltada-rotulo.md) | P7 | Firma resaltada sobre su rótulo: pintar SIEMPRE la foto PROCESADA cuando hay rects que mostrar (cruda ≠ marco del molde). | CERRADA — feature de UI del mantenedor. |
+| [`recibo_pago/2026-11-25-overlay-campos-escritorio.md`](recibo_pago/2026-11-25-overlay-campos-escritorio.md) | P7 | Overlay de campos en escritorio: capa `overlay` montada DENTRO del wrapper de zoom (escala/panea con la foto, se oculta al comparar). | CERRADA — con cambio pedido por el mantenedor. |
+| [`recibo_pago/2026-11-26-archivado-automatico-captura.md`](recibo_pago/2026-11-26-archivado-automatico-captura.md) | — | ADVERTENCIA y RECHAZADA se ARCHIVAN solas con su veredicto real antes de mostrar revisión — la evidencia ya no se pierde sin pulsar nada. | VIGENTE — decisión de diseño vigente («aceptar y guardar automáticamente»). |
+| [`recibo_pago/2026-11-26-dictamen-htr-por-confianza.md`](recibo_pago/2026-11-26-dictamen-htr-por-confianza.md) | — | Dictamen HTR por confianza: flag default null = OFF; la puerta de activación es el BANCO, no el deseo. | VIGENTE — flag apagado por diseño (anti-invención). |
+| [`recibo_pago/2026-11-26-variantes-mismo-papel-tinta.md`](recibo_pago/2026-11-26-variantes-mismo-papel-tinta.md) | P9 | Variantes del mismo papel impreso: UN molde por familia (unión htr/obligatorio) y zonas calibradas con NEGATIVO del papel en blanco — semáforo por tinta medida. | CERRADA — motor v1.5.1; incumplimiento posterior documentado en la ficha del 27. |
+| [`recibo_pago/2026-11-27-catalogo-dos-plantillas-mismo-papel.md`](recibo_pago/2026-11-27-catalogo-dos-plantillas-mismo-papel.md) | P9 | El ratio de anclas mide «¿es este papel?», no «¿qué extrae?»: UNA sola plantilla sembrada por familia; variantes de manuscrito se importan a mano. | VIGENTE — regla nueva (2026-11-27) tras reincidencia del patrón por el catálogo. |
+| [`recibo_pago/2026-11-27-filter-repo-invert-paths.md`](recibo_pago/2026-11-27-filter-repo-invert-paths.md) | P14 | filter-repo sin --invert-paths borra TODO menos la lista (inclusiva por defecto): fijar el SHA del árbol esperado antes/después y re-clonar si el HEAD queda vacío. | CERRADA — purga ejecutada con orden del dueño («dueño vía sandbox»). |
+| [`recibo_pago/2026-11-27-gitignore-no-desrastrea.md`](recibo_pago/2026-11-27-gitignore-no-desrastrea.md) | P13 | gitignore NO des-rastrea: la privacidad se verifica contra `git ls-files` (el índice, no la intención) — 200 archivos reales sirviéndose en repo público pese al ignore. | CERRADA — fix Agente C (c1502ce) + guardas V6 en CI. |
+| [`recibo_pago/2026-12-03-votos-arnes-memoria-papel.md`](recibo_pago/2026-12-03-votos-arnes-memoria-papel.md) | P16 | Los votos del arnés se CONSTRUYEN desde vocabDeRotulos y el motor readmite SOLO cadenas declaradas (el host no puede inyectar el papel por refPaginas). | CERRADA — con auditoría independiente; orden del dueño 2026-12-03. |
+| [`recibo_pago/2026-12-04-cotejo-caza-un-ok-de-la-fila-vecina.md`](recibo_pago/2026-12-04-cotejo-caza-un-ok-de-la-fila-vecina.md) | — | El cotejo cazaba un `ok` de la fila vecina: exigir exclusividad de fila/columna en el cotejo — receta v2.4.0, 10/10. | CERRADA — doctrina del repo (regla 7 del criterio). |
+| [`recibo_pago/2026-12-04-tinta-fuera-de-papel-niega-ok.md`](recibo_pago/2026-12-04-tinta-fuera-de-papel-niega-ok.md) | P17 | La tinta se mide FUERA del papel y el `ok` afirma una firma que no existe: negro crudo de banda descontando el rótulo + bandera `firma_fuera_de_papel`, sin re-bajar umbrales. | CERRADA — guarda en producto desde 3.6.0 (PISO_NO_PAPEL en los 3 caminos). |
+| [`recibo_pago/2026-12-04-valor-debajo-medicion-neta-cero.md`](recibo_pago/2026-12-04-valor-debajo-medicion-neta-cero.md) | — | valor_debajo con medición neta cero: el patrón real no daba señal estable — decisión de NO implementar, documentada. | CERRADA — decisión de NO implementar (regla 7 + R14); no reintentar sin medición nueva. |

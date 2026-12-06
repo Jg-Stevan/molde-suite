@@ -80,6 +80,22 @@ jobs:
       - name: Tests — packages/layout-core
         run: cd packages/layout-core && bun test
 
+      # Inventario P1 (2026-12-06): el paquete del detector corría en NINGÚN
+      # gate — sus tests y su typecheck eran manuales. Ahora los exige CI.
+      - name: Tests — packages/dla-onnx
+        run: cd packages/dla-onnx && bun test
+
+      - name: Type check — packages/dla-onnx
+        run: cd packages/dla-onnx && bunx tsc -p tsconfig.json --noEmit
+
+      # Fila 45e de CAMBIOS (pedida dos veces): scripts/ — el arnés de medición
+      # y las guardas — tenía tsconfig propio pero ningún gate lo corría.
+      - name: Type check — scripts/
+        run: bunx tsc -p scripts/tsconfig.json --noEmit
+
+      - name: Tests — scripts/
+        run: bun test scripts
+
       # Inventario P3: los tests de fases (v3.3.0: Fases 3, 4, 5, 6, 9 del
       # motor) y el G-11 (valor-es-rótulo) corren desde la raíz y estaban
       # FUERA del gate — solo se ejecutaban a mano. Ahora el gate los exige.
