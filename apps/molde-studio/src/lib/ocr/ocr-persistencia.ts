@@ -15,6 +15,7 @@
 import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 
 import { urlSidecar } from '@/lib/ocr/ocr-motor';
+import { IMAGEN_UPLOAD } from '@/lib/ocr/imagen-upload';
 
 export interface OcrPersistido {
   version: number;
@@ -45,8 +46,6 @@ export interface AnotacionesOcr {
   señaladas: { id: string; texto: string }[];
   excluidas: number[];
 }
-
-const IMAGEN_UPLOAD = /^\/api\/upload\/([a-zA-Z0-9-]{8,})\.(png|jpe?g|webp|heic|heif)$/i;
 
 /** uuid de la imagen si es un upload de esta API; null si no es persistible. */
 export function uuidDeImagen(imagen: string): string | null {

@@ -5,6 +5,8 @@ import path from 'path';
 
 import { errorInterno, protegerEscritura } from '@/lib/api-guard';
 import { MOTOR_LITERT, nombreSidecar, slugDeMotor, slugDeQuery, slugEfectivo, urlSidecar } from '@/lib/ocr/ocr-motor';
+import { IMAGEN_UPLOAD } from '@/lib/ocr/imagen-upload';
+import { dirUploads } from '@/lib/uploads';
 
 // OCR PERSISTIDO POR DOCUMENTO (recomendación 1 del dueño, 2026-11-30).
 //
@@ -41,21 +43,11 @@ export const runtime = 'nodejs';
 /** Cap defensivo: un OCR de página completa ronda decenas de KB. */
 const MAX_OCR_BYTES = 4 * 1024 * 1024;
 
-/** La imagen referenciada DEBE ser un upload de esta API (uuid + extensión). */
-const IMAGEN_UPLOAD = /^\/api\/upload\/([a-zA-Z0-9-]{8,})\.(png|jpe?g|webp|heic|heif)$/i;
-
 /** El primer (y único) segmento del GET es el uuid pelado de la imagen. */
 const UUID = /^[a-zA-Z0-9-]{8,}$/;
 
 const MOTOR_DEFAULT = MOTOR_LITERT;
 
-function dirUploads(): string {
-  return process.env.UPLOADS_DIR
-    ? path.resolve(process.env.UPLOADS_DIR)
-    : path.join(process.cwd(), 'uploads');
-}
-
-/** Ruta del sidecar de un motor (slug null = `<uuid>.ocr.json`, el histórico). */
 function rutaSidecar(uuid: string, slug: string | null): string {
   return path.join(dirUploads(), nombreSidecar(uuid, slug));
 }

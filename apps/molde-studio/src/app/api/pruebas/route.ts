@@ -113,14 +113,10 @@ export async function POST(req: NextRequest) {
         // URL del documento fuente (/uploads/...) si el cliente la subió.
         fuenteUrl: typeof body.fuenteUrl === 'string' && body.fuenteUrl ? body.fuenteUrl : null,
         // D1: páginas fuente ordenadas de una corrida multi-página (JSON array).
-        // Solo se persiste si TODAS las páginas llegaron — un set incompleto
-        // produciría re-ejecuciones parciales (exactamente el defecto D1).
-        fuenteUrls:
-          Array.isArray(body.fuenteUrls) &&
-          body.fuenteUrls.length >= 2 &&
-          body.fuenteUrls.every((u: unknown) => typeof u === 'string' && u)
-            ? JSON.stringify(body.fuenteUrls)
-            : null,
+        // La forma YA quedó validada arriba (2..50 URLs /api/upload locales):
+        // aquí solo se decide si se persiste — la doble validación débil que
+        // re-chequeaba con una regla más blanda salió con el plan 2026-12-06.
+        fuenteUrls: body.fuenteUrls != null ? JSON.stringify(body.fuenteUrls) : null,
         resultados: resultadosStr,
         score: typeof body.score === 'number' ? body.score : null,
         requiereRevision: Boolean(body.requiereRevision),
