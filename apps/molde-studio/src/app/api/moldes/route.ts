@@ -5,11 +5,15 @@ import { esMoldeUniversal } from '@/lib/molde/universal-types';
 
 // GET /api/moldes — lista de moldes con conteo de pruebas
 export async function GET() {
-  const moldes = await db.molde.findMany({
-    orderBy: { updatedAt: 'desc' },
-    include: { _count: { select: { pruebas: true } }, pruebas: { orderBy: { createdAt: 'desc' }, take: 1, select: { score: true } } },
-  });
-  return NextResponse.json(moldes);
+  try {
+    const moldes = await db.molde.findMany({
+      orderBy: { updatedAt: 'desc' },
+      include: { _count: { select: { pruebas: true } }, pruebas: { orderBy: { createdAt: 'desc' }, take: 1, select: { score: true } } },
+    });
+    return NextResponse.json(moldes);
+  } catch (e) {
+    return errorInterno('GET /api/moldes', e);
+  }
 }
 
 // POST /api/moldes — crear molde (json = objeto o string JSON)
@@ -31,6 +35,15 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
+    // F5-005: cadenas cortas en los metadatos y tope de tamaño para el JSON del
+    // molde (mismo criterio que `resultados` en POST /api/pruebas).
+    if (typeof parsed.nombre !== 'string' || parsed.nombre.length > 200) {
+      return NextResponse.json({ error: 'nombre debe ser un texto de ≤200 caracteres' }, { status: 400 });
+    }
+    const jsonStr = JSON.stringify(parsed);
+    if (jsonStr.length > 5_000_000) {
+      return NextResponse.json({ error: 'El JSON del molde es demasiado grande (máximo 5 MB)' }, { status: 413 });
+    }
     // F5-005: imagenRef solo puede apuntar a esta misma API (o ser null).
     if (body.imagenRef != null && !esUrlUploadLocal(body.imagenRef)) {
       return NextResponse.json(
@@ -43,7 +56,7 @@ export async function POST(req: NextRequest) {
         nombre: parsed.nombre,
         descripcion: parsed.descripcion ?? null,
         documento: parsed.documento ?? null,
-        json: JSON.stringify(parsed),
+        json: jsonStr,
         imagenRef: body.imagenRef ?? null,
       },
     });

@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { warmUpScannerWorker } from "@/lib/documento/fachada";
 import { SHUTTER_SCORE } from "@/lib/documento/core/quality";
+import { requestMotionPermission } from "@/lib/documento/core/motion-stabilizer";
 // F-SENSOR-PROFILER (PASO 2): tipo del perfil del sensor — el ref es
 // propietario de ScanView (lo llena useSesionCamara vía profileActiveSensor;
 // lo lee useDestello vía archivoDentroDeTope).
@@ -295,6 +296,9 @@ export function ScanView() {
   const buscando = camaraViva && live.corners === null;
   const scoreAlto = (live.score ?? 0) > SHUTTER_SCORE;
   const scorePct = live.score !== null ? Math.round(live.score * 100) : null;
+  // El mismo umbral en la escala 0-100 del HUD (el JSX lo compara 3 veces;
+  // una sola constante evita mezclar las dos escalas de SHUTTER_SCORE).
+  const scorePctUmbral = Math.round(SHUTTER_SCORE * 100);
 
   // MOCK 2026-11-16 (escaneo libre y limpio): en MODO CÁMARA el visor es la
   // pantalla inmersiva del mock — píldora IA centrada, sin selector de modo,
@@ -517,6 +521,10 @@ export function ScanView() {
   /* ── Disparo por plataforma (lab onShutter L902-925) ──────────────── */
 
   const alDisparar = useCallback(() => {
+    // COMP-2: el permiso de DeviceMotion (iOS 13+) solo se concede desde UN
+    // GESTO — este tap del obturador es el gesto garantizado. Un intento por
+    // sesión (guard interno); si falla, el gate de quietud queda no-op como hoy.
+    void requestMotionPermission();
     if (fuente !== "CAMARA") {
       // SIM/ARCHIVO: disparo directo (L2 intacto; el guard del store avisa).
       void dispararEscaneo();
@@ -939,13 +947,13 @@ export function ScanView() {
                       <div className="flex h-8 items-center gap-2.5 rounded-full bg-black/55 px-3 shadow-[0_4px_14px_rgba(0,0,0,0.35)] backdrop-blur-md">
                         <GaugeIcon
                           className={`h-3.5 w-3.5 ${
-                            scorePct > SHUTTER_SCORE * 100 ? "text-ok" : "text-white/80"
+                            scorePct > scorePctUmbral ? "text-ok" : "text-white/80"
                           }`}
                         />
                         <div className="h-1 w-14 overflow-hidden rounded-full bg-white/20">
                           <div
                             className={`h-full rounded-full transition-all duration-300 ease-out ${
-                              scorePct > SHUTTER_SCORE * 100
+                              scorePct > scorePctUmbral
                                 ? "bg-gradient-to-r from-ok to-ok"
                                 : scorePct > 55
                                   ? "bg-gradient-to-r from-info to-info"
@@ -956,7 +964,7 @@ export function ScanView() {
                         </div>
                         <span
                           className={`min-w-7 text-right text-s3 font-semibold tabular-nums ${
-                            scorePct > SHUTTER_SCORE * 100 ? "text-ok" : "text-white/85"
+                            scorePct > scorePctUmbral ? "text-ok" : "text-white/85"
                           }`}
                         >
                           {scorePct}

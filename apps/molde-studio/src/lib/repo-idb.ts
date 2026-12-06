@@ -266,7 +266,8 @@ export const repoIdb: Repo = {
           molde: { nombre: nombres.get(p.moldeId) ?? '' },
         }))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      return { ok: true, data };
+      // IndexedDB devuelve todo (sin truncado): total = longitud exacta.
+      return { ok: true, data, total: data.length };
     }),
 
   obtenerPrueba: (id) =>

@@ -6,11 +6,16 @@ type Params = { params: Promise<{ id: string }> };
 
 // GET /api/pruebas/:id — reporte completo de la corrida (para el agente y la UI)
 export async function GET(_req: NextRequest, { params }: Params) {
-  const { id } = await params;
-  const prueba = await db.prueba.findUnique({
-    where: { id },
-    include: { molde: { select: { id: true, nombre: true, documento: true } } },
-  });
+  let prueba;
+  try {
+    const { id } = await params;
+    prueba = await db.prueba.findUnique({
+      where: { id },
+      include: { molde: { select: { id: true, nombre: true, documento: true } } },
+    });
+  } catch (e) {
+    return errorInterno('GET /api/pruebas/:id', e);
+  }
   if (!prueba) return NextResponse.json({ error: 'Prueba no encontrada' }, { status: 404 });
   let resultados: unknown = null;
   try {

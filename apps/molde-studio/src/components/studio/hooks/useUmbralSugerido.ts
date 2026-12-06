@@ -41,7 +41,12 @@ export function useUmbralSugerido(
       return;
     }
     const resultadosCorridas: ResultadoUniversal[] = [];
-    for (const p of candidatas) {
+    // Tope de descarga (revisión externa 2026-12-06): la calibración descarga
+    // las corridas una a una; 40 recientes bastan para separar ruido/tinta con
+    // k=2 en log10 y acotan el coste de un campo con historial largo.
+    // `pruebas` llega ordenado por createdAt desc (ver cargarPruebas).
+    const TOPE_CORRIDAS_UMBRAL = 40;
+    for (const p of candidatas.slice(0, TOPE_CORRIDAS_UMBRAL)) {
       const r = await repo.obtenerPrueba(p.id);
       if (!r.ok || !r.data.resultados) continue;
       resultadosCorridas.push(r.data.resultados as ResultadoUniversal);

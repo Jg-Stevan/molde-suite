@@ -21,45 +21,58 @@ function parseFuenteUrls(raw: unknown): string[] | null {
 }
 
 export async function GET(req: NextRequest) {
-  const moldeId = req.nextUrl.searchParams.get('moldeId') ?? undefined;
-  const takeRaw = Number(req.nextUrl.searchParams.get('take') ?? '100');
-  const take = Number.isFinite(takeRaw) ? Math.min(500, Math.max(1, Math.trunc(takeRaw))) : 100;
-  const cursor = req.nextUrl.searchParams.get('cursor') ?? undefined;
-  const where = {
-    ...(moldeId ? { moldeId } : {}),
-    // Keyset: createdAt estrictamente menor al cursor (página ya vista).
-    ...(cursor ? { createdAt: { lt: new Date(cursor) } } : {}),
-  };
-  const [pruebas, total] = await Promise.all([
-    db.prueba.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      take,
-      select: {
-        id: true, moldeId: true, archivo: true, score: true, requiereRevision: true, createdAt: true,
-        // fuenteUrl: para saber desde el cliente si la corrida es re-ejecutable
-        // sin volver a subir el archivo; updatedAt: para el aviso de versión.
-        // fuenteUrls (D1): páginas fuente ordenadas de una corrida multi-página.
-        fuenteUrl: true, fuenteUrls: true, updatedAt: true,
-        molde: { select: { nombre: true } },
+  try {
+    const moldeId = req.nextUrl.searchParams.get('moldeId') ?? undefined;
+    const takeRaw = Number(req.nextUrl.searchParams.get('take') ?? '100');
+    const take = Number.isFinite(takeRaw) ? Math.min(500, Math.max(1, Math.trunc(takeRaw))) : 100;
+    const cursor = req.nextUrl.searchParams.get('cursor') ?? undefined;
+    // Un cursor basura no puede llegar a Prisma: `new Date('x')` es Invalid
+    // Date y el findMany lanzaría (500 crudo fuera del contrato {error}).
+    let fechaCursor: Date | undefined;
+    if (cursor) {
+      fechaCursor = new Date(cursor);
+      if (Number.isNaN(fechaCursor.getTime())) {
+        return NextResponse.json({ error: 'cursor inválido (se espera una fecha ISO)' }, { status: 400 });
+      }
+    }
+    const where = {
+      ...(moldeId ? { moldeId } : {}),
+      // Keyset: createdAt estrictamente menor al cursor (página ya vista).
+      ...(cursor ? { createdAt: { lt: fechaCursor } } : {}),
+    };
+    const [pruebas, total] = await Promise.all([
+      db.prueba.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        take,
+        select: {
+          id: true, moldeId: true, archivo: true, score: true, requiereRevision: true, createdAt: true,
+          // fuenteUrl: para saber desde el cliente si la corrida es re-ejecutable
+          // sin volver a subir el archivo; updatedAt: para el aviso de versión.
+          // fuenteUrls (D1): páginas fuente ordenadas de una corrida multi-página.
+          fuenteUrl: true, fuenteUrls: true, updatedAt: true,
+          molde: { select: { nombre: true } },
+        },
+      }),
+      db.prueba.count({ where: moldeId ? { moldeId } : {} }),
+    ]);
+    return NextResponse.json(
+      pruebas.map((p) => ({
+        ...p,
+        fuente_urls: parseFuenteUrls(p.fuenteUrls),
+        fuenteUrls: undefined,
+      })),
+      {
+        status: 200,
+        headers: {
+          'X-Total': String(total),
+          'X-Take': String(take),
+        },
       },
-    }),
-    db.prueba.count({ where: moldeId ? { moldeId } : {} }),
-  ]);
-  return NextResponse.json(
-    pruebas.map((p) => ({
-      ...p,
-      fuente_urls: parseFuenteUrls(p.fuenteUrls),
-      fuenteUrls: undefined,
-    })),
-    {
-      status: 200,
-      headers: {
-        'X-Total': String(total),
-        'X-Take': String(take),
-      },
-    },
-  );
+    );
+  } catch (e) {
+    return errorInterno('GET /api/pruebas', e);
+  }
 }
 
 // POST /api/pruebas — guardar una corrida

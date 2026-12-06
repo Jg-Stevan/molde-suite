@@ -47,6 +47,7 @@ APP_PORT = 3070
 
 MAX_CAMPOS = 120          # tope de campos por borrador (bandera "truncada")
 LIMITE_ETIQUETA = 80      # etiqueta <= 80 caracteres (esquema MoldeUniversal)
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # tope de upload ANTES de read() (mismo criterio de Studio)
 UMBRAL_DEFECTO = 0.02     # umbral de tinta por defecto del esquema v3
 MIN_ZONA = 0.002          # tamaño mínimo de zona tras el clamp (garantiza w>0, h>0)
 CHANDRA_TIMEOUT_S = 120   # timeout del CLI chandra-ocr
@@ -90,14 +91,18 @@ def _spec_disponible(nombre_modulo: str) -> bool:
 
 
 def _capacidad_pdf() -> bool:
-    """True si pdf2image O pypdf se pueden importar (reporte honesto de /salud)."""
-    for nombre in ("pdf2image", "pypdf"):
-        try:
-            importlib.import_module(nombre)
-            return True
-        except Exception:
-            continue
-    return False
+    """True si pdf2image O pypdf se pueden importar (reporte honesto de /salud).
+
+    Nota (revisión 2026-12-06): se comprueba con `find_spec`, no con
+    `import_module` — importar el módulo entero para probarlo carga pesos que
+    /salud no usa (pdf2image arrastra PIL y poppler bindings)."""
+    return any(_spec_disponible(nombre) for nombre in ("pdf2image", "pypdf"))
+
+
+def _tamano_upload(archivo: UploadFile) -> int:
+    """Bytes declarados por el request (Content-Length del archivo), sin leer
+    el cuerpo: suficiente para el cap ANTES de read()."""
+    return archivo.size if archivo.size is not None else 0
 
 
 # Motor RapidOCR con carga perezosa y cacheada (instanciar carga los modelos).
@@ -585,6 +590,14 @@ def ocr(archivo: UploadFile = File(...)) -> Dict[str, Any]:
                     "error": "RapidOCR no está disponible en este entorno. Instala el venv del sidecar con 'pip install -r requirements.txt' (rapidocr-onnxruntime) y reinicia. Sin él, /ocr no puede correr y NO se inventan resultados."
                 },
             )
+        # Cap ANTES de read() (revisión 2026-12-06): sin tope, un upload grande
+        # agota la memoria del proceso local. 25 MB — el mismo tope del upload
+        # de Molde Studio (api/upload/route.ts).
+        if _tamano_upload(archivo) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail={"error": f"El archivo supera el tope de {MAX_UPLOAD_BYTES // (1024 * 1024)} MB."},
+            )
         datos = archivo.file.read()
         if not datos:
             raise HTTPException(status_code=400, detail={"error": "El archivo subido está vacío."})
@@ -614,6 +627,14 @@ def estructura(archivo: UploadFile = File(...)) -> Dict[str, Any]:
                 detail={
                     "error": "El binario 'chandra-ocr' no está en el PATH. Debe instalarse por separado (el nombre exacto del paquete en PyPI debe verificarse; ver README). Sin él, /estructura no corre y NO se inventa estructura."
                 },
+            )
+        # Cap ANTES de read() (revisión 2026-12-06): sin tope, un upload grande
+        # agota la memoria del proceso local. 25 MB — el mismo tope del upload
+        # de Molde Studio (api/upload/route.ts).
+        if _tamano_upload(archivo) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail={"error": f"El archivo supera el tope de {MAX_UPLOAD_BYTES // (1024 * 1024)} MB."},
             )
         datos = archivo.file.read()
         if not datos:

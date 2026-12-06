@@ -28,11 +28,14 @@ import { resumenDeCorrida, type ResumenCorrida } from '@/lib/molde/resumen-corri
 import type { MoldeUniversal } from '@/lib/molde/universal-types';
 import { canvasMotorDe } from '@/lib/molde/canvas-url';
 import { ocrLines } from '@/lib/ocr/ocr-client';
+import { MOTOR_LITERT } from '@/lib/ocr/ocr-motor';
 import { cargarOcr, guardarOcr } from '@/lib/ocr/ocr-persistencia';
 import { repo } from '@/lib/repo';
 
-/** Identidad del motor en el sidecar (el mismo que ejecuta la capa del editor). */
-const MOTOR_OCR = 'litert-ppocrv6-small@1600';
+/** Identidad del motor en el sidecar: la MISMA constante que ejecuta la capa
+ *  del editor (`MOTOR_LITERT` de ocr-motor.ts). Si cambia el motor del editor,
+ *  este resumen no puede divergir en silencio. */
+const MOTOR_OCR = MOTOR_LITERT;
 const IDIOMA_OCR = 'es';
 
 /**

@@ -282,7 +282,6 @@ function decodificarYolo(
   const data = out.data as Float32Array;
   const dims = out.dims; // [1, 4+nc, N] o [1, N, 4+nc]
   const lista: Deteccion[] = [];
-  const S = preset.tamEntrada;
   if (dims.length === 3 && dims[1] < dims[2]) {
     const nc = dims[1] - 4;
     const N = dims[2];
@@ -301,7 +300,7 @@ function decodificarYolo(
       const cy = data[1 * N + i];
       const w = data[2 * N + i];
       const h = data[3 * N + i];
-      lista.push(aDeteccion(mejorClase, mejorConf, cx - w / 2, cy - h / 2, w, h, escala, padX, padY, preset, S));
+      lista.push(aDeteccion(mejorClase, mejorConf, cx - w / 2, cy - h / 2, w, h, escala, padX, padY, preset));
     }
   } else if (dims.length === 3) {
     // [1, N, 4+nc] (variante con filas por detección)
@@ -323,7 +322,7 @@ function decodificarYolo(
       const cy = data[base + 1];
       const w = data[base + 2];
       const h = data[base + 3];
-      lista.push(aDeteccion(mejorClase, mejorConf, cx - w / 2, cy - h / 2, w, h, escala, padX, padY, preset, S));
+      lista.push(aDeteccion(mejorClase, mejorConf, cx - w / 2, cy - h / 2, w, h, escala, padX, padY, preset));
     }
   }
   return nms(lista, preset.iou ?? 0.45);
@@ -358,13 +357,14 @@ function decodificarDetr(
       }
       if (mejorConf < confMin) continue;
       const cx = bd[base], cy = bd[base + 1], w = bd[base + 2], h = bd[base + 3];
-      const yaNorm = cx <= 1.5 && cy <= 1.5 && w <= 1.5;
+      // SUPUESTO DEL CONTRATO (mismo de `aDeteccion`): cajas ya normalizadas.
+      // El flag `yaNorm` que vivía aquí calculaba y NO aplicaba nada (las dos
+      // ramas del ternario eran idénticas) — un flag muerto sugería un caso
+      // «en píxeles» que no existe en ningún preset probado.
       lista.push({
         clase: nombreClase(mejorClase, preset),
         conf: mejorConf,
-        caja: yaNorm
-          ? { x: clamp01(cx - w / 2), y: clamp01(cy - h / 2), w: clamp01(w), h: clamp01(h) }
-          : { x: clamp01(cx - w / 2), y: clamp01(cy - h / 2), w: clamp01(w), h: clamp01(h) },
+        caja: { x: clamp01(cx - w / 2), y: clamp01(cy - h / 2), w: clamp01(w), h: clamp01(h) },
       });
     }
     return lista;
@@ -410,14 +410,17 @@ function aDeteccion(
   padX: number,
   padY: number,
   preset: (typeof PRESETS)[keyof typeof PRESETS],
-  S: number,
 ): Deteccion {
   // Coords de entrada (letterbox) → px del bitmap → normalizado 0-1.
+  // SUPUESTO DEL CONTRATO: el export del modelo entrega las cajas YA
+  // normalizadas (centro + lado en 0-1 del letterbox). Las ramas de arriba
+  // llevaban un flag `yaNorm` muerto (ambas ramas del ternario eran idénticas):
+  // si algún preset entregara píxeles crudos, es un CAMBIO DE CONTRATO con su
+  // test — no un flag condicional sin efecto.
   const x0 = (x - padX) / escala;
   const y0 = (y - padY) / escala;
   const ww = w / escala;
   const hh = h / escala;
-  void S;
   return {
     clase: nombreClase(clase, preset),
     conf,

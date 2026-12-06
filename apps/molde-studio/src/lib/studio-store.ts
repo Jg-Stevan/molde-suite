@@ -181,8 +181,17 @@ export const useStudio = create<StudioState>((set, get) => ({
   cargarPruebas: async (moldeId) => {
     const id = moldeId ?? get().moldeId ?? undefined;
     const r = await repo.listarPruebas(id);
-    if (r.ok) set({ pruebas: r.data });
-    else {
+    if (r.ok) {
+      set({ pruebas: r.data });
+      // N-7a: el aviso de truncado es decisión de la UI — el `total` viaja
+      // desde la capa de datos (X-Total en la API; longitud exacta en IDB).
+      if (r.total && r.total > r.data.length) {
+        toast({
+          title: 'Historial truncado',
+          description: `Se muestran las ${r.data.length} corridas más recientes de ${r.total}. Elimina corridas viejas para ver el resto.`,
+        });
+      }
+    } else {
       // N-8: el historial también avisa sus fallos.
       toast({ title: 'No se pudo cargar el historial', description: r.error, variant: 'destructive' });
     }
