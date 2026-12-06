@@ -40,6 +40,7 @@ script).
 |---|---|---|
 | [MOLDE-UNIVERSAL.md](MOLDE-UNIVERSAL.md) | — | **El esquema del molde** (versión: constante `MOLDE_UNIVERSAL_VERSION` del paquete) y sus validadores. Destino de toda referencia que antes apuntaba a `MOLDE-SPEC.md`. |
 | [../AGENTS.md](../AGENTS.md) | — | Reglas de entrada del repo (incluida la doctrina de veredictos). |
+| [OBJETIVO.md](OBJETIVO.md) | 2026-12-06 | **Misión y arquitectura en prosa** (texto del dueño, verificado contra el código en la fase E). El flujo técnico del contrato vive en [../ARCHITECTURE.md](../ARCHITECTURE.md). |
 | [NOTAS.md](NOTAS.md) | 2026-12-05 | **Índice de vigencia archivo por archivo** (121 notas, 9 clases). Lo verifica CI; una nota nueva sin clase rompe el build. |
 | [adr/0001-reglas-layout-aditivas.md](adr/0001-reglas-layout-aditivas.md) | 2026-11-22 | El orden de las reglas de layout es semántico: no se reordena. |
 | [adr/0002-fase7-alineacion-visual.md](adr/0002-fase7-alineacion-visual.md) | 2026-11-25 | Sin ORB/SIFT sin corpus: la Fase 7 queda cerrada por decisión. |

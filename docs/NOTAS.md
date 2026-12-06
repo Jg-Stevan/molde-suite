@@ -53,6 +53,7 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `ARCHITECTURE.md` | `contrato` | contrato | Dueño → agentes |
 | `docs/MOLDE-UNIVERSAL.md` | `contrato` | contrato (vNN.NN.NN del doc; motor en NN.NN.NN) | Dueño / equipo |
 | `docs/NOTAS.md` | `contrato` | índice de vigencia; lo exige CI | dueño → agentes |
+| `docs/OBJETIVO.md` | `contrato` | contrato (misión y arquitectura del dueño, verificada contra el código — fase E 2026-12-06) | Dueño (texto del dueño + verificación de agente) |
 | `lessons/TEMPLATE.md` | `contrato` | contrato (norma de proceso) | Norma del repo |
 | `packages/scanner-core/AGENTS.md` | `contrato` | contrato | Dueño → agentes del motor |
 | `README.md` | `contrato` | contrato | Dueño (público) |

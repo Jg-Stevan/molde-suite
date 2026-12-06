@@ -4,9 +4,11 @@
  * + líneas RapidOCR + retículas SPARTAN + recortes) y emite el JSON en el
  * esquema exacto de datalab-convert, más los exports .md y .html.
  *
- * El resultado pasa `pareceChandraPropio()` (autochequeo de esquema) y es
- * consumible por importar-chandra.ts sin cambios — la conversión hecha en el
- * celular recalibra moldes en Studio sin tocar Datalab.
+ * El resultado pasa `pareceChandraPropio()` (autochequeo de esquema). El
+ * consumidor importar-chandra.ts salió con la vía Chandra (decisión del
+ * dueño 2026-12-06 — recuperable:
+ * `git show 6552e03~1:apps/molde-studio/src/lib/molde/importar-chandra.ts`);
+ * hoy el esquema Chandra solo se produce, no se re-importa.
  */
 
 import { ordenarRegiones } from './lectura';

@@ -1,7 +1,8 @@
 /**
  * KIT observabilidad-v1 (A1-C2) — buffer CIRCULAR de eventos en
- * IndexedDB VANILLA (patrón de masiva/cola.ts, DB PROPIA — jamás abrir la
- * de la cola masiva).
+ * IndexedDB VANILLA (DB PROPIA del kit — jamás compartirla con otro
+ * almacén; el patrón venía de masiva/cola.ts del anteproyecto, que no
+ * está en la historia de este repo).
  *
  * Contrato README-KITS §4.1/§4.3: DB `tamiz-obs` v1, store `eventos` con
  * keyPath `id` e índice por `ts` · tope 500 · TTL 30 días (FIFO: al pasarse
@@ -12,8 +13,9 @@
  * espera, no sabe, no paga) y las lecturas degradan honestas ([]/0).
  *
  * La lógica de retención (TTL + tope) vive en `mantenimientoBuffer`, PURA y
- * testeada en obs.test.ts (kit A1-C2: «extrae la lógica pura a funciones
- * puras exportadas internamente y testéalas»).
+ * exportada internamente (kit A1-C2: «extrae la lógica pura a funciones
+ * puras exportadas internamente y testéalas» — la prueba del kit quedó
+ * pendiente: el paquete no tiene test obs a la fecha, 2026-12-06).
  */
 import { nuevoUuid, idDispositivo, idSesion, appVersion } from "./identidad";
 import { agregarErrores, digestDe } from "./digest";

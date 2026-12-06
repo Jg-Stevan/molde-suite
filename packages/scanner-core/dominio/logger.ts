@@ -26,11 +26,15 @@
  * El flag anti-recursión vive en el buffer (appendEvento se auto-descarta
  * si ya está emitiendo — README-KITS §2.4).
  *
- * Migración pendiente (Fase 4, módulos GRANDES — fuera de alcance
- * overnight): runner.ts (22 console.info), rapidocr.ts (5), masiva/store.ts
- * (4), scanner-core-bridge.ts (3), identidad-qr.ts (3), store.ts (2),
- * orientacion.ts (2), precalor.ts (1). Los módulos pequeños ya estaban
- * limpios (dedup/historico/cola/origen: 0 console — grep overnight).
+ * Migración — REGISTRO HISTÓRICO del overnight 2026-10-22 (lista de entonces,
+ * módulos GRANDES fuera de alcance: runner.ts (22 console.info), rapidocr.ts
+ * (5), masiva/store.ts (4), scanner-core-bridge.ts (3), identidad-qr.ts (3),
+ * store.ts (2), orientacion.ts (2), precalor.ts (1) — después se repartieron
+ * o purgaron; el original de rapidocr.ts es recuperable con
+ * `git show 62c1cc4~1:packages/scanner-core/ocr/rapidocr.ts`).
+ * Estado verificado 2026-12-06: la migración TERMINÓ — 0 console.info fuera
+ * de este logger (grep). Los módulos pequeños ya estaban limpios
+ * (dedup/historico/cola/origen: 0 console — grep overnight).
  */
 
 const esDev = process.env.NODE_ENV !== "production";

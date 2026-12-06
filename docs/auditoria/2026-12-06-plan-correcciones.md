@@ -87,6 +87,23 @@ También se corrige el diagnóstico de dos hallazgos tras leer el código comple
 | D1 | tsconfig.json de layout-core (criterio dla-onnx) + paso de typecheck en CI | packages/layout-core/tsconfig.json + quality.yml |
 | D2 | Plantilla `docs/PLANTILLA-PROGRESO-SESION.md` (clase `plantilla` en NOTAS.md) + `/PROGRESO-SESION.md` al .gitignore (el trabajo en curso no se versiona; la plantilla sí) | docs/ + .gitignore + AGENTS.md §continuidad |
 
+## Fase E — tanda quirúrgica de comentarios del censo (post-revisión de comentarios)
+
+Censo de comentarios del repo completo (414 archivos, 18.440 L — 49 fichas literales): 7 grupos
+requieren cambio y ninguno toca código ejecutable.
+
+| # | Corrección | Dónde |
+|---|---|---|
+| E1 | A-01: fuera la promesa al consumidor retirado `importar-chandra.ts` (tumba fecha+hash) | packages/scanner-core/conversion/serializar.ts |
+| E2 | A-02: «Migración pendiente» → registro histórico con estado verificado; cabecera del bench con la recuperación del original purgado (62c1cc4~, 2026-11-29) | packages/scanner-core/dominio/logger.ts + scripts/entrega/bench-ocr/entry.ts |
+| E3 | A-03: fuera las 3 citas a `obs.test.ts` (nunca existió en este repo) | packages/scanner-core/obs-base/{buffer,digest,identidad}.ts |
+| E4 | A-04: tumba contradicha por H-08 reescrita con su criterio | apps/molde-studio/scripts/test-motor-unit.ts |
+| E5 | A-05: 3 punteros a docs purgadas con «fuera del índice: git show …» | packages/scanner-core/molde/universal-engine.ts + packages/layout-core/src/modelos.ts ×2 |
+| E6 | A-07: advertencia huérfana a la cola masiva reescrita | packages/scanner-core/obs-base/buffer.ts |
+| E7 | X-03: CRLF trap sin puntero muerto (lo cubre la cabecera del bench) | scripts/entrega/bench-ocr/entry.ts |
+| E8 | Reglas de comentarios en AGENTS.md raíz (tumbas ≤3L con fecha+hash, JSDoc-prosa, artefactos congelados) | AGENTS.md |
+| E9 | `docs/OBJETIVO.md` nuevo: misión/arquitectura del dueño verificada contra el código | docs/OBJETIVO.md + INDICE.md + NOTAS.md |
+
 ## Verificación y entrega
 
 1. Gate local completo tras cada fase (mismas 15 verificaciones del baseline).
