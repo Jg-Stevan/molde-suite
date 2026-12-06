@@ -246,8 +246,7 @@ for (const ruta of tracked) {
 // disco concreto y a la hoja del dueño, y Tamiz los rechaza al importar. El criterio
 // es ESTRUCTURAL (la clave presente), porque ESCRITURA_LECTURAS casa solo contra
 // identificadores `resumen|campos|lecturas?|ocr` y un `JSON.stringify(molde)`
-// genónico le pasa desapercibido. Mismo criterio que `importar.ts` (`traeAutoria`) y
-// `herramientas/validar_finales.ts` (`sinPaginasRef`).
+// genónico le pasa desapercibido. Mismo criterio que `importar.ts` (`traeAutoria`).
 // Límite: se itera `git ls-files`; los moldes de `apps/tamiz/public/dev-fixtures/`
 // están gitignoreados (.gitignore:104,114) y quedan fuera de esta pata.
 const PUNTERO_DE_AUTORIA = /"(imagen|imagenHash|ocrRef)"\s*:/;

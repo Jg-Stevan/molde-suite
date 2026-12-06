@@ -78,12 +78,11 @@ paquetes; layout-core depende de scanner-core (tipos de reglas). Ver
   documentarse. Ya no hay
   `MOLDE-SPEC.md` ni `TEMPLATES.md`: retirados el 2026-11-29 al rehacer los
   moldes desde cero (ver `AGENTS.md`, regla 4 de «Antes y después de trabajar»).
-- Ciclo de vida del acta (`ActaStatus`, `packages/scanner-core/dominio/types.ts`):
-  **6 estados**. Productor del veredicto base: `OPTIMA`, `ADVERTENCIA`,
-  `RECHAZADA` (motor universal). `EN_REVISION_HUMANA`: el operador difiere la
-  revisión y el acta queda en el slot en-revisión. `ENVIADA`: la jornada
-  completó el envío/export. `DUPLICADA`: definido en el contrato; **sin
-  productor hoy** (decisión pendiente, ver `docs/adr/0003-estado-duplicada.md`).
+- Ciclo de vida del documento (`EstadoDocumento`, `packages/scanner-core/dominio/types.ts`):
+  **3 estados**: `ENVIADA` (todos los datos leídos y dentro de reglas),
+  `DATOS_FALTANTES` (falta un obligatorio o hay que revisar a mano) y
+  `DOCUMENTO_NO_RECONOCIDO` (sin lectura utilizable). La evidencia se archiva
+  para todo lo que no salió `ENVIADA`.
 
 ## 4. Fronteras (invariantes)
 

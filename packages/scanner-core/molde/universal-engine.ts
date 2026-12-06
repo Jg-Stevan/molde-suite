@@ -4710,21 +4710,14 @@ export interface CandidatoHuella {
   moldeId: string;
   nombre?: string;
   huella?: HuellaMolde | null;
-  /**
-   * CAPA 0 de la cascada — el QR YA resolvió este molde (payload del QR
-   * corresponde a su identidad): decisivo, score 1, sin gastar OCR de frases.
-   * El EMPAREJAMIENTO payload→molde lo hace la app (formato del payload es
-   * contrato de la capa QR, no del motor).
-   */
-  identificadoPorQr?: boolean;
 }
 
 export interface IdentificacionCascada {
   moldeId: string;
   nombre?: string;
-  /** 'qr' (capa 0, decisiva) o 'frases' (capa 1, huella de cabecera). */
-  metodo: 'qr' | 'frases';
-  /** 0..1 — frases encontradas / frases declaradas (QR = 1). */
+  /** 'frases' (capa 1, huella de cabecera). */
+  metodo: 'frases';
+  /** 0..1 — frases encontradas / frases declaradas. */
   score: number;
   /** Frases de la huella que aparecieron en la franja de cabecera. */
   frasesEncontradas: string[];
@@ -4739,10 +4732,9 @@ const MIN_FRASES_DEFAULT = 2;
  * FASE 6 (v3.3.0 — "Cartero en cascada"): identifica el documento contra las
  * huellas de los moldes ANTES de pagar el análisis completo (1-2 s vs 10-40 s).
  * Cascada por candidato:
- *  1. QR (capa 0): `identificadoPorQr` → decisivo (la app empareja payload).
- *  2. FRASES clave de la cabecera (capa 1): cada frase se busca con el MISMO
+ *  1. FRASES clave de la cabecera (capa 1): cada frase se busca con el MISMO
  *     matcher fuzzy de anclas (score ≥ ANCLA_SCORE_MIN) dentro de la franja.
- *  3. ESQUELETO (capa 2): nº de páginas — discrepancia PENALIZA el score
+ *  2. ESQUELETO (capa 2): nº de páginas — discrepancia PENALIZA el score
  *     (×0.8) pero NO rechaza sola (una foto de la pág. 1 de un documento de 2
  *     sigue siendo ese documento).
  * Aceptación: matches ≥ minFrases (default 2). Gana el mayor score (empate →
@@ -4756,18 +4748,6 @@ export function identificarDocumento(
   totalPaginas: number,
   candidatos: CandidatoHuella[],
 ): IdentificacionCascada | null {
-  // Capa 0: el QR manda (decisivo por diseño — el payload es identidad).
-  const porQr = candidatos.find((c) => c.identificadoPorQr === true);
-  if (porQr) {
-    return {
-      moldeId: porQr.moldeId,
-      nombre: porQr.nombre,
-      metodo: 'qr',
-      score: 1,
-      frasesEncontradas: [],
-      paginasCoinciden: null,
-    };
-  }
   let mejor: (IdentificacionCascada & { matches: number }) | null = null;
   for (const c of candidatos) {
     const h = c.huella;
@@ -5013,7 +4993,7 @@ export async function evaluarDocumentoUniversal(
   renderMs?: number,
   /**
    * FASE 0 (blueprint DLA): modo LIGERO para Tamiz (fotos de cámara en móvil)
-   * — sin previews de página ni crops por campo (el resumen en el Acta no los
+   * — sin previews de página ni crops por campo (el resumen en el Documento no los
    * consume y la memoria del dispositivo manda). Default true: el Studio
    * sigue recibiendo TODO (verificación visual con overlay).
    */

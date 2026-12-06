@@ -10,7 +10,7 @@
 
 import type { ConfigResumen, RectNorm } from '@/lib/molde/universal-types';
 import { nuevoIdCampo, type CampoUniversal } from '@/lib/molde/universal-types';
-import type { LineaOcr } from '@/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { faroDesdeRect } from '@/lib/molde/geometria-editor';
 
 /** Cómo se lee el valor respecto del rótulo marcado. */

@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { canvasMotorDe } from '@/lib/molde/canvas-url';
 import { resolverRectRelacional } from '@/lib/molde/universal-engine';
 import type { CampoUniversal, RectNorm } from '@/lib/molde/universal-types';
-import type { LineaOcr } from '@/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { useToast } from '@/hooks/use-toast';
 
 export interface PruebaRelacional {

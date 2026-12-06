@@ -77,7 +77,7 @@ import { SHUTTER_SCORE } from "@/lib/documento/core/quality";
 // propietario de ScanView (lo llena useSesionCamara vía profileActiveSensor;
 // lo lee useDestello vía archivoDentroDeTope).
 import type { SensorProfile } from "@/lib/documento/core/sensor-profiler";
-import { useE14Store } from "@/lib/documento/store";
+import { useDocumentoStore } from "@/lib/documento/store";
 // KIT errores-operador-v1 (plan 3.1): TEXTO_MOTIVO pinta el aviso del store
 // en la franja del visor (bloque de error persistente, 4.3.1).
 import { TEXTO_MOTIVO } from "@/lib/documento/errores";
@@ -120,31 +120,31 @@ import { capturarAlRefuerzo, esIOS, useSesionCamara, type CamEstado, type LiveUi
 const COOLDOWN_MS = 1500;
 
 export function ScanView() {
-  const dispararEscaneo = useE14Store((s) => s.dispararEscaneo);
-  const destellar = useE14Store((s) => s.destellar);
-  const fuente = useE14Store((s) => s.fuente);
-  const setFuente = useE14Store((s) => s.setFuente);
+  const dispararEscaneo = useDocumentoStore((s) => s.dispararEscaneo);
+  const destellar = useDocumentoStore((s) => s.destellar);
+  const fuente = useDocumentoStore((s) => s.fuente);
+  const setFuente = useDocumentoStore((s) => s.setFuente);
   // KIT e14-simulacion-imagenes-v1: la galería abre desde el icono de
   // simulación (header) y desde el aviso de cámara; elegir una tarjeta
   // dispara simularImagen (mismo camino de dispararEscaneo).
-  const simularImagen = useE14Store((s) => s.simularImagen);
+  const simularImagen = useDocumentoStore((s) => s.simularImagen);
   const [galeriaSim, setGaleriaSim] = useState(false);
-  const setArchivoPendiente = useE14Store((s) => s.setArchivoPendiente);
-  const setFramePendiente = useE14Store((s) => s.setFramePendiente);
+  const setArchivoPendiente = useDocumentoStore((s) => s.setArchivoPendiente);
+  const setFramePendiente = useDocumentoStore((s) => s.setFramePendiente);
   // G3 (upgrade silencioso): re-proceso full-res del acta en revisión.
-  const mejorarFotoActa = useE14Store((s) => s.mejorarFotoActa);
+  const mejorarFotoActa = useDocumentoStore((s) => s.mejorarFotoActa);
   // KIT errores-operador-v1 (plan 3.1/4.3.1): aviso PERSISTENTE del store —
   // el catch de dispararEscaneo y la reanudación de cámara fallida lo montan.
   // NOTA de nombres: el estado LOCAL `avisoVisor` (abajo) es la franja
   // informativa con timer; el del store es el de ERROR persistente.
-  const avisoOperador = useE14Store((s) => s.avisoVisor);
-  const descartarAvisoVisor = useE14Store((s) => s.descartarAvisoVisor);
+  const avisoOperador = useDocumentoStore((s) => s.avisoVisor);
+  const descartarAvisoVisor = useDocumentoStore((s) => s.descartarAvisoVisor);
   // KIT e14-remediacion-movil-v1 (A4 — P0 #21): el store desarma la
   // auto-captura cuando la sesión del motor OCR cayó (familia bad_alloc) —
   // el bucle condenado de ~6 s muere aquí. La bandera es PERSISTENTE (H3):
   // sobrevive al remontaje y el re-arme D9 de la cámara la respeta; solo el
   // toggle del operador o una recarga la reactivan.
-  const autoCapturaDesarmada = useE14Store((s) => s.autoCapturaDesarmada);
+  const autoCapturaDesarmada = useDocumentoStore((s) => s.autoCapturaDesarmada);
   const inputRef = useRef<HTMLInputElement>(null);
   /** HQ-iOS: cámara NATIVA del sistema (el click del shutter es el gesto). */
   const inputCamaraRef = useRef<HTMLInputElement>(null);
@@ -170,7 +170,7 @@ export function ScanView() {
   // que forzarlo). El operador conserva el toggle: desarmar EN VIVO se
   // respeta dentro de la MISMA apertura (no se re-arma solo — AC14-AC16).
   const [autoArmado, setAutoArmado] = useState(
-    () => !useE14Store.getState().autoCapturaDesarmada,
+    () => !useDocumentoStore.getState().autoCapturaDesarmada,
   );
   const autoRef = useRef(false);
   // Estado de la cámara — propietario: ScanView (lo escribe el arranque de
@@ -358,8 +358,8 @@ export function ScanView() {
   // izquierda): regresa a la última vista APP visitada (HISTORIAL o
   // PLANTILLAS). Arranque fresco o historial contaminado con
   // analizando/revision → cae SIEMPRE a «actas» (destino útil garantizado).
-  const vistaPrevia = useE14Store((s) => s.vistaPrevia);
-  const navegar = useE14Store((s) => s.navegar);
+  const vistaPrevia = useDocumentoStore((s) => s.vistaPrevia);
+  const navegar = useDocumentoStore((s) => s.navegar);
   const volverAlApp = useCallback(() => {
     navegar(vistaPrevia === "actas" || vistaPrevia === "resumen" ? vistaPrevia : "actas");
   }, [vistaPrevia, navegar]);
@@ -387,7 +387,7 @@ export function ScanView() {
    *  casos el aviso se descarta (una nueva acción limpia la franja; el
    *  propio dispararEscaneo también la limpia al arrancar). */
   const reintentarDesdeAviso = useCallback(() => {
-    const aviso = useE14Store.getState().avisoVisor;
+    const aviso = useDocumentoStore.getState().avisoVisor;
     descartarAvisoVisor();
     if (!aviso) return;
     if (aviso.motivo === "CAMARA_NO_DISPONIBLE") {
@@ -561,7 +561,7 @@ export function ScanView() {
     // H3: el toggle es la interacción del operador que reactiva el
     // armado automático tras un desarme A4 (si no, quedaría apagado hasta
     // recargar pese a que él lo enciende en pantalla).
-    useE14Store.getState().setAutoCapturaDesarmada(false);
+    useDocumentoStore.getState().setAutoCapturaDesarmada(false);
     setAutoArmado((v) => !v);
   }, [modoCamara, mostrarAviso]);
 

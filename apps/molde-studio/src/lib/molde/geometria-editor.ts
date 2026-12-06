@@ -1,7 +1,7 @@
 // Geometría de apoyo del Editor Visual (extraída de EditorTab.tsx sin cambio
 // de comportamiento). Son puras: no tocan estado ni DOM.
 
-import type { LineaOcr } from '@/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import type { RectNorm } from '@/lib/molde/universal-types';
 
 /** Recorta un valor normalizado al rango [a, b] (por defecto 0–1). */

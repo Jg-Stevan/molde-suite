@@ -10,7 +10,7 @@
 import { useMemo } from 'react';
 
 import { auditarCamposPagina, type InformePagina } from '@/lib/molde/auditoria';
-import type { LineaOcr } from '@/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import type { MoldeUniversal } from '@/lib/molde/universal-types';
 
 export function useDiagnostico(

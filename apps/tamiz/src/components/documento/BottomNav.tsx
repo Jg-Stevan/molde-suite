@@ -22,7 +22,7 @@
  * conserva sobre la barra, igual que antes.
  */
 import type { ReactNode } from "react";
-import { useE14Store } from "@/lib/documento/store";
+import { useDocumentoStore } from "@/lib/documento/store";
 import { StitchScanGlyphIcon } from "./icons";
 import { LATERALES, type ItemNav } from "./items-nav";
 
@@ -33,9 +33,9 @@ export function BottomNav({
   mode?: "dark" | "app";
   children?: ReactNode;
 }) {
-  const vista = useE14Store((s) => s.vista);
-  const navegar = useE14Store((s) => s.navegar);
-  const actasSesion = useE14Store((s) => s.actasSesion);
+  const vista = useDocumentoStore((s) => s.vista);
+  const navegar = useDocumentoStore((s) => s.navegar);
+  const actasSesion = useDocumentoStore((s) => s.actasSesion);
 
   const itemLateral = ({ vista: v, label, Icon }: ItemNav) => {
     const activo = vista === v;

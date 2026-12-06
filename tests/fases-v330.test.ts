@@ -11,7 +11,7 @@
 //             insuficiente (no se opina), validador (miembros/páginas).
 //   FASE 5  — proponerAnclas: cercanía, unicidad, exclusión de la zona,
 //             conflicto de dígitos (el molde no debe nacer ambiguo).
-//   FASE 6  — identificarDocumento (cartero en cascada): QR decisivo, frases,
+//   FASE 6  — identificarDocumento (cartero en cascada): frases,
 //             minFrases, penalización de esqueleto, empates, sin huella.
 //   FASE 9  — herencia por tipo (umbral/patrón), schemaVersion, fixtures de
 //             verdad de terreno (string/boolean/number/estado) y validadores.
@@ -468,17 +468,6 @@ describe('FASE 6 — identificarDocumento (cascada)', () => {
       paginas: 2,
     },
   };
-
-  test('capa 0: el QR es DECISIVO (score 1, sin OCR de frases)', () => {
-    const r = identificarDocumento([], W, H, 1, [
-      { ...huellaRecibo, identificadoPorQr: true },
-      huellaActa,
-    ]);
-    expect(r).not.toBeNull();
-    expect(r!.metodo).toBe('qr');
-    expect(r!.moldeId).toBe('molde_recibo');
-    expect(r!.score).toBe(1);
-  });
 
   test('capa 1: frases de la cabecera identifican el documento', () => {
     const lineas = [

@@ -11,7 +11,6 @@
     ".": "./src/index.ts",
     "./dominio/types": "./dominio/types.ts",
     "./dominio/bridge": "./dominio/bridge.ts",
-    "./dominio/clasificador": "./dominio/clasificador.ts",
     "./core/types": "./core/types.ts",
     "./core/image-processor": "./core/image-processor.ts",
     "./core/quad-guardas": "./core/quad-guardas.ts",
@@ -50,11 +49,7 @@
     "./dominio/image-utils": "./dominio/image-utils.ts",
     "./dominio/senal-lectura": "./dominio/senal-lectura.ts",
     "./dominio/logger": "./dominio/logger.ts",
-    "./qr/identidad-qr": "./qr/identidad-qr.ts",
-    "./qr/capa0-qr.client": "./qr/capa0-qr.client.ts",
     "./conversion": "./conversion/index.ts"
   },
-  "dependencies": {
-    "zxing-wasm": "^3.1.8"
-  }
+  "dependencies": {}
 }

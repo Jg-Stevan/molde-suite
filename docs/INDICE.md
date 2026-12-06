@@ -45,7 +45,6 @@ script).
 | [adr/0002-fase7-alineacion-visual.md](adr/0002-fase7-alineacion-visual.md) | 2026-11-25 | Sin ORB/SIFT sin corpus: la Fase 7 queda cerrada por decisión. |
 | [ADR-001-clasificador-titulos-tarjeta.md](ADR-001-clasificador-titulos-tarjeta.md) | 2026-11-26 | El clasificador de títulos NO se implementa (molde-enrutado). ⚠️ Choque de numeración con `adr/0001`: si se quiere numeración única, renombrar a `adr/0003-…`. |
 | [DECISION-rapidocr-fallback.md](DECISION-rapidocr-fallback.md) | 2026-11-25 | RapidOCR queda como fallback sin promoción. |
-| [adr/0003-estado-duplicada.md](adr/0003-estado-duplicada.md) | 2026-12-05 | `DUPLICADA` del ActaStatus: reservado, sin productor hoy (F2-006). |
 | [adr/0004-modelo-layout-y-decodificacion-onnx.md](adr/0004-modelo-layout-y-decodificacion-onnx.md) | 2026-12-05 | Gate: modelo por parámetro + `modeloPreferido` declarativo; decodificación ONNX exige el modelo real (F3-002/F3-005). |
 | [CAMBIOS.md](CAMBIOS.md) | 2026-11-21 → 2026-12-05 | **Log de entregas** (log-append, la más nueva arriba). ⚠️ DOS series de numeración (tabla principal y serie `stoic-lake-swan`) con 18 filas compartiendo número: se cita «fila #NN de la tabla principal» o «Ronda #NN», nunca `#40` a secas. |
 | [PLAN-DESARROLLO.md](PLAN-DESARROLLO.md) | 2026-11-21 | Fases del motor: 1-2, 3-6, 8-9 implementadas; 7 cerrada por ADR-0002. |
@@ -95,9 +94,7 @@ y `bun scripts/analyze-exports.ts`; la regla de la casa es regenerar antes de ci
 
 ## Retirados (no «archivados»: borrados de la raíz)
 
-`MOLDE-SPEC.md` y `TEMPLATES.md` (2026-11-29, porque los moldes se rehacen desde cero —
-la receta heredada está en
-[`../lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md`](../lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md)),
+`MOLDE-SPEC.md` y `TEMPLATES.md` (2026-11-29, porque los moldes se rehacen desde cero),
 `PLAN-AGENTE-EXTERNO.md`, `PLAN-BASES-DE-DATOS.md`, `ANALISIS-RECORTADO-2026-11-24.md`,
 `ANALISIS-SIN-FIRMA-FACIL-2026-11-24.md`, `REPORTE-PRUEBAS.md`, `RESUMEN-CAMBIOS.md`,
 `RESUMEN-IMPLEMENTACION.md`. Todo lo recuperable de estos está en `historial/`; los

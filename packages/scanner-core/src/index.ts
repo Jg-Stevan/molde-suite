@@ -3,7 +3,7 @@
 // Entrada principal del paquete (exports ".": "./src/index.ts"): expone la
 // API de ALTO NIVEL que cualquier consumidor del workspace necesita para el
 // flujo del contrato del molde — validación (contrato), sobre con checksum
-// (protocolo Studio -> Tamiz) y tipos de dominio del documento (Acta).
+// (protocolo Studio -> Tamiz) y tipos de dominio del documento (Documento).
 //
 // NOTA de frontera: el barrel es LIGERO a propósito. Las primitivas pesadas
 // (canvas/imagen, OCR, motor universal, calidad, hash) siguen disponibles SOLO
@@ -32,29 +32,25 @@ export {
 } from './contract/sobre';
 export type { SobreMolde, VerificacionSobre } from './contract/sobre';
 
-// ── Tipos de dominio del documento (Acta y afines) ──
+// ── Tipos de dominio del documento (Documento y afines) ──
 export {
   UMBRAL_ADMISIBLE_SCORE,
-  statusDeScore,
+  estadoDeScore,
 } from '../dominio/types';
 export type {
-  Acta,
-  ActaStatus,
+  Documento,
+  EstadoDocumento,
   ActaFirma,
   DiagnosticoActa,
   EstructuraActa,
   EtapaAnalisis,
   FuenteCaptura,
   HistorialRow,
-  Mesa,
-  MesaPagina,
   MetricasActa,
   PaginaActa,
   ProgresoAnalisis,
   RechazoActa,
   ResumenMoldeActa,
   ResumenMoldeCampo,
-  TipoPagina,
-  UbicacionActa,
   Quad,
 } from '../dominio/types';

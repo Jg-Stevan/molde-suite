@@ -58,7 +58,6 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 // Fase F-3: una sola salida de descarga, con el revoke diferido que Tamiz ya usa.
 import { descargarArchivo } from '@/lib/descarga';
-import { importarMoldeE14, pareceMoldeE14 } from '@/lib/molde/importar-e14';
 // FASE 4 (plan v2 — corrección del dueño #3): importador de la SALIDA CHANDRA
 // (datalab-convert) → borrador de molde universal. El humano define el mapa,
 // la máquina lo ejecuta: aquí solo se traduce y se presenta para revisión.
@@ -331,8 +330,8 @@ export default function MoldesTab() {
     }
   }
 
-  /** Carga un molde .json en el diálogo de creación (universal v3 o E-14,
-      que se convierte). Prellena nombre/categoría si el usuario no escribió. */
+  /** Carga un molde .json en el diálogo de creación (universal v3).
+      Prellena nombre/categoría si el usuario no escribió. */
   function leerMoldeJsonNuevo(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     e.target.value = '';
@@ -344,14 +343,11 @@ export default function MoldesTab() {
         let universal: MoldeUniversal | null = null;
         if (esMoldeUniversal(obj)) {
           universal = obj;
-        } else if (pareceMoldeE14(obj)) {
-          universal = importarMoldeE14(obj as never);
-          toast({ title: 'Molde E-14 detectado', description: 'Se convirtió al formato universal.' });
         }
         if (!universal) {
           toast({
             title: 'Formato no reconocido',
-            description: 'Se espera un molde universal (tipo "universal") o un molde E-14 (motor + campos).',
+            description: 'Se espera un molde universal (tipo "universal").',
             variant: 'destructive',
           });
           return;
@@ -367,9 +363,9 @@ export default function MoldesTab() {
     reader.readAsText(f);
   }
 
-  /** FASE 4: analiza el JSON pegado/adjunto. Molde universal o E-14 → crea
-      directo (comportamiento de siempre). Salida Chandra → tabla de revisión
-      (el humano confirma obligatorios y campos antes de crear). */
+  /** FASE 4: analiza el JSON pegado/adjunto. Molde universal → crea directo.
+      Salida Chandra → tabla de revisión (el humano confirma obligatorios y
+      campos antes de crear). */
   function analizarImport(): boolean {
     const texto = jsonImport.trim();
     if (!texto) return false;
@@ -420,16 +416,10 @@ export default function MoldesTab() {
       let universal: MoldeUniversal | null = null;
       if (esMoldeUniversal(obj)) {
         universal = obj;
-      } else if (pareceMoldeE14(obj)) {
-        universal = importarMoldeE14(obj as never);
-        toast({
-          title: 'Molde E-14 detectado',
-          description: 'Se convirtió al formato universal. Revisa las zonas en el editor.',
-        });
       } else {
         toast({
           title: 'Formato no reconocido',
-          description: 'Se espera un molde universal (tipo "universal"), un molde E-14, o la salida Chandra (datalab-convert).',
+          description: 'Se espera un molde universal (tipo "universal") o la salida Chandra (datalab-convert).',
           variant: 'destructive',
         });
         return;
@@ -910,7 +900,7 @@ export default function MoldesTab() {
                 id="nuevo-doc"
                 value={documentoNuevo}
                 onChange={(e) => setDocumentoNuevo(e.target.value)}
-                placeholder="Ej: fiscal & comercial, acta_e14, legal & notarial..."
+                placeholder="Ej: fiscal & comercial, legal & notarial..."
               />
             </div>
             <div className="space-y-1.5">

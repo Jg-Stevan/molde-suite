@@ -17,8 +17,6 @@ apps/tamiz/public/vendor/
 apps/molde-studio/public/vendor/
 apps/tamiz/public/models/
 apps/molde-studio/public/models/
-# jsQR es vendor literal (62 nodos de algoritmo ajeno).
-packages/scanner-core/qr/vendor/
 # Copias materiales del worker precompilado: la fuente viva está en
 # packages/scanner-core/workers/*.ts, que SÍ se indexa.
 packages/scanner-core/assets/

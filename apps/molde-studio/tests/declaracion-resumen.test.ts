@@ -10,7 +10,7 @@ import {
   faroDeDeclaracion,
   quitarDeclaracion,
 } from '@/lib/molde/declaracion-resumen';
-import type { LineaOcr } from '@/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 
 const DIMS = { w: 1000, h: 1600 };
 

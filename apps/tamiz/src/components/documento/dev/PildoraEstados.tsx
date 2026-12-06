@@ -12,9 +12,9 @@
 // Retirable borrando este archivo y el bloque JSX en `src/app/page.tsx`.
 
 import { useRef, useState } from 'react';
-import { useE14Store } from '@/lib/documento/store';
+import { useDocumentoStore } from '@/lib/documento/store';
 import type {
-  Acta,
+  Documento,
   EtapaAnalisis,
   ResumenMoldeCampo,
 } from '@molde-suite/scanner-core/dominio/types';
@@ -61,7 +61,7 @@ const RAMPA: { etiqueta: string; etapa: EtapaAnalisis; f: number }[] = [
 ];
 
 /** Mapa de campos del acta: `mut` decide el `estado`/banderas por posición. */
-function remapear(acta: Acta, mut: (c: ResumenMoldeCampo, i: number) => ResumenMoldeCampo): Acta {
+function remapear(acta: Documento, mut: (c: ResumenMoldeCampo, i: number) => ResumenMoldeCampo): Documento {
   const ev = acta.evaluacionMolde;
   if (!ev?.campos) return acta;
   return { ...acta, evaluacionMolde: { ...ev, campos: ev.campos.map(mut) } };
@@ -69,11 +69,11 @@ function remapear(acta: Acta, mut: (c: ResumenMoldeCampo, i: number) => ResumenM
 
 /** Poner UN campo obligatorio en un estado, el resto `ok`. */
 function uno(
-  acta: Acta,
+  acta: Documento,
   indice: number,
   estado: ResumenMoldeCampo['estado'],
   banderas?: string[],
-): Acta {
+): Documento {
   return remapear(acta, (c, i) =>
     i === indice
       ? { ...c, estado, ...(banderas ? { banderas } : {}) }
@@ -86,7 +86,7 @@ interface Vestido {
   etiqueta: string;
   /** Eje que se toca, para que el dueño sepa qué está viendo cambiar. */
   eje: string;
-  aplicar: (base: Acta) => Acta;
+  aplicar: (base: Documento) => Documento;
 }
 
 /** Los únicos tres estados que el dueño quiere ver y editar; los demás salen del
@@ -100,8 +100,10 @@ const VESTIDOS: Vestido[] = [
       const v = uno(a, 2, 'requiere_revision');
       return {
         ...v,
-        status: 'EN_REVISION_HUMANA',
+        status: 'DATOS_FALTANTES',
         score: 6.4,
+        legible: true,
+        requiereRevision: true,
         rechazo: null,
         evaluacionMolde: v.evaluacionMolde
           ? { ...v.evaluacionMolde, requiereRevision: true }
@@ -117,6 +119,8 @@ const VESTIDOS: Vestido[] = [
       ...uno(a, -1, 'ok'),
       status: 'ENVIADA',
       score: 9.2,
+      legible: true,
+      requiereRevision: false,
       rechazo: null,
       enviadoAutomaticamente: new Date().toTimeString().slice(0, 5),
     }),
@@ -127,8 +131,10 @@ const VESTIDOS: Vestido[] = [
     eje: 'evaluacionMolde null',
     aplicar: (a) => ({
       ...a,
-      status: 'RECHAZADA',
+      status: 'DOCUMENTO_NO_RECONOCIDO',
       score: 0,
+      legible: false,
+      requiereRevision: true,
       evaluacionMolde: null,
       estructura: null,
       rechazo: { tipo: 'SIN_VOTOS', detalle: null },
@@ -141,9 +147,9 @@ export function PildoraEstados() {
   const [abierto, setAbierto] = useState(false);
   const [vestido, setVestido] = useState<string | null>(null);
   const [rampa, setRampa] = useState<string | null>(null);
-  const baseRef = useRef<{ id: string; acta: Acta } | null>(null);
-  const acta = useE14Store((s) => s.actaActual);
-  const vista = useE14Store((s) => s.vista);
+  const baseRef = useRef<{ id: string; acta: Documento } | null>(null);
+  const acta = useDocumentoStore((s) => s.documentoActual);
+  const vista = useDocumentoStore((s) => s.vista);
 
   // El acta sin vestir es la que produjo el motor: se guarda la primera vez que
   // aparece un id nuevo, y desde ahí TODOS los vestidos derivan de ella.
@@ -152,7 +158,7 @@ export function PildoraEstados() {
 
   const vestir = (v: Vestido) => {
     if (!base) return;
-    useE14Store.setState({ actaActual: v.aplicar(base), vista: 'revision', analisisResuelto: true });
+    useDocumentoStore.setState({ documentoActual: v.aplicar(base), vista: 'revision', analisisResuelto: true });
     setVestido(v.id);
     setRampa(null);
   };
@@ -162,7 +168,7 @@ export function PildoraEstados() {
    *  `analisisResuelto` se queda en false para que no navegue a REVISIÓN sola. */
   const pintarRampa = (r: (typeof RAMPA)[number]) => {
     if (!acta) return;
-    useE14Store.setState({
+    useDocumentoStore.setState({
       vista: 'analizando',
       progresoAnalisis: conRampa(r.etapa, r.f),
       analisisResuelto: false,
@@ -173,8 +179,8 @@ export function PildoraEstados() {
 
   const limpiar = () => {
     if (!base) return;
-    useE14Store.setState({
-      actaActual: base,
+    useDocumentoStore.setState({
+      documentoActual: base,
       avisoVisor: null,
       progresoAnalisis: conRampa('DETECTANDO', 0),
     });
@@ -304,7 +310,7 @@ export function PildoraEstados() {
                 <button
                   key={v}
                   type="button"
-                  onClick={() => useE14Store.setState({ vista: v })}
+                  onClick={() => useDocumentoStore.setState({ vista: v })}
                   className="rounded border border-linea px-1.5 py-0.5 font-mono text-s1 uppercase text-white/75 hover:border-marca"
                 >
                   {v}
@@ -320,8 +326,8 @@ export function PildoraEstados() {
                 key={a.motivo}
                 type="button"
                 onClick={() =>
-                  useE14Store.setState({
-                    actaActual: null,
+                  useDocumentoStore.setState({
+                    documentoActual: null,
                     avisoVisor: { tipo: 'error', motivo: a.motivo, accion: a.accion },
                     // La franja de avisos del store vive en SCANVIEW
                     // (`ScanView.tsx:1167`); forzar 'revision' la deja sin
@@ -337,9 +343,9 @@ export function PildoraEstados() {
             <button
               type="button"
               onClick={() =>
-                useE14Store.setState({
+                useDocumentoStore.setState({
                   online: false,
-                  actaActual: base,
+                  documentoActual: base,
                   vista: 'revision',
                 })
               }

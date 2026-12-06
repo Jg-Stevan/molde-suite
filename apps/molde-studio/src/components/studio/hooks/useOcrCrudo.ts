@@ -16,7 +16,7 @@
 
 import { useCallback, useState } from 'react';
 import { canvasMotorDe } from '@/lib/molde/canvas-url';
-import type { LineaOcr } from '@/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { ocrCrudoPaginaTesseract } from '@/lib/ocr/ocr-tesseract';
 
 export interface OcrCrudo {

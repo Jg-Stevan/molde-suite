@@ -10,7 +10,7 @@
  * a 100 (~350 ms) y navega a REVISIÓN (mismo feel de ~2.5 s de la fase gráfica).
  */
 import { useEffect, useRef, useState } from "react";
-import { useE14Store } from "@/lib/documento/store";
+import { useDocumentoStore } from "@/lib/documento/store";
 import { leerFlags } from "@/lib/documento/flags";
 import { useWakeLock } from "@/lib/documento/core/wake-lock";
 import { DocScannerIcon, ShieldCheckIcon, WarnTriangleIcon } from "../icons";
@@ -40,19 +40,19 @@ const TAU_SUAVIZADO_MS = 140;
 const CIRCUNFERENCIA = 427.25; // 2π × r(68)
 
 export function AnalyzingView() {
-  const progresoAnalisis = useE14Store((s) => s.progresoAnalisis);
-  const analisisResuelto = useE14Store((s) => s.analisisResuelto);
-  const analisisCompletado = useE14Store((s) => s.analisisCompletado);
+  const progresoAnalisis = useDocumentoStore((s) => s.progresoAnalisis);
+  const analisisResuelto = useDocumentoStore((s) => s.analisisResuelto);
+  const analisisCompletado = useDocumentoStore((s) => s.analisisCompletado);
   // Ola 3.2 (U4 — plan 3.2): salida del ANALIZANDO estancado (hasta 120 s de
   // watchdog encerrados sin botón). El store limpia y vuelve a ESCANEAR.
-  const cancelarAnalisis = useE14Store((s) => s.cancelarAnalisis);
+  const cancelarAnalisis = useDocumentoStore((s) => s.cancelarAnalisis);
   // KIT e14-remediacion-movil-v1 (A3 — P0 #4): interrupción honesta — ocultar
   // la app en mitad del análisis NO deja RECHAZADA 0.0 silenciosa: desenlace
   // explícito «INTERRUMPIDA» + rescate si el pipeline terminó válido.
   useEffect(() => {
     const alCambio = () => {
       if (document.visibilityState !== "hidden") return;
-      const s = useE14Store.getState();
+      const s = useDocumentoStore.getState();
       if (s.vista !== "analizando") return;
       // El tween local (analisisResuelto) y el estado del store van juntos;
       // se consulta el store fresco para no interrumpir un análisis ya

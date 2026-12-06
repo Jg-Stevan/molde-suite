@@ -21,7 +21,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { useE14Store } from "@/lib/documento/store";
+import { useDocumentoStore } from "@/lib/documento/store";
 import { downloadBlob, nombrePdf, pdfConsolidadoDeActas, type DocPdf } from "@/lib/documento/core/pdf-export";
 import type { HistorialRow } from "@/lib/documento/fachada";
 import {
@@ -171,7 +171,7 @@ function TarjetaDoc({
           <div className="flex justify-between gap-2 font-mono text-s2">
             <span className="text-tinta-3 uppercase tracking-wider">ESTADO:</span>
             <span className={TONO[doc.tono].aviso}>
-              {doc.tono === "ok" ? "PROCESADO Y GUARDADO" : doc.tono === "warn" ? "ADVERTENCIA" : "RECHAZADO"}
+              {doc.tono === "ok" ? "PROCESADO Y GUARDADO" : doc.tono === "warn" ? "REVISIÓN" : "DOCUMENTO NO RECONOCIDO"}
             </span>
           </div>
           {doc.sim && (
@@ -222,6 +222,9 @@ function docDeFila(fila: HistorialRow): DocHistorial {
         ? "ok" // §5: los datos fueron corregidos por el operador y guardados
         : fila.estado === "REVISION_HUMANA" ||
             fila.estado === "GUARDADO_CRUDO" ||
+            fila.estado === "DATOS_FALTANTES" ||
+            // Filas persistidas por versiones anteriores (6 estados): se
+            // siguen leyendo con su tono, sin reescribir el historial.
             fila.estado === "ADVERTENCIA" ||
             fila.estado === "EN_REVISION_HUMANA" ||
             fila.estado === "OPTIMA" ||
@@ -239,7 +242,9 @@ function docDeFila(fila: HistorialRow): DocHistorial {
             ? { texto: "CRUDA · NO VERIFICADA (FOTO ORIGINAL)", tono: "warn" as const }
             : fila.estado === "REVISION_HUMANA"
               ? { texto: "Enviado a revisión humana", tono: "warn" as const }
-              : fila.estado === "ADVERTENCIA" || fila.estado === "EN_REVISION_HUMANA"
+              : fila.estado === "DATOS_FALTANTES" ||
+                  fila.estado === "ADVERTENCIA" ||
+                  fila.estado === "EN_REVISION_HUMANA"
                 ? { texto: "Captura archivada — pendiente de revisión", tono: "warn" as const }
                 : fila.estado === "OPTIMA" || fila.estado === "CAPTURA_ARCHIVADA"
                   ? { texto: "Captura archivada automáticamente", tono: "warn" as const }
@@ -338,9 +343,9 @@ type Filtro = "todos" | "ok" | "warn" | "crit";
 
 const FILTROS: { id: Filtro; label: string; dot: string }[] = [
   { id: "todos", label: "TODOS", dot: "" },
-  { id: "ok", label: "ÓPTIMAS", dot: "bg-marca" },
-  { id: "warn", label: "ADVERTENCIA", dot: "bg-alerta" },
-  { id: "crit", label: "RECHAZADAS", dot: "bg-rechazo" },
+  { id: "ok", label: "ENVIADAS", dot: "bg-marca" },
+  { id: "warn", label: "REVISIÓN", dot: "bg-alerta" },
+  { id: "crit", label: "NO RECONOCIDAS", dot: "bg-rechazo" },
 ];
 
 /** Fecha LARGA es-CO en mayúsculas («16 NOVIEMBRE 2026»). */
@@ -352,17 +357,17 @@ function fechaLarga(offsetDias = 0): string {
     .toUpperCase();
 }
 
-export function ActasView() {
-  const historial = useE14Store((s) => s.historial);
-  const modoSimulacion = useE14Store((s) => s.modoSimulacion);
-  const alternarModoSimulacion = useE14Store((s) => s.alternarModoSimulacion);
-  const navegar = useE14Store((s) => s.navegar);
+export function HistorialView() {
+  const historial = useDocumentoStore((s) => s.historial);
+  const modoSimulacion = useDocumentoStore((s) => s.modoSimulacion);
+  const alternarModoSimulacion = useDocumentoStore((s) => s.alternarModoSimulacion);
+  const navegar = useDocumentoStore((s) => s.navegar);
 
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [buscadorAbierto, setBuscadorAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [detalleAbierto, setDetalleAbierto] = useState<string | null>(null);
-  const pdfLibro = useE14Store((s2) => s2.pdfLibro);
+  const pdfLibro = useDocumentoStore((s2) => s2.pdfLibro);
   const [pdfEnVuelo, setPdfEnVuelo] = useState(false);
   // Bloque 2.6 — exportar el LIBRO DE LA SESIÓN a PDF multipágina (jspdf).
   const exportarPdf = () => {
@@ -370,7 +375,7 @@ export function ActasView() {
     setPdfEnVuelo(true);
     try {
       const docs: DocPdf[] = pdfLibro.map((e) => ({
-        titulo: e.titulo, estado: e.estado, score: e.score, foto: e.foto, hora: e.hora, qr: e.qr ?? null,
+        titulo: e.titulo, estado: e.estado, score: e.score, foto: e.foto, hora: e.hora,
       }));
       const blob = pdfConsolidadoDeActas(docs);
       downloadBlob(blob, nombrePdf(docs.length, "documentos-tamiz"));

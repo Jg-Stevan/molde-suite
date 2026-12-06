@@ -1,31 +1,25 @@
 // CUERPO del pipeline de escaneo (FASE F — move-only del original, versión
 // mínima D8 opción B). Ejecuta: decode → detección de bordes → warp →
 // calidad → OCR (UNA pasada de Tesseract fast PSM 3 @1600, plan motor único
-// 2026-11-29) → clasificación → gate, con
+// 2026-11-29) → gate, con
 // inyección de los pasos que comparte con RealCoreBridge (PasosPipelineL2).
 // Todo el tiempo medido cae en `parcial.msParciales` (el watchdog lo lee).
 
-import {
-  clasificarDesdeOcr,
-  type ClasificacionE14,
-} from '@molde-suite/scanner-core/dominio/clasificador';
 import { processImage, processImageDual } from '@molde-suite/scanner-core/core/image-processor';
 import { rotarDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen';
 import { loadImageMemo } from '@molde-suite/scanner-core/dominio/image-utils';
 import { defaultQuad, type PageFilter } from '@molde-suite/scanner-core/core/types';
-import type { Acta, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
+import type { Documento, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
 import type { OpcionesEscaneo } from '@molde-suite/scanner-core/dominio/bridge';
 import type { CamposActa, OpcionesEscaneoConTimeout, ParcialPipeline, PasosPipelineL2 } from './bridge/protocolo';
 // PLAN-AGENTE-LAYOUT F4: copy canónico del rechazo estructural (el detalle
 // viaja con la regla exacta y su motivo — ver DETALLE_* en protocolo.ts).
 import { DETALLE_ESTRUCTURA } from './bridge/protocolo';
 import type { EntradaPipeline } from './bridge/captura';
-// ETAPA B (plan "interfaz única E-14"): el veredicto del MOLDE puede
-// sustituir al del gate cuando el acta se ENRUTA a una plantilla de la
-// biblioteca (documento no electoral reconocido por el motor universal).
+// ETAPA MOLDE: el veredicto del MOLDE puede sustituir al del gate cuando el
+// documento se ENRUTA a una plantilla de la biblioteca.
 import { veredictoDeResumen } from './molde/enrutamiento';
 import { logger } from '../logger';
-import { decodificarQrCapa0Camara } from '@molde-suite/scanner-core/qr/capa0-qr.client';
 import { leerFlags } from './flags';
 // Plan 2026-11-29 (motor único): la cascada RapidOCR y la sonda de orientación
 // se retiraron del escaneo — el OCR es UNA pasada de Tesseract fast PSM 3.
@@ -111,7 +105,7 @@ export async function correrPipelineL2(
   parcial: ParcialPipeline,
   emitir: (p: ProgresoAnalisis) => void,
   pasos: PasosPipelineL2,
-): Promise<Acta> {
+): Promise<Documento> {
   // ---- CAPTURA: decode + warm-up ----
   let t0 = performance.now();
   emitir(pasos.conRampa('DETECTANDO', 0));
@@ -119,17 +113,6 @@ export async function correrPipelineL2(
   const fotoOriginal =
     'archivo' in entrada ? await pasos.decodeArchivoMemo(entrada.archivo) : entrada.dataUrl;
   parcial.fotoOriginal = fotoOriginal;
-  // e64-qr T-2.1 (upstream pipeline.ts:192-201) — CAPA 0 QR en WORKER,
-  // EN PARALELO con todo el pipeline: alimenta parcial.qrCam (contrato ya
-  // cableado en construirActa/checklist) y la brújula de orientación.
-  const qrCamPromesa: Promise<ParcialPipeline['qrCam']> = (async () => {
-    try {
-      const r = await decodificarQrCapa0Camara(fotoOriginal);
-      return r && 'payload' in r ? { payload: r.payload } : null;
-    } catch {
-      return null;
-    }
-  })();
   marcar(parcial, 'decode', t0);
 
   // ---- DETECCIÓN de bordes ----
@@ -196,18 +179,6 @@ export async function correrPipelineL2(
   const fotoProcesada = warp.processed;
   marcar(parcial, 'proceso', t0);
 
-  // ---- QR (capa 0 de cámara, en paralelo desde la captura) ----
-  // Plan 2026-11-29: la sonda de ORIENTACIÓN (RapidOCR sobre crops girados,
-  // 4 081 ms en el A56) se eliminó — la posición de la página la fijan el
-  // EXIF (aplicado por el navegador) y el quad; una foto de costado queda en
-  // revisión humana, nunca en falso rechazo, y el editor conserva la rotación
-  // manual (aplicarRecorte(quad, rotacion)).
-  t0 = performance.now();
-  emitir(pasos.conRampa('RECORTANDO', 0.9));
-  const qrCam = await qrCamPromesa;
-  if (qrCam) parcial.qrCam = qrCam;
-  marcar(parcial, 'qr', t0);
-
   // ---- CALIDAD ----
   t0 = performance.now();
   emitir(pasos.conRampa('CALIDAD', 0.3));
@@ -241,18 +212,17 @@ export async function correrPipelineL2(
       ? `${DETALLE_ESTRUCTURA} — FALTA: ${primera.etiqueta.toUpperCase()} (${primera.motivo ?? primera.estado})`
       : DETALLE_ESTRUCTURA;
     return pasos.construirActa(opciones as OpcionesEscaneo, parcial, {
-      // Acta MÍNIMA del rechazo temprano: el OCR NUNCA corrió (ese es el
-      // ahorro del gate) — sin texto ni clasificación. Lo fotográfico ya
-      // conocido viaja para el diagnóstico y el overlay en REVISIÓN.
+      // Documento MÍNIMO del rechazo temprano: el OCR NUNCA corrió (ese es el
+      // ahorro del gate) — sin texto. Lo fotográfico ya conocido viaja para
+      // el diagnóstico y el overlay en REVISIÓN.
       quadDetectado: quad,
       calidad,
       fotoProcesada,
       filtro,
       ocrTexto: '',
       score: 0,
-      status: 'RECHAZADA',
+      status: 'DOCUMENTO_NO_RECONOCIDO',
       rechazo: { tipo: 'INCOMPLETA', detalle: detalleRegla },
-      clasificacion: null,
       estructura,
     });
   }
@@ -270,9 +240,8 @@ export async function correrPipelineL2(
   marcar(parcial, 'ocr', t0);
   emitir(pasos.conRampa('OCR', 1));
 
-  // ---- CLASIFICACIÓN + completitud ----
+  // ---- completitud + señal de contenido ----
   const textoCompleto = ocrTexto;
-  const clasificacionBase = clasificarDesdeOcr(textoCompleto);
   const esquinas = await pasos.esquinasDeActa(warp.processed);
   const tinta = await razonTinta(warp.processed);
   const procesadaVacia = tinta < 0.002;
@@ -299,10 +268,8 @@ export async function correrPipelineL2(
     manual: false, // el ESCANEO jamás es manual (el recorte del editor va por pipeline-recorte)
   });
   let score = politica.score;
-  let clasificacion: ClasificacionE14 | null = clasificacionBase;
-  if (clasificacionBase && !pasos.senalDeContenido(textoCompleto, clasificacionBase)) {
+  if (!pasos.senalDeContenido(textoCompleto)) {
     score = Math.min(score, pasos.TECHO_SIN_SENAL);
-    clasificacion = null; // sin señal no se afianza la identificación
   }
 
   const campos: CamposActa = {
@@ -317,13 +284,12 @@ export async function correrPipelineL2(
     filtro,
     score,
     scoreVisual,
-    status: 'OPTIMA', // sobreescrito por el gate
+    status: 'DATOS_FALTANTES', // sobreescrito por el gate
     rechazo: null,
-    clasificacion,
   };
 
-  // ETAPA B — el ROUTER de moldes corre ANTES de los rechazos del gate: un
-  // documento genérico no puede morir por una razón electoral (recorte
+  // ETAPA MOLDE — el ROUTER de moldes corre ANTES de los rechazos del gate: un
+  // documento genérico no puede morir por una razón de geometría (recorte
   // sospechado, página sin tinta) sin que la biblioteca haya tenido la
   // oportunidad de identificarlo. El OCR ya corrió y el router lo reutiliza.
   // Fallo del paso → null honesto (el escaneo sigue sin él).
@@ -331,7 +297,6 @@ export async function correrPipelineL2(
   try {
     evaluacionMolde = await pasos.evaluarMolde(
       fotoProcesada,
-      { esE14: (clasificacionBase?.tipo ?? null) !== null },
       // #70 (paridad Studio): la geometría SIN binarizar (`fotoOcr`) es la que el
       // motor analiza — igual que en la verificación de Studio— y la binarizada
       // alimenta los recortes de tinta. `recorte`: la señal que el gate ya midió
@@ -381,10 +346,10 @@ export async function correrPipelineL2(
       }
     }
   }
-  // Acta ENRUTADA al molde: score/estado/rechazo derivan del RESULTADO DEL
-  // MOLDE (semáforo universal con la misma escala del gate). La clasificación
-  // E-14 queda null y el banner toma el nombre del documento en construirActa.
-  // Sin enrutamiento: veredicto del gate intacto y resultado del molde ADITIVO.
+  // Documento ENRUTADO al molde: score/estado/rechazo derivan del RESULTADO
+  // DEL MOLDE (semáforo universal con la misma escala del gate). El banner
+  // toma el nombre del documento en construirActa. Sin enrutamiento: veredicto
+  // del gate intacto y resultado del molde ADITIVO.
   const veredictoMolde = evaluacionMolde?.enrutado
     ? veredictoDeResumen(evaluacionMolde)
     : null;
@@ -396,9 +361,8 @@ export async function correrPipelineL2(
     return pasos.construirActa(opciones as OpcionesEscaneo, parcial, {
       ...campos,
       score: 0,
-      status: 'RECHAZADA',
+      status: 'DOCUMENTO_NO_RECONOCIDO',
       rechazo: { tipo: 'INCOMPLETA', detalle: pasos.DETALLE_INCOMPLETA },
-      clasificacion: null,
       evaluacionMolde,
     });
   }
@@ -406,23 +370,15 @@ export async function correrPipelineL2(
     return pasos.construirActa(opciones as OpcionesEscaneo, parcial, {
       ...campos,
       score: 0,
-      status: 'RECHAZADA',
+      status: 'DOCUMENTO_NO_RECONOCIDO',
       rechazo: { tipo: 'SIN_VOTOS', detalle: pasos.DETALLE_SIN_VOTOS },
-      clasificacion: null,
       evaluacionMolde,
     });
   }
 
-  const clasifFinal: ClasificacionE14 = clasificacion ?? {
-    nivel: 'SUGERIDA',
-    tipo: null,
-    mesa: null,
-    pagina: null,
-  };
   const gate = pasos.evaluarGate(
     score,
     ocrTexto,
-    clasifFinal,
     opciones.intento ?? 1,
     opciones.maxIntentos ?? 3,
   );
@@ -432,7 +388,6 @@ export async function correrPipelineL2(
     score: veredictoMolde?.score ?? score,
     status: veredictoMolde?.status ?? gate.status,
     rechazo: veredictoMolde ? veredictoMolde.rechazo : gate.rechazo,
-    clasificacion: veredictoMolde ? null : gate.clasificacion,
     evaluacionMolde,
     // PLAN-AGENTE-LAYOUT F4: veredicto del gate estructural (ADITIVO —
     // null = etapa saltada). El overlay de REVISIÓN lo consume.

@@ -1,9 +1,12 @@
 /**
- * Plan §5 — TRES desenlaces honestos de un documento regido por molde:
- *   · ausencia obligatoria comprobada / regla incumplida → RECHAZADA
- *   · obligatorio sin ubicación o lectura segura          → EN_REVISION_HUMANA
- *   · obligatorios verificados                            → ADVERTENCIA u ÓPTIMA
- * Sin filas por campo, `veredictoDeResumen` conserva el comportamiento viejo.
+ * Plan §5 — desenlaces honestos de un documento regido por molde, ahora con
+ * 3 estados (F3, 2026-12-05):
+ *   · ausencia obligatoria comprobada / regla incumplida → DATOS_FALTANTES + rechazo
+ *   · obligatorio sin ubicación o lectura segura          → DATOS_FALTANTES
+ *   · pie de la hoja fuera de la foto                     → DOCUMENTO_NO_RECONOCIDO
+ *   · obligatorios verificados y score ≥ 8.5              → ENVIADA
+ * Sin filas por campo, `veredictoDeResumen` conserva el comportamiento viejo
+ * (faltantes o score bajo → DATOS_FALTANTES, jamás verde).
  */
 import { describe, expect, test } from "bun:test";
 import type {
@@ -137,7 +140,7 @@ describe("clasificarDesenlace", () => {
 });
 
 describe("veredictoDeResumen con filas (tres desenlaces)", () => {
-  test("obligatorio AUSENTE con zona verificada → RECHAZADA y lo nombra", () => {
+  test("obligatorio AUSENTE con zona verificada → DATOS_FALTANTES y lo nombra", () => {
     const v = veredictoDeResumen(
       resumen({
         campos: [
@@ -155,13 +158,13 @@ describe("veredictoDeResumen con filas (tres desenlaces)", () => {
         ],
       }),
     );
-    expect(v.status).toBe("RECHAZADA");
+    expect(v.status).toBe("DATOS_FALTANTES");
     expect(v.rechazo?.tipo).toBe("MOLDE");
     expect(v.rechazo?.detalle).toContain("AUSENTES");
     expect(v.rechazo?.detalle).toContain("IMPORTE");
   });
 
-  test("obligatorio dudoso (requiere_revision) → EN_REVISION_HUMANA sin rechazo", () => {
+  test("obligatorio dudoso (requiere_revision) → DATOS_FALTANTES sin rechazo", () => {
     const v = veredictoDeResumen(
       resumen({
         requiereRevision: true,
@@ -171,30 +174,30 @@ describe("veredictoDeResumen con filas (tres desenlaces)", () => {
         ],
       }),
     );
-    expect(v.status).toBe("EN_REVISION_HUMANA");
+    expect(v.status).toBe("DATOS_FALTANTES");
     expect(v.rechazo).toBeNull();
   });
 
-  test("obligatorio no_encontrado SIN zona → EN_REVISION_HUMANA (no se inventa ausencia)", () => {
+  test("obligatorio no_encontrado SIN zona → DATOS_FALTANTES (no se inventa ausencia)", () => {
     const v = veredictoDeResumen(
       resumen({
         campos: [fila({ id: "importe", etiqueta: "IMPORTE", estado: "no_encontrado", valor: null })],
       }),
     );
-    expect(v.status).toBe("EN_REVISION_HUMANA");
+    expect(v.status).toBe("DATOS_FALTANTES");
   });
 
-  test("declarado faltante sin fila propia → EN_REVISION_HUMANA", () => {
+  test("declarado faltante sin fila propia → DATOS_FALTANTES", () => {
     const v = veredictoDeResumen(
       resumen({
         campos: [fila({ id: "fecha", etiqueta: "FECHA" })],
         obligatoriosFaltantes: ["FIRMA DEL PAGADOR"],
       }),
     );
-    expect(v.status).toBe("EN_REVISION_HUMANA");
+    expect(v.status).toBe("DATOS_FALTANTES");
   });
 
-  test("regla del molde incumplida → RECHAZADA (defensa del cierre)", () => {
+  test("regla del molde incumplida → DATOS_FALTANTES (defensa del cierre)", () => {
     const v = veredictoDeResumen(
       resumen({
         requiereRevision: true,
@@ -209,12 +212,12 @@ describe("veredictoDeResumen con filas (tres desenlaces)", () => {
         ],
       }),
     );
-    expect(v.status).toBe("RECHAZADA");
+    expect(v.status).toBe("DATOS_FALTANTES");
     expect(v.rechazo?.detalle).toContain("REGLA DEL MOLDE INCUMPLIDA");
     expect(v.rechazo?.detalle).toContain("FECHA DE PAGO");
   });
 
-  test("obligatorios verificados con score bajo → ADVERTENCIA (el % solo no rechaza)", () => {
+  test("obligatorios verificados con score bajo → DATOS_FALTANTES (el % solo no rechaza)", () => {
     const v = veredictoDeResumen(
       resumen({
         score: 42,
@@ -226,30 +229,38 @@ describe("veredictoDeResumen con filas (tres desenlaces)", () => {
         ],
       }),
     );
-    expect(v.status).toBe("ADVERTENCIA");
+    expect(v.status).toBe("DATOS_FALTANTES");
     expect(v.rechazo).toBeNull();
   });
 
-  test("todo verificado y sin dudas → ÓPTIMA", () => {
+  test("todo verificado, sin dudas y sobre el umbral → ENVIADA", () => {
     const v = veredictoDeResumen(
       resumen({ score: 100, campos: [fila({ id: "importe", etiqueta: "IMPORTE" })] }),
     );
-    expect(v.status).toBe("OPTIMA");
+    expect(v.status).toBe("ENVIADA");
+  });
+
+  test("todo verificado pero score bajo el umbral → DATOS_FALTANTES (sin verde automático)", () => {
+    const v = veredictoDeResumen(
+      resumen({ score: 80, campos: [fila({ id: "importe", etiqueta: "IMPORTE" })] }),
+    );
+    expect(v.status).toBe("DATOS_FALTANTES");
+    expect(v.rechazo).toBeNull();
   });
 });
 
 describe("veredictoDeResumen sin filas (compatibilidad)", () => {
-  test("faltantes declarados sin filas → RECHAZADA histórica", () => {
+  test("faltantes declarados sin filas → DATOS_FALTANTES con motivo", () => {
     const v = veredictoDeResumen(
       resumen({ score: 42, obligatoriosFaltantes: ["IMPORTE", "FIRMA DEL EMISOR"] }),
     );
-    expect(v.status).toBe("RECHAZADA");
+    expect(v.status).toBe("DATOS_FALTANTES");
     expect(v.rechazo?.detalle).toContain("FALTANTES");
   });
 
-  test("score bajo sin filas → RECHAZADA histórica", () => {
+  test("score bajo sin filas → DATOS_FALTANTES con motivo", () => {
     const v = veredictoDeResumen(resumen({ score: 42 }));
-    expect(v.status).toBe("RECHAZADA");
+    expect(v.status).toBe("DATOS_FALTANTES");
     expect(v.rechazo?.detalle).toContain("UMBRAL");
   });
 });
@@ -282,7 +293,7 @@ describe("firma_pendiente (v3.4.0 — formulario válido con firmas en blanco)",
     expect(d.inciertos).toEqual([]);
   });
 
-  test("solo firmas pendientes → ADVERTENCIA archivable (jamás RECHAZADA)", () => {
+  test("solo firmas pendientes → DATOS_FALTANTES archivable (jamás no reconocido)", () => {
     const v = veredictoDeResumen(
       resumen({
         requiereRevision: true,
@@ -293,11 +304,11 @@ describe("firma_pendiente (v3.4.0 — formulario válido con firmas en blanco)",
         ],
       }),
     );
-    expect(v.status).toBe("ADVERTENCIA");
+    expect(v.status).toBe("DATOS_FALTANTES");
     expect(v.rechazo).toBeNull();
   });
 
-  test("firma pendiente + obligatorio incierto → EN_REVISION_HUMANA (la duda manda)", () => {
+  test("firma pendiente + obligatorio incierto → DATOS_FALTANTES (la duda manda)", () => {
     const v = veredictoDeResumen(
       resumen({
         requiereRevision: true,
@@ -307,7 +318,7 @@ describe("firma_pendiente (v3.4.0 — formulario válido con firmas en blanco)",
         ],
       }),
     );
-    expect(v.status).toBe("EN_REVISION_HUMANA");
+    expect(v.status).toBe("DATOS_FALTANTES");
     expect(v.rechazo).toBeNull();
   });
 });
@@ -352,7 +363,7 @@ describe("recorte_fuera_de_encuadre (plan 2026-12-04 §C — hoja cortada donde 
         ],
       }),
     );
-    expect(v.status).toBe("RECHAZADA");
+    expect(v.status).toBe("DOCUMENTO_NO_RECONOCIDO");
     // `INCOMPLETA` es el rechazo FÍSICO del store: pide otra foto, no discute datos.
     expect(v.rechazo?.tipo).toBe("INCOMPLETA");
     expect(v.rechazo?.detalle).toBe("ZONA DE FIRMAS FUERA DEL ENCUADRE: Firma del recibí");
@@ -421,7 +432,7 @@ describe("recorte_fuera_de_encuadre (plan 2026-12-04 §C — hoja cortada donde 
         ],
       }),
     );
-    expect(v.status).toBe("RECHAZADA");
+    expect(v.status).toBe("DOCUMENTO_NO_RECONOCIDO");
     expect(v.rechazo?.tipo).toBe("INCOMPLETA");
     expect(v.rechazo?.detalle).toBe(
       "ZONA DE FIRMAS FUERA DEL ENCUADRE: Firma del recibí (estiramiento 1.41× — el pie de la hoja está fuera de la foto)",
@@ -530,7 +541,7 @@ describe("contradictorios (regla 2: obligatorio 'ok' que no es lectura)", () => 
     expect(d.inciertos.map((c) => c.id)).toEqual(["importe"]);
   });
 
-  test("veredicto: contradictorio → EN_REVISION_HUMANA, jamás RECHAZADA", () => {
+  test("veredicto: contradictorio → DATOS_FALTANTES, jamás no reconocido", () => {
     // El documento PUEDE traer el dato (el motor lo leyó); lo que no se pudo
     // verificar fue la lectura. Rechazar sería inventar (regla 1).
     const v = veredictoDeResumen(
@@ -542,7 +553,7 @@ describe("contradictorios (regla 2: obligatorio 'ok' que no es lectura)", () => 
         ],
       }),
     );
-    expect(v.status).toBe("EN_REVISION_HUMANA");
+    expect(v.status).toBe("DATOS_FALTANTES");
     expect(v.rechazo).toBeNull();
   });
 
@@ -553,7 +564,7 @@ describe("contradictorios (regla 2: obligatorio 'ok' que no es lectura)", () => 
         campos: [fila({ id: "importe", etiqueta: "IMPORTE", banderas: ["zona_vacia"] })],
       }),
     );
-    expect(v.status).toBe("EN_REVISION_HUMANA");
+    expect(v.status).toBe("DATOS_FALTANTES");
   });
 });
 
@@ -564,10 +575,10 @@ describe("acta sin filas leídas (C2 — `campos: []` no es camino histórico)",
     expect(d!.sinEvidencia).toBe(true);
   });
 
-  test("[] con total > 0 → EN_REVISION_HUMANA aunque el score pase el umbral", () => {
-    // Antes: desenlace vacío → caía en la rama final → ÓPTIMA sin una lectura.
+  test("[] con total > 0 → DATOS_FALTANTES aunque el score pase el umbral", () => {
+    // Antes: desenlace vacío → caía en la rama final → ENVIADA sin una lectura.
     const v = veredictoDeResumen(resumen({ campos: [], total: 4, score: 92 }));
-    expect(v.status).toBe("EN_REVISION_HUMANA");
+    expect(v.status).toBe("DATOS_FALTANTES");
     expect(v.rechazo).toBeNull();
   });
 
@@ -576,7 +587,7 @@ describe("acta sin filas leídas (C2 — `campos: []` no es camino histórico)",
     // histórico y la rechaza por score (:342). Rechazar un papel legible sin
     // haber leído nada viola la regla 1, así que el desenlace se queda propio.
     const v = veredictoDeResumen(resumen({ campos: [], total: 4, score: 20 }));
-    expect(v.status).toBe("EN_REVISION_HUMANA");
+    expect(v.status).toBe("DATOS_FALTANTES");
     expect(v.rechazo).toBeNull();
   });
 

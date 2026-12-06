@@ -4,10 +4,9 @@
  * justo la razón de extraer los textos del componente.
  */
 import { describe, expect, test } from "bun:test";
-import type { Acta } from "@molde-suite/scanner-core/dominio/types";
+import type { Documento } from "@molde-suite/scanner-core/dominio/types";
 import {
   DOCUMENTO_NO_RECONOCIDO,
-  estaClasificado,
   estaIdentificado,
   faltantesDelMolde,
   mandaElMolde,
@@ -16,9 +15,9 @@ import {
   tituloDelAviso,
 } from "../src/lib/documento/ui/banner";
 
-/** Acta mínima: solo lo que leen los helpers. */
-function acta(parte: Partial<Acta>): Acta {
-  return { titulo: "", status: "EN_REVISION_HUMANA", ...parte } as Acta;
+/** Documento mínima: solo lo que leen los helpers. */
+function acta(parte: Partial<Documento>): Documento {
+  return { titulo: "", status: "DATOS_FALTANTES", ...parte } as Documento;
 }
 
 const EVALUACION = {
@@ -45,38 +44,13 @@ const EVALUACION = {
 
 describe("banner con identificación automática", () => {
   test("documento identificado por la biblioteca → su nombre", () => {
-    const a = acta({ evaluacionMolde: { ...EVALUACION } as unknown as Acta["evaluacionMolde"] });
+    const a = acta({ evaluacionMolde: { ...EVALUACION } as unknown as Documento["evaluacionMolde"] });
     expect(textoDelBanner(a)).toBe("RECIBO DE PAGO");
     expect(estaIdentificado(a.evaluacionMolde)).toBe(true);
     expect(mandaElMolde(a)).toBe(true);
   });
 
-  test("clasificación electoral REAL → el puesto (fix del mantenedor 14-oct)", () => {
-    const a = acta({
-      titulo: "FRANKFURT - CONSULADO · DOC 001 — PRINCIPAL P1",
-      clasificacion: {
-        nivel: "AUTO",
-        tipo: "TRANSMISION",
-        mesa: 1,
-        pagina: { index: 1, total: 2 },
-        puesto: { codigo: "02", nombre: "FRANKFURT - CONSULADO" },
-      },
-      evaluacionMolde: { ...EVALUACION, enrutado: false, identificado: true } as unknown as Acta["evaluacionMolde"],
-    });
-    expect(textoDelBanner(a)).toBe("FRANKFURT - CONSULADO · DOC 001 — PRINCIPAL P1");
-    // Un acta E-14 reconocida conserva su check list curado (el molde es pista).
-    expect(mandaElMolde(a)).toBe(false);
-  });
-
-  test("la SUGERIDA vacía de pipeline NO es clasificación: no hay huecos", () => {
-    const vacia = { nivel: "SUGERIDA", tipo: null, mesa: null, pagina: null } as const;
-    expect(estaClasificado(vacia)).toBe(false);
-    const a = acta({ titulo: "— · DOC — — DOC", clasificacion: vacia as unknown as Acta["clasificacion"] });
-    expect(textoDelBanner(a)).toBe(DOCUMENTO_NO_RECONOCIDO);
-    expect(textoDelBanner(a)).not.toContain("· DOC —");
-  });
-
-  test("sin molde y sin clasificación → DOCUMENTO NO RECONOCIDO", () => {
+  test("sin molde → DOCUMENTO NO RECONOCIDO", () => {
     const a = acta({ titulo: "— · DOC — — DOC", evaluacionMolde: null });
     expect(textoDelBanner(a)).toBe(DOCUMENTO_NO_RECONOCIDO);
     expect(notaDelBanner(a)).toBe("Ninguna plantilla de la biblioteca coincide con esta foto.");
@@ -85,8 +59,8 @@ describe("banner con identificación automática", () => {
 
   test("el aviso de un documento identificado dice QUÉ falta, no cuántos intentos", () => {
     const a = acta({
-      status: "RECHAZADA",
-      evaluacionMolde: { ...EVALUACION } as unknown as Acta["evaluacionMolde"],
+      status: "DATOS_FALTANTES",
+      evaluacionMolde: { ...EVALUACION } as unknown as Documento["evaluacionMolde"],
     });
     const nota = notaDelBanner(a)!;
     expect(nota).toContain("FALTAN 2 DE 4");
@@ -108,12 +82,12 @@ describe("banner con identificación automática", () => {
         obligatoriosFaltantes: [],
         requiereRevision: false,
         campos: EVALUACION.campos.filter((c) => c.estado === "ok"),
-      } as unknown as Acta["evaluacionMolde"],
+      } as unknown as Documento["evaluacionMolde"],
     });
     expect(notaDelBanner(a)).toBeNull();
   });
 
-  test("obligatorio sin zona resuelta → «NO SE PUDO VERIFICAR», no se afirma que falte", () => {
+  test("obligatorio sin zona resuelta → sin lectura segura, no se afirma que falte", () => {
     // Plan §5: la ausencia del impreso y la incertidumbre del OCR no son lo
     // mismo. Sin rect/fuente/tinta el motor no puede decir «falta».
     const sinZona = {
@@ -124,14 +98,22 @@ describe("banner con identificación automática", () => {
       ),
     };
     const a = acta({
-      status: "EN_REVISION_HUMANA",
-      evaluacionMolde: sinZona as unknown as Acta["evaluacionMolde"],
+      status: "DATOS_FALTANTES",
+      evaluacionMolde: sinZona as unknown as Documento["evaluacionMolde"],
     });
-    expect(tituloDelAviso(a)).toBe("NO SE PUDO VERIFICAR");
+    expect(tituloDelAviso(a)).toBe("DATOS INCOMPLETOS");
     const nota = notaDelBanner(a)!;
     expect(nota).toContain("SIN LECTURA O UBICACIÓN SEGURA");
     expect(nota).toContain("IMPORTE");
     expect(nota).toContain("FIRMA DEL EMISOR");
     expect(faltantesDelMolde(a.evaluacionMolde, 3)).toEqual([]);
+  });
+
+  test("hoja sin lectura utilizable → «NO SE PUDO VERIFICAR»", () => {
+    const a = acta({
+      status: "DOCUMENTO_NO_RECONOCIDO",
+      evaluacionMolde: { ...EVALUACION } as unknown as Documento["evaluacionMolde"],
+    });
+    expect(tituloDelAviso(a)).toBe("NO SE PUDO VERIFICAR");
   });
 });

@@ -15,10 +15,10 @@
  *     y el documento queda legible → auto-guardado INMEDIATO (la misma
  *     decisión pura `decidirAutoGuardado` del flujo de captura).
  */
-import type { Acta } from '@molde-suite/scanner-core/dominio/types';
+import type { Documento } from '@molde-suite/scanner-core/dominio/types';
 import { logger } from '../../logger';
 import { leerFlags } from '../flags';
-import { decidirAutoGuardado } from '../politica/auto-guardado';
+import { datosDeActa, decidirAutoGuardado } from '../politica/auto-guardado';
 import { reevaluarResumenConEdiciones, campoEditable } from '../molde/edicion';
 import { candidatosDeSesion } from '../molde/enrutamiento';
 import { guardarActaEnRevision } from '../jornada';
@@ -26,7 +26,7 @@ import { registrarEnvio, tituloPaginaActual } from './envio';
 import type { E14Get, E14Set } from './tipos';
 
 /** Título de la fila al editar — el mismo del acta (sin re-derivar). */
-function tituloDeEdicion(get: E14Get, acta: Acta): string {
+function tituloDeEdicion(get: E14Get, acta: Documento): string {
   return (
     acta.titulo ||
     acta.evaluacionMolde?.moldeNombre ||
@@ -46,7 +46,7 @@ export async function editarCampoActa(
   campoId: string,
   valor: string | boolean,
 ): Promise<boolean> {
-  const acta = get().actaActual;
+  const acta = get().documentoActual;
   if (!acta) return false;
   const resumenPrevio = acta.evaluacionMolde ?? null;
   if (!resumenPrevio || !resumenPrevio.campos) return false;
@@ -69,9 +69,9 @@ export async function editarCampoActa(
   };
   const re = reevaluarResumenConEdiciones(resumenPrevio, molde, valoresEditados);
 
-  // 3) Acta nueva: mismos ids/fotos/hash — DATOS nuevos + marca EDITADO.
+  // 3) Documento nueva: mismos ids/fotos/hash — DATOS nuevos + marca EDITADO.
   const veredicto = re.veredicto;
-  const actaEditada: Acta = {
+  const actaEditada: Documento = {
     ...acta,
     evaluacionMolde: re.resumen,
     ...(veredicto
@@ -105,7 +105,7 @@ export async function editarCampoActa(
   }
 
   set({
-    actaActual: actaEditada,
+    documentoActual: actaEditada,
     historial,
     // El libro de PDF lleva el estado por entrada — se alinea con la fila.
     pdfLibro: filaId
@@ -119,11 +119,11 @@ export async function editarCampoActa(
   // 6) REGLA DE ORO §4 — la corrección pudo COMPLETAR los obligatorios:
   //    documento legible → SE GUARDA SOLO inmediatamente (registrarEnvio
   //    estampa su fila y la marca EDITADO — corregidoPorOperador ya está).
-  const decision = decidirAutoGuardado(actaEditada, leerFlags().autoGuardado);
+  const decision = decidirAutoGuardado(datosDeActa(actaEditada), leerFlags().autoGuardado);
   if (decision.autoEnviar && actaEditada.status !== 'ENVIADA') {
     try {
       const { hora } = await registrarEnvio(set, get, tituloDeEdicion(get, actaEditada));
-      const actual = get().actaActual;
+      const actual = get().documentoActual;
       const nuevaFilaId = actual?.historialFilaId;
       // §5 (una sola fila): si la captura ya estaba ARCHIVADA como evidencia
       // (archivarCaptura al escanear), esa fila quedó SUSTITUIDA por el
@@ -132,7 +132,7 @@ export async function editarCampoActa(
       // doctrina P10 del lote multipágina).
       const filaPrevia = filaId && filaId !== nuevaFilaId ? filaId : null;
       set({
-        actaActual: actual ? { ...actual, status: 'ENVIADA', enviadoAutomaticamente: hora } : actual,
+        documentoActual: actual ? { ...actual, status: 'ENVIADA', enviadoAutomaticamente: hora } : actual,
         historial: get()
           .historial.filter((h) => h.id !== filaPrevia)
           .map((h) =>
@@ -148,7 +148,7 @@ export async function editarCampoActa(
       });
       logger.info('[store] edición completó obligatorios — auto-guardado inmediato', {
         campo: campoId,
-        status: get().actaActual?.status,
+        status: get().documentoActual?.status,
         filaPreviaRetirada: filaPrevia,
       });
     } catch (e) {
@@ -158,7 +158,7 @@ export async function editarCampoActa(
 
   logger.info('[store] campo corregido por el operador', {
     campo: campoId,
-    status: get().actaActual?.status,
+    status: get().documentoActual?.status,
     obligatoriosCompletos: re.obligatoriosCompletos,
   });
   return true;

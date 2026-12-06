@@ -30,7 +30,7 @@ export interface ImagenSimulada {
  *  «RECIBO DE LUZ» de la biblioteca → el banner muestra su nombre y el
  *  score/semáforo salen del resultado del MOLDE. */
 export const IMAGENES_SIMULADAS: ImagenSimulada[] = [
-  { id: 'completa', titulo: 'Completa', descripcion: 'Acta legible, bien encuadrada' },
+  { id: 'completa', titulo: 'Completa', descripcion: 'Documento legible, bien encuadrada' },
   { id: 'color', titulo: 'Color', descripcion: 'Fondo con color, texto legible' },
   { id: 'rotada', titulo: 'Rotada', descripcion: 'Documento girado en el encuadre' },
   { id: 'inclinada', titulo: 'Inclinada', descripcion: 'Papel inclinado (perspectiva leve)' },

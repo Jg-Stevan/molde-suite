@@ -25,7 +25,7 @@
 // obligatorios y el documento queda legible → auto-guardado INMEDIATO
 // (lo decide el store con decidirAutoGuardado sobre el resumen nuevo).
 //
-// Contrato aditivo: Acta += valoresEditados / corregidoPorOperador /
+// Contrato aditivo: Documento += valoresEditados / corregidoPorOperador /
 // editadoEn (scanner-core/dominio/types.ts); el hash de la foto cruda NO
 // cambia; el JSON del acta sí.
 

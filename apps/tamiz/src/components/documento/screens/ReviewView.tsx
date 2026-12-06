@@ -25,8 +25,8 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { cajaPintada, insigniaUbicacion } from "@molde-suite/scanner-core/molde/presentacion";
-import type { Acta } from "@/lib/documento/fachada";
-import { useE14Store } from "@/lib/documento/store";
+import type { Documento } from "@/lib/documento/fachada";
+import { useDocumentoStore } from "@/lib/documento/store";
 import type { DocumentoEnCurso } from "@/lib/documento/store/tipos";
 import { defaultQuad } from "@/lib/documento/fachada";
 // G4 (KIT camara-visor-v1): descarga de la foto PROCESADA. downloadBlob y
@@ -34,12 +34,10 @@ import { defaultQuad } from "@/lib/documento/fachada";
 // dataUrlToBlob NO existe en el tarball (la instrucción la citaba; se porta
 // como helper local de 5 líneas con fetch → blob, cero dependencias nuevas).
 import { downloadBlob } from "@/lib/documento/core/pdf-export";
-import { nombreExportacion } from "@/lib/documento/fachada";
 import { QuadEditor } from "../QuadEditor";
 import { ZoomableVisor } from "@/lib/documento/ui/ZoomableVisor";
-import { DOCUMENTO_NO_RECONOCIDO, clasificacionAuto, notaDelBanner, tituloDelAviso } from "@/lib/documento/ui/banner";
+import { DOCUMENTO_NO_RECONOCIDO, notaDelBanner, tituloDelAviso } from "@/lib/documento/ui/banner";
 import { tonoDeStatus } from "@/lib/documento/checklist";
-import { PanelClasificacion } from "../PanelClasificacion";
 // VERIFICACIÓN DOCUMENTAL (mock del mantenedor, 2026-11-16) — P4 del plan
 // PLAN-AJUSTES-VISUALES (adaptación E-14 del zip): overlay sobre la foto con
 // acordeón por estado (P4) y documento sin plantilla → «NO RECONOCIDO».
@@ -74,7 +72,7 @@ async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
 // hubiera puesto el escudo de fondo o la nitidez hi-res (sharpnessHi). Sin
 // diagnóstico (SIM / actas previas) se conserva el heurístico histórico.
 // Se muestra el número REAL de la señal culpable (operador accionable).
-function razonDeAdvertencia(acta: Acta): string | null {
+function razonDeAdvertencia(acta: Documento): string | null {
   const d = acta.diagnostico;
   if (!d) {
     const m = acta.metricas;
@@ -114,7 +112,7 @@ function razonDeAdvertencia(acta: Acta): string | null {
 // Solo se monta con `acta.estructura` (molde con layout + modelo
 // configurado): sin estructura el render es byte a byte el de siempre.
 
-type EstructuraActaVista = NonNullable<Acta["estructura"]>;
+type EstructuraActaVista = NonNullable<Documento["estructura"]>;
 type EstadoReglaEstructura = EstructuraActaVista["reglas"][number]["estado"];
 
 /** Paleta por estado (ok=emerald · faltante=rose · baja_confianza=amber ·
@@ -392,23 +390,23 @@ function ProgresoDocumento({ doc }: { doc: DocumentoEnCurso }) {
 }
 
 export function ReviewView() {
-  const acta = useE14Store((s) => s.actaActual);
+  const acta = useDocumentoStore((s) => s.documentoActual);
   // Fase 3 (multipágina): sesión del documento en curso (null = una página).
-  const documentoEnCurso = useE14Store((s) => s.documentoEnCurso);
+  const documentoEnCurso = useDocumentoStore((s) => s.documentoEnCurso);
   const docIncompleto =
     documentoEnCurso != null && documentoEnCurso.paginas.length < documentoEnCurso.esperadas;
   // KIT consenso-frankfurt-v1 (FASE 5, §6.1): el selector paginaObjetivo fue
   // RETIRADO de esta pantalla — PROHIBIDO paginaObjetivo?.tipo (era el tipo
   // del HUECO donde cayó archivada la acta, no el del acta: el «DELEGADOS»
   // falso del mantenedor con Frankfurt 746). El chip muestra solo señales REALES
-  // del acta (clasifAuto → tipoDeBanda → «---»). El store no se toca: otras
+  // del acta (filas del molde → «---»). El store no se toca: otras
   // pantallas siguen usando su propio selector.
-  const recortando = useE14Store((s) => s.recortando);
-  const aplicarRecorte = useE14Store((s) => s.aplicarRecorte);
+  const recortando = useDocumentoStore((s) => s.recortando);
+  const aplicarRecorte = useDocumentoStore((s) => s.aplicarRecorte);
   // KIT e14-recorte-manual-v1 (T2): fallo del recorte VISIBLE — píldora sobre
   // el editor (que NO se cierra en error duro).
-  const errorRecorte = useE14Store((s) => s.errorRecorte);
-  const rotarFoto = useE14Store((s) => s.rotarFoto);
+  const errorRecorte = useDocumentoStore((s) => s.errorRecorte);
+  const rotarFoto = useDocumentoStore((s) => s.rotarFoto);
   // L5 §7.5: editor de recorte y visor a pantalla completa (estado local —
   // el acta solo cambia por store.aplicarRecorte al APLICAR).
   const [editando, setEditando] = useState(false);
@@ -534,19 +532,16 @@ export function ReviewView() {
   // G4 (KIT camara-visor-v1) — botón «Imagen»: descarga la foto PROCESADA
   // (la evidencia que ve el visor — D3 del kit; e14 NO reprocesa a 4032:
   // el pipeline ya produce fotoProcesada definitiva). Nombre de archivo:
-  // nombreExportacion(clasificacion) + .jpg; sin clasificación →
-  // E14_CAPTURA_<hora>. Feedback en el propio botón (estilo e14, D2).
+  // DOCUMENTO_CAPTURA_<hora>. Feedback en el propio botón (estilo e14, D2).
   const descargarImagen = async (): Promise<void> => {
     const foto = acta?.fotoProcesada;
     if (!foto) return;
     try {
-      const claveAuto = clasificacionAuto(acta.clasificacion);
-      const clave = claveAuto ? nombreExportacion(claveAuto) : null;
       const hora = new Date()
         .toTimeString()
         .slice(0, 8)
         .replace(/:/g, "");
-      const nombre = `${clave ?? `DOCUMENTO_CAPTURA_${hora}`}.jpg`;
+      const nombre = `DOCUMENTO_CAPTURA_${hora}.jpg`;
       downloadBlob(await dataUrlToBlob(foto), nombre);
       setImagenDesc("ok");
     } catch {
@@ -559,14 +554,10 @@ export function ReviewView() {
 
   if (!acta) return null;
 
-  // Fase B (§6 — coherencia de display): clasificación AUTO resuelta → la
-  // REVISIÓN muestra la ubicación REAL (banner del puesto + mesa del acta).
-  // Mantenedor (2026-11-17): las etiquetas TRANSMISIÓN / MESA / PÁG se
-  // RETIRARON de esta pantalla — esa info vive DENTRO del CHECK LIST
-  // (grupo «Campos Obligatorios»: QR, cabecera, tipo, mesa, página) y
-  // duplicarla sobre la tarjeta robaba una fila al acta. Del banner de
-  // ubicación queda solo el nombre, y ese se fue a la TopBar (ver abajo).
-  const clasifAuto = clasificacionAuto(acta.clasificacion);
+  // Fase B (§6 — coherencia de display): la info del documento vive DENTRO
+  // del CHECK LIST (grupo «Campos Obligatorios»), armado desde las filas del
+  // molde. Del banner de ubicación queda solo el nombre, y ese se fue a la
+  // TopBar (ver abajo).
   const status = acta.status;
   // Dueño 2026-12-03: el BANNER DE UBICACIÓN salió de esta columna. El nombre
   // del documento lo muestra ahora la píldora de la TopBar (la MISMA
@@ -575,12 +566,6 @@ export function ReviewView() {
   // `dotUbicacion`, que no alimentaban otra cosa.
   const notaBanner = notaDelBanner(acta);
 
-  // §D2 (SPEC-e14-score-ocr): lectura PARCIAL de MESA (display-only) —
-  // sobrevive a la retirada de los chips: el banner de advertencia la usa.
-  const mesaParcial =
-    !clasifAuto && acta.clasificacion?.parciales?.mesa != null
-      ? acta.clasificacion.parciales.mesa
-      : null;
   // §D4 (SPEC-e14-score-ocr): el visor NUNCA queda vacío — sin
   // fotoProcesada (detección con excepción/timeout) o procesada SIN tinta
   // (warp degenerado sobre superficie lisa → blanco puro) se muestra la
@@ -590,7 +575,7 @@ export function ReviewView() {
   // disparo, sin recorte); ÓPTIMA/ADVERTENCIA/REVISIÓN HUMANA → la PROCESADA
   // (recorte enderezado). Es SOLO lo que el visor pinta, el veredicto no
   // cambia.
-  const esRechazo = status === "RECHAZADA";
+  const esRechazo = status === "DOCUMENTO_NO_RECONOCIDO";
   const fotoSinTinta = !acta.fotoProcesada || acta.procesadaVacia === true;
   // Overlay de CAMPOS (mantenedor 2026-11-25b): sus rects están medidos sobre
   // la foto PROCESADA (filtro BW/binarizada). Para poder pintarlos en la
@@ -722,12 +707,6 @@ export function ReviewView() {
     </div>
   );
 
-  // ── CAPA 0 QR (C-10): el indicador «QR ✓ capa 0 qr» de REVISIÓN se
-  // RETIRÓ a pedido del mantenedor (2026-11-17) — el estado del QR vive
-  // en el CHECK LIST («Código QR (capa 0)» en Campos Obligatorios).
-  // Doctrina intacta: SOLO presencia del payload, jamás su contenido
-  // (llave opaca — red line 10).
-
   // ── Esquinas AR (mock §3.3): verdes (óptima/enviada) · rojas (rechazada)
   // · ámbar (advertencia/EN_RH). Limpieza 2026-12-03: el ternario a mano hacía
   // LITERALMENTE lo mismo que `tonoDeStatus` (el predicado canónico del gate,
@@ -745,8 +724,8 @@ export function ReviewView() {
   // Fix del mantenedor (14-oct) #2: ÓPTIMA/ENVIADA también llevan píldora —
   // la tarjeta del óptimo tiene el mismo tratamiento que medio/bajo.
   const pillFlotante = (() => {
-    if (status === "RECHAZADA") {
-      // Mock rechazada: bandera con el score REAL + motivo accionable.
+    if (status === "DOCUMENTO_NO_RECONOCIDO") {
+      // Sin lectura: bandera con el score REAL + motivo accionable.
       const scoreTxt = `✗ ${acta.score.toFixed(1)}/10`;
       if (acta.rechazo?.tipo === "INCOMPLETA")
         return { texto: `${scoreTxt} · DOCUMENTO INCOMPLETO${acta.rechazo.detalle ? ` · ${acta.rechazo.detalle}` : ""}`, tono: "crit" as const };
@@ -764,13 +743,13 @@ export function ReviewView() {
         // foto». Repetirlo aquí sería un sinónimo (regla 7).
         const faltan = acta.evaluacionMolde?.obligatoriosFaltantes ?? [];
         return {
-          texto: `${scoreTxt} RECHAZADA${faltan.length > 0 ? ` · FALTA ${faltan.join(" / ").toUpperCase()}` : ""}`,
+          texto: `${scoreTxt} ${DOCUMENTO_NO_RECONOCIDO}${faltan.length > 0 ? ` · FALTA ${faltan.join(" / ").toUpperCase()}` : ""}`,
           tono: "crit" as const,
         };
       }
-      return { texto: `${scoreTxt} · DOCUMENTO RECHAZADO`, tono: "crit" as const };
+      return { texto: `${scoreTxt} · ${DOCUMENTO_NO_RECONOCIDO}`, tono: "crit" as const };
     }
-    if (status === "ADVERTENCIA") {
+    if (status === "DATOS_FALTANTES") {
       // KIT actas-vivas-paginas-v1 (FASE C): el RECORTE del papel (OCR de
       // secciones) manda sobre las razones genéricas del medidor — el
       // operador debe ver que FALTA PAPEL (decisión: también sobre
@@ -785,7 +764,6 @@ export function ReviewView() {
             : "DOCUMENTO RECORTADO",
           tono: "warn" as const,
         };
-      if (mesaParcial != null) return { texto: "LECTURA PARCIAL", tono: "warn" as const };
       const razon = razonDeAdvertencia(acta);
       if (razon) return { texto: razon, tono: "warn" as const };
       return null;
@@ -794,8 +772,8 @@ export function ReviewView() {
     // Dueño 2026-12-03: acá solo `score/10 · ESTADO`. El `bruto` (scoreVisual,
     // el valor ANTES de los caps del sitio) salió de la pantalla, y el nombre
     // del documento se fue a la TopBar.
-    if (status === "OPTIMA" || status === "ENVIADA") {
-      return { texto: `${acta.score.toFixed(1)}/10 ÓPTIMA`, tono: "ok" as const };
+    if (status === "ENVIADA") {
+      return { texto: `${acta.score.toFixed(1)}/10 ENVIADA`, tono: "ok" as const };
     }
     return null;
   })();
@@ -804,9 +782,9 @@ export function ReviewView() {
   // de la zona fija — la barra y la píldora imprimían literalmente la misma
   // cadena, y la de abajo decía además el sinónimo prohibido por la regla 7.
   const mostrarPillEnTarjeta =
-    status === "OPTIMA" || status === "ENVIADA" || status === "RECHAZADA";
+    status === "ENVIADA" || status === "DOCUMENTO_NO_RECONOCIDO";
   const pillEnTarjeta = mostrarPillEnTarjeta ? pillFlotante : null;
-  const pillEnZonaFija = status === "ADVERTENCIA" ? pillFlotante : null;
+  const pillEnZonaFija = status === "DATOS_FALTANTES" ? pillFlotante : null;
   // La píldora flotante estaba pintada con `bg-marca` literal: si RECHAZADA
   // empieza a usarla, un acta NO RECONOCIDO habría salido en VERDE (regla 8,
   // 0 falsos `ok`). El fondo ahora sigue el tono del veredicto.
@@ -821,11 +799,11 @@ export function ReviewView() {
   // bloques con dos paletas distintas y el de ADVERTENCIA se pintaba sólido
   // sobre el CTA sólido, fundiéndose.
   const avisoAmbar =
-    status === "ADVERTENCIA" && pillEnZonaFija?.tono === "warn"
-      ? { titulo: pillEnZonaFija.texto, nota: null as string | null }
-      : status === "EN_REVISION_HUMANA"
-        ? { titulo: tituloDelAviso(acta), nota: notaBanner }
-        : null;
+    status === "DATOS_FALTANTES"
+      ? pillEnZonaFija?.tono === "warn"
+        ? { titulo: pillEnZonaFija.texto, nota: null as string | null }
+        : { titulo: tituloDelAviso(acta), nota: notaBanner }
+      : null;
 
   // KIT visor-accion-score-v1 (FASE A+B) — fila de acciones calculada FUERA
   // del flujo: vive en la ZONA FIJA de abajo (nunca scrollea; pegada a los
@@ -926,11 +904,10 @@ export function ReviewView() {
             documento pasó a la píldora de la TopBar y estos ~48 px (fila 36 +
             gap 12) se los llevó la foto. */}
 
-        {/* Mantenedor (2026-11-17): los chips TRANSMISIÓN / MESA / PÁG y la
-            línea «QR ✓ capa 0 qr» se RETIRARON — duplicaban datos que ahora
-            lista el CHECK LIST (grupo «Campos Obligatorios»: QR, cabecera,
-            tipo, mesa, página). Solo quedó el banner de ubicación (nombre
-            del puesto) arriba de la tarjeta. */}
+        {/* Mantenedor (2026-11-17): los chips TRANSMISIÓN / MESA / PÁG se
+            RETIRARON — duplicaban datos que ahora lista el CHECK LIST (grupo
+            «Campos Obligatorios»: cabecera, tipo, mesa, página). Solo quedó el
+            banner de ubicación (nombre del puesto) arriba de la tarjeta. */}
 
         {/* LÍNEA DE ID («KIT --- · --- · -/-» + «MESA · POR KIT») — ELIMINADA
             a pedido del mantenedor. La identidad del acta sigue VIVA en el resto de
@@ -1035,14 +1012,6 @@ export function ReviewView() {
             TU RECORTE SE APLICÓ — LA FOTO SALIÓ SIN TINTA SUFICIENTE; SE MUESTRA LA ORIGINAL
           </p>
         )}
-
-        {/* ── PANEL DE CORRECCIÓN §5 (SPEC-cabecera-clasificacion): SOLO
-            EN_REVISION_HUMANA con clasificación PENDIENTE al AGOTAR
-            intentos. Lógica intacta. */}
-        {status === "EN_REVISION_HUMANA" &&
-          acta.intento >= acta.maxIntentos &&
-          acta.clasificacion &&
-          acta.clasificacion.nivel !== "AUTO" && <PanelClasificacion />}
       </div>
 
       {/* ZONA FIJA (FASE B) — fila de acciones SIEMPRE pegada abajo (encima
@@ -1249,8 +1218,8 @@ function BadgeRefresco({ size = 6 }: { size?: 5 | 6 }) {
  *  tener trazo (`tinta === true`); sin molde, el acta no puede ser «vacía» —
  *  una hoja en blanco NO es evidencia (fiabilidad: todo documento VÁLIDO se
  *  guarda). Tras archivar queda «CRUDA GUARDADA ✓» (idempotente). */
-function BtnGuardarCruda({ acta }: { acta: Acta }) {
-  const guardarCruda = useE14Store((s) => s.guardarCruda);
+function BtnGuardarCruda({ acta }: { acta: Documento }) {
+  const guardarCruda = useDocumentoStore((s) => s.guardarCruda);
   const [enVuelo, setEnVuelo] = useState(false);
   const campos = acta.evaluacionMolde?.campos;
   const hasTinta = campos
@@ -1297,23 +1266,23 @@ function BtnGuardarCruda({ acta }: { acta: Acta }) {
 }
 
 export function ReviewCtas() {
-  const acta = useE14Store((s) => s.actaActual);
-  const navegar = useE14Store((s) => s.navegar);
+  const acta = useDocumentoStore((s) => s.documentoActual);
+  const navegar = useDocumentoStore((s) => s.navegar);
   // G4 (KIT e14-gate-v2) + decisión del dueño 2026-12-04: NO hay envío manual.
   // `enviarActa` se borró del store — lo que es legible se auto-guarda solo
   // (analisisCompletado §4, también tras el recorte y tras el rescate
   // post-timeout) y lo que no es legible sale por REPETIR / GUARDAR CRUDA /
   // REVISIÓN HUMANA. Ningún documento depende de un botón para quedar guardado.
-  const repetirFoto = useE14Store((s) => s.repetirFoto);
+  const repetirFoto = useDocumentoStore((s) => s.repetirFoto);
   // Fase 3 (multipágina): CTAs del documento EN CURSO tienen prioridad —
   // ESCANEAR PÁGINA N+1 / REPETIR PÁGINA N / DESCARTAR documento.
-  const documentoEnCurso = useE14Store((s) => s.documentoEnCurso);
-  const siguientePagina = useE14Store((s) => s.siguientePagina);
-  const cancelarDocumento = useE14Store((s) => s.cancelarDocumento);
+  const documentoEnCurso = useDocumentoStore((s) => s.documentoEnCurso);
+  const siguientePagina = useDocumentoStore((s) => s.siguientePagina);
+  const cancelarDocumento = useDocumentoStore((s) => s.cancelarDocumento);
   // Selector extra + candado (una sola fuente de verdad):
-  const escalarRevisionHumana = useE14Store((s) => s.escalarRevisionHumana);
+  const escalarRevisionHumana = useDocumentoStore((s) => s.escalarRevisionHumana);
   // Fase 2 (guardar cruda): el botón aparece tras 2 rechazos CONSECUTIVOS.
-  const rechazosConsecutivos = useE14Store((s) => s.rechazosConsecutivos);
+  const rechazosConsecutivos = useDocumentoStore((s) => s.rechazosConsecutivos);
 
   if (!acta) return null;
 
@@ -1357,23 +1326,6 @@ export function ReviewCtas() {
   const status = acta.status;
   const puedeEscalar = acta.intento >= UMBRAL_REVISION_HUMANA;
 
-  if (status === "OPTIMA") {
-    // Guard (D4/G4): la ÓPTIMA se auto-guarda en analisisCompletado y llega
-    // aquí como ENVIADA; este botón solo cubre el fallo excepcional del
-    // registro (sin él la pantalla quedaría sin salida).
-    return (
-      <button
-        type="button"
-        onClick={() => navegar("escanear")}
-        className="w-full bg-marca hover:bg-marca text-black font-extrabold text-s4 py-3.5 px-6 rounded-2xl shadow-[0_2px_12px_color-mix(in srgb, var(--color-ok) 25%, transparent)] flex items-center justify-center gap-2 tap-action transition-all select-none"
-      >
-        <span className="tracking-wide uppercase font-bold">
-          SEGUIR ESCANEANDO
-        </span>
-      </button>
-    );
-  }
-
   if (status === "ENVIADA") {
     // Mock 6 §3.2.7: CTA verde «SEGUIR ESCANEANDO» (bg-marca,
     // texto NEGRO, glow verde, mono bold uppercase). El flujo es el
@@ -1394,14 +1346,25 @@ export function ReviewCtas() {
     );
   }
 
-  if (status === "ADVERTENCIA") {
-    // Dueño (2026-12-04): el CTA de ADVERTENCIA se viste igual que el de
-    // REVISIÓN — ámbar sólido, centrado, una talla arriba. Antes era outline
-    // sobre `ink-2` a 10 px: se leía como un botón desactivado y competía con
-    // el aviso de al lado. Con candado abierto sigue el par [REPETIR] +
-    // [REVISIÓN HUMANA], pero el primario manda por relleno, no por borde.
+  if (status === "DATOS_FALTANTES") {
+    // Dueño (2026-12-04): el CTA se viste igual que el de revisión — ámbar
+    // sólido, centrado, una talla arriba. Con candado abierto sigue el par
+    // [REPETIR] + [REVISIÓN HUMANA]. Si ya no quedan intentos, la salida es
+    // volver al escáner (contingencia del antiguo estado de revisión humana).
     const ctaRepetir =
       "flex-1 min-w-0 bg-alerta text-ink-1 hover:brightness-110 font-black uppercase tracking-wider leading-tight text-center py-3.5 px-3 rounded-2xl shadow-[0_4px_20px_color-mix(in_srgb,var(--color-alerta)_40%,_transparent)] flex items-center justify-center gap-2 tap-action transition active:scale-[0.98]";
+    if (acta.intento >= acta.maxIntentos) {
+      return (
+        <button
+          type="button"
+          onClick={() => navegar("escanear")}
+          className="w-full bg-alerta text-ink-1 hover:brightness-110 font-black text-s5 py-3.5 px-4 rounded-2xl shadow-[0_4px_20px_color-mix(in_srgb,var(--color-alerta)_40%,_transparent)] flex items-center justify-center gap-2.5 tap-action transition active:scale-[0.98] uppercase tracking-wider leading-tight text-center"
+        >
+          <StitchRotateIcon className="w-4 h-4" />
+          <span>VOLVER AL ESCÁNER</span>
+        </button>
+      );
+    }
     return puedeEscalar ? (
       <div className="flex gap-2.5 w-full">
         <button type="button" onClick={repetirFoto} className={ctaRepetir}>
@@ -1418,7 +1381,7 @@ export function ReviewCtas() {
     );
   }
 
-  if (status === "RECHAZADA") {
+  if (status === "DOCUMENTO_NO_RECONOCIDO") {
     // Mock 2/3 (§2): CTA único rojo «OBLIGATORIO REPETIR FOTO (INTENTO X DE
     // 4)» con badge azul giratorio; con candado → par [REPETIR] +
     // [REVISIÓN HUMANA surface]. «DE 4» = política real (mock dice 3 — §6.2).
@@ -1463,27 +1426,6 @@ export function ReviewCtas() {
           </div>
         )}
       </div>
-    );
-  }
-
-  if (status === "EN_REVISION_HUMANA") {
-    // §7.3: «repetir-primero» (intento < max): REPETIR CAPTURA;
-    // contingencia (intento ≥ max): VOLVER AL ESCÁNER.
-    // Dueño (2026-12-04): los dos son el MISMO bulto de la zona fija y se
-    // visten igual que el banner ámbar que tienen encima — naranja sólido,
-    // ancho completo, texto centrado y un punto más grande. El `outline` de
-    // `PrimaryBtn` los dejaba flotando a la izquierda, con el aspecto de una
-    // opción más y no del remedio del aviso.
-    const repetir = acta.intento < acta.maxIntentos;
-    return (
-      <button
-        type="button"
-        onClick={repetir ? repetirFoto : () => navegar("escanear")}
-        className="w-full bg-alerta text-ink-1 hover:brightness-110 font-black text-s5 py-3.5 px-4 rounded-2xl shadow-[0_4px_20px_color-mix(in_srgb,var(--color-alerta)_40%,_transparent)] flex items-center justify-center gap-2.5 tap-action transition active:scale-[0.98] uppercase tracking-wider leading-tight text-center"
-      >
-        <StitchRotateIcon className="w-4 h-4" />
-        <span>{repetir ? "REPETIR CAPTURA (FOTO MÁS NÍTIDA)" : "VOLVER AL ESCÁNER"}</span>
-      </button>
     );
   }
 

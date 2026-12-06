@@ -71,8 +71,7 @@ Están en `apps/tamiz/public/dev-fixtures/`, carpeta **gitignoreada**
 (`.gitignore:104`): son locales, nunca versionadas, y por eso hay que
 comprobarlas en disco antes de un lote — el banco no debe pedir JPGs que no
 existen (así nació el `404` fantasma de `reales-variantes/`, ya eliminado).
-Las listas vivas son `FIXTURES` en `scripts/entrega/ancla-local-a56.mjs`,
-`FOTOS_DEFAULT` en `scripts/entrega/medir-fases-a56.mjs` y `PildoraEstados.tsx:32-37`.
+La lista viva es `PildoraEstados.tsx:32-37`.
 
 ## Pasos en el celular
 

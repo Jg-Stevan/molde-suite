@@ -4,9 +4,7 @@
     "apps/tamiz/public/**",
     "apps/molde-studio/public/**",
     "packages/scanner-core/assets/**",
-    "packages/scanner-core/qr/vendor/**",
-    "docs/**",
-    "herramientas/**"
+    "docs/**"
   ],
   "workspaces": {
     ".": {

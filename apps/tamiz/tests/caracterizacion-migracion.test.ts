@@ -1,14 +1,9 @@
 /**
- * TESTS DE CARACTERIZACIÓN del flujo E14 — auditoría post-migración
- * (bloque 4: R5 del análisis de viabilidad — red de seguridad del
- * re-cableado hacia @molde-suite/scanner-core).
+ * TESTS DE CARACTERIZACIÓN del panel de REVISIÓN — red de seguridad del
+ * checklist data-driven (los grupos salen de las filas del molde, no de la UI).
  *
- * Caracterizan el comportamiento ACTUAL de los módulos E14 de Tamiz que
- * sobrevivieron a la deduplicación (lógica pura, sin DOM/IndexedDB):
- *   · checklist.ts   — plantilla E14 del panel de REVISIÓN (grupos, estados,
- *                      contadores y tonos del semáforo).
- *   · jornada.ts     — mesasRealesDe: derivación del guion real de mesas
- *                      desde las actas archivadas (fix M10).
+ * Caracterizan el comportamiento ACTUAL de los módulos puros de Tamiz:
+ *   · checklist.ts   — plantilla DOCUMENTO (grupos, estados, contadores, tonos).
  *   · politica/umbrales.ts — ÚNICA fuente de verdad de los números del gate.
  *   · errores.ts     — cobertura del copy de avisos al operador.
  *
@@ -18,18 +13,16 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import type { Acta } from "@molde-suite/scanner-core/dominio/types";
+import type { Documento, ResumenMoldeCampo } from "@molde-suite/scanner-core/dominio/types";
 import {
   construirChecklist,
   conteoDeGrupo,
-  etiquetaFormulario,
-  PLANTILLA_E14,
+  PLANTILLA_DOCUMENTO,
   resumenDe,
   tonoDeGrupo,
   tonoDeStatus,
   type GrupoChecklist,
 } from "../src/lib/documento/checklist";
-import { mesasRealesDe } from "../src/lib/documento/jornada";
 import { TEXTO_MOTIVO, type MotivoOperador } from "../src/lib/documento/errores";
 import {
   SHUTTER_SCORE_VISOR,
@@ -44,20 +37,50 @@ import {
 
 // ───────────────────────── Fixtures base ─────────────────────────
 
-/** Acta E14 mínima con campos REALES del tipo de dominio del paquete. */
-function actaBase(sobre: Partial<Acta> = {}): Acta {
+const campo = (
+  id: string,
+  etiqueta: string,
+  estado: ResumenMoldeCampo["estado"],
+  valor: string | boolean | null,
+  obligatorio: boolean,
+): ResumenMoldeCampo => ({
+  id,
+  etiqueta,
+  tipo: "texto",
+  estado,
+  valor,
+  conf: 0.9,
+  obligatorio,
+});
+
+const EVALUACION = {
+  moldeNombre: "RECIBO DE PAGO",
+  total: 6,
+  ok: 4,
+  score: 84,
+  requiereRevision: true,
+  obligatoriosFaltantes: ["importe"],
+  banderas: [],
+  tiempos: { render_ms: 1, ocr_ms: 1, motor_ms: 1 },
+  campos: [
+    campo("fecha_emision", "FECHA DE EMISIÓN", "ok", "2026-11-03", true),
+    campo("numero_recibo", "N.º RECIBO", "ok", "014", true),
+    campo("importe", "IMPORTE", "no_encontrado", null, true),
+    campo("firma_emisor", "FIRMA DEL EMISOR", "firma_pendiente", false, true),
+    campo("concepto", "CONCEPTO", "ok", "Alquiler", false),
+    campo("sello", "SELLO", "no_encontrado", null, false),
+  ],
+  identificado: true,
+  enrutado: true,
+} as unknown as Documento["evaluacionMolde"];
+
+/** Documento mínimo con campos REALES del tipo de dominio del paquete. */
+function actaBase(sobre: Partial<Documento> = {}): Documento {
   return {
-    id: "acta-test-1",
-    titulo: "DOC 01 · PRINCIPAL · Pág 1 de 2",
-    ubicacion: {
-      departamento: "CUNDINAMARCA",
-      municipio: "BOGOTA",
-      zona: "01",
-      puesto: "SEDE PRUEBA",
-      mesa: "01",
-    },
-    tipo: "TRANSMISION",
-    pagina: { index: 1, total: 2 },
+    id: "documento-test-1",
+    titulo: "RECIBO DE PAGO — P1",
+    tipo: "RECIBO DE PAGO",
+    pagina: { index: 1, total: 1 },
     candidatos: [],
     firmas: [],
     score: 8.6,
@@ -66,22 +89,10 @@ function actaBase(sobre: Partial<Acta> = {}): Acta {
     intento: 1,
     maxIntentos: 2,
     fuente: "CAMARA",
+    evaluacionMolde: EVALUACION,
     ...sobre,
   };
 }
-
-const CLASIF_AUTO_COMPLETA = {
-  nivel: "AUTO" as const,
-  tipo: "TRANSMISION" as const,
-  mesa: 1,
-  pagina: { index: 1, total: 2 },
-  departamento: { codigo: "05", nombre: "CUNDINAMARCA" },
-  municipio: { codigo: "001", nombre: "BOGOTA" },
-  zona: { codigo: "01" },
-  puesto: { codigo: "0001", nombre: "SEDE PRUEBA" },
-  kit: "44501",
-  kitFuente: "identificacion-codigo-v1",
-};
 
 function item(grupo: GrupoChecklist, id: string) {
   const it = grupo.items.find((x) => x.id === id);
@@ -98,35 +109,16 @@ function grupoDe(
   return g!;
 }
 
-// ─────────────── etiquetaFormulario (piel universal) ───────────────
+// ─────────────── PLANTILLA_DOCUMENTO.construir (grupos) ───────────────
 
-describe("checklist.ts — etiquetaFormulario", () => {
-  test("TRANSMISION (con y sin tilde) → PRINCIPAL", () => {
-    expect(etiquetaFormulario("TRANSMISION")).toBe("PRINCIPAL");
-    expect(etiquetaFormulario("TRANSMISIÓN")).toBe("PRINCIPAL");
-  });
-  test("DELEGADOS → ANEXO", () => {
-    expect(etiquetaFormulario("DELEGADOS")).toBe("ANEXO");
-  });
-  test("cualquier otro valor pasa sin cambios (dato del motor)", () => {
-    expect(etiquetaFormulario("OTRO")).toBe("OTRO");
-  });
-});
-
-// ─────────────── PLANTILLA_E14.construir (grupos) ───────────────
-
-describe("checklist.ts — construirChecklist (acta ÓPTIMA completa)", () => {
+describe("checklist.ts — construirChecklist (documento completo)", () => {
   const pl = construirChecklist(
     actaBase({
       firmas: [
-        { nombre: "JURADO 1", jurado: "J1", estado: "OK" },
-        { nombre: "DELEGADO", jurado: "D1", estado: "TENUE" },
-        { nombre: "—", jurado: "J3", estado: "NO_DETECTADO" },
+        { nombre: "Ana Pérez", estado: "OK" },
+        { nombre: "—", estado: "TENUE" },
+        { nombre: "Luis Ruiz", estado: "NO_DETECTADO" },
       ],
-      ocrTexto: "ACTA E-14 DE ESCUTINIO — TRANSMISION",
-      qrPayload: "e14:05|001|01|0001|01|1",
-      qrEstado: "leido",
-      clasificacion: CLASIF_AUTO_COMPLETA,
       diagnostico: {
         gate: {
           completa: true,
@@ -140,13 +132,13 @@ describe("checklist.ts — construirChecklist (acta ÓPTIMA completa)", () => {
     }),
   );
 
-  test("la plantilla activa es e14 / DOCUMENTO", () => {
-    expect(PLANTILLA_E14.id).toBe("e14");
-    expect(PLANTILLA_E14.nombre).toBe("DOCUMENTO");
-    expect(pl.id).toBe("e14");
+  test("la plantilla activa es documento / DOCUMENTO", () => {
+    expect(PLANTILLA_DOCUMENTO.id).toBe("documento");
+    expect(PLANTILLA_DOCUMENTO.nombre).toBe("DOCUMENTO");
+    expect(pl.id).toBe("documento");
   });
 
-  test("los 4 grupos presentes (firmas no vacía)", () => {
+  test("los 4 grupos presentes", () => {
     expect(pl.grupos.map((g) => g.id)).toEqual([
       "huellas",
       "obligatorios",
@@ -155,40 +147,34 @@ describe("checklist.ts — construirChecklist (acta ÓPTIMA completa)", () => {
     ]);
   });
 
-  test("firmas: etiqueta genérica para JURADO, nombre propio para el resto", () => {
+  test("firmas: nombre propio o «Firma N» cuando el nombre falta", () => {
     const g = grupoDe(pl, "huellas");
-    // «JURADO 1» contiene «jurado» → piel genérica Firma N.
     expect(item(g, "firma-0")).toMatchObject({
-      etiqueta: "Firma 1",
+      etiqueta: "Ana Pérez",
       estado: "ok",
       detalle: "Presente",
     });
     expect(item(g, "firma-1")).toMatchObject({
-      etiqueta: "DELEGADO",
+      etiqueta: "Firma 2",
       estado: "alerta",
       detalle: "Tenue / baja nitidez",
     });
-    // nombre «—» → cae al jurado «J3» (no contiene «jurado» → se pinta tal cual).
     expect(item(g, "firma-2")).toMatchObject({
-      etiqueta: "J3",
+      etiqueta: "Luis Ruiz",
       estado: "fallo",
       detalle: "No detectado",
     });
   });
 
-  test("obligatorios: AUTO completo → todo ok con copy canónico", () => {
+  test("obligatorios: ok / firma pendiente (alerta) / ausente (fallo)", () => {
     const g = grupoDe(pl, "obligatorios");
-    expect(item(g, "qr")).toMatchObject({ estado: "ok", detalle: "Payload leído" });
-    expect(item(g, "cabecera")).toMatchObject({
-      estado: "ok",
-      detalle: "Match de cabecera",
+    expect(item(g, "fecha_emision")).toMatchObject({ estado: "ok", detalle: "2026-11-03" });
+    expect(item(g, "numero_recibo")).toMatchObject({ estado: "ok", detalle: "014" });
+    expect(item(g, "firma_emisor")).toMatchObject({
+      estado: "alerta",
+      detalle: "Sin lectura segura",
     });
-    expect(item(g, "tipo")).toMatchObject({
-      estado: "ok",
-      detalle: "PRINCIPAL",
-    });
-    expect(item(g, "mesa")).toMatchObject({ estado: "ok", detalle: "N.º 001" });
-    expect(item(g, "pagina")).toMatchObject({ estado: "ok", detalle: "Pág 1 de 2" });
+    expect(item(g, "importe")).toMatchObject({ estado: "fallo", detalle: "No encontrado" });
   });
 
   test("integridad: papel ok, corte ok, fondo limpio, tinta con densidad redondeada", () => {
@@ -203,94 +189,29 @@ describe("checklist.ts — construirChecklist (acta ÓPTIMA completa)", () => {
     expect(item(g, "tinta-foto")).toMatchObject({ estado: "ok", detalle: "Tinta suficiente" });
   });
 
-  test("variables: dep/mun/puesto/kit ok con fuente del kit", () => {
+  test("variables: ok y ausencia en ÁMBAR (informativa, jamás rojo)", () => {
     const g = grupoDe(pl, "variables");
-    expect(item(g, "departamento")).toMatchObject({ estado: "ok", detalle: "CUNDINAMARCA" });
-    expect(item(g, "municipio")).toMatchObject({ estado: "ok", detalle: "BOGOTA" });
-    expect(item(g, "puesto")).toMatchObject({ estado: "ok", detalle: "SEDE PRUEBA" });
-    expect(item(g, "kit")).toMatchObject({
-      estado: "ok",
-      detalle: "Kit 44501 · identificacion-codigo-v1",
-    });
+    expect(item(g, "concepto")).toMatchObject({ estado: "ok", detalle: "Alquiler" });
+    expect(item(g, "sello")).toMatchObject({ estado: "alerta", detalle: "No encontrado" });
   });
 
   test("contadores: resumen global [pasados/total]", () => {
     const r = resumenDe(pl);
-    // firmas 3 + obligatorios 5 + integridad 5 + variables 4.
-    expect(r.total).toBe(3 + 5 + 5 + 4);
-    expect(r.pasados).toBe(r.total - 2); // firma TENUE (alerta) y firma NO_DETECTADO (fallo)
+    // firmas 3 + obligatorios 4 + integridad 5 + variables 2.
+    expect(r.total).toBe(3 + 4 + 5 + 2);
+    expect(r.pasados).toBe(r.total - 5); // 2 firmas + 1 obligatorio + 2 variables no-ok
   });
 });
 
-describe("checklist.ts — degradaciones honestas (acta parcial)", () => {
+describe("checklist.ts — degradaciones honestas", () => {
   test("sin firmas el grupo huellas se OMITE", () => {
-    const pl = construirChecklist(
-      actaBase({
-        ocrTexto: "",
-        qrEstado: "sin-payload",
-        recortada: true,
-        recorteLado: "inf-izq",
-        rechazo: { tipo: "INCOMPLETA", detalle: null },
-        status: "RECHAZADA",
-        score: 5.0,
-      }),
-    );
+    const pl = construirChecklist(actaBase({ firmas: [] }));
     expect(pl.grupos.map((g) => g.id)).not.toContain("huellas");
-    expect(pl.grupos.map((g) => g.id)).toEqual([
-      "obligatorios",
-      "integridad",
-      "variables",
-    ]);
   });
 
-  test("QR sin payload → fallo; cabecera/tipo/mesa/página sin clasificación → fallo o alerta", () => {
-    const pl = construirChecklist(actaBase({ ocrTexto: "", qrEstado: "sin-payload" }));
-    const g = grupoDe(pl, "obligatorios");
-    expect(item(g, "qr")).toMatchObject({ estado: "fallo", detalle: "Ilegible / Sin lectura" });
-    expect(item(g, "cabecera").estado).toBe("fallo");
-    expect(item(g, "tipo").estado).toBe("fallo");
-    expect(item(g, "mesa").estado).toBe("fallo");
-    expect(item(g, "pagina").estado).toBe("fallo");
-  });
-
-  test("tipo por banda OCR (sin AUTO) → alerta «Por banda · PRINCIPAL»", () => {
-    const pl = construirChecklist(
-      actaBase({
-        ocrTexto: "TRANSMISION",
-        clasificacion: {
-          nivel: "SUGERIDA",
-          tipo: null,
-          mesa: null,
-          pagina: null,
-          parciales: { mesa: 7 },
-        },
-      }),
-    );
-    const g = grupoDe(pl, "obligatorios");
-    expect(item(g, "tipo")).toMatchObject({
-      estado: "alerta",
-      detalle: "Por banda · PRINCIPAL",
-    });
-    // mesa parcial → alerta con pad3
-    expect(item(g, "mesa")).toMatchObject({ estado: "alerta", detalle: "N.º 007 · parcial" });
-    // página: basta clasificación NO nula + acta.pagina → ok (PÁG X DE Y).
-    expect(item(g, "pagina")).toMatchObject({ estado: "ok", detalle: "Pág 1 de 2" });
-  });
-
-  test("página sin clasificación → fallo honesto", () => {
-    const pl = construirChecklist(actaBase({ ocrTexto: "", clasificacion: null }));
-    const g = grupoDe(pl, "obligatorios");
-    expect(item(g, "pagina")).toMatchObject({ estado: "fallo", detalle: "Sin lectura" });
-  });
-
-  test("QR presente pero clasificación ausente → alerta (no corrió) + cabecera fallo", () => {
-    const pl = construirChecklist(actaBase({ ocrTexto: "" }));
-    const g = grupoDe(pl, "obligatorios");
-    expect(item(g, "qr")).toMatchObject({
-      estado: "alerta",
-      detalle: "No corrió en esta captura",
-    });
-    expect(item(g, "cabecera").estado).toBe("fallo");
+  test("sin campos de molde no hay grupos obligatorios/variables", () => {
+    const pl = construirChecklist(actaBase({ evaluacionMolde: null }));
+    expect(pl.grupos.map((g) => g.id)).toEqual(["integridad"]);
   });
 
   test("recorte con lado → fallo con nombre legible del margen", () => {
@@ -380,15 +301,6 @@ describe("checklist.ts — degradaciones honestas (acta parcial)", () => {
     const g = grupoDe(pl, "integridad");
     expect(g.items.find((x) => x.id === "votos")).toBeUndefined();
   });
-
-  test("variables sin lectura → alerta, jamás fallo (informativa)", () => {
-    const pl = construirChecklist(actaBase({}));
-    const g = grupoDe(pl, "variables");
-    for (const id of ["departamento", "municipio", "puesto", "kit"]) {
-      expect(item(g, id).estado).toBe("alerta");
-      expect(item(g, id).detalle).toBe("Sin lectura");
-    }
-  });
 });
 
 describe("checklist.ts — tonos del semáforo", () => {
@@ -416,131 +328,10 @@ describe("checklist.ts — tonos del semáforo", () => {
     });
   });
 
-  test("tonoDeStatus replica el semáforo del gate", () => {
-    expect(tonoDeStatus("RECHAZADA")).toBe("crit");
-    expect(tonoDeStatus("ADVERTENCIA")).toBe("warn");
-    expect(tonoDeStatus("EN_REVISION_HUMANA")).toBe("warn");
-    expect(tonoDeStatus("OPTIMA")).toBe("ok");
+  test("tonoDeStatus replica el semáforo de los 3 estados", () => {
+    expect(tonoDeStatus("DOCUMENTO_NO_RECONOCIDO")).toBe("crit");
+    expect(tonoDeStatus("DATOS_FALTANTES")).toBe("warn");
     expect(tonoDeStatus("ENVIADA")).toBe("ok");
-  });
-});
-
-// ─────────────── jornada.ts — mesasRealesDe (fix M10) ───────────────
-
-describe("jornada.ts — mesasRealesDe (guion real desde archivadas)", () => {
-  const puesto = {
-    clave: "05-001-01-0001",
-    titulo: "SEDE PRUEBA",
-    departamento: "CUNDINAMARCA",
-    municipio: "BOGOTA",
-    zona: "01",
-    puesto: "SEDE PRUEBA",
-  };
-
-  test("mesa 1 completa (2 páginas) y mesa 2 a medio camino, con total 3", () => {
-    const archivadas = {
-      "05-001-01-0001-1": {
-        clasificacion: CLASIF_AUTO_COMPLETA,
-        huecos: [
-          { tipo: "DELEGADOS" as const, pagina: 1 as const, estado: "OK" as const },
-          { tipo: "DELEGADOS" as const, pagina: 2 as const, estado: "OK" as const },
-          { tipo: "TRANSMISIÓN" as const, pagina: 1 as const, estado: "OK" as const },
-          { tipo: "TRANSMISIÓN" as const, pagina: 2 as const, estado: "OK" as const },
-        ],
-      },
-      "05-001-01-0001-2": {
-        clasificacion: CLASIF_AUTO_COMPLETA,
-        huecos: [
-          { tipo: "DELEGADOS" as const, pagina: 1 as const, estado: "RESCANEO" as const },
-        ],
-      },
-      "09-999-99-9999-1": {
-        clasificacion: CLASIF_AUTO_COMPLETA,
-        huecos: [],
-      }, // otro puesto: se IGNORA
-    };
-    const mesas = mesasRealesDe(archivadas, puesto, 3);
-
-    expect(mesas.map((m) => m.id)).toEqual(["DOC 01", "DOC 02", "DOC 03"]);
-    expect(mesas[0]).toMatchObject({ estado: "COMPLETADA", progresoPct: 100 });
-    expect(mesas[0].paginas).toEqual([
-      { tipo: "DELEGADOS", pagina: 1, estado: "OK" },
-      { tipo: "DELEGADOS", pagina: 2, estado: "OK" },
-      { tipo: "TRANSMISIÓN", pagina: 1, estado: "OK" },
-      { tipo: "TRANSMISIÓN", pagina: 2, estado: "OK" },
-    ]);
-    // mesa 2: único hueco RESCANEO → 0 páginas OK → PENDIENTE 0%.
-    expect(mesas[1]).toMatchObject({ estado: "PENDIENTE", progresoPct: 0 });
-    expect(mesas[2]).toMatchObject({ estado: "PENDIENTE", progresoPct: 0 });
-  });
-
-  test("sin total, las mesas salen SOLO de las archivadas en orden numérico", () => {
-    const mesas = mesasRealesDe(
-      {
-        "05-001-01-0001-2": { clasificacion: CLASIF_AUTO_COMPLETA, huecos: [] },
-        "05-001-01-0001-11": { clasificacion: CLASIF_AUTO_COMPLETA, huecos: [] },
-        "05-001-01-0001-1": { clasificacion: CLASIF_AUTO_COMPLETA, huecos: [] },
-      },
-      puesto,
-      null,
-    );
-    expect(mesas.map((m) => m.id)).toEqual(["DOC 01", "DOC 02", "DOC 11"]);
-  });
-
-  test("archivadas FUERA del rango del total se APENDAN al final", () => {
-    const mesas = mesasRealesDe(
-      {
-        "05-001-01-0001-5": { clasificacion: CLASIF_AUTO_COMPLETA, huecos: [] },
-      },
-      puesto,
-      2,
-    );
-    expect(mesas.map((m) => m.id)).toEqual(["DOC 01", "DOC 02", "DOC 05"]);
-  });
-
-  test("clasificación sin página → 2 páginas por defecto; con total 1 → 1 página", () => {
-    const sinPagina = mesasRealesDe(
-      {
-        "05-001-01-0001-1": {
-          clasificacion: { ...CLASIF_AUTO_COMPLETA, pagina: null },
-          huecos: [],
-        },
-      },
-      puesto,
-      null,
-    );
-    expect(sinPagina[0].paginas).toHaveLength(4);
-
-    const unaPagina = mesasRealesDe(
-      {
-        "05-001-01-0001-1": {
-          clasificacion: { ...CLASIF_AUTO_COMPLETA, pagina: { index: 1, total: 1 } },
-          huecos: [
-            { tipo: "DELEGADOS", pagina: 1, estado: "OK" },
-            { tipo: "TRANSMISIÓN", pagina: 1, estado: "OK" },
-          ],
-        },
-      },
-      puesto,
-      null,
-    );
-    expect(unaPagina[0].paginas).toHaveLength(2);
-    expect(unaPagina[0].paginas[0]).toMatchObject({ tipo: "DELEGADOS", estado: "OK" });
-    expect(unaPagina[0]).toMatchObject({ estado: "COMPLETADA", progresoPct: 100 });
-  });
-
-  test("huecos parciales → EN_PROCESO con progreso proporcional", () => {
-    const mesas = mesasRealesDe(
-      {
-        "05-001-01-0001-1": {
-          clasificacion: CLASIF_AUTO_COMPLETA,
-          huecos: [{ tipo: "DELEGADOS", pagina: 1, estado: "OK" }],
-        },
-      },
-      puesto,
-      null,
-    );
-    expect(mesas[0]).toMatchObject({ estado: "EN_PROCESO", progresoPct: 25 });
   });
 });
 

@@ -3,7 +3,7 @@
 // apps/tamiz/src/lib/documento/bridge/real-core-bridge.ts.
 
 import type {
-  Acta,
+  Documento,
   FuenteCaptura,
   ProgresoAnalisis,
 } from './types';
@@ -11,9 +11,8 @@ import type { PageFilter, Quad } from '../core/types';
 
 /** Página que el operador debe escanear (guion de la jornada). */
 export interface PaginaObjetivo {
-  /** Identificador de mesa, p. ej. "DOC 01". */
+  /** Identificador del documento en curso, p. ej. "DOC 01". */
   mesaId: string;
-  tipo: import('./types').TipoPagina;
   pagina: 1 | 2;
 }
 
@@ -36,24 +35,24 @@ export interface OpcionesEscaneo {
 /** Opciones extendidas con el watchdog y el rescate post-timeout (e67). */
 export type OpcionesEscaneoExtendidas = OpcionesEscaneo & {
   timeoutMs?: number;
-  onRescateTardio?: (acta: Acta, tiempoRealMs: number) => void;
+  onRescateTardio?: (acta: Documento, tiempoRealMs: number) => void;
   imagenSimulada?: string;
 };
 
 /** API pública del núcleo de escaneo. */
 export interface E14Bridge {
-  escanearActa(opciones: OpcionesEscaneoExtendidas): Promise<Acta>;
+  escanearActa(opciones: OpcionesEscaneoExtendidas): Promise<Documento>;
   recortar(
-    acta: Acta,
+    acta: Documento,
     quad: Quad,
     onProgreso?: (p: ProgresoAnalisis) => void,
     rotacionOverride?: number,
     quadOrigen?: unknown,
     manual?: boolean,
-  ): Promise<Acta>;
-  mejorarResolucion(acta: Acta, fotoNueva: string, onProgreso?: (p: ProgresoAnalisis) => void): Promise<Acta>;
-  revelar(acta: Acta, filtro: PageFilter): Promise<Acta>;
-  reconocerTexto(acta: Acta): Promise<string>;
+  ): Promise<Documento>;
+  mejorarResolucion(acta: Documento, fotoNueva: string, onProgreso?: (p: ProgresoAnalisis) => void): Promise<Documento>;
+  revelar(acta: Documento, filtro: PageFilter): Promise<Documento>;
+  reconocerTexto(acta: Documento): Promise<string>;
   horaEnvio(): string;
   horaHistorial(): string;
 }

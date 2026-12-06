@@ -58,7 +58,7 @@ function resumenConFaltante(): ResumenMoldeActa {
 }
 
 describe('§5 edición de datos capturados — re-evaluación con override', () => {
-  test('editar un campo recalcula el veredicto (RECHAZADA → OPTIMA)', () => {
+  test('editar un campo recalcula el veredicto (DATOS_FALTANTES → ENVIADA)', () => {
     const previo = resumenConFaltante();
     const r = reevaluarResumenConEdiciones(previo, MOLDE_DEMO_RECIBO, { valor: '45000' });
     const filaValor = r.resumen.campos!.find((c) => c.id === 'valor')!;
@@ -70,7 +70,7 @@ describe('§5 edición de datos capturados — re-evaluación con override', () 
     expect(r.obligatoriosCompletos).toBe(true);
     // Veredicto nuevo (enrutado): score sube y ya no hay obligatorios faltantes.
     expect(r.veredicto).not.toBeNull();
-    expect(r.veredicto!.status).toBe('OPTIMA');
+    expect(r.veredicto!.status).toBe('ENVIADA');
     expect(r.resumen.score).toBe(100);
   });
 
@@ -78,7 +78,7 @@ describe('§5 edición de datos capturados — re-evaluación con override', () 
     const previo = resumenConFaltante();
     const r = reevaluarResumenConEdiciones(previo, MOLDE_DEMO_RECIBO, { valor: '45000' });
     const d = decidirAutoGuardado(
-      { status: r.veredicto!.status, evaluacionMolde: r.resumen },
+      { legible: true, requiereRevision: r.resumen.requiereRevision, evaluacionMolde: r.resumen },
       true,
     );
     expect(d.autoEnviar).toBe(true);
@@ -91,10 +91,14 @@ describe('§5 edición de datos capturados — re-evaluación con override', () 
     expect(filaValor.estado).toBe('requiere_revision');
     expect(r.resumen.obligatoriosFaltantes).toContain('VALOR A PAGAR');
     // Plan §5: el obligatorio NO quedó verificado pero tampoco hay prueba de
-    // ausencia — la lectura es incierta → decide un humano. Sigue sin poder
-    // guardarse como válido (auto-guardado bloquea EN_REVISION_HUMANA).
-    expect(r.veredicto!.status).toBe('EN_REVISION_HUMANA');
-    expect(decidirAutoGuardado({ status: r.veredicto!.status, evaluacionMolde: r.resumen }, true).autoEnviar).toBe(false);
+    // ausencia — la lectura es incierta → decide un humano (DATOS_FALTANTES).
+    expect(r.veredicto!.status).toBe('DATOS_FALTANTES');
+    expect(
+      decidirAutoGuardado(
+        { legible: true, requiereRevision: r.resumen.requiereRevision, evaluacionMolde: r.resumen },
+        true,
+      ).autoEnviar,
+    ).toBe(false);
   });
 
   test('corrección VACÍA de un obligatorio → no_encontrado (documento incompleto)', () => {
@@ -102,7 +106,7 @@ describe('§5 edición de datos capturados — re-evaluación con override', () 
     const r = reevaluarResumenConEdiciones(previo, MOLDE_DEMO_RECIBO, { valor: '   ' });
     const filaValor = r.resumen.campos!.find((c) => c.id === 'valor')!;
     expect(filaValor.estado).toBe('no_encontrado');
-    expect(r.veredicto!.status).toBe('RECHAZADA');
+    expect(r.veredicto!.status).toBe('DATOS_FALTANTES');
   });
 
   test('checkbox: MARCADO por el operador → ok; SIN MARCA → no_encontrado', () => {
@@ -256,7 +260,7 @@ describe('C3 edición y banderas: cambia el valor, queda la evidencia del papel'
     const r = reevaluarResumenConEdiciones(previo, MOLDE_DEMO_RECIBO, { valor: '45000' });
     const editada = r.resumen.campos!.find((c) => c.id === 'valor')!;
     expect(nuncaOk(editada)).toBe(false);
-    expect(r.veredicto!.status).toBe('OPTIMA');
+    expect(r.veredicto!.status).toBe('ENVIADA');
   });
 
   test('las filas NO editadas conservan sus banderas (el filtro es por fila)', () => {
@@ -283,23 +287,22 @@ describe('C3 edición y banderas: cambia el valor, queda la evidencia del papel'
 
 // El tipo MoldeUniversal de dominio no trae validaciones — sanity de import.
 describe('contrato aditivo de la edición', () => {
-  test('los campos nuevos del Acta son OPCIONALES (hosts viejos ignoran)', () => {
+  test('los campos nuevos del Documento son OPCIONALES (hosts viejos ignoran)', () => {
     const actaMinima: MoldeUniversal = {
       id: 'a1',
       titulo: 't',
-      ubicacion: { departamento: '', municipio: '', zona: '', puesto: '', mesa: '' },
       tipo: 'x',
       pagina: null,
       candidatos: [],
       firmas: [],
       score: 0,
-      status: 'OPTIMA',
+      status: 'ENVIADA',
       rechazo: null,
       intento: 1,
       maxIntentos: 3,
       fuente: 'CAMARA',
     } as unknown as MoldeUniversal;
-    // Sin las llaves nuevas el acta sigue siendo un Acta válido.
+    // Sin las llaves nuevas el acta sigue siendo un Documento válido.
     expect('valoresEditados' in actaMinima).toBe(false);
     expect('corregidoPorOperador' in actaMinima).toBe(false);
   });

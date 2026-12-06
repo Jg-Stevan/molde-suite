@@ -34,11 +34,10 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { Acta } from '@/lib/documento/fachada';
+import type { Documento } from '@/lib/documento/fachada';
 import type { ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import {
   INSTRUCCION_NO_RECONOCIDO,
-  estaClasificado,
   estaIdentificado,
   mandaElMolde,
   textoDelBanner,
@@ -206,7 +205,7 @@ export function VerificacionDocumental({
   filtroPagina,
   ojoCampos,
 }: {
-  acta: Acta;
+  acta: Documento;
   modo?: 'overlay' | 'flujo';
   /** Fase 3 (multipágina): muestra SOLO los campos de esta página (1-indexada;
    *  `c.pagina ?? 1`); el % del badge es el de la página. `null/undefined` =
@@ -232,8 +231,7 @@ export function VerificacionDocumental({
   // recibo cargada la tarjeta escupía 11 filas «Sin lectura» debajo de un rótulo
   // que ya decía «DOCUMENTO NO RECONOCIDO» — y el chip sumaba un `18% RECHAZADO`
   // imposible de cuadrar con el `0.0/10` de la píldora (regla 5, un solo cuadro).
-  const sinPlantilla =
-    !estaIdentificado(acta.evaluacionMolde) && !estaClasificado(acta.clasificacion);
+  const sinPlantilla = !estaIdentificado(acta.evaluacionMolde);
 
   // ── AUTO (2026-11-27): el despliegue de los campos los manda la IDENTIFICACIÓN
   // (`evaluacionMolde.identificado`: la biblioteca reconoció el papel por sus

@@ -5,10 +5,9 @@
 // 2.4 — política universal del gate (C3 lectura + escudo-fondo + escudo-MANUAL).
 import { aplicarPoliticaUniversal } from '../politica/gate';
 import { senalDeLectura } from '@molde-suite/scanner-core/dominio/senal-lectura';
-import { clasificarDesdeOcr, type ClasificacionE14 } from '@molde-suite/scanner-core/dominio/clasificador';
 import { processImage } from '@molde-suite/scanner-core/core/image-processor';
 import type { Quad } from '@molde-suite/scanner-core/core/types';
-import type { Acta, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
+import type { Documento, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
 import type { OrigenQuad } from '@molde-suite/scanner-core/core/image-processor';
 import type { ResultadoGate } from './protocolo';
 import { conRampa } from './progreso';
@@ -37,7 +36,6 @@ export interface DepsRecorte {
   evaluarGate: (
     score: number,
     ocrTexto: string,
-    clasificacion: ClasificacionE14,
     intento: number,
     maxIntentos: number,
   ) => ResultadoGate;
@@ -45,7 +43,7 @@ export interface DepsRecorte {
 
 export async function correrPipelineRecorte(
   deps: DepsRecorte,
-  acta: Acta,
+  acta: Documento,
   fotoOriginal: string,
   quad: Quad,
   rotacion: number,
@@ -53,7 +51,7 @@ export async function correrPipelineRecorte(
   _quadOrigen?: OrigenQuad | 'pagina-completa' | null,
   manual = false,
   parcial: ParcialRecorte = {},
-): Promise<Acta> {
+): Promise<Documento> {
   void manual;
   // ---- RECORTANDO: warp con el quad elegido ----
   emitir(conRampa('RECORTANDO', 0.1));
@@ -91,9 +89,8 @@ export async function correrPipelineRecorte(
   const ocrTexto = (await reconocerTesseractPagina(warpOcr.processed)).texto;
   emitir(conRampa('OCR', 1));
 
-  // ---- CLASIFICACIÓN + completitud ----
+  // ---- completitud + señal de contenido ----
   const textoCompleto = ocrTexto;
-  const clasificacionBase = clasificarDesdeOcr(textoCompleto);
   const esquinas = await esquinasDeActa(warp.processed);
   parcial.recortada = !esquinas.completa;
   parcial.recorteLado = esquinas.ladoEsquina;
@@ -112,22 +109,13 @@ export async function correrPipelineRecorte(
     manual: true,
   });
   let score = politica.score;
-  let clasificacion: ClasificacionE14 | null = clasificacionBase;
-  if (clasificacionBase && !senalDeContenido(textoCompleto, clasificacionBase)) {
+  if (!senalDeContenido(textoCompleto)) {
     score = Math.min(score, TECHO_SIN_SENAL);
-    clasificacion = null;
   }
 
-  const clasifFinal: ClasificacionE14 = clasificacion ?? {
-    nivel: 'SUGERIDA',
-    tipo: null,
-    mesa: null,
-    pagina: null,
-  };
   const gate = deps.evaluarGate(
     score,
     ocrTexto,
-    clasifFinal,
     acta.intento ?? 1,
     acta.maxIntentos ?? 3,
   );
@@ -144,6 +132,5 @@ export async function correrPipelineRecorte(
       brightness: calidad.brightness,
       contrast: calidad.contrast,
     },
-    clasificacion: gate.clasificacion ?? undefined,
   };
 }

@@ -12,7 +12,7 @@ import SearchIcon from '@/components/studio/SearchIcon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { volcadoCrudo } from '@/lib/ocr/ocr-crudo';
-import type { LineaOcr } from '@/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 
  interface TabOcrProps {
   pagina: number;

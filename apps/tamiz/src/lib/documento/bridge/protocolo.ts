@@ -2,14 +2,13 @@
  * R-28 (H-18, auditoría 2026-11-16) — partición de scanner-core-bridge.ts:
  * PROTOCOLO — los CONTRATOS de mensajes del bridge: opciones de escaneo con
  * watchdog, resultado del gate §4.2, acumulador parcial del pipeline, campos
- * del acta §3.1, el copy canónico de los rechazos (DETALLE_*) y las piezas
- * puras del mensaje de auditoría (fmtClasif §4.6, senalDeContenido §D1) +
- * las sub-interfaces de pasos inyectables (FASE F / 7.8 ISP).
- * Move-only: byte a byte con el original (solo cambian las rutas de import).
+ * del documento §3.1, el copy canónico de los rechazos (DETALLE_*) y las
+ * piezas puras del mensaje de auditoría (senalDeContenido §D1) + las
+ * sub-interfaces de pasos inyectables (FASE F / 7.8 ISP).
  */
 import type {
-  Acta,
-  ActaStatus,
+  Documento,
+  EstadoDocumento,
   EstructuraActa,
 } from "@molde-suite/scanner-core/dominio/types";
 import type { OpcionesEscaneo } from "@molde-suite/scanner-core/dominio/bridge";
@@ -18,10 +17,7 @@ import type {
   PageQuality,
   Quad,
 } from "@molde-suite/scanner-core/core/types";
-import {
-  PATRON_CABECERA,
-  type ClasificacionE14,
-} from "@molde-suite/scanner-core/dominio/clasificador";
+import { senalDeLectura } from "@molde-suite/scanner-core/dominio/senal-lectura";
 import type { ImagenSimuladaId } from "../simulacion-imagenes";
 // 7.1 (plan de remediación, cierra C3) — umbrales con nombre, ÚNICA fuente
 // de verdad de los números del producto (./politica/umbrales.ts).
@@ -57,21 +53,16 @@ export const DETALLE_BAJO = "NO SE RECONOCE INFORMACIÓN DEL DOCUMENTO — REPIT
 export const DETALLE_ESTRUCTURA = "EL DOCUMENTO NO CORRESPONDE A LA PLANTILLA DEL MOLDE ACTIVO";
 
 /**
- * §D1 (SPEC-e14-score-ocr): SEÑAL DE CONTENIDO del acta — se calcula DESPUÉS
- * del OCR + clasificación. El score del mantenedor mide el RECONOCIMIENTO («el
- * score se basa en el reconocimiento del acta por ocr y que el acta esté
- * completa»), no solo las métricas fotográficas. Señales: cabecera E-14 o
- * alguna lectura cruda del clasificador (MESA/tipo). `ocrTextIsValid` NO es
- * señal (la bolsa de papas lo pasa con texto ficticio del empaque).
+ * §D1 (SPEC-e14-score-ocr): SEÑAL DE CONTENIDO del documento — se calcula
+ * DESPUÉS del OCR. El score del mantenedor mide el RECONOCIMIENTO («el score
+ * se basa en el reconocimiento del documento por ocr y que esté completo»),
+ * no solo las métricas fotográficas. La señal es GENÉRICA (anclas de
+ * documento de `senalDeLectura`): nada de cabeceras de un tipo concreto.
+ * `ocrTextIsValid` NO es señal (la bolsa de papas lo pasa con texto ficticio
+ * del empaque).
  */
-export function senalDeContenido(texto: string, clasificacion: ClasificacionE14): boolean {
-  const p = clasificacion.parciales;
-  return (
-    PATRON_CABECERA.test(texto) ||
-    p?.cabecera === true ||
-    (p?.mesa != null && Number.isFinite(p.mesa)) ||
-    p?.tipo != null
-  );
+export function senalDeContenido(texto: string): boolean {
+  return senalDeLectura(texto).nivel !== "DEBIL";
 }
 
 // GUARD-BORDE Rev. 2 (D1/D3): la función esActaCompleta del guard del PR #33
@@ -80,8 +71,6 @@ export function senalDeContenido(texto: string, clasificacion: ClasificacionE14)
 // pasó de CONDENAR a SER SOSPECHA: la condena exige tinta impresa cortada al
 // filo del recorte (tabla de decisión §2 del spec). Historia completa del
 // guard y su calibración: comentario del helper + CHANGES 0-decimoquinto.
-// PATRON_CABECERA vive ahora en ./clasificador (§4.5: se mantiene como
-// constante para traza/log — ya NO decide sola el estado del gate).
 
 /** KIT e14-masiva-ux-v1 (T4) — RETIRADA DEL MÓDULO MASIVA: el runner que
  *  pasaba 120_000 ya no existe; el presupuesto opcional y el rescate
@@ -100,48 +89,22 @@ export type OpcionesEscaneoConTimeout = OpcionesEscaneo & {
    *  el store individual rescata actas válidas (OPTIMA/ADVERTENCIA) y
    *  revierte el rechazo. Firmas intactas.
    *  `tiempoRealMs` = ms reales del pipeline completo (dato, jamás inventado). */
-  onRescateTardio?: (acta: Acta, tiempoRealMs: number) => void;
+  onRescateTardio?: (acta: Documento, tiempoRealMs: number) => void;
   /** KIT e14-simulacion-imagenes-v1: imagen del catálogo elegida en la
    *  galería del visor (fuente SIMULACION). Ausente sin elección = primera
    *  imagen del catálogo. No altera el pipeline: se procesa como IMPORTAR. */
   imagenSimulada?: ImagenSimuladaId;
 };
 
-/** Resultado del gate §4 (evaluarGate) — status + rechazo + clasificación. */
+/** Resultado del gate §4 (evaluarGate) — status + rechazo. */
 export interface ResultadoGate {
-  status: ActaStatus;
-  rechazo: Acta["rechazo"];
-  clasificacion: ClasificacionE14 | null;
+  status: EstadoDocumento;
+  rechazo: Documento["rechazo"];
 }
 
-/** Traza §4.6: clasif={dep:88,mun:335,zon:05,std:02,mesa:001,tipo:T,nivel:AUTO}. */
-export function fmtClasif(c: ClasificacionE14 | null): string {
-  if (!c) return "sin-clasificar";
-  const tipo = c.tipo === "TRANSMISION" ? "T" : c.tipo === "DELEGADOS" ? "D" : "-";
-  // KIT actas-vivas-paginas-v1 (FASE B): página en la traza de auditoría —
-  // «pag:2/2» leída · «pag:?» DESCONOCIDA (el hueco irá al primer libre).
-  const pag = c.pagina ? `${c.pagina.index}/${c.pagina.total}` : "?";
-  // KIT identificacion-codigo-v1 (Task 120): consenso del código + avisos de
-  // los cruces en la traza de auditoría (cod:crudo · av:A+B+C).
-  const cod = c.codigoUnico ? `,cod:${c.codigoUnico.crudo}` : "";
-  const av = c.avisos?.length ? `,av:${c.avisos.join("+")}` : "";
-  return (
-    `dep:${c.departamento?.codigo ?? "?"},mun:${c.municipio?.codigo ?? "?"},` +
-    `zon:${c.zona?.codigo ?? "?"},std:${c.puesto?.codigo ?? "?"},` +
-    `mesa:${c.mesa !== null ? String(c.mesa).padStart(3, "0") : "?"},` +
-    `pag:${pag},tipo:${tipo},nivel:${c.nivel}${cod}${av}`
-  );
-}
-
-/** e64-qr T-2.1 — acumulador del pipeline: lo conocido al vencer el timeout
- *  + la señal de la CAPA 0 QR de cámara (ADITIVA — el QR jamás afecta
- *  score/status/gate/OCR; llave OPACA, red line 10). qrCam:
- *  undefined = el decodificador no terminó (timeout — los campos viajan
- *  AUSENTES, jamás inventar) · null = corrió y terminó en null
- *  ("sin-payload") · {payload} = leído ("leido"). */
+/** Acumulador del pipeline: lo conocido al vencer el timeout. */
 export interface ParcialPipeline {
   fotoOriginal?: string;
-  qrCam?: { payload: string } | null;
   /** D57 T2 — ms del probe de orientación (aditivo, diagnóstico). */
   probeMsOrientacion?: number | null;
   /** KIT e14-remediacion-movil-v1 (B1 — P0 #3): parciales de TIEMPO ya
@@ -182,10 +145,8 @@ export type CamposActa = {
   score: number;
   /** Score visual = bruto de scoreDeCalidad ANTES de los caps del sitio. */
   scoreVisual?: number;
-  status: ActaStatus;
-  rechazo: Acta["rechazo"];
-  /** Clasificación de cabecera (SPEC-cabecera-clasificacion §4/§6). */
-  clasificacion?: ClasificacionE14 | null;
+  status: EstadoDocumento;
+  rechazo: Documento["rechazo"];
   /** FASE 0 (blueprint DLA): evaluación del molde activo tras el gate. */
   evaluacionMolde?: import("@molde-suite/scanner-core/dominio/types").ResumenMoldeActa | null;
   /** PLAN-AGENTE-LAYOUT F4: veredicto del gate estructural (etapa LAYOUT).
@@ -226,21 +187,19 @@ type PasosOcr = {
   /** ÚNICO motor del escaneo — Tesseract fast PSM 3 @1600. */
   reconocerTesseractPagina: typeof reconocerTesseractPagina;
 };
-/** Etapa GATE: señales, clasificación y desenlace (§4.2 — la política vive
- *  además en politica/gate.ts desde 7.2; estas piezas llegan inyectadas). */
+/** Etapa GATE: señales y desenlace (§4.2 — la política vive además en
+ *  politica/gate.ts desde 7.2; estas piezas llegan inyectadas). */
 type PasosGate = {
   senalDeContenido: typeof senalDeContenido;
   esquinasDeActa: typeof import("./calidad").esquinasDeActa;
-  fmtClasif: typeof fmtClasif;
   construirActa: (
     opciones: OpcionesEscaneo,
     parcial: ParcialPipeline,
     campos: CamposActa,
-  ) => Acta;
+  ) => Documento;
   evaluarGate: (
     score: number,
     ocrTexto: string,
-    clasificacion: ClasificacionE14,
     intento: number,
     maxIntentos: number,
   ) => ResultadoGate;
@@ -253,18 +212,15 @@ type PasosGate = {
 };
 
 /**
- * ETAPA B (plan "interfaz única E-14"): etapa MOLDE — evaluación universal
- * tras el gate. El paso recibe el CONTEXTO del acta (¿el clasificador E-14
- * reconoció el tipo?) y devuelve el resumen del motor universal; cuando el
- * documento no es un E-14 y la biblioteca lo identifica, el resumen viene
- * marcado `enrutado: true` y su veredicto SUSTITUYE al del gate E-14
+ * ETAPA MOLDE: evaluación universal tras el gate. Devuelve el resumen del
+ * motor universal; cuando la biblioteca identifica el documento, el resumen
+ * viene marcado `enrutado: true` y su veredicto SUSTITUYE al del gate
  * (score/estado/banner del molde). En el resto de casos el resultado viaja
  * ADITIVO en `acta.evaluacionMolde` sin tocar score/status.
  */
 type PasosMolde = {
   evaluarMolde: (
     fotoProcesada: string,
-    contexto?: { esE14: boolean },
     /** #70 (paridad Studio): `fotoOriginal` = la misma geometría sin binarizar
      *  (`fotoOcr`). Es el lienzo que el motor ANALIZA (igual que Studio) y la
      *  binarizada pasa como fuente de tinta. `recorte` = la señal de

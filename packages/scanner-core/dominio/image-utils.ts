@@ -6,7 +6,7 @@
  * F-ROT-RAPID — rota una data URL en múltiplos de 90° SIN reprocesar el
  * pipeline (warp+enhance). Matemáticamente equivalente: el warp ya ocurrió y
  * el realce es conmutativo con rotaciones de 90°. e14 usa la rotación
- * horneada en `Acta.rotation` para el PDF (§6: el adaptador ya la pasa al
+ * horneada en `Documento.rotation` para el PDF (§6: el adaptador ya la pasa al
  * ScanDocument).
  */
 
@@ -42,16 +42,16 @@ import { loadImage } from "../core/image-processor";
  *  comportamiento.
  *  SPRINT-A (perf/decode-once-v1) A1: DELEGA al LRU compartido
  *  (`decodeImagenLru`) — MISMO contrato (decode una vez, tope 2, mismo
- *  <img> de vuelta) pero la caché ahora es UNA para todo el pipeline (QR
- *  capa 0, origen, preProceso, maestro, OCR, tinta, calidad): la misma
+ *  <img> de vuelta) pero la caché ahora es UNA para todo el pipeline (origen,
+ *  preProceso, maestro, OCR, tinta, calidad): la misma
  *  fuente ya no se decodifica dos veces por vivir en dos memos. */
 export async function loadImageMemo(url: string): Promise<HTMLImageElement> {
   return (await decodeImagenLru(url)) as HTMLImageElement;
 }
 
 // ─── SPRINT-A (perf/decode-once-v1) A1 — LRU de decodes COMPARTIDO ───────────
-// El pipeline masivo decodificaba la MISMA imagen 4-7 veces por acta (QR capa
-// 0 → clasificarOrigen → preProcesoEscaneo → maestro → OCR → tinta → thumbs),
+// El pipeline masivo decodificaba la MISMA imagen 4-7 veces por acta
+// (clasificarOrigen → preProcesoEscaneo → maestro → OCR → tinta → thumbs),
 // cada módulo con su propio loadImage → drawImage → getImageData (~30-40% del
 // CPU pre-OCR). `decodeImagenLru` es el decode ÚNICO compartido: MISMO patrón
 // literal de `loadImageMemo` (tope 2 — RAM acotada a la acta en vuelo, lección
@@ -68,9 +68,9 @@ const lruDecodes = new Map<string, HTMLImageElement>();
 /** Dedup de decodes en vuelo: url → promesa compartida (pool 2 workers). */
 const decodesEnVuelo = new Map<string, Promise<HTMLImageElement>>();
 /** Canvases derivados pre-escalados: `${url}|${maxDim}` → canvas (los
- *  consumidores que piden maxDim — QR capa 0, análisis — comparten SU
- *  canvas; el full-res base vive solo en lruDecodes). Tope 2, misma RAM
- *  acotada: el canvas es copia, el img base manda. */
+ *  consumidores que piden maxDim comparten SU canvas; el full-res base vive
+ *  solo en lruDecodes). Tope 2, misma RAM acotada: el canvas es copia, el img
+ *  base manda. */
 const lruCanvasEscalado = new Map<string, HTMLCanvasElement>();
 /** URLs blob: creadas por decodeImagenLruDeBlob (para revocar al desalojar —
  *  sin esto el object URL retiene los bytes del File en RAM indefinidamente). */

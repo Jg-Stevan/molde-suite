@@ -25,7 +25,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { useE14Store } from "@/lib/documento/store";
+import { useDocumentoStore } from "@/lib/documento/store";
 import { logger } from "@/lib/logger";
 import { claveRevisionVisor } from "@/lib/documento/hash";
 import {
@@ -54,8 +54,8 @@ const ETIQUETA: Record<Estado | "sin-foto", string> = {
 };
 
 export function BotonConversionDev() {
-  const acta = useE14Store((s) => s.actaActual);
-  const enCurso = useE14Store((s) => s.documentoEnCurso);
+  const acta = useDocumentoStore((s) => s.documentoActual);
+  const enCurso = useDocumentoStore((s) => s.documentoEnCurso);
 
   const [estado, setEstado] = useState<Estado>("idle");
   const [error, setError] = useState<string | null>(null);

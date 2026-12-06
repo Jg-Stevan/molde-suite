@@ -71,7 +71,6 @@ apps/tamiz/public/models/rapidocr/
 # fuente versionada: `packages/scanner-core/assets/scanner/` con su md5 fijado en
 # assets.lock.json, y `construir-workers.mjs:54,99` lo copia a public/ en cada
 # `preparar`. Versionarlo dos veces no añade garantía: el md5 ya lo fija.
-apps/tamiz/public/scanner/capa0-qr.worker.js
 apps/tamiz/public/scanner/db-postprocess.worker.js
 apps/tamiz/public/scanner/fallback-canvas.worker.js
 apps/tamiz/public/scanner/heartbeat.worker.js
@@ -112,9 +111,6 @@ scripts/resultados/
 # código futuro en silencio).
 # Banco local de la prueba REC-A y de arneses de fotos reales (raíz del repo):
 /dev-fixtures/
-# Informe de calibración GENERADO por herramientas/verificar_calibracion.py a
-# partir de documentos reales (contiene lecturas con datos personales):
-/herramientas/informe-calibracion.json
 # Arnoses de entrega que solo existen para servir/procesar FOTOS REALES del
 # operador (las fotos viven en /dev-fixtures/ o /upload/, nunca en el repo).
 # Se retiran del índice y quedan SOLO en disco local:

@@ -2,26 +2,22 @@
  * KIT L6 (ROADMAP fase lógica): persistencia de la JORNADA — IndexedDB
  * VANILLA (mismo patrón de masiva/cola.ts: cero dependencias nuevas, kit
  * §0.3) para que un cierre de navegador / pestaña matada / batería agotada
- * NO pierda el turno del operador (7 días de votación, celulares gama baja).
+ * NO pierda el turno del operador.
  *
  * Qué persiste:
  *  · store «estado» (registro «jornada»): el estado LIVIANO del turno —
- *    archivadas (huecos por mesa), puestoActual, historial (tope 200),
- *    contadores y motivosNoEnvio. SIN fotos, SIN actas completas.
- *  · store «acta» (registro «en-revision»): el actaActual CON sus fotos
+ *    historial (tope 200), contadores y motivosNoEnvio. SIN fotos, SIN
+ *    documentos completos.
+ *  · store «acta» (registro «en-revision»): el documentoActual CON sus fotos
  *    para restaurar un crash a mitad de REVISIÓN. Solo actas reales
- *    (fuente CAMARA/ARCHIVO); SIMULACIÓN y origen MASIVA jamás ocupan el
- *    slot (la cola masiva ya persiste las suyas). KIT e69: las fotos ya NO
- *    duermen como dataURLs base64 (+33 % de inflación sobre los bytes
- *    reales, 2.4–16.9 MB por acta) sino como Blobs NATIVOS — mismo patrón
- *    e68 de masiva/cola.ts: compactar al escribir, materializar al leer;
- *    el contrato Acta en RAM queda INTACTO (consumidores con dataURLs).
+ *    (fuente CAMARA/ARCHIVO); SIMULACIÓN jamás ocupa el slot. KIT e69: las
+ *    fotos ya NO duermen como dataURLs base64 (+33 % de inflación sobre los
+ *    bytes reales, 2.4–16.9 MB por acta) sino como Blobs NATIVOS — mismo
+ *    patrón e68 de masiva/cola.ts: compactar al escribir, materializar al
+ *    leer; el contrato Documento en RAM queda INTACTO (consumidores con dataURLs).
  *    Desenlace ENVIADA → fotoOriginal fuera (liberada — §3 del plan e68).
  *
  * Qué NO persiste (documentado):
- *  · `mesas` — DERIVADA: se reconstruye de archivadas+puestoActual con
- *    DIVIPOL (mesasRealesDe) al arrancar y al apagar el SIM (fix M10: el
- *    guion del SIM jamás queda quemado como si fuera real).
  *  · `fuente` («nunca se persiste la última fuente», §D1), `online`
  *    (toggle de sesión), `paginaObjetivo` (se recalcula por escaneo),
  *    overlays del SIM (D6: la simulación JAMÁS contamina la jornada real).
@@ -29,9 +25,8 @@
  * Errores de IDB NUNCA tumban la app: la jornada vive mejor en RAM que
  * romper el escaneo (mismo criterio del kit carga-masiva §3).
  */
-import type { Acta } from "@molde-suite/scanner-core/dominio/types";
-import type { ActaArchivada, PuestoActual } from "./store";
-import type { HistorialRow, Mesa, MesaPagina } from "@molde-suite/scanner-core/dominio/types";
+import type { Documento } from "@molde-suite/scanner-core/dominio/types";
+import type { HistorialRow } from "@molde-suite/scanner-core/dominio/types";
 // Pedidos IDB promisifyados — helper compartido con molde/almacen.ts (gemelo
 // fundido; cada callsite conserva su texto de contexto, ver ./idb.ts).
 import { pedir } from "./idb";
@@ -54,8 +49,6 @@ const VERSION_FORMATO = 1;
 // knip C3: de-export — uso SOLO interno (cargar/guardarJornada).
 interface EstadoJornada {
   version: number;
-  archivadas: Record<string, ActaArchivada>;
-  puestoActual: PuestoActual | null;
   historial: HistorialRow[];
   completadas: number;
   asignadasHoy: number;
@@ -201,15 +194,15 @@ export async function guardarJornada(estado: EstadoJornada): Promise<void> {
 // Mismo patrón e68 de masiva/cola.ts (compactar al escribir, materializar
 // al leer) — helpers DUPLICADOS a propósito: extraerlos tocaría cola.ts y
 // los QA del repo escanean literales de código ahí (jamás romper suites
-// por una refactorización). El contrato Acta NO cambia (consumidores con
+// por una refactorización). El contrato Documento NO cambia (consumidores con
 // dataURLs en RAM) — la transformación vive SOLO en la frontera IDB.
 
 /** e69 — envoltorio del slot: el acta DUERME sin dataURLs (salen del
  *  structured clone) y las fotos al lado como Blobs nativos. Los registros
- *  previos a e69 guardaban el Acta CRUDO con Strings base64 — se detectan
- *  por ausencia de la llave «acta» (Acta jamás tiene un campo `acta`). */
+ *  previos a e69 guardaban el Documento CRUDO con Strings base64 — se detectan
+ *  por ausencia de la llave «acta» (Documento jamás tiene un campo `acta`). */
 interface SlotActa {
-  acta: Acta;
+  acta: Documento;
   fotoOriginalBlob?: Blob;
   fotoProcesadaBlob?: Blob;
 }
@@ -257,15 +250,10 @@ function blobADataUrl(blob: Blob): Promise<string | null> {
   });
 }
 
-/** e69 §3 — ¿el desenlace ya NO necesita la foto original? ENVIADA (el
- *  envío realizó — reintento/recorte manual son raros, plan §3 del e68) o
- *  DUPLICADA (gemela copiada — su foto ES la de la original). HOY solo
- *  ENVIADA es alcanzable en este slot: DUPLICADA es concepto del runner
- *  MASIVA y el suscriptor del store ya excluye `masivaOrigen` (guard
- *  L1448-1452) — se deja por simetría con el plan (defensiva, un status
- *  futuro no rompería el cleanup). */
-function desenlaceSinOriginal(acta: Acta): boolean {
-  return acta.status === "ENVIADA" || acta.status === "DUPLICADA";
+/** e69 §3 — ¿el desenlace ya NO necesita la foto original? ENVIADA: el envío
+ *  realizó y reintento/recorte manual pasan a ser raros (plan §3 del e68). */
+function desenlaceSinOriginal(acta: Documento): boolean {
+  return acta.status === "ENVIADA";
 }
 
 /** e69 §2 — COMPACTAR para IDB: las dataURLs del acta (base64, +33 % en el
@@ -273,12 +261,12 @@ function desenlaceSinOriginal(acta: Acta): boolean {
  *  copia persistida del acta. Reglas:
  *  · String presente → se convierte; fallo de parseo → el string SE QUEDA
  *    (jamás perder la foto) — salvo cleanup (abajo), que manda sobre todo.
- *  · Cleanup (§3): ENVIADA/DUPLICADA → fotoOriginal FUERA (blob Y string —
+ *  · Cleanup (§3): ENVIADA → fotoOriginal FUERA (blob Y string —
  *    «fotoOriginal = null» literal del plan; libera 2.4–16.9 MB/acta).
  *    fotoProcesada SE CONSERVA (REVISIÓN muestra la enviada).
  *  · Actas sin fotos (PENDIENTE de análisis, RECHAZADA temprana) → slot
  *    sin Blobs, sin cambios de forma. */
-function compactarActa(acta: Acta): SlotActa {
+function compactarActa(acta: Documento): SlotActa {
   let fotoOriginalBlob: Blob | undefined;
   let fotoProcesadaBlob: Blob | undefined;
   let fotoOriginal: string | undefined = acta.fotoOriginal;
@@ -305,7 +293,7 @@ function compactarActa(acta: Acta): SlotActa {
     fotoOriginalBlob = undefined;
     fotoOriginal = undefined;
   }
-  const actaCompacta: Acta = { ...acta };
+  const actaCompacta: Documento = { ...acta };
   if (fotoOriginal) actaCompacta.fotoOriginal = fotoOriginal;
   else delete actaCompacta.fotoOriginal;
   if (fotoProcesada) actaCompacta.fotoProcesada = fotoProcesada;
@@ -328,10 +316,10 @@ function compactarActa(acta: Acta): SlotActa {
 }
 
 /** e69 — MATERIALIZAR al leer: reconstruye las dataURLs del acta desde los
- *  Blobs (contrato Acta en RAM INTACTO — REVISIÓN/recorte/UI las consumen
+ *  Blobs (contrato Documento en RAM INTACTO — REVISIÓN/recorte/UI las consumen
  *  como siempre). Fallo del FileReader → el campo queda ausente (guards
  *  existentes degradan honesto — jamás inventar). */
-async function materializarActa(slot: SlotActa): Promise<Acta> {
+async function materializarActa(slot: SlotActa): Promise<Documento> {
   const acta = slot.acta;
   const necesitaOriginal = !acta.fotoOriginal && slot.fotoOriginalBlob;
   const necesitaProcesada = !acta.fotoProcesada && slot.fotoProcesadaBlob;
@@ -349,7 +337,7 @@ async function materializarActa(slot: SlotActa): Promise<Acta> {
 
 /** Slot del acta en REVISIÓN (null = limpiar el slot). e69: el acta real
  *  se compacta ANTES del put (dataURLs → Blobs — ver compactarActa). */
-export async function guardarActaEnRevision(acta: Acta | null): Promise<void> {
+export async function guardarActaEnRevision(acta: Documento | null): Promise<void> {
   try {
     const db = await abrirJornada();
     const tx = db.transaction(STORE_ACTA, "readwrite");
@@ -368,17 +356,17 @@ export async function guardarActaEnRevision(acta: Acta | null): Promise<void> {
 
 /**
  * F4-002 (auditoría): la mitad lectora del slot en-revisión, CABLEADA. El
- * store (`arrancarJornada`) la llama al arrancar y recupera `actaActual` +
+ * store (`arrancarJornada`) la llama al arrancar y recupera `documentoActual` +
  * vista «revision» si hay acta en el slot: la escritura por edición de
  * `guardarActaEnRevision` (store/edicion.ts) deja de ser write-only de MB
  * que nadie lee — es la persistencia de crash de la REVISIÓN que ahora sí
  * restaura. El dueño puede cerrar la mitad contraria (no restaurar) borrando
  * esta llamada y el slot se limpia solo en `reiniciarJornada`.
  */
-export async function leerActaEnRevision(): Promise<Acta | null> {
+export async function leerActaEnRevision(): Promise<Documento | null> {
   try {
     const db = await abrirJornada();
-    const registro = await pedir<SlotActa | Acta | null>(
+    const registro = await pedir<SlotActa | Documento | null>(
       db.transaction(STORE_ACTA, "readonly").objectStore(STORE_ACTA).get(KEY_ACTA),
       "IDB_ACTA_LEER",
     );
@@ -396,7 +384,6 @@ export async function leerActaEnRevision(): Promise<Acta | null> {
 }
 
 // ---------- GUARDAR CRUDA (fase 2 — store «crudas») ----------
-
 /**
  * Registro liviano de una foto ORIGINAL archivada SIN verificación (botón
  * GUARDAR CRUDA — rechazos consecutivos ≥ 2 con auto-recorte sospechoso).
@@ -482,63 +469,4 @@ export async function borrarCrudasDeIdb(): Promise<number> {
     notificarFallo("acta", err);
     return 0;
   }
-}
-
-// ---------- Derivación del guion real (fix M10) ----------
-
-/**
- * Guion REAL de mesas a partir de la jornada archivada — la fuente de
- * verdad de «qué falta» cuando NO hay simulación.
- * Fuente: src/components/documento/screens/ActasView.tsx L156-204 (mesasDelPuesto)
- * — MISMA lógica de mapeo (prefijo de clave DIVIPOL → número de mesa →
- * huecos OK/RESCANEO), extraída para que el STORE también pueda derivar el
- * guion al arrancar la jornada persistida y al APAGAR el SIM (antes el
- * progreso falso del SIM quedaba quemado en `mesas` y `proximaPagina`
- * devolvía null para siempre — auditoría 2-a M10).
- * `total` = countTable DIVIPOL del puesto (null → solo las archivadas).
- */
-export function mesasRealesDe(
-  archivadas: Record<string, ActaArchivada>,
-  puesto: PuestoActual,
-  total: number | null,
-): Mesa[] {
-  const prefijo = `${puesto.clave}-`;
-  const porNumero = new Map<number, ActaArchivada>();
-  for (const [clave, entrada] of Object.entries(archivadas)) {
-    if (!clave.startsWith(prefijo)) continue;
-    const numero = Number.parseInt(clave.slice(prefijo.length), 10);
-    if (Number.isFinite(numero)) porNumero.set(numero, entrada);
-  }
-  const construir = (numero: number, entrada: ActaArchivada | undefined): Mesa => {
-    const totalPag = Math.min(2, entrada?.clasificacion.pagina?.total ?? 2);
-    const paginas: MesaPagina[] = [];
-    for (const tipo of ["DELEGADOS", "TRANSMISIÓN"] as const) {
-      for (let p = 1; p <= totalPag; p += 1) {
-        paginas.push({
-          tipo,
-          pagina: p as 1 | 2,
-          estado:
-            entrada?.huecos.find((h) => h.tipo === tipo && h.pagina === p)?.estado ??
-            ("PENDIENTE" as const),
-        });
-      }
-    }
-    const ocupadas = paginas.filter((p) => p.estado === "OK").length;
-    return {
-      id: `DOC ${String(numero).padStart(2, "0")}`,
-      estado:
-        ocupadas === 0 ? "PENDIENTE" : ocupadas === paginas.length ? "COMPLETADA" : "EN_PROCESO",
-      progresoPct: Math.round((ocupadas / paginas.length) * 100),
-      paginas,
-    };
-  };
-  const numeros =
-    total != null
-      ? Array.from({ length: total }, (_, i) => i + 1)
-      : [...porNumero.keys()].sort((a, b) => a - b);
-  const lista = numeros.map((n) => construir(n, porNumero.get(n)));
-  for (const [n, entrada] of porNumero) {
-    if (total != null && n > total) lista.push(construir(n, entrada));
-  }
-  return lista;
 }

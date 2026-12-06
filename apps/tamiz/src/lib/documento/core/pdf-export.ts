@@ -21,7 +21,6 @@ export interface DocPdf {
   /** dataURL JPEG/PNG del documento (procesada; cae a original). */
   foto: string | null;
   hora?: string | null;
-  qr?: string | null;
 }
 
 const A4_W = 595.28;
@@ -78,10 +77,6 @@ function paginaDe(doc: jsPDF, d: DocPdf, indice: number, total: number): void {
       doc.text("[imagen no exportable]", MARGEN, y + 10);
       y += 16;
     }
-  }
-  if (d.qr) {
-    doc.setFontSize(9);
-    doc.text(`QR/código: ${String(d.qr).slice(0, 120)}`, MARGEN, Math.min(y + 10, A4_H - MARGEN));
   }
 }
 

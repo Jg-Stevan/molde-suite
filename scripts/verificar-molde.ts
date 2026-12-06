@@ -211,7 +211,7 @@ Pasos que automatiza (referencia manual):
     // El xpath `ancestor::*[contains(., nombre)]` NO sirve: subiendo cualquier
     // botón se llega a un contenedor con TODAS las tarjetas (su texto contiene
     // todos los nombres) y ganaba siempre el primero — medido: el arnés
-    // evaluaba el Acta E-14 activa aunque se pidiera «Recibo de pago». Se
+    // evaluaba el Documento E-14 activa aunque se pidiera «Recibo de pago». Se
     // busca en cambio el ANCESTRO PEQUEÑO (≤4 botones: la tarjeta en sí) que
     // lleva el nombre.
     const totalAbrir = await pagina.getByRole('button', { name: /Abrir en Editor Visual/i }).count();

@@ -3,7 +3,7 @@
  * La ex tienda-dios `src/lib/documento/store.ts` quedó partida en slices de dominio
  * (`src/lib/documento/store/*.ts`); ESTE módulo es la única fuente de la forma del
  * estado: la interfaz completa (campos + acciones, con su documentación) y
- * los tipos que cruzan slices (Vista, ActaArchivada, PuestoActual) o que la
+ * los tipos que cruzan slices (Vista, DocumentoEnCurso) o que la
  * fachada re-exporta a los consumidores.
  * Toda la data nace del bridge (D1) — las vistas nunca tocan el bridge
  * directamente. STITCH REDESIGN (SPEC-e14-redesign-stitch §4/D2): el sistema
@@ -13,9 +13,8 @@
  */
 import type { StoreApi } from "zustand";
 import type { PaginaObjetivo } from "@molde-suite/scanner-core/dominio/bridge";
-import type { Acta, FuenteCaptura, HistorialRow, Mesa, ProgresoAnalisis, TipoPagina } from "@molde-suite/scanner-core/dominio/types";
+import type { Documento, FuenteCaptura, HistorialRow, ProgresoAnalisis } from "@molde-suite/scanner-core/dominio/types";
 import type { PageFilter, Quad } from "@molde-suite/scanner-core/core/types";
-import type { ClasificacionE14 } from "@molde-suite/scanner-core/dominio/clasificador";
 import type { AvisoOperador, MotivoOperador } from "../errores";
 import type { ImagenSimuladaId } from "../simulacion-imagenes";
 
@@ -45,7 +44,7 @@ export interface E14Store {
    *  instante de la vibración (antes eran 260 ms de preview congelado). */
   destelloKey: number;
   online: boolean;
-  actaActual: Acta | null;
+  documentoActual: Documento | null;
   /** Página de mesa apuntada por el escaneo en curso (D7). */
   paginaObjetivo: PaginaObjetivo | null;
   /** Fuente de captura del próximo escaneo (D35: SIMULACIÓN = pipeline real). */
@@ -78,17 +77,9 @@ export interface E14Store {
   /** Bloque 2.6 — libro de SESIÓN para la exportación PDF (JPEG 1280 por
    *  documento, tope FIFO 30 — memoria acotada; NUNCA dataURLs de 12 MP). */
   pdfLibro: PdfLibroEntry[];
-  mesas: Mesa[];
-  /** Fase B (§6): archivado «dónde va» — clasificaciones guardadas por
-   *  clave de mesa real; la vista ACTAS las añade al seed (modo demo). */
-  archivadas: Record<string, ActaArchivada>;
-  /** Regla del mantenedor «solo un puesto debe de aparecer»: el puesto de la
-   *  ÚLTIMA clasificación archivada. ACTAS y RESUMEN renderizan SOLO este
-   *  puesto; al escanear otro puesto se reemplaza completo. */
-  puestoActual: PuestoActual | null;
-  /** MODO SIMULACIÓN: toggle que llena la vista con el puesto demo (seed
-   *  §6.4) cuando NO hay puesto real — overlay de VISTA, jamás escribe en
-   *  `archivadas`/`puestoActual` (cero contaminación de datos reales). */
+  /** MODO SIMULACIÓN: toggle que llena la vista con datos de demostración
+   *  cuando NO hay jornada real — overlay de VISTA, jamás escribe en
+   *  historial/completadas (cero contaminación de datos reales). */
   modoSimulacion: boolean;
   /** KIT actas-vivas-paginas-v1 (FASE A): true cuando el guion del SIM quedó
    *  completo (todas las páginas OK) — detiene el tick de 5 s en ACTAS. */
@@ -123,9 +114,9 @@ export interface E14Store {
    *  (seed nuevo + SIM reiniciado); APAGAR solo apaga. */
   alternarModoSimulacion: () => void;
   /** KIT actas-vivas-paginas-v1 (FASE A): un tick del SIM VIVO — «sube» un
-   *  acta al guion demo (marca la próxima página como OK cada 5 s). Overlay
-   *  de VISTA (D6 INTOCABLE): SOLO escribe mesas/simUltima/simCompleta,
-   *  JAMÁS archivadas/puestoActual/historial/completadas/actasSesion. */
+   *  documento al guion demo (marca la próxima página como OK cada 5 s).
+   *  Overlay de VISTA: SOLO escribe simUltima/simCompleta,
+   *  JAMÁS historial/completadas/actasSesion. */
   avanzarSimulacion: () => void;
   setFuente: (fuente: FuenteCaptura) => void;
   setArchivoPendiente: (archivo: File | null) => void;
@@ -170,7 +161,7 @@ export interface E14Store {
    *  timeout se retira: UNA sola fila por documento (doctrina §5). Con otro
    *  escaneo en vuelo, fuera de REVISIÓN o con otra captura arriba el resultado
    *  tardío se descarta (correcto — kit §criterios C). */
-  rescatarActaPostTimeout: (vencida: Acta, real: Acta, tiempoRealMs: number) => Promise<void>;
+  rescatarActaPostTimeout: (vencida: Documento, real: Documento, tiempoRealMs: number) => Promise<void>;
   /**
    * Fase 2 (guardar cruda, decisión del dueño): archiva la foto ORIGINAL del
    * acta RECHAZADA SIN verificación (auto-recorte mal — el papel completo con
@@ -205,13 +196,6 @@ export interface E14Store {
    *  Sin re-escaneo: NO pasa por el gate ni por el pipeline. */
   escalarRevisionHumana: () => void;
   /**
-   * Panel de corrección (SPEC-cabecera-clasificacion §5): persiste la
-   * ubicación corregida por el operador como nivel AUTO-manual, archiva su
-   * hueco (Fase B §6, con aviso §G.4.1 si duplicado) y pasa al flujo normal
-   * de envío (ADVERTENCIA-equivalente).
-   */
-  guardarUbicacion: (clasificacion: ClasificacionE14) => void;
-  /**
    * L5 §7.5 (rescate D20): aplica el recorte manual del QuadEditor —
    * bridge.recortar re-ejecuta el pipeline con el quad manual (F5-MANUAL) y
    * NO consume intento. F4/D37: `rotacionNueva` hornea la rotación LOCAL
@@ -236,7 +220,7 @@ export interface E14Store {
   /** Contador «por qué no se envió» (extraído de analisisCompletado —
    *  kit e14-optimizacion-v1 T5 A2): MISMAS claves, mismo Set anti-dup por
    *  id, mismo incremento. Lo llama el flujo normal (analisisCompletado). */
-  contarMotivoNoEnvioActa: (acta: Acta) => void;
+  contarMotivoNoEnvioActa: (acta: Documento) => void;
   /** KIT errores-operador-v1 (plan 3.1 — U1/C5): aviso PERSISTENTE del visor.
    *  Lo setean el catch de dispararEscaneo, la cuota IDB (6.10-parte) y la
    *  reanudación de cámara fallida (3.3). Los de tipo "error" NO se
@@ -300,12 +284,12 @@ export interface E14Store {
    *  — re-proceso sin consumir intento, quad re-detectado, gate completo).
    * Guardas de identidad del lab: `objetivo` es la referencia EXACTA del acta
    * que creó este disparo (capturada por ScanView al resolver dispararEscaneo)
-   * — si el usuario re-disparó o editó (actaActual ≠ objetivo) el upgrade se
+   * — si el usuario re-disparó o editó (documentoActual ≠ objetivo) el upgrade se
    * descarta en silencio; nunca toca un acta ya ENVIADA ni corre junto a un
    * recorte en vuelo (el rescate del editor manda). Si el re-proceso da
    * OPTIMA se auto-envía con el MISMO camino de aplicarRecorte (gate-v2 G4).
    */
-  mejorarFotoActa: (fotoNueva: string, objetivo: Acta) => Promise<void>;
+  mejorarFotoActa: (fotoNueva: string, objetivo: Documento) => Promise<void>;
   /**
    * L5 §7 ReviewView: gira fotoProcesada 90° (rotateProcessedDataUrl del lab,
    * canvas puro) y hornea rotation para el PDF §6. Gate: foto (D35 — la
@@ -324,20 +308,6 @@ export interface E14Store {
   reiniciarJornada: () => Promise<void>;
 }
 
-/** Hueco archivado de una mesa real (§6: cuerpo DELEGADOS|TRANSMISIÓN × pág 1/2).
- *  KIT actas-vivas-paginas-v1 (FASE C): `estado` — OK (acta limpia) o
- *  RESCANEO (la captura archivada llegó ADVERTENCIA: ⚠ en ACTAS, cuenta
- *  como no-OK y deja la mesa EN PROCESO invitando al re-escaneo; el
- *  re-archivo del mismo hueco lo sube a OK — la más reciente manda). */
-// knip C3: de-export — uso SOLO interno al particionado del store
-// (tipos.ActaArchivada.huecos / envio.archivarHueco); la fachada NO lo
-// re-exporta.
-export interface HuecoArchivado {
-  tipo: TipoPagina;
-  pagina: 1 | 2;
-  estado: "OK" | "RESCANEO";
-}
-/** Entrada Fase B (§6): clasificación guardada + huecos ocupados de la mesa. */
 /** Bloque 2.6 — entrada del libro de PDF de la sesión. */
 interface PdfLibroEntry {
   id: string;
@@ -346,12 +316,6 @@ interface PdfLibroEntry {
   score: number | null;
   hora: string | null;
   foto: string | null;
-  qr?: string | null;
-}
-
-export interface ActaArchivada {
-  clasificacion: ClasificacionE14;
-  huecos: HuecoArchivado[];
 }
 
 /** Fase 3 (multipágina): página capturada y acumulada de un documento. */
@@ -371,21 +335,6 @@ export interface DocumentoEnCurso {
   esperadas: number;
   /** Páginas VÁLIDAS ya capturadas (en orden). */
   paginas: PaginaDocumento[];
-}
-
-/** PUESTO ACTUAL (regla del mantenedor: «solo un puesto debe de aparecer»): el
- *  puesto de la ÚLTIMA clasificación archivada. ACTAS y RESUMEN renderizan
- *  SOLO este puesto; al escanear otro puesto se reemplaza completo. */
-export interface PuestoActual {
-  /** Prefijo de clave «dep-mun-zon-std» (claveDePuesto). */
-  clave: string;
-  /** Título del puesto en MAYÚSCULAS — convención de tituloYUbicacionDe. */
-  titulo: string;
-  /** Línea de ruta: país/municipio por NOMBRE, zona y puesto por CÓDIGO. */
-  departamento: string;
-  municipio: string;
-  zona: string;
-  puesto: string;
 }
 
 // ─── R-27: forma de los SET/GET que zustand entrega a cada slice ───

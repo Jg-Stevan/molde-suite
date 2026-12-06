@@ -14,7 +14,7 @@ import { describe, expect, test } from "bun:test";
 
 import { dictaminarCampo, metricasDeLectura } from "./universal-engine";
 import { lecturaVerificada, nuncaOk } from "./veredicto-campo";
-import { statusDeScore } from "../dominio/types";
+import { estadoDeScore } from "../dominio/types";
 
 describe("dictaminarCampo: el dictamen no cambia (F2-004 no toca veredictos)", () => {
   test("opcional con conf null → ok (la regla 2 lo excluye del score, no del dictamen)", () => {
@@ -93,13 +93,17 @@ describe("metricasDeLectura: regla 2 aplicada al score (F2-004)", () => {
   });
 });
 
-describe("statusDeScore: contrato real de 2 ramas (F2-003)", () => {
-  test("8.5 → OPTIMA (frontera inclusiva)", () => {
-    expect(statusDeScore(8.5)).toBe("OPTIMA");
+describe("estadoDeScore: tres estados y la lectura manda", () => {
+  test("8.5 legible → ENVIADA (frontera inclusiva)", () => {
+    expect(estadoDeScore(8.5, true)).toBe("ENVIADA");
   });
 
-  test("score 0 → ADVERTENCIA (NUNCA RECHAZADA: el rechazo por score vive en Tamiz)", () => {
-    expect(statusDeScore(0)).toBe("ADVERTENCIA");
-    expect(statusDeScore(4)).toBe("ADVERTENCIA");
+  test("score bajo pero legible → DATOS_FALTANTES", () => {
+    expect(estadoDeScore(0, true)).toBe("DATOS_FALTANTES");
+    expect(estadoDeScore(4, true)).toBe("DATOS_FALTANTES");
+  });
+
+  test("ilegible → DOCUMENTO_NO_RECONOCIDO aunque el score sea alto", () => {
+    expect(estadoDeScore(9.9, false)).toBe("DOCUMENTO_NO_RECONOCIDO");
   });
 });

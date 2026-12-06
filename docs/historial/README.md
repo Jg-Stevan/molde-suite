@@ -60,6 +60,5 @@ cronológico inverso.
 ## Lo que se retiró sin condensar
 
 `MOLDE-SPEC.md` y `TEMPLATES.md` (borrados el 2026-11-29 porque los moldes se rehacen
-desde cero; la receta de calibración heredada quedó en
-[`../../lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md`](../../lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md)),
+desde cero),
 `PLAN-AGENTE-EXTERNO.md` y `PLAN-BASES-DE-DATOS.md`.

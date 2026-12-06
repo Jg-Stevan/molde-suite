@@ -37,7 +37,7 @@ describe("claveDocumentoDe — la identidad es el papel, no los bytes", () => {
   });
 
   it("cae al nombre cuando el molde no declara documento", () => {
-    expect(claveDocumentoDe(molde({ nombre: "Acta E-14 Exterior" }))).toBe("acta-e-14-exterior");
+    expect(claveDocumentoDe(molde({ nombre: "Documento E-14 Exterior" }))).toBe("documento-e-14-exterior");
   });
 
   it("ignora el prefijo de familia: el catálogo siembra `generico/recibo_pago`", () => {
@@ -58,8 +58,8 @@ describe("claveDocumentoDe — la identidad es el papel, no los bytes", () => {
   });
 
   it("un `documento` vacío o solo barras no rompe la clave", () => {
-    expect(claveDocumentoDe(molde({ nombre: "Acta E-14", documento: "" }))).toBe("acta-e-14");
-    expect(claveDocumentoDe(molde({ nombre: "Acta E-14", documento: "/" }))).toBe("acta-e-14");
+    expect(claveDocumentoDe(molde({ nombre: "Documento E-14", documento: "" }))).toBe("documento-e-14");
+    expect(claveDocumentoDe(molde({ nombre: "Documento E-14", documento: "/" }))).toBe("documento-e-14");
   });
 });
 
@@ -113,7 +113,7 @@ describe("planDeAbsorcion — guardar reemplaza, no acumula", () => {
   });
 
   it("no toca los demás papeles", () => {
-    const acta = fila("molde_acta-e-14", molde({ nombre: "Acta E-14 Exterior", documento: "acta_e14" }));
+    const acta = fila("molde_acta-e-14", molde({ nombre: "Documento E-14 Exterior", documento: "acta_e14" }));
     expect(planDeAbsorcion([acta], can).absorbidos).toEqual([]);
   });
 });
@@ -125,7 +125,7 @@ describe("absorberDuplicados — limpieza por papel en el barrido del catálogo"
     const ids = absorberDuplicados([
       { id: "b", molde: molde({ nombre: "Recibo de pago (REC A)", documento: "recibo_pago" }) },
       { id: "a", molde: molde({ nombre: "Recibo de pago", documento: "recibo_pago" }) },
-      { id: "e", molde: molde({ nombre: "Acta E-14 Exterior", documento: "acta_e14" }) },
+      { id: "e", molde: molde({ nombre: "Documento E-14 Exterior", documento: "acta_e14" }) },
     ]);
     expect(ids).toEqual(["a"]);
   });
@@ -210,7 +210,7 @@ describe("dedupPapel — el router no ve lo que la biblioteca ya no guarda", () 
     nombre: "Recibo de pago (REC A · impreso, firmas vacías)",
     documento: "recibo_pago",
   });
-  const acta = molde({ nombre: "Acta E-14 Exterior", documento: "acta_e14" });
+  const acta = molde({ nombre: "Documento E-14 Exterior", documento: "acta_e14" });
 
   it("descarta la copia del mismo papel y conserva los demás", () => {
     expect(dedupPapel([copia, can, acta])).toEqual([copia, acta]);

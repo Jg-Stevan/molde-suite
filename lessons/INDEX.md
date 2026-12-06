@@ -26,9 +26,6 @@ de OTRO campo; dos campos con crops idénticos.
   (variante 1.1).
 - `desambiguadores` por campo (opción 1.2) para exigir contexto cercano.
 
-**Lecciones:** acta_e14/2026-11-21-cairo-fp-jurado4.md,
-acta_e14/2026-11-21-frankfurt-colision-anclas.md
-
 ## P2 — Corrida sin archivo fuente (F2/N1)
 
 **Patrón:** si la corrida se guarda sin `fuenteUrl` (ruta de upload faltante,
@@ -54,9 +51,6 @@ RESUELTO por la Fase 8: `sugerirUmbralClustering` separa las clases por los
 datos (k-means k=2 en log10 + brecha máxima log, ambos con las mismas
 guardas y `TECHO_RUIDO = 0.02`) acumulando los ratios de TODAS las corridas
 (≥ 3) — con menos corridas conserva el comportamiento anterior.
-
-**Lecciones:** acta_e14/2026-11-21-f4-1-guarda-sin-celdas-vacias.md,
-acta_e14/2026-11-21-fase8-clustering-umbral.md
 
 ## P4 — Manuscritos ilegibles (comportamiento correcto, no fallo)
 
@@ -405,5 +399,5 @@ con cortes +0,12..+0,44); y el contraste de que un ancla sin `rect` sí case en 
 pasa de 0/21 a 5/21 lecturas pero las cuatro hojas caen en `RECHAZADA` con `falso_rechazo` — sin
 ventana el matcher toma otra aparición de la palabra y el campo obligatorio sale `sin_lectura`.
 Antes de acusar a un molde, comprobar si la identificación de esa hoja ve esas palabras: si sí, el
-problema es geométrico, no de ancla. Ficha: `acta_e14/2026-12-04-saneado-sin-nombres-y-la-cota-del-faro.md`.
+problema es geométrico, no de ancla.
 

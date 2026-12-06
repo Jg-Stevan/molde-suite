@@ -39,7 +39,6 @@ import {
   ratioAnclasDe,
   sembrarMoldeDemo,
   UMBRAL_RUTA_ANCLAS,
-  type ContextoE14Acta,
 } from './enrutamiento';
 import '../dla/config';
 import { leerFlags } from '../flags';
@@ -211,7 +210,7 @@ function geometriaDe(resultado: ResultadoUniversal): ResumenMoldeActa['geometria
   };
 }
 
-/** Resumen LIGERO (sin crops/previews) para el Acta — ahora con filas.
+/** Resumen LIGERO (sin crops/previews) para el Documento — ahora con filas.
  *  EXPORTADO solo para el test de proyección (`tests/proyeccion-forense.test.ts`):
  *  este es el punto exacto donde el puente decidía qué datos del motor sobrevivían
  *  hasta el acta, y donde la ronda #36 perdió el diagnóstico por tercera vez. */
@@ -300,7 +299,6 @@ async function segundaOpinionCasillas(
  */
 export async function evaluarMoldeEnActa(
   fotoProcesada: string,
-  contexto?: ContextoE14Acta,
   /**
    * RONDA #37 (#70, paridad con Molde Studio): la MISMA geometría sin binarizar
    * (`fotoOcr` del pipeline). Studio evalúa el ORIGINAL y pasa el filtro B/W al
@@ -597,8 +595,7 @@ export async function evaluarMoldeEnActa(
   if (banderaManuscrito) resumen.banderas.push(banderaManuscrito);
 
   // ETAPA B — ¿el molde se convierte en el VEREDICTO del acta? Lo decide
-  // `debeEnrutar` (qué molde ganó + confianza del motor), no el flag `esE14`
-  // del clasificador electoral, que se enciende con cualquier «MESA» del OCR.
+  // `debeEnrutar` (lectura de texto del motor).
   // Dueño 2026-12-04: se cuenta SOLO el texto leído. El `ok_count` del motor
   // incluye las firmas, y la tinta se decide por densidad — sobre una hoja sin
   // documento el speckle daba `ok` en una firma, eso autorizaba el ruteo y la
@@ -606,7 +603,7 @@ export async function evaluarMoldeEnActa(
   const okTexto = resultado.paginas
     .flatMap((p) => p.campos)
     .filter((c) => c.estado === 'ok' && typeof c.valor === 'string' && c.valor.trim() !== '').length;
-  if (debeEnrutar(moldeFinal, contexto, resultado.score, okTexto)) {
+  if (debeEnrutar(okTexto)) {
     resumen.enrutado = true;
     logger.info('[molde] acta ENRUTADA al molde', {
       nombre: moldeFinal.nombre,
