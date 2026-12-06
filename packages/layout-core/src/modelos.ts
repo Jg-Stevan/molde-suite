@@ -46,7 +46,7 @@ export interface ContratoModeloLayout {
   salida: ContratoSalida;
   /** Número de clases canónicas del exporte. */
   nClases: number;
-  /** Rol tras la Fase 0 (docs/investigacion/2026-11-22-spike-s-estructura.md). */
+  /** Rol tras la Fase 0 (docs/investigacion/2026-11-22-spike-s-estructura.md — fuera del índice: git show a6316c5~1:docs/investigacion/…). */
   rol: 'gate-default' | 'pre-gate' | 'validacion-fina';
 }
 
@@ -72,7 +72,7 @@ export const MODELOS_LAYOUT: Record<ModeloLayout, ContratoModeloLayout> = {
       clasePorNombre: true,
     },
     nClases: 23,
-    // Decisión de la Fase 0 (spike, docs/investigacion/2026-11-22-spike-s-estructura.md):
+    // Decisión de la Fase 0 (spike, docs/investigacion/2026-11-22-spike-s-estructura.md — fuera del índice: git show a6316c5~1:docs/investigacion/…):
     // S + estructura de plantilla alcanza 16/19 con 0 FP -> CUMPLE el criterio
     // (>= 16/19, <= 1 FP) y queda como MODELO POR DEFECTO del gate. Limitación:
     // barcode_text y candidatos deben quedar OPCIONALES en moldes pensados para S.

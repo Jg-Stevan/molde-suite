@@ -216,8 +216,10 @@ const umbralFuera = { tipo: 'universal', nombre: 'X', campos: [{ id: 'a', etique
 check('umbral fuera de [0,1] NO pasa', !esMoldeUniversal(umbralFuera));
 
 // ---------- molde activo ----------
-// (El bloque del «molde regenerado v3» se retiró con su JSON: el repo conserva
-// un único molde E-14 en templates/e14/molde-e14.json.)
+// (El bloque del «molde regenerado v3» se retiró el 2026-11-29 con su JSON —
+// O2, junto con templates/e14/molde-e14.json: los moldes se rehacen desde
+// cero y ese bloque probaba la calibración de UN molde concreto, no el
+// motor. Misma tumba que apps/molde-studio/tests/correcciones-post-verificacion.test.ts.)
 
 if (fallos > 0) {
   console.error(`\n✗ ${fallos} comprobaciones fallaron`);

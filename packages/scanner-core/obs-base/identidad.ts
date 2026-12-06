@@ -86,7 +86,7 @@ export function appVersion(): string {
 
 /** FNV-1a 32-bit → 8 hex (el helper de hash compartido del contrato §4.3).
  *  Math.imul para no perder los bits altos (multiplicación 32-bit real).
- *  Vectores fijados en obs.test.ts ("" → 811c9dc5, "a" → e40c292c,
+ *  Vectores estándar del FNV-1a público ("" → 811c9dc5, "a" → e40c292c,
  *  "foobar" → bf9cf968). */
 export function fnv1a8(s: string): string {
   let hash = 0x811c9dc5;

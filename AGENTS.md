@@ -30,6 +30,9 @@ de actas E-14 ni de un formulario concreto:
 - En este repo, «entrenar» significa **calibrar moldes**, nunca reentrenar
   modelos.
 
+La declaración narrativa completa (misión, arquitectura, principios rectores y hoja de ruta
+verificada contra el código) está en [`docs/OBJETIVO.md`](docs/OBJETIVO.md).
+
 ### Visión de producto (texto del dueño — no reinterpretar)
 
 > Totalmente claro: tu objetivo es construir un sistema autónomo de recepción y
@@ -233,6 +236,19 @@ revisa el `package.json` de cada workspace antes de llamar.
 3. **Capa host vs paquete**: zustand, IndexedDB, `window`/`navigator`,
    Next.js y la política de producto (watchdog, observabilidad) viven en la
    app. Al paquete solo entra lógica UI-agnóstica reutilizable por ambas apps.
+
+## Comentarios de código (reglas de casa — censo de comentarios 2026-12-06)
+
+1. **Tumbas:** lo que sale del repo se documenta en el propio código con
+   ≤ 3 líneas, SIEMPRE con fecha y recuperación (`git show <hash>:<ruta>`).
+   Era práctica desde la liquidación; desde el censo de comentarios es regla.
+2. **JSDoc-prosa, no JSDoc-contrato:** no introducir `@param`/`@returns`
+   masivos — 7 etiquetas `@` en 414 archivos, deliberado. Los bloques explican
+   por qué y contratos, no la firma que el tipado ya da.
+3. **Artefactos congelados:** los comentarios de `public/**` y
+   `packages/scanner-core/assets/**` (`detection-worker.js`, `opencv-4.5.5.js`)
+   son de bundle generado y se sincronizan en build — su «stale» es esperable,
+   NO se arreglan a mano.
 
 ## Fronteras medidas de la reducción de código (2026-11-30): no reabrir
 

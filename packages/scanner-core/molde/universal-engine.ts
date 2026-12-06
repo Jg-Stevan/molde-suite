@@ -5435,7 +5435,7 @@ export function sugerirUmbral(
 
 /**
  * Techo de ruido del corpus de la auditoría: la peor vacía con flash midió
- * 0.0139 y el trazo más fino real 0.045 (docs/historial/2026-11-21-correcciones-post-verificacion.md §2.3).
+ * 0.0139 y el trazo más fino real 0.045 (docs/historial/2026-11-21-correcciones-post-verificacion.md §2.3 — fuera del índice: git show 8ef337a:docs/historial/…).
  * 0.02 queda 1.4× por encima del ruido y 2.2× por debajo del trazo más fino:
  * sirve para validar que la clase BAJA del clustering es ruido de verdad (su
  * mínimo debe alcanzar valores de papel) y que la clase ALTA es tinta real

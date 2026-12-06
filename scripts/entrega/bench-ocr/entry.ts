@@ -22,6 +22,9 @@
  *   · db-postprocess.ts  — packages/scanner-core/ocr/db-postprocess.ts (LITERAL)
  *   · preDet/crop/rec    — packages/scanner-core/ocr/rapidocr.ts (L472-535,
  *                          L549-577, L605-653, L655-701, L985-1009, L1031-1040)
+ *   (Los dos módulos fuente salieron del repo el 2026-11-29 con la vía
+ *   RapidOCR: los Lnnn citan el original, recuperable con
+ *   `git show 62c1cc4~1:packages/scanner-core/ocr/rapidocr.ts`.)
  *   · tinta (imageproc)  — packages/scanner-core/molde/imageproc.ts (L21-178,
  *                          L234-271) y universal-engine.ts medirTinta (L1089)
  *   · fórmula ancla_relativa — universal-engine.ts resolverRectCampo (L913-993)
@@ -507,7 +510,8 @@ async function rapidInit(): Promise<void> {
     ort.InferenceSession.create(`${base}/ch_PP-OCRv4_rec_infer.onnx`, opts),
     fetch(`${base}/ppocr_keys.txt`),
   ]);
-  // ⚠️ CRLF trap documentado en rapidocr.ts (initReal): filtrar líneas vacías
+  // ⚠️ CRLF trap (visto en el initReal de rapidocr.ts, purgado — ver «Origen
+  // del código portado» en la cabecera): filtrar líneas vacías
   const dict = (await dictResp.text()).split(/\r?\n/).filter((l) => l.length > 0);
   rtRapid = { det: det as unknown as OrtSession, cls: cls as unknown as OrtSession, rec: rec as unknown as OrtSession, dict, ort };
 }

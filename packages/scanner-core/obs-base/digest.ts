@@ -10,7 +10,7 @@
  *   (veces desc, ultima desc) y aporta breadcrumbsRecientes del evento MÁS
  *   RECIENTE (el contexto vivo, no el del primer fallo).
  *
- * Módulo PURO (sin DOM): 100% testeable en node (obs.test.ts).
+ * Módulo PURO (sin DOM): testeable en node.
  */
 import { fnv1a8 } from "./identidad";
 import type { ErroresAgrupados, ErrorEvento, EventoObs } from "./tipos";
