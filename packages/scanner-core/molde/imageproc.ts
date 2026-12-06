@@ -232,12 +232,14 @@ export interface FiltroLinea {
   grosor_max: number;
 }
 
-/** Densidad de tinta en la zona (px), con filtro de lineas combadas dentro de la zona. */
-export function inkRatio(
+/** Recorta la zona (clamp a la imagen) con el filtro de líneas combadas
+ *  opcional (apaga los componentes de borde impreso combado). Helper compartido
+ *  de inkRatio/medidaCelda (inventario P1: el bloque estaba duplicado ~30 L). */
+function cropConFiltro(
   bin: BinImage,
   zone: [number, number, number, number],
   filtro?: FiltroLinea,
-): number {
+): { crop: Uint8Array; zw: number; zh: number } | null {
   const { w: W } = bin;
   const [zx0, zy0, zx1, zy1] = zone;
   const x0 = Math.max(0, Math.floor(zx0));
@@ -246,7 +248,7 @@ export function inkRatio(
   const y1 = Math.min(bin.h, Math.ceil(zy1));
   const zw = x1 - x0;
   const zh = y1 - y0;
-  if (zw <= 0 || zh <= 0) return 0;
+  if (zw <= 0 || zh <= 0) return null;
   const crop = new Uint8Array(zw * zh);
   for (let y = 0; y < zh; y++) {
     for (let x = 0; x < zw; x++) {
@@ -267,9 +269,20 @@ export function inkRatio(
       }
     }
   }
+  return { crop, zw, zh };
+}
+
+/** Densidad de tinta en la zona (px), con filtro de lineas combadas dentro de la zona. */
+export function inkRatio(
+  bin: BinImage,
+  zone: [number, number, number, number],
+  filtro?: FiltroLinea,
+): number {
+  const c = cropConFiltro(bin, zone, filtro);
+  if (!c) return 0;
   let ink = 0;
-  for (let i = 0; i < crop.length; i++) ink += crop[i];
-  return ink / crop.length;
+  for (let i = 0; i < c.crop.length; i++) ink += c.crop[i];
+  return ink / c.crop.length;
 }
 
 /**
@@ -319,39 +332,13 @@ export function medidaCelda(
   cfg: MedidaComponentesCfg,
   filtro?: FiltroLinea,
 ): { nBig: number; dens: number } {
-  const { w: W } = bin;
-  const [zx0, zy0, zx1, zy1] = zone;
-  const x0 = Math.max(0, Math.floor(zx0));
-  const y0 = Math.max(0, Math.floor(zy0));
-  const x1 = Math.min(bin.w, Math.ceil(zx1));
-  const y1 = Math.min(bin.h, Math.ceil(zy1));
-  const zw = x1 - x0;
-  const zh = y1 - y0;
-  if (zw <= 0 || zh <= 0) return { nBig: 0, dens: 0 };
-  const crop = new Uint8Array(zw * zh);
-  for (let y = 0; y < zh; y++) {
-    for (let x = 0; x < zw; x++) {
-      crop[y * zw + x] = bin.data[(y0 + y) * W + x0 + x];
-    }
-  }
-  if (filtro) {
-    const { labels, stats } = connectedComponents(crop, zw, zh);
-    for (let i = 0; i < stats.length; i++) {
-      const s = stats[i];
-      if (s.w >= filtro.fraccion_ancho * zw && s.area <= filtro.grosor_max * s.w) {
-        for (let y = s.y; y < s.y + s.h; y++) {
-          for (let x = s.x; x < s.x + s.w; x++) {
-            if (labels[y * zw + x] === i) crop[y * zw + x] = 0;
-          }
-        }
-      }
-    }
-  }
-  const { stats } = connectedComponents(crop, zw, zh);
+  const c = cropConFiltro(bin, zone, filtro);
+  if (!c) return { nBig: 0, dens: 0 };
+  const { stats } = connectedComponents(c.crop, c.zw, c.zh);
   const nBig = stats.filter((s) => s.area >= cfg.area_min).length;
   let ink = 0;
-  for (let i = 0; i < crop.length; i++) ink += crop[i];
-  return { nBig, dens: ink / crop.length };
+  for (let i = 0; i < c.crop.length; i++) ink += c.crop[i];
+  return { nBig, dens: ink / c.crop.length };
 }
 
 /** Umbral de Otsu sobre escala de grises (para la re-lectura del ID). */

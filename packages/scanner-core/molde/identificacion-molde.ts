@@ -18,7 +18,7 @@
 
 import type { IdentificacionMolde, MoldeUniversal, RectNorm } from './universal-types';
 import type { LineaOcr } from './ocr-tipos';
-import { plegarDiacriticos } from './texto';
+import { normalizarSimbolo } from './texto';
 
 export interface HitIdentificacionMolde {
   molde: MoldeUniversal;
@@ -31,12 +31,12 @@ export interface HitIdentificacionMolde {
   faltantes: string[];
 }
 
-/** Normaliza para comparar: minúsculas, sin acentos, signos → espacio. */
+/** Normaliza para comparar: minúsculas, sin acentos, signos → espacio.
+ *  Un solo cuerpo en el paquete (inventario P1): la variante en minúsculas es
+ *  `normalizarSimbolo` + lowercase — mismas reglas (el fuzz de texto.ts probó
+ *  que el plegado y el colapso de separadores son case-agnósticos). */
 export function normalizarTextoIdent(s: string): string {
-  return plegarDiacriticos(s.toLowerCase())
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return normalizarSimbolo(s).toLowerCase();
 }
 
 function tokens(s: string): string[] {
