@@ -29,7 +29,7 @@ import {
   UMBRAL_ADMISIBLE_SCORE,
   type EstadoDocumento,
   type RechazoActa,
-  type ResumenMoldeActa,
+  type ResumenMoldeDocumento,
 } from '@molde-suite/scanner-core/dominio/types';
 import { guardarMolde, listarMoldes, mismoPapel } from './almacen';
 import { moldeActivo } from './registry';
@@ -287,7 +287,7 @@ export interface VeredictoMolde {
  *    admisible no hay verde automático.
  *  Sin filas (host viejo / resumen mínimo): faltantes o score bajo el umbral
  *  → DATOS_FALTANTES. Jamás inventa: usa SOLO lo medido. */
-export function veredictoDeResumen(r: ResumenMoldeActa): VeredictoMolde {
+export function veredictoDeResumen(r: ResumenMoldeDocumento): VeredictoMolde {
   const scoreActa = Math.round((r.score / 10) * 10) / 10;
   const faltantes = (motivo: string): VeredictoMolde => ({
     status: 'DATOS_FALTANTES',

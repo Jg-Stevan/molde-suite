@@ -19,7 +19,7 @@
 // Módulo PURO (tipos + strings): sin DOM, sin IndexedDB — lo consumen el
 // veredicto (`enrutamiento`) y el banner (`ui/banner`).
 
-import type { ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
+import type { ResumenMoldeDocumento, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import { nuncaOk } from '@molde-suite/scanner-core/molde/veredicto-campo';
 
  interface DesenlaceMolde {
@@ -75,7 +75,7 @@ export function ausenciaComprobada(c: ResumenMoldeCampo): boolean {
  *  `null` aquí manda el acta al camino histórico de `veredictoDeResumen`, que
  *  puede dictar RECHAZADA por score — rechazar un papel legible sin haber leído
  *  nada (regla 1). El desenlace honesto es la revisión humana. */
-export function clasificarDesenlace(r: ResumenMoldeActa | null | undefined): DesenlaceMolde | null {
+export function clasificarDesenlace(r: ResumenMoldeDocumento | null | undefined): DesenlaceMolde | null {
   const filas = r?.campos;
   if (!filas) return null;
   const obligatoriosSinOk = filas.filter((c) => c.obligatorio === true && c.estado !== 'ok');

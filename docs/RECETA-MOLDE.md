@@ -540,7 +540,7 @@ comprobar que el detector de papel distingue en el LOTE, no en la hoja que motiv
 
 **R16 — Una firma se ancla al RÓTULO DE ROL, nunca al nombre del firmante (medido en las actas
 del corpus, 2026-12-04).** El molde E26 del banco del dueño ancla **18 campos de firma** en **3
-nombres de persona** (`$.campos[24..41].ancla.texto`, seis rutas por nombre); el E14 tiene **1**
+nombres de persona** (`$.campos[24..41].ancla.texto`, seis rutas por nombre); el molde electoral (banco retirado 2026-11-29) tenía **1**
 ancla con nombre y **falta en 1 de las 3 hojas de su página** — es dato de ese acta, no rótulo del
 formato. Dos fallos en un solo gesto: viola la regla 6 (el día que firma otra persona, 18 campos
 se quedan sin ancla) y viola V6 (un nombre particular escrito en un archivo versionado, «ni como
@@ -549,7 +549,7 @@ y el censo de `git ls-files` no lo ve.
 
 La alternativa existe y está medida en las mismas hojas: los rótulos de rol son anclas exclusivas y
 estables — `SECRETARIO S DE LA` aparece en las **6** páginas de E26 con σ≈0, `MESA`, `ZONA`,
-`LUGAR`, `PAIS` y `CONSULADO` en las de E14. Lo que hay que declarar es eso: el campo `firma_*`
+`LUGAR`, `PAIS` y `CONSULADO` en las del electoral retirado. Lo que hay que declarar es eso: el campo `firma_*`
 ancla en el rol impreso (o en la estructura de la fila) y el nombre pasa a ser VALOR leído, no
 faro. Una ancla que solo aparece cuando el papel ya está diligenciado no es una ancla del molde.
 
@@ -583,7 +583,7 @@ su hueco: construye la lista negra desde el GT del recibo/comprobante y busca fo
 actas, la guarda de forma es esta receta con su test.
 
 **R18 — Un faro solo vale en el marco donde se midió (medido sobre las actas, 2026-12-04).**
-Los moldes E26/E14 del banco traen ventanas de búsqueda de `h` 0,0046–0,0122 (una línea de la
+Los moldes E26/E14 del banco (retirado 2026-11-29) traen ventanas de búsqueda de `h` 0,0046–0,0122 (una línea de la
 página normalizada de la app, que endereza por quad). Corridos en el arnés —PSM 3 sobre la foto
 sin warp ni OCR por recorte— **ninguna ancla casa**: el centro de la misma etiqueta cae a
 |Δ| p50 0,10–0,35 del sitio declarado, y el ajuste por hoja da pendientes 0,03–0,94 con cortes
@@ -591,7 +591,7 @@ sin warp ni OCR por recorte— **ninguna ancla casa**: el centro de la misma eti
 ocupa otra fracción del canvas. Consecuencia práctica, y es la que duele: **un `ok/42` en el arnés
 no dice que el molde esté mal**; tampoco un `0/42` lo absuelve.
 
-Lo que NO es la salida, medido el mismo día: quitar los `rect` del fixture. El mismo molde E14 sin
+Lo que NO es la salida, medido el mismo día: quitar los `rect` del fixture. El mismo molde electoral sin
 ventanas lee **5/21 y 1/21** campos en las 4 fotos reales (vs 0/21 con ellas) — confirma la causa —
 pero las cuatro hojas caen en `RECHAZADA` con `falso_rechazo`: sin faro, `buscarAncla` toma otra
 aparición de la palabra, el campo sale `sin_lectura` sobre papel obligatorio y el desenlace rechaza

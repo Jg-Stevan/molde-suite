@@ -55,7 +55,7 @@ export interface PaginaActa {
  * molde registrado. Resumen LIGERO (sin crops ni previews: la memoria del
  * móvil manda); el detalle por campo queda en el store de la sesión.
  */
-export interface ResumenMoldeActa {
+export interface ResumenMoldeDocumento {
   moldeNombre: string;
   total: number;
   ok: number;
@@ -147,6 +147,10 @@ export interface ResumenMoldeActa {
     };
   };
 }
+
+/** Alias retrocompatible (renombre Acta→Documento, inventario P3): el nombre
+ *  histórico sigue exportado para consumidores externos. */
+export type ResumenMoldeActa = ResumenMoldeDocumento;
 
 /** Fila de un campo del molde para el checklist universal (Etapa B). */
 export interface ResumenMoldeCampo {
@@ -329,7 +333,7 @@ export interface Documento {
   filtro?: string;
   diagnostico?: DiagnosticoActa | null;
   /** FASE 0 (blueprint DLA): evaluación por molde tras el gate (opcional). */
-  evaluacionMolde?: ResumenMoldeActa | null;
+  evaluacionMolde?: ResumenMoldeDocumento | null;
   /** PLAN-AGENTE-LAYOUT F4: veredicto del gate estructural (opcional —
    *  null/ausente = molde sin layout o modelo no configurado, etapa saltada). */
   estructura?: EstructuraActa | null;

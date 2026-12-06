@@ -43,7 +43,7 @@ script).
 | [NOTAS.md](NOTAS.md) | 2026-12-05 | **Índice de vigencia archivo por archivo** (121 notas, 9 clases). Lo verifica CI; una nota nueva sin clase rompe el build. |
 | [adr/0001-reglas-layout-aditivas.md](adr/0001-reglas-layout-aditivas.md) | 2026-11-22 | El orden de las reglas de layout es semántico: no se reordena. |
 | [adr/0002-fase7-alineacion-visual.md](adr/0002-fase7-alineacion-visual.md) | 2026-11-25 | Sin ORB/SIFT sin corpus: la Fase 7 queda cerrada por decisión. |
-| [ADR-001-clasificador-titulos-tarjeta.md](ADR-001-clasificador-titulos-tarjeta.md) | 2026-11-26 | El clasificador de títulos NO se implementa (molde-enrutado). ⚠️ Choque de numeración con `adr/0001`: si se quiere numeración única, renombrar a `adr/0003-…`. |
+| [adr/0003-clasificador-titulos-tarjeta.md](adr/0003-clasificador-titulos-tarjeta.md) | 2026-11-26 | El clasificador de títulos NO se implementa (molde-enrutado). Era `ADR-001` en la raíz de docs/: renombrado a `adr/0003` para numeración única (2026-12-06). |
 | [DECISION-rapidocr-fallback.md](DECISION-rapidocr-fallback.md) | 2026-11-25 | RapidOCR queda como fallback sin promoción. |
 | [adr/0004-modelo-layout-y-decodificacion-onnx.md](adr/0004-modelo-layout-y-decodificacion-onnx.md) | 2026-12-05 | Gate: modelo por parámetro + `modeloPreferido` declarativo; decodificación ONNX exige el modelo real (F3-002/F3-005). |
 | [CAMBIOS.md](CAMBIOS.md) | 2026-11-21 → 2026-12-05 | **Log de entregas** (log-append, la más nueva arriba). ⚠️ DOS series de numeración (tabla principal y serie `stoic-lake-swan`) con 18 filas compartiendo número: se cita «fila #NN de la tabla principal» o «Ronda #NN», nunca `#40` a secas. |

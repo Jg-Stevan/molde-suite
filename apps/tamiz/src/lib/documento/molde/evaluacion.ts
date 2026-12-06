@@ -29,7 +29,7 @@ import {
 import { configurarProveedorOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { canvasDesdeDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen';
 import { evaluarIdentificacion } from '@molde-suite/scanner-core/molde/identificacion-molde';
-import type { ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
+import type { ResumenMoldeDocumento, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import { proveedorOcrTamiz, ocrLines } from './ocr-proveedor';
 import { moldeActivo, paginasEsperadasDe } from './registry';
 import {
@@ -177,7 +177,7 @@ function volcarTinta(filas: ResumenMoldeCampo[]): void {
  * las claves declaradas en el contrato: el acta se persiste, y filtrar aquí es lo
  * que impide que un campo nuevo del motor se cuele en el almacén sin decidirlo.
  */
-function geometriaDe(resultado: ResultadoUniversal): ResumenMoldeActa['geometria'] {
+function geometriaDe(resultado: ResultadoUniversal): ResumenMoldeDocumento['geometria'] {
   const p = resultado.paginas[0];
   if (!p) return undefined;
   // F1 (regla 5): el giro que el motor aplicó por página. Con `rotacion` solo de la
@@ -214,7 +214,7 @@ function geometriaDe(resultado: ResultadoUniversal): ResumenMoldeActa['geometria
  *  EXPORTADO solo para el test de proyección (`tests/proyeccion-forense.test.ts`):
  *  este es el punto exacto donde el puente decidía qué datos del motor sobrevivían
  *  hasta el acta, y donde la ronda #36 perdió el diagnóstico por tercera vez. */
-export function resumir(molde: MoldeUniversal, resultado: ResultadoUniversal): ResumenMoldeActa {
+export function resumir(molde: MoldeUniversal, resultado: ResultadoUniversal): ResumenMoldeDocumento {
   const banderas = banderasAgregadas(resultado)
     .filter((b) => !b.startsWith('forma_fill_'));
   return {
@@ -316,7 +316,7 @@ export async function evaluarMoldeEnActa(
      *  arnés (`arnes_escala_por_recorte`). Aditiva: ausente = topes históricos. */
     recorte?: { recortada: boolean; lados?: string[] };
   },
-): Promise<ResumenMoldeActa | null> {
+): Promise<ResumenMoldeDocumento | null> {
   if (!leerFlags().evaluacionMolde) return null;
   asegurarProveedor();
   // AUTO: la biblioteca empaquetada se siembra sola (una vez por
@@ -631,7 +631,7 @@ export async function evaluarMoldeEnActa(
 export async function evaluarMoldeMultipagina(
   fotosProcesadas: string[],
   moldeIdentificado?: string | null,
-): Promise<ResumenMoldeActa | null> {
+): Promise<ResumenMoldeDocumento | null> {
   if (!leerFlags().evaluacionMolde) return null;
   asegurarProveedor();
   const molde = (moldeIdentificado ? await moldePorNombre(moldeIdentificado) : null) ?? moldeActivo();

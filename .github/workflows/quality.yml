@@ -80,6 +80,12 @@ jobs:
       - name: Tests — packages/layout-core
         run: cd packages/layout-core && bun test
 
+      # Inventario P3: los tests de fases (v3.3.0: Fases 3, 4, 5, 6, 9 del
+      # motor) y el G-11 (valor-es-rótulo) corren desde la raíz y estaban
+      # FUERA del gate — solo se ejecutaban a mano. Ahora el gate los exige.
+      - name: Tests — tests/ raíz (fases v3.3.0 + G-11)
+        run: bun test tests/fases-v330.test.ts tests/g11-valor-es-rotulo.test.ts
+
       # Auditoría F1-003: el gate corre TAMBIÉN los tests de las dos apps
       # (365 tests). Antes este gate solo llegaba a paquetes: el claim de
       # AGENTS.md «el gate es la unión de todos los comandos» era falso en CI.

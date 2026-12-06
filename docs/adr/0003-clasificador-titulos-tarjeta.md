@@ -1,4 +1,4 @@
-# ADR-001 — Clasificador de títulos de tarjeta: NO se implementa (Opción B)
+# ADR-0003 — Clasificador de títulos de tarjeta: NO se implementa (Opción B)
 
 - Fecha: 2026-11-26
 - Estado: **Decidido** (tarea A6 del plan de cierre PLAN-CIERRE-2-AGENTES-2026-11-26, P2)

@@ -11,7 +11,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Documento, ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
+import type { Documento, ResumenMoldeDocumento, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import {
   datosDeActa,
   decidirAutoGuardado,
@@ -37,7 +37,7 @@ function campo(parciales: Partial<ResumenMoldeCampo> & { id: string; etiqueta: s
   };
 }
 
-function resumen(campos: ResumenMoldeCampo[], extra: Partial<ResumenMoldeActa> = {}): ResumenMoldeActa {
+function resumen(campos: ResumenMoldeCampo[], extra: Partial<ResumenMoldeDocumento> = {}): ResumenMoldeDocumento {
   const ok = campos.filter((c) => c.estado === 'ok').length;
   const faltantes = campos
     .filter((c) => c.obligatorio && c.estado !== 'ok')

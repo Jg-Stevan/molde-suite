@@ -15,7 +15,7 @@
  */
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 
-import type { Documento, ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/types';
+import type { Documento, ResumenMoldeDocumento } from '@molde-suite/scanner-core/dominio/types';
 import type { DocumentoEnCurso } from '../src/lib/documento/store/tipos';
 
 // ── seams ────────────────────────────────────────────────────────────────────
@@ -37,7 +37,7 @@ mock.module('../src/lib/documento/store/envio', () => ({
 
 /** El evaluador se cambia por test: `mock.module` se resuelve UNA vez, así que
  *  el delegador lee la variable mutable. */
-let evaluar: () => Promise<ResumenMoldeActa> = async () => {
+let evaluar: () => Promise<ResumenMoldeDocumento> = async () => {
   throw new Error('motor caído (fixture)');
 };
 mock.module('../src/lib/documento/molde/evaluacion', () => ({
@@ -77,7 +77,7 @@ function actaPagina(parte: Partial<Documento> = {}): Documento {
       banderas: [],
       tiempos: { render_ms: 1, ocr_ms: 1, motor_ms: 1 },
       enrutado: true,
-    } as ResumenMoldeActa,
+    } as ResumenMoldeDocumento,
     ...parte,
   } as unknown as Documento;
 }
@@ -92,7 +92,7 @@ function sesionConPagina1(): DocumentoEnCurso {
 
 /** Resumen del LOTE cuyo veredicto es DATOS_FALTANTES: obligatorio ausente con
  *  ancla real y tinta cero (desenlaces → `ausentes`). */
-function resumenRechazado(): ResumenMoldeActa {
+function resumenRechazado(): ResumenMoldeDocumento {
   const rect = { x: 0.1, y: 0.2, w: 0.3, h: 0.05 };
   return {
     moldeNombre: 'RECIBO DE LUZ',
@@ -123,12 +123,12 @@ function resumenRechazado(): ResumenMoldeActa {
         pagina: 2,
       },
     ],
-  } as unknown as ResumenMoldeActa;
+  } as unknown as ResumenMoldeDocumento;
 }
 
 /** Resumen del LOTE sin lectura certificable: el pie de la hoja quedó fuera
  *  de la foto (desenlaces → `fueraDeEncuadre` ⇒ DOCUMENTO_NO_RECONOCIDO). */
-function resumenNoReconocido(): ResumenMoldeActa {
+function resumenNoReconocido(): ResumenMoldeDocumento {
   return {
     ...resumenRechazado(),
     campos: [
@@ -138,7 +138,7 @@ function resumenNoReconocido(): ResumenMoldeActa {
         banderas: ['recorte_fuera_de_encuadre'],
       },
     ],
-  } as ResumenMoldeActa;
+  } as ResumenMoldeDocumento;
 }
 
 beforeEach(() => {

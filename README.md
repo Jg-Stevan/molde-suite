@@ -2,7 +2,7 @@
 
 Suite de herramientas para **digitalización documental guiada por moldes**: un editor para crear y calibrar el *molde* de cada tipo de documento, y un digitalizador automático que usa ese molde para identificar, verificar y aceptar (o rechazar) documentos capturados con cámara o importados como archivo.
 
-El proyecto es una **plataforma genérica de validación documental**, no una app de un formulario concreto. Un molde declara los **requisitos de validez** de un tipo de documento (campos obligatorios y opcionales, anclas/zonas, patrones, HTR, reglas de layout y validaciones semánticas/aritméticas); el motor es **agnóstico al tipo de documento**. El **acta E-14** es el caso de referencia y el banco de pruebas que calibra el motor por su complejidad (multipágina, manuscritos, firmas, aritmética), **no el alcance del producto**: otros documentos se añaden como moldes adicionales. **Tamiz funciona íntegramente sin red**: ese es su contrato de producto (sin servidor remoto, sin cuentas, sin subir documentos). Molde Studio sí tiene backend, pero **local**: Prisma + SQLite y rutas `/api/*` de Next.js. Una futura sincronización entre dispositivos o multiusuario sería **aditiva** — nunca requisito para digitalizar (ver `AGENTS.md`, R1).
+El proyecto es una **plataforma genérica de validación documental**, no una app de un formulario concreto. Un molde declara los **requisitos de validez** de un tipo de documento (campos obligatorios y opcionales, anclas/zonas, patrones, HTR, reglas de layout y validaciones semánticas/aritméticas); el motor es **agnóstico al tipo de documento**. El **banco de pruebas** del motor son documentos reales (multipágina, manuscritos, firmas, aritmética — hoy: recibos de pago y comprobantes de entrega), **ningún tipo concreto define el alcance del producto**: otros documentos se añaden como moldes adicionales. **Tamiz funciona íntegramente sin red**: ese es su contrato de producto (sin servidor remoto, sin cuentas, sin subir documentos). Molde Studio sí tiene backend, pero **local**: Prisma + SQLite y rutas `/api/*` de Next.js. Una futura sincronización entre dispositivos o multiusuario sería **aditiva** — nunca requisito para digitalizar (ver `AGENTS.md`, R1).
 
 ## Las dos aplicaciones
 
@@ -48,7 +48,9 @@ molde-suite/
 │   └── dla-onnx/       ← detector PP-DocLayout sobre onnxruntime-web
 ├── lessons/            ← causas raíz por tipo de documento (P1…P19)
 ├── docs/               ← toda la documentación (índice en docs/INDICE.md)
-├── scripts/            ← arnés de verificación y benchmarks
+├── scripts/            ← arnés de verificación, benchmarks y guardas de CI
+├── services/
+│   └── sidecar-dla/    ← sidecar Python OPCIONAL de calibración (Tamiz no depende de él)
 ├── tests/              ← pruebas del paquete y de las fases
 ├── index.html          ← landing del proyecto (GitHub Pages)
 └── package.json        ← manifiesto de workspaces (bun/npm)

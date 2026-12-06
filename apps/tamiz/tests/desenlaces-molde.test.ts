@@ -10,7 +10,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import type {
-  ResumenMoldeActa,
+  ResumenMoldeDocumento,
   ResumenMoldeCampo,
 } from "@molde-suite/scanner-core/dominio/types";
 import { veredictoDeResumen } from "../src/lib/documento/molde/enrutamiento";
@@ -34,7 +34,7 @@ function fila(parte: Partial<ResumenMoldeCampo> & { id: string; etiqueta: string
   } as ResumenMoldeCampo;
 }
 
-function resumen(parte: Partial<ResumenMoldeActa> & { campos?: ResumenMoldeCampo[] }): ResumenMoldeActa {
+function resumen(parte: Partial<ResumenMoldeDocumento> & { campos?: ResumenMoldeCampo[] }): ResumenMoldeDocumento {
   const campos = parte.campos;
   const faltan = (campos ?? [])
     .filter((c) => c.obligatorio && c.estado !== "ok")
@@ -52,7 +52,7 @@ function resumen(parte: Partial<ResumenMoldeActa> & { campos?: ResumenMoldeCampo
     identificado: true,
     ...parte,
     ...(campos ? { campos } : {}),
-  } as ResumenMoldeActa;
+  } as ResumenMoldeDocumento;
 }
 
 describe("clasificarDesenlace", () => {
@@ -135,7 +135,7 @@ describe("clasificarDesenlace", () => {
   });
 
   test("sin filas → null (camino histórico)", () => {
-    expect(clasificarDesenlace({ obligatoriosFaltantes: ["X"] } as unknown as ResumenMoldeActa)).toBeNull();
+    expect(clasificarDesenlace({ obligatoriosFaltantes: ["X"] } as unknown as ResumenMoldeDocumento)).toBeNull();
   });
 });
 

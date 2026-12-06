@@ -110,7 +110,7 @@ Correcciones sobre el informe de verificación del zip de mejoras (detalles y ev
 | D1 re-ejecución multi-página (todas las páginas en `fuenteUrls`) | P0 | ✅ |
 | F4-1 guarda `sin_celdas_vacias` + UI con motivo real | Media | ✅ |
 | O1 `/uploads/` anclado en `.gitignore` | Menor | ✅ |
-| O2 desambiguadores en `firma_jurado_*` del molde E-14 | Opcional | ✅ |
+| O2 desambiguadores en `firma_jurado_*` del molde electoral retirado (banco 2026-11) | Opcional | ✅ |
 | O3 `next-env.d.ts` fuera del árbol | Inofensivo | ✅ |
 | E2E contra los 3 PDFs de la auditoría | Pendiente externa | ⏳ sin PDFs disponibles |
 

@@ -26,7 +26,7 @@ import { ocrTextIsValid } from '@molde-suite/scanner-core/core/ocr';
 import type {
   Documento,
   EstadoDocumento,
-  ResumenMoldeActa,
+  ResumenMoldeDocumento,
   ResumenMoldeCampo,
 } from '@molde-suite/scanner-core/dominio/types';
 
@@ -52,7 +52,7 @@ export interface EntradaAutoGuardado {
   /** Resumen del motor universal (presente cuando un molde evaluó el acta).
    *  OJO: si `enrutado !== true` el resumen es ADITIVO — sus obligatorios NO
    *  son los del veredicto y NO bloquean la regla. */
-  evaluacionMolde?: ResumenMoldeActa | null;
+  evaluacionMolde?: ResumenMoldeDocumento | null;
 }
 
 /** Proyecta un acta a los datos de la decisión. Los hosts viejos sin los

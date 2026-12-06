@@ -351,7 +351,7 @@ export const repoIdb: Repo = {
     (async () => {
       if (!url.startsWith('idb:')) {
         // Build estático (GitHub Pages): las rutas absolutas a archivos de /public
-        // (p. ej. un paginasRef "/moldes/acta-e26/pag-01.png" importado desde el Editor)
+        // (p. ej. un paginasRef "/moldes/recibo-e26/pag-01.png" importado desde el Editor)
         // necesitan el prefijo del basePath; sin él el navegador pedía
         // /moldes/... fuera de /molde-suite/ y obtenía un 404.
         const base = process.env.NEXT_PUBLIC_BASE_PATH;

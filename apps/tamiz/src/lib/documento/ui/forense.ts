@@ -9,7 +9,7 @@
 // se añade acá son solo las PALABRAS con las que Tamiz las nombra.
 
 import type {
-  ResumenMoldeActa,
+  ResumenMoldeDocumento,
   ResumenMoldeCampo,
 } from '@molde-suite/scanner-core/dominio/types';
 import {
@@ -214,7 +214,7 @@ export function detalleForense(c: ResumenMoldeCampo): string | null {
  *  `lineasArnes` de Studio. Cada línea es UNA señal medida; ausencia de señal =
  *  ninguna línea (silencio, no ceros). */
 export function lineasGeometria(
-  g: NonNullable<ResumenMoldeActa['geometria']>,
+  g: NonNullable<ResumenMoldeDocumento['geometria']>,
 ): string[] {
   const out: string[] = [];
   if (g.origenQuad) out.push(ORIGEN_QUAD_LEIBLE[g.origenQuad] ?? `cuadro: ${g.origenQuad}`);

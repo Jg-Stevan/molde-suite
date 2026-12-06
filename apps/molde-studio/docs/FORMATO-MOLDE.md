@@ -17,7 +17,7 @@ semántica exacta y siguen validando sin cambios.
   "tipo": "universal",
   "version": "3.0.0",
   "nombre": "…",
-  "documento": "acta_e14",           // informativo
+  "documento": "recibo_pago",          // informativo
   "idioma": "es",
   "paginasRef": [                     // escaneos de referencia por página
     { "pagina": 1, "imagen": "/uploads/…o idb:… o ruta pública" },

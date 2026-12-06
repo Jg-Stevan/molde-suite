@@ -14,7 +14,7 @@ import { crearNavegacion } from './navegacion';
 import { archivarCaptura, crearEnvio, registrarEnvio, tituloPaginaActual } from './envio';
 import { moldeActivo, paginasEsperadas } from '../molde/registry';
 import { veredictoDeResumen } from '../molde/enrutamiento';
-import type { ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/types';
+import type { ResumenMoldeDocumento } from '@molde-suite/scanner-core/dominio/types';
 import type { DocumentoEnCurso } from './tipos';
 import {
   borrarCrudasDeIdb,
@@ -383,7 +383,7 @@ function crearCaptura(
           });
           return;
         }
-        let resumen: ResumenMoldeActa | null = null;
+        let resumen: ResumenMoldeDocumento | null = null;
         let loteSinEvaluar = false;
         try {
           const { evaluarMoldeMultipagina } = await import('../molde/evaluacion');

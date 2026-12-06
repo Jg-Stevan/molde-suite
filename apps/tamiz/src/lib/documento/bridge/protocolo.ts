@@ -148,7 +148,7 @@ export type CamposActa = {
   status: EstadoDocumento;
   rechazo: Documento["rechazo"];
   /** FASE 0 (blueprint DLA): evaluación del molde activo tras el gate. */
-  evaluacionMolde?: import("@molde-suite/scanner-core/dominio/types").ResumenMoldeActa | null;
+  evaluacionMolde?: import("@molde-suite/scanner-core/dominio/types").ResumenMoldeDocumento | null;
   /** PLAN-AGENTE-LAYOUT F4: veredicto del gate estructural (etapa LAYOUT).
    *  null = molde sin layout o modelo no configurado (etapa saltada). */
   estructura?: EstructuraActa | null;
@@ -230,7 +230,7 @@ type PasosMolde = {
       fotoOriginal?: string;
       recorte?: { recortada: boolean; lados?: string[] };
     },
-  ) => Promise<import("@molde-suite/scanner-core/dominio/types").ResumenMoldeActa | null>;
+  ) => Promise<import("@molde-suite/scanner-core/dominio/types").ResumenMoldeDocumento | null>;
 };
 
 /**

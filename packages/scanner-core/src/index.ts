@@ -50,7 +50,7 @@ export type {
   PaginaActa,
   ProgresoAnalisis,
   RechazoActa,
-  ResumenMoldeActa,
+  ResumenMoldeDocumento,
   ResumenMoldeCampo,
   Quad,
 } from '../dominio/types';

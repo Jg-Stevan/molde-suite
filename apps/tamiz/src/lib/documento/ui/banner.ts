@@ -7,7 +7,7 @@
 // que la biblioteca reconoció; si no hay nada, lo dice: NUNCA inventa un
 // título para una hoja que no se leyó.
 
-import type { Documento, ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/types';
+import type { Documento, ResumenMoldeDocumento } from '@molde-suite/scanner-core/dominio/types';
 import { clasificarDesenlace, etiquetasInseguras } from '../molde/desenlaces';
 
 /** ÚNICA salida honesta cuando la hoja no se leyó (regla 7 de AGENTS.md, decisión
@@ -23,7 +23,7 @@ export const INSTRUCCION_NO_RECONOCIDO =
 /** ¿La biblioteca identificó el documento por sus anclas? AUTO usa
  *  `identificado`; se acepta `enrutado` como sinónimo histórico (toda acta
  *  enrutada está identificada). */
-export function estaIdentificado(ev?: ResumenMoldeActa | null): boolean {
+export function estaIdentificado(ev?: ResumenMoldeDocumento | null): boolean {
   return Boolean(ev && (ev.identificado || ev.enrutado));
 }
 
@@ -36,7 +36,7 @@ export function mandaElMolde(acta: Documento): boolean {
  *  trae ids o etiquetas; las legibles van en las filas). `tope` para no
  *  reventar una línea de 412 px. Sin filas → faltantes declarados por el
  *  motor (comportamiento histórico). */
-export function faltantesDelMolde(ev: ResumenMoldeActa | null | undefined, tope = 3): string[] {
+export function faltantesDelMolde(ev: ResumenMoldeDocumento | null | undefined, tope = 3): string[] {
   if (!ev) return [];
   const desenlace = clasificarDesenlace(ev);
   if (desenlace) {
