@@ -9,12 +9,21 @@
  * texto está en `LICENSE-scanner-ui.md`). Deja de ser dependencia de npm: lo que
  * antes daba «misma versión instalada» lo da `ui/CONTRATO.json`. Ver `LEEME.md`.
  *
+ * DIFF CON UPSTREAM (decisión D2 del dueño, 2026-12-06 — los modos `card`
+ * (ZOOM-INLINE) y `carousel` (F-SWIPE) se RECORTARON de esta copia: ningún
+ * consumidor de Tamiz los pasaba; upstream los conserva). Diff completo:
+ *   · STRIP del bloque DIAG de telemetría del lab (desde la portada original).
+ *   · ADICIÓN Tamiz: capa `overlay` por campo dentro del wrapper de zoom +
+ *     `vibrarSeguro` en la comparación (D5 #19).
+ *   · RECORTES D2: `mode="card"`, `onOpenFullscreen`, `carousel` y sus ramas
+ *     (techo 3×, tap diferido de apertura, swipe con goma elástica). Solo queda
+ *     el modo modal (fullscreen con cierre por toque diferido).
+ *
  * Máquina de gestos PROBADA en táctil real, portada del stage F-ZOOM del lab
  * de digitalización (pinza anclada al punto · pan con clamps contra el STAGE ·
  * doble toque 2.5× · rueda no-pasiva · comparación por pulsación larga —
- * FIX v3/v6/v8 incluidos) + modo card (ZOOM-INLINE: techo 3×, tap diferido,
- * sin chrome). Componente PURO (props + callbacks): cero store, cero red,
- * cero lógica de motor (esa vive en @jg-stevan/scanner-core).
+ * FIX v3/v6/v8 incluidos). Componente PURO (props + callbacks): cero store,
+ * cero red, cero lógica de motor (esa vive en @jg-stevan/scanner-core).
  *
  * Mapa de portada (stage del lab → aquí):
  *   · Constantes ZOOM_MIN/ZOOM_MAX/ZOOM_DOUBLE_TAP + TAP_SLOP +
@@ -28,32 +37,17 @@
  *   · Guard touchmove no pasivo del stage (FIX v8 8.1) — LITERAL; deps []
  *     (el stage monta/desmonta con el propio componente).
  *   · zoomRelToCenter · zoomAtPoint — LITERAL.
- *   · onStagePointerDown — STRIP del bloque DIAG de telemetría del lab
- *     (tooling del lab, no del paquete); guard closest("button") +
+ *   · onStagePointerDown — guard closest("button") +
  *     setPointerCapture try/catch + arranque de comparación intactos.
- *   · onStagePointerMove — pinch LITERAL; rama 1× ADAPTADA: sin carrusel el
- *     umbral TAP_SLOP cancela la comparación pendiente y retorna (a 1× no
- *     hay pan); CON `carousel` corre F-SWIPE (decisión de eje + goma
- *     elástica, LITERAL del lab).
- *   · onStagePointerUp — LITERAL; con `carousel` resuelve el swipe del lab
- *     (distancia mínima + muelle con animate). El tap limpio (cleanTap)
- *     alimenta el doble toque y el tap diferido (modal/card).
+ *   · onStagePointerMove — pinch LITERAL; rama 1×: el umbral TAP_SLOP
+ *     cancela la comparación pendiente y retorna (a 1× no hay pan).
+ *   · onStagePointerUp — LITERAL; el tap limpio (cleanTap) alimenta el
+ *     doble toque y el cierre diferido del modal.
  *   · onStageWheel + listener nativo {passive:false} — LITERAL menos el
  *     DIAG (B10: el onWheel de React es pasivo).
  *   · JSX stage/wrapper/img/overlay/chip/hint — estructura LITERAL con la
  *     estética UNIVERSAL del lab (clases estándar + hex arbitrarios que
  *     Tailwind compila en cualquier consumidor).
- *
- * ZOOM-INLINE — MODO `card`: el MISMO componente monta inline en la tarjeta
- * del consumidor. La máquina de gestos (pinza/pan/clamps/rueda/FIX v3-v6-v8)
- * se reutiliza sin cambios — la geometría es agnóstica al contenedor. Solo
- * cambian: techo del zoom (ZOOM_MAX_CARD=3), stage relativo con clip de
- * esquinas de la tarjeta, chrome FUERA (chip %, hint y comparación NO se
- * montan — la tarjeta queda limpia; el fullscreen conserva los suyos) y la
- * semántica del TAP: a 1× abre fullscreen DIFERIDO DOBLE_TOQUE_MS (la
- * ventana del doble toque — si llega el 2º toque, es zoom y NO abre: mismo
- * trade-off del cierre diferido del modal, estándar Fotos de iOS); ampliado,
- * el tap vuelve a 1× (también diferido por la misma ventana).
  *
  * DECISIÓN de cierre por toque (modal): el cierre directo por tap mataría el
  * zoom (el 1er toque de un doble toque cerraría). Regla adoptada:
@@ -73,7 +67,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
-import { AnimatePresence, animate, motion, useMotionValue } from "framer-motion";
+import { AnimatePresence, motion, useMotionValue } from "framer-motion";
 // KIT remediacion-movil-v1 (D5 — #19): única desviación del contrato de
 // pureza de la copia vendorizada — la vibración de comparación la dispara un
 // setTimeout (sin gesto) y navigator.vibrate directo ensuciaba la consola.
@@ -82,19 +76,12 @@ import { vibrarSeguro } from "@/lib/documento/core/vibrar";
 /** F-ZOOM — límites del zoom del visor. */
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 6;
-/** ZOOM-INLINE — techo del zoom en la TARJETA (1×–3×; el modal conserva 6×). */
-const ZOOM_MAX_CARD = 3;
 const ZOOM_DOUBLE_TAP = 2.5;
 /** Umbral de movimiento (px) para distinguir arrastre de toque. */
 const TAP_SLOP = 8;
-/** F-SWIPE: distancia mínima (px) para navegar el carrusel al soltar. */
-const SWIPE_MIN_PX = 56;
-/** F-SWIPE: desplazamiento máximo de la goma elástica (px). */
-const SWIPE_RUBBER = 72;
 /** Mantener pulsado el visor (ms) antes de mostrar el original. */
 const COMPARE_HOLD_MS = 350;
-/** Ventana ÚNICA del doble toque Y del tap diferido — UNA fuente de verdad
- *  para zoomLastTap, el cierre del modal y la apertura del card. */
+/** Ventana ÚNICA del doble toque Y del cierre diferido por tap a 1×. */
 const DOBLE_TOQUE_MS = 320;
 
 /** Glifo de ojo (inline — el paquete no depende de librerías de iconos). */
@@ -120,33 +107,17 @@ function GlyphEye({ className }: { className?: string }) {
   /** Imagen visible (procesada). El zoom se reinicia al cambiar. */
   src: string;
   alt: string;
-  /** Original — SOLO si difiere de src (comparación por pulsación larga).
-   *  Se ignora en modo card (la comparación vive SOLO en fullscreen). */
+  /** Original — SOLO si difiere de src (comparación por pulsación larga). */
   compareSrc?: string;
-  /** "modal" (default: fullscreen, cierre por toque) o "card" (inline en la
-   *  tarjeta del consumidor, sin chrome). */
-  mode?: "modal" | "card";
-  /** SOLO card: abrir pantalla completa (tap simple a 1×, diferido
-   *  DOBLE_TOQUE_MS para no matar el doble toque). */
-  onOpenFullscreen?: () => void;
   /** SOLO modal: cierre del fullscreen (tap-fuera/imagen a 1×). */
   onClose?: () => void;
-  /** F-SWIPE opcional — carrusel del consumidor: swipe horizontal a 1× con
-   *  goma elástica en los bordes; la navegación la decide el consumidor vía
-   *  callbacks (el componente solo gestiona el gesto). */
-  carousel?: {
-    canPrev: boolean;
-    canNext: boolean;
-    onPrev: () => void;
-    onNext: () => void;
-  };
   /** Gate del hint didáctico (default true). El visor también lo oculta al
    *  ampliar; el consumidor puede apagarlo tras su primera muestra. */
   showHint?: boolean;
   /** ADICIÓN Tamiz (overlay por campo): capa dibujada EXACTAMENTE sobre el
    *  rectángulo de la imagen y DENTRO del wrapper de zoom — escala/panea con
    *  la foto. Se oculta durante la comparación (las coordenadas pertenecen a
-   *  la procesada). Solo modal. */
+   *  la procesada). */
   overlay?: ReactNode;
 }
 
@@ -154,14 +125,10 @@ export function ZoomableVisor({
   src,
   alt,
   compareSrc,
-  mode = "modal",
-  onOpenFullscreen,
   onClose,
-  carousel,
   showHint = true,
   overlay,
 }: ZoomableVisorProps) {
-  const esCard = mode === "card";
   // ── F-ZOOM — zoom del visor (pinza · pan · doble toque · rueda) ────────
   const zoomStageRef = useRef<HTMLDivElement>(null);
   const zoomWrapRef = useRef<HTMLDivElement>(null);
@@ -186,13 +153,10 @@ export function ZoomableVisor({
   >(null);
   const zoomDownAt = useRef<{ x: number; y: number; t: number } | null>(null);
   const zoomLastTap = useRef(0);
-  /** F-SWIPE: eje decidido del gesto actual (null = aún sin decidir). */
-  const swipeAxisRef = useRef<null | "x" | "y">(null);
 
   // ── Tap diferido (mecanismo ÚNICO, ver cabecera) ───────────────────────
-  /** Timer del tap diferido: modal → cierre por tap a 1× sobre la imagen;
-   *  card → tap a 1× abre fullscreen · tap ampliado vuelve a 1×. Un
-   *  pointerdown nuevo SIEMPRE cancela lo pendiente. */
+  /** Timer del cierre diferido: tap limpio a 1× sobre la IMAGEN del modal.
+   *  Un pointerdown nuevo SIEMPRE cancela lo pendiente. */
   const deferredTapRef = useRef<number | null>(null);
   const cancelDeferredTap = useCallback(() => {
     if (deferredTapRef.current !== null) {
@@ -322,13 +286,11 @@ export function ZoomableVisor({
   }, []);
 
   /** Escala a `next` manteniendo bajo el punto `px,py` (relativo al centro)
-   *  el mismo contenido que había (fórmula clásica de zoom anclado).
-   *  ZOOM-INLINE: techo efectivo — 3× en la tarjeta (ZOOM_MAX_CARD), 6× en
-   *  el modal (ZOOM_MAX). */
+   *  el mismo contenido que había (fórmula clásica de zoom anclado). */
   const zoomAtPoint = useCallback(
     (px: number, py: number, next: number) => {
       const s = zoomScale.get();
-      const clamped = Math.min(esCard ? ZOOM_MAX_CARD : ZOOM_MAX, Math.max(ZOOM_MIN, next));
+      const clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next));
       if (clamped === s) return;
       // Punto de contenido (coords a escala 1) bajo el ancla:
       const cx = (px - zoomX.get()) / s;
@@ -343,24 +305,19 @@ export function ZoomableVisor({
         clampZoomPan();
       }
     },
-    [zoomScale, zoomX, zoomY, commitZoomScale, clampZoomPan, esCard]
+    [zoomScale, zoomX, zoomY, commitZoomScale, clampZoomPan]
   );
 
   const onStagePointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       const el = zoomStageRef.current;
       if (!el) return;
-      // Un toque nuevo anula el tap diferido pendiente (modal: tap suelto a
-      // 1× esperando la ventana del doble toque; card: apertura/reset
-      // pendiente) — simétrico, mismo mecanismo.
+      // Un toque nuevo anula el cierre diferido pendiente — simétrico.
       cancelDeferredTap();
       // F-NAV (lección táctil del lab): solo capturar cuando el down cae en
       // el propio stage — si cae en un hijo interactivo (botón/chip) su
-      // click debe vivir. ZOOM-INLINE: en card NO hay hijos interactivos →
-      // captura SIEMPRE (el guard closest("button") es del modal).
-      const onInteractive = esCard
-        ? false
-        : !!(e.target as HTMLElement | null)?.closest?.("button");
+      // click debe vivir.
+      const onInteractive = !!(e.target as HTMLElement | null)?.closest?.("button");
       // Memo de dónde nació el toque — el pointerup decide el cierre.
       downOnBtnRef.current = onInteractive;
       downOnImgRef.current = !!(e.target as HTMLElement | null)?.closest?.("img");
@@ -399,11 +356,8 @@ export function ZoomableVisor({
         };
         // F-ZOOM: a escala 1× el "mantener pulsado" compara ORIGINAL vs
         // procesado (como Fotos de iOS); ampliado, el mismo dedo hace PAN.
-        // Además SOLO si hay original que mostrar (compareSrc). ZOOM-INLINE:
-        // en card la comparación NO corre (la tarjeta queda limpia — el
-        // «comparar original» es SOLO de fullscreen).
+        // Además SOLO si hay original que mostrar (compareSrc).
         if (
-          !esCard &&
           zoomScale.get() <= 1.01 &&
           (e.button === 0 || e.pointerType !== "mouse") &&
           !onInteractive &&
@@ -413,7 +367,7 @@ export function ZoomableVisor({
         }
       }
     },
-    [zoomRelToCenter, endCompare, startCompareTimer, zoomScale, zoomX, zoomY, compareSrc, cancelDeferredTap, esCard]
+    [zoomRelToCenter, endCompare, startCompareTimer, zoomScale, zoomX, zoomY, compareSrc, cancelDeferredTap]
   );
 
   const onStagePointerMove = useCallback(
@@ -430,34 +384,8 @@ export function ZoomableVisor({
           zoomAtPoint(g.midX, g.midY, next);
         }
       } else if (g.type === "pan") {
-        // A 1× el arrastre no panea: o navega el carrusel (F-SWIPE, si el
-        // consumidor pasó `carousel`) o cancela la comparación pendiente.
+        // A 1× el arrastre no panea: cancela la comparación pendiente.
         if (zoomScale.get() <= 1.01) {
-          if (carousel) {
-            // F-SWIPE: el arrastre HORIZONTAL navega el carrusel (con goma
-            // elástica); el vertical sigue sin hacer nada (hold-comparar).
-            // La decisión de eje se toma UNA vez por gesto.
-            const down0 = zoomDownAt.current;
-            if (!down0) return;
-            const dx = e.clientX - down0.x;
-            const dy = e.clientY - down0.y;
-            if (swipeAxisRef.current === null) {
-              if (Math.hypot(dx, dy) > TAP_SLOP) {
-                // Claramente horizontal → swipe.
-                swipeAxisRef.current =
-                  Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y";
-                if (swipeAxisRef.current === "x") endCompare();
-              }
-              return;
-            }
-            if (swipeAxisRef.current !== "x") return;
-            let rubber = dx;
-            if ((dx > 0 && !carousel.canPrev) || (dx < 0 && !carousel.canNext)) {
-              rubber = dx * 0.25;
-            }
-            zoomX.set(Math.max(-SWIPE_RUBBER, Math.min(SWIPE_RUBBER, rubber * 0.55)));
-            return;
-          }
           const down0 = zoomDownAt.current;
           if (!down0) return;
           if (Math.hypot(e.clientX - down0.x, e.clientY - down0.y) > TAP_SLOP) {
@@ -474,7 +402,7 @@ export function ZoomableVisor({
         clampZoomPan();
       }
     },
-    [zoomAtPoint, clampZoomPan, zoomScale, zoomX, zoomY, endCompare, carousel]
+    [zoomAtPoint, clampZoomPan, zoomScale, zoomX, zoomY, endCompare]
   );
 
   const onStagePointerUp = useCallback(
@@ -499,24 +427,11 @@ export function ZoomableVisor({
           if (now - zoomLastTap.current < DOBLE_TOQUE_MS) {
             // Doble toque: alterna 1× ↔ 2,5× centrado en el punto.
             zoomLastTap.current = 0;
-            // Era el 2º toque — el tap diferido del 1º se cancela
-            // (modal: el cierre; card: la apertura/reset).
+            // Era el 2º toque — el cierre diferido del 1º se cancela.
             cancelDeferredTap();
             const p = zoomRelToCenter(e.clientX, e.clientY);
             if (zoomScale.get() > 1.01) resetZoom();
             else zoomAtPoint(p.x, p.y, ZOOM_DOUBLE_TAP);
-          } else if (esCard) {
-            // ZOOM-INLINE — semántica del TAP en la TARJETA (tap diferido):
-            // a 1× abre fullscreen tras DOBLE_TOQUE_MS (si llega el 2º toque,
-            // el doble toque lo cancela y hace zoom — NO abre); ampliado,
-            // vuelve a 1× tras la MISMA ventana (tampoco abre).
-            zoomLastTap.current = now;
-            cancelDeferredTap();
-            deferredTapRef.current = window.setTimeout(() => {
-              deferredTapRef.current = null;
-              if (zoomScale.get() > 1.01) resetZoom();
-              else onOpenFullscreen?.();
-            }, DOBLE_TOQUE_MS);
           } else {
             zoomLastTap.current = now;
             // DECISIÓN de cierre (modal): tap limpio a 1×. Sobre la IMAGEN:
@@ -536,27 +451,6 @@ export function ZoomableVisor({
             }
           }
         }
-        // F-SWIPE: resolver el deslizamiento horizontal (solo a 1×, con
-        // carrusel del consumidor).
-        if (carousel && swipeAxisRef.current === "x" && down && g?.type === "pan") {
-          const dx = e.clientX - down.x;
-          let nav = 0;
-          if (zoomScale.get() <= 1.01 && Math.abs(dx) >= SWIPE_MIN_PX) {
-            if (dx < 0 && carousel.canNext) nav = 1;
-            else if (dx > 0 && carousel.canPrev) nav = -1;
-          }
-          if (nav !== 0) {
-            // Página nueva: el consumidor navega; el zoom se reinicia con el
-            // cambio de src.
-            zoomX.set(0);
-            if (nav < 0) carousel.onPrev();
-            else carousel.onNext();
-          } else {
-            // Sin navegación: la vista vuelve a su sitio con muelle.
-            void animate(zoomX, 0, { type: "spring", stiffness: 500, damping: 42 });
-          }
-        }
-        swipeAxisRef.current = null;
       } else if (zoomPointers.current.size === 1) {
         // Un dedo sigue en pantalla tras la pincha → pasa a pan desde aquí.
         // Se marca como "interactivo" para que levantar la pinza no dispare
@@ -575,7 +469,7 @@ export function ZoomableVisor({
         zoomDownAt.current = a ? { x: a.x, y: a.y, t: performance.now() } : null;
       }
     },
-    [clampZoomPan, endCompare, zoomRelToCenter, zoomAtPoint, resetZoom, zoomScale, zoomX, zoomY, onClose, cancelDeferredTap, esCard, onOpenFullscreen, carousel]
+    [clampZoomPan, endCompare, zoomRelToCenter, zoomAtPoint, resetZoom, zoomScale, zoomX, zoomY, onClose, cancelDeferredTap]
   );
 
   /** Rueda del ratón (escritorio): zoom anclado al cursor. */
@@ -604,15 +498,9 @@ export function ZoomableVisor({
   return (
     <div
       ref={zoomStageRef}
-      /* ZOOM-INLINE: stage condicional — modal: absolute inset-0 (llena el
-       * contenedor posicionado del consumidor, px-3); card: relativo h/w
-       * completo con clip de esquinas (rounded-[14px]) — la imagen ampliada
-       * NO se sale de la tarjeta (el clip lo pone el stage). */
-      className={
-        esCard
-          ? "relative flex h-full w-full touch-none select-none items-center justify-center overflow-hidden rounded-[14px]"
-          : "absolute inset-0 flex touch-none select-none items-center justify-center overflow-hidden px-3"
-      }
+      /* Stage modal: absolute inset-0 — llena el contenedor posicionado del
+       * consumidor (px-3). */
+      className="absolute inset-0 flex touch-none select-none items-center justify-center overflow-hidden px-3"
       onPointerDown={onStagePointerDown}
       onPointerMove={onStagePointerMove}
       onPointerUp={onStagePointerUp}
@@ -626,9 +514,7 @@ export function ZoomableVisor({
       onContextMenu={(e) => e.preventDefault()}
     >
       <motion.div
-        /* ZOOM-INLINE: SIN animación de entrada en card — la foto debe
-         * aparecer al instante; el modal conserva su fade. */
-        initial={esCard ? false : { opacity: 0 }}
+        initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.3, ease: [0.65, 0, 0.35, 1] }}
         className="relative z-10 flex h-full w-full items-center justify-center overflow-hidden"
@@ -656,18 +542,12 @@ export function ZoomableVisor({
             /* FIX v6 (6.3): el toque nace en el <img> — sin su touch-none,
              * Safari dispara pointercancel al iniciar el arrastre y el paneo
              * con zoom no responde al dedo. */
-            /* ZOOM-INLINE: en card SIN rounded ni sombra — el clip y la
-             * estética los pone la tarjeta; el modal conserva los suyos. */
-            className={
-              esCard
-                ? "max-h-full max-w-full touch-none select-none object-contain"
-                : "max-h-full max-w-full touch-none select-none rounded-[6px] object-contain shadow-[0_18px_60px_var(--color-sombra)]"
-            }
+            className="max-h-full max-w-full touch-none select-none rounded-[6px] object-contain shadow-[0_18px_60px_var(--color-sombra)]"
           />
           {/* ADICIÓN Tamiz — capa del consumidor SOBRE el rectángulo exacto
               del <img>; vive dentro del wrapper escalado (zoom/pan con la
               foto) y se oculta mientras se compara el original. */}
-          {!esCard && overlay && !comparing && overlayBox && (
+          {overlay && !comparing && overlayBox && (
             <div
               aria-hidden="true"
               data-testid="visor-overlay"
@@ -677,10 +557,8 @@ export function ZoomableVisor({
               {overlay}
             </div>
           )}
-          {/* Comparación antes/después: el ORIGINAL mientras se mantiene pulsado.
-              ZOOM-INLINE: SOLO fullscreen — en card NO se monta. */}
-          {!esCard && (
-            <AnimatePresence>
+          {/* Comparación antes/después: el ORIGINAL mientras se mantiene pulsado. */}
+          <AnimatePresence>
               {comparing && compareSrc && (
               <motion.div
                 key="review-compare"
@@ -707,7 +585,6 @@ export function ZoomableVisor({
               </motion.div>
               )}
             </AnimatePresence>
-          )}
         </motion.div>
       </motion.div>
 

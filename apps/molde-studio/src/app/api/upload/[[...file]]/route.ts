@@ -4,6 +4,7 @@ import { mkdir, readFile, stat, writeFile } from 'fs/promises';
 import path from 'path';
 
 import { errorInterno, protegerEscritura } from '@/lib/api-guard';
+import { dirUploads } from '@/lib/uploads';
 
 // F2 (conversación de mejora — variante 2.1): las dos rutas que docs/API.md
 // documenta desde la Fase 1 viven en un solo handler con catch-all opcional
@@ -57,13 +58,6 @@ function extDeTipo(mime: string, nombre: string): string | null {
   // única pista (mismo criterio de tolerancia que VerificacionTab).
   const ext = nombre.toLowerCase().split('.').pop() ?? '';
   return EXTENSIONES.has(ext) ? (ext === 'jpeg' ? 'jpg' : ext) : null;
-}
-
-/** Directorio de storage (UPLOADS_DIR o <cwd>/uploads). Resuelto a ruta absoluta. */
-function dirUploads(): string {
-  return process.env.UPLOADS_DIR
-    ? path.resolve(process.env.UPLOADS_DIR)
-    : path.join(process.cwd(), 'uploads');
 }
 
 /** Nombres aceptados: solo [uuid].[ext] generado por el POST — nunca una ruta

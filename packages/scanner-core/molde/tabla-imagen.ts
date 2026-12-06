@@ -224,5 +224,3 @@ export function bandasAContenido(
   if (hasta - ultima.b > 4) contenidos.push({ a: ultima.b, b: hasta });
   return contenidos;
 }
-
-export { KERNEL_MIN };

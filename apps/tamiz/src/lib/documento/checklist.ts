@@ -261,31 +261,7 @@ export function construirChecklist(
   return plantilla.construir(acta);
 }
 
-/** Contador [pasados/total] de un grupo (header del grupo en el mock). */
-export function conteoDeGrupo(g: GrupoChecklist): { pasados: number; total: number } {
-  const total = g.items.length;
-  const pasados = g.items.filter((it) => it.estado === "ok").length;
-  return { pasados, total };
-}
-
-/** Contador global [pasados/total] (header del panel en el mock). */
-export function resumenDe(pl: PlantillaChecklist): { pasados: number; total: number } {
-  const total = pl.grupos.reduce((acc, g) => acc + g.items.length, 0);
-  const pasados = pl.grupos.reduce(
-    (acc, g) => acc + g.items.filter((it) => it.estado === "ok").length,
-    0,
-  );
-  return { pasados, total };
-}
-
 /** Tono de color del GRUPO: fallo→crit · alerta→warn · todo ok→ok. */
-export function tonoDeGrupo(g: GrupoChecklist): TonoChecklist {
-  if (g.items.some((it) => it.estado === "fallo")) return "crit";
-  if (g.items.some((it) => it.estado === "alerta")) return "warn";
-  return "ok";
-}
-
-/** Tono del contador GLOBAL — el del GATE (mock: el semáforo del desenlace). */
 export function tonoDeStatus(status: Documento["status"]): TonoChecklist {
   if (status === "DOCUMENTO_NO_RECONOCIDO") return "crit";
   if (status === "DATOS_FALTANTES") return "warn";

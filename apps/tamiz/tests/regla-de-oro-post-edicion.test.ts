@@ -96,7 +96,6 @@ beforeEach(() => {
     archivadas: {},
     puestoActual: null,
     documentoEnCurso: null,
-    paginaObjetivo: null,
   });
 });
 

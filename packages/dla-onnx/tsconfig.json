@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    // DOM + WebWorker: los módulos públicos (casillas/regiones/manuscrito)
+    // reciben HTMLCanvasElement en el hilo principal; worker.ts corre en worker.
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": [],
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  // Todo el fuente del paquete. Los tests corren con `bun test` directo y el
+  // mismo criterio de scanner-core los excluye del typecheck (2026-12-06,
+  // inventario P1: el paquete entra al gate de CI).
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "**/*.test.ts"]
+}

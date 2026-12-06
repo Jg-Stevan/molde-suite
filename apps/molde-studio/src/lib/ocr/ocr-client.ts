@@ -1,8 +1,9 @@
 'use client';
 
 // Cliente OCR del navegador: LiteRT.js (PP-OCRv6-Small) con la API de
-// tesseract.js — lineas/palabras (equivale a ocr_lines del motor Python) y
-// re-OCR del ID amplificado con whitelist de digitos (fuente ocr_relectura).
+// tesseract.js — lineas/palabras (equivale a ocr_lines del motor Python).
+// (La relectura del ID amplificado salió con el plan 2026-12-06: sin
+// consumidores desde que la evaluación pasa por el motor universal.)
 //
 // MOTOR = LiteRT (litert-ocr 0.2.2, PP-OCRv6-Small sobre LiteRT.js), el mas
 // preciso del scorecard de motores (10/10 etiquetas, 9/9 campos en A56) y el
@@ -28,12 +29,11 @@
 // 'notice' y cualquier otro mensaje se degradan a console.debug.
 
 import type { Worker as OcrWorker } from 'litert-ocr';
-import { canvasGrayscale, otsuThreshold } from '@/lib/molde/imageproc';
 // Fase 3 (migración scanner-core): mapeo OCR compartido con Tamiz (D3).
 import { lineasDesdeBlocksTesseract } from '@molde-suite/scanner-core/molde/ocr-mapeo';
 import { LADO_OCR_MOTOR } from '@molde-suite/scanner-core/molde/escala-ocr';
 import { reducirALado } from '@/lib/ocr/pdf-client';
-import type { LineaOcr, PalabraOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 
 // Estados del ciclo de vida de litert-ocr que la UI muestra con barra de
 // progreso. Cualquier otro mensaje ('notice', bytes de un archivo) es ruido.
@@ -214,74 +214,3 @@ export async function ocrTextoUnico(
   });
 }
 
-/** Recorta la palabra del ID, la amplifica x4 y la re-OCR-iza con whitelist de digitos. */
-export async function relecturaId(
-  canvas: HTMLCanvasElement,
-  lines: LineaOcr[],
-): Promise<string | null> {
-  const patronId = /^7\d{14}$|^\d{15}$/;
-  let objetivo: { bbox: [number, number, number, number] } | null = null;
-  for (const l of lines) {
-    for (const w of l.palabras) {
-      if (patronId.test(w.texto)) {
-        objetivo = { bbox: w.bbox };
-        break;
-      }
-    }
-    if (objetivo) break;
-  }
-  if (!objetivo) return null;
-
-  const [x0, y0, x1, y1] = objetivo.bbox;
-  const padx = Math.round((x1 - x0) * 0.08);
-  const pady = Math.round((y1 - y0) * 0.35);
-  // Clamp: el recorte del ID nunca sale de los límites del canvas — cajas
-  // fuera de bounds corrompen el pipeline del motor.
-  const cx0 = Math.max(0, x0 - padx);
-  const cy0 = Math.max(0, y0 - pady);
-  const cx1 = Math.min(canvas.width, x1 + padx);
-  const cy1 = Math.min(canvas.height, y1 + pady);
-  if (cx1 <= cx0 || cy1 <= cy0) return null;
-
-  const factor = 4;
-  const crop = document.createElement('canvas');
-  crop.width = Math.round((cx1 - cx0) * factor);
-  crop.height = Math.round((cy1 - cy0) * factor);
-  const cctx = crop.getContext('2d', { willReadFrequently: true })!;
-  cctx.imageSmoothingEnabled = true;
-  cctx.imageSmoothingQuality = 'high';
-  cctx.drawImage(canvas, cx0, cy0, cx1 - cx0, cy1 - cy0, 0, 0, crop.width, crop.height);
-
-  const grayCanvas = canvasGrayscale(crop);
-  const gctx = grayCanvas.getContext('2d', { willReadFrequently: true })!;
-  const gData = gctx.getImageData(0, 0, grayCanvas.width, grayCanvas.height);
-  const gray = new Uint8Array(grayCanvas.width * grayCanvas.height);
-  for (let i = 0, p = 0; i < gray.length; i++, p += 4) gray[i] = gData.data[p];
-  const thr = otsuThreshold(gray);
-  const binCanvas = document.createElement('canvas');
-  binCanvas.width = grayCanvas.width;
-  binCanvas.height = grayCanvas.height;
-  const bctx = binCanvas.getContext('2d', { willReadFrequently: true })!;
-  const binImg = bctx.createImageData(binCanvas.width, binCanvas.height);
-  for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
-    const v = gray[i] <= thr ? 0 : 255;
-    binImg.data[p] = v;
-    binImg.data[p + 1] = v;
-    binImg.data[p + 2] = v;
-    binImg.data[p + 3] = 255;
-  }
-  bctx.putImageData(binImg, 0, 0);
-
-  return conRecuperacion(async (worker) => {
-    const opciones = {
-      tessedit_pageseg_mode: '7',
-      tessedit_char_whitelist: '0123456789',
-    };
-    for (const prep of [binCanvas, grayCanvas]) {
-      const ret = await worker.recognize(prep, opciones, { text: true, blocks: false, hocr: false, tsv: false });
-      const txt = (ret.data.text ?? '').trim().replace(/\s+/g, '');
-      if (/^\d{15}$/.test(txt)) return txt;
-    }
-    return null;
-  });
-}

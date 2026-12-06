@@ -15,7 +15,11 @@
  * Orden fijado y único: mayúsculas → plegado de diacríticos → todo lo que no es
  * letra o dígito es un espacio → recorta. `normTxt` del motor y `norm` de la
  * señal de lectura son wrappers de esta función; si alguien necesita otra
- * orden, va aquí y no copiado en el llamador.
+ * orden, va aquí y no copiado en el llamador. NOTA (2026-12-06): NO añadir un
+ * 2º parámetro (p. ej. `minusculas`) — esta función va descalza en
+ * `.map(normalizarSimbolo)` y map pasa el ÍNDICE como 2º arg (trampa de
+ * aridad; el caso de identificación se resuelve con `.toLowerCase()` en su
+ * wrapper, ver identificacion-molde).
  */
 export function normalizarSimbolo(s: string): string {
   return plegarDiacriticos(s.toUpperCase()).replace(/[^A-Z0-9]+/g, ' ').trim();

@@ -97,9 +97,9 @@ Reglas de la casa:
 | `relacion` | `{direccion, que, orden, indice?}`? | **v3.2.0, SOLO ancla_relacional**: `direccion` = `arriba\|abajo\|izquierda\|derecha`; `que` = `zona` (banda adyacente del borde del ancla al borde del faro — recomendado, casos firma y valores «al lado») \| `linea` (línea OCR vecina del faro) \| `caja` (recuadro impreso hueco del faro); `orden` = `mas_cercano` \| `indice` (el N-ésimo, 1-indexado; si excede los candidatos → `relacion_sin_candidato`, jamás «el último que haya») |
 | `min_trazos` | int ≥ 1? | **v3.2.0, campos de tinta (firma/presencia)**: mínimo de trazos (componentes conexos de tinta, `metricasFirma`). Menos trazos → bandera `trazos_insuficientes` + requiere_revision (jamás ok silencioso) |
 | `firma_esperada` | bool? | **v3.2.0**: declara firma esperada aunque el `tipo` no sea `firma`; con cero trazos medidos → bandera `firma_ausente`. Con `tipo: 'firma'` se aplica por defecto |
-| `grupo` | string? | **v3.2.0, presentación**: grupo de lectura del campo (Encabezado → Identificación → Cuerpo económico → Cierre/firmas) — lo genera el importador Chandra; Datos Variables (Studio) y el checklist (Tamiz) se agrupan por él |
-| `orden` | int? | **v3.2.0, presentación**: índice de lectura 1-based del campo (orden de bloques de Chandra); ordena dentro del grupo |
-| `ancla` | `{texto, rect?, rectRespaldo?}` | `rect` = posición de referencia para dibujar/fallback. `rectRespaldo` lo escribe `alinearAnclas` cuando solo matcheó el respaldo — NUNCA sobrescribe `rect` (N-2) |
+| `grupo` | string? | **v3.2.0, presentación**: grupo de lectura del campo (Encabezado → Identificación → Cuerpo económico → Cierre/firmas); Datos Variables (Studio) y el checklist (Tamiz) se agrupan por él |
+| `orden` | int? | **v3.2.0, presentación**: índice de lectura 1-based del campo; ordena dentro del grupo |
+| `ancla` | `{texto, rect?}` | `rect` = posición de referencia para dibujar/fallback. (El campo `rectRespaldo` y su escritor `alinearAnclas` salieron con la decisión D4 del dueño 2026-12-06 — API prevista sin host; recuperable desde el git) |
 | `ancla_respaldo` | string? | texto alternativo |
 | `umbral` | 0–1 | densidad de tinta; en campos de texto se usa para `zona_vacia` |
 | `patron` | regex? | **se evalúa ANCLADO**: el motor lo envuelve con `^(?:…)$` si no trae `^…$` (G-8). "ZONA: 05" ya no pasa contra `\d{2}` |

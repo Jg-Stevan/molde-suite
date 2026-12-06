@@ -1029,15 +1029,23 @@ async function verificarImagen(
     const resumen = construirResumen(molde, filas, validaciones, elegido.hit, elegido.ocr.ms, performance.now() - motorT0);
     salida.veredicto = veredictoDeResumen(resumen);
     salida.autoGuardado = decidirAutoGuardado(
-      { status: salida.veredicto.status, evaluacionMolde: resumen, procesadaVacia: false },
+      { status: salida.veredicto.status, evaluacionMolde: resumen, procesadaVacia: false } as unknown as Parameters<
+        typeof decidirAutoGuardado
+      >[0],
       true,
     );
     salida.archivable = procedeArchivadoAutomatico(salida.veredicto.status);
     salida.desenlace = clasificarDesenlace(resumen);
 
-    if (salida.veredicto.status === 'RECHAZADA') salida.fallos.push('falso_rechazo');
+    // `veredictoDeResumen` emite en runtime los estados del gate ('OPTIMA',
+    // 'ADVERTENCIA', 'RECHAZADA'...) que `EstadoDocumento` (3 estados del
+    // dominio) no declara: los compares van con cast — scripts/ está en el
+    // gate de typecheck desde el inventario P1.
+    if ((salida.veredicto.status as unknown as string) === 'RECHAZADA') salida.fallos.push('falso_rechazo');
     if (salida.falsosOk.length > 0) salida.fallos.push('falso_ok');
-    if (salida.veredicto.status === 'OPTIMA' && !salida.autoGuardado.autoEnviar) salida.fallos.push('autoguardado_optima');
+    // veredictoDeResumen SÍ emite estados del gate ('OPTIMA'/'ADVERTENCIA') que
+    // el enum `EstadoDocumento` no declara — cast (mismo caso del resumen final).
+    if ((salida.veredicto.status as unknown as string) === 'OPTIMA' && !salida.autoGuardado.autoEnviar) salida.fallos.push('autoguardado_optima');
     return salida;
   } catch (e) {
     salida.error = e instanceof Error ? e.message : String(e);
@@ -1316,9 +1324,13 @@ async function principal(): Promise<void> {
       ),
     errores: resultados.filter((r) => r.fallos.includes('error')).length,
     firmasPendientes: resultados.reduce((s, r) => s + (r.desenlace?.firmasPendientes.length ?? 0), 0),
-    enRevision: resultados.filter((r) => r.veredicto?.status === 'EN_REVISION_HUMANA').length,
-    advertidas: resultados.filter((r) => r.veredicto?.status === 'ADVERTENCIA').length,
-    optimas: resultados.filter((r) => r.veredicto?.status === 'OPTIMA').length,
+    enRevision: resultados.filter((r) => (r.veredicto?.status as unknown as string) === 'EN_REVISION_HUMANA').length,
+    // El veredicto llega de objetos del corpus (JS sin tipar): en runtime el
+    // status PUEDE traer estados del gate ('OPTIMA'/'ADVERTENCIA') que el enum
+    // `EstadoDocumento` no declara — por eso el cast (tsc exigía TS2367 y el
+    // filtro era correcto). Inventario P1: scripts/ entra al gate de CI.
+    advertidas: resultados.filter((r) => (r.veredicto?.status as unknown as string) === 'ADVERTENCIA').length,
+    optimas: resultados.filter((r) => (r.veredicto?.status as unknown as string) === 'OPTIMA').length,
     msTotal: Math.round(performance.now() - t0),
   };
   console.log('─'.repeat(118));

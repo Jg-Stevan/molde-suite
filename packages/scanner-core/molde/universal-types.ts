@@ -143,12 +143,6 @@ export interface AnclaUniversal {
   /** Posición esperada del ancla en el escaneo de referencia (opcional pero recomendada). */
   rect?: RectNorm;
   /**
-   * Posición donde se encontró el ANCLA DE RESPALDO al alinear (N-2): se
-   * guarda aparte y NUNCA sobrescribe `rect` (la referencia del primario),
-   * para no sesgar las corridas futuras con la posición de un respaldo.
-   */
-  rectRespaldo?: RectNorm;
-  /**
    * FASE 3 del plan (v3.3.0 — voto): desambiguadores PROPIOS de esta ancla
    * cuando el campo declara `anclas[]` (voto). Cada ancla vota SOLO si SU
    * contexto aparece cerca del hit; sin contexto declarado, la ancla vota
@@ -812,14 +806,6 @@ export interface MoldeUniversal {
  *  corren igual y solo cambian de veredicto los casos que hoy mienten (caja sobre sombra).
  *  SCHEMA_VERSION_MOLDE no cambia. */
 export const MOLDE_UNIVERSAL_VERSION = '3.6.0';
-
-/** Colores por tipo de campo (Tailwind) — ontología de visión del diseño Stitch. */
-export const COLOR_TIPO: Record<TipoCampo, string> = {
-  texto: 'sky',
-  presencia: 'emerald',
-  firma: 'violet',
-  checkbox: 'amber',
-};
 
 export function hexTipo(tipo: string): string {
   switch (tipo) {

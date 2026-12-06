@@ -189,6 +189,7 @@ determinista generado) y los `AGENTS.md` fractales que EXISTEN: raíz,
 ```bash
 bun install                    # desde la raíz (workspaces Bun)
 bun run agent:map              # regenera .agent/repo-map.md (raíz)
+bun run inventario            # regenera .agent/inventario.md con --write (llamadas, botones y DUPLICADOS por hash AST)
 bun run studio:db              # SQLite de Studio (generate + db:push)
 bun run studio:dev             # Studio en http://localhost:3000
 bun run medir:tintas           # campaña de constantes de tinta en firmas (lee la BD, no ejecuta el motor)
@@ -262,8 +263,9 @@ de sitios donde el programa se contradice a sí mismo.
   exige «de» y acepta hasta 2200; `parsearFechaTexto` lo hace opcional y valida 1900–2100).
 - **Cuatro IoU, cuatro contratos (medido 2026-11-30, ya no tres)**: `molde/banda-fina.ts:159`
   (tuplas normalizadas), `packages/layout-core/src/geom.ts:22` (`RectXYXY` en píxeles),
-  `molde/universal-engine.ts:2126` (`RectNorm`, que alimenta `IOU_COLISION = 0.8` y decide campos)
-  y `packages/dla-onnx/src/worker.ts:429` ( `{x,y,w,h}` en un worker que se carga por URL).
+  `molde/universal-engine.ts` (`RectNorm`, que alimenta `IOU_COLISION = 0.8` y decide campos)
+  y `packages/dla-onnx/src/worker.ts` (la `iou` de `{x,y,w,h}` en un worker que se carga por URL).
+  (Inventario P1 2026-12-06: citar por SÍMBOLO, no por línea — las líneas corren, los símbolos no.)
   La única que se fundió fue la copia de `LayoutAssistant.tsx`, y en la dirección correcta: el
   barrel ya exporta `iou` (simétrica) y la Fase F-2 le agregó `contenidoEn(a,b) = inter(a,b)/área(a)`
   (directional). **`geom.contencion` NO es ese predicado**: divide por `Math.min(área)` — simétrica
@@ -310,8 +312,8 @@ de sitios donde el programa se contradice a sí mismo.
 - **`apps/tamiz/src/lib/documento/flags.ts:88 warpCompartido: false`** es un kill-switch
   documentado (lo consume `pipeline.ts:160-163`), no deuda.
 - **Cuatro cosas que el análisis creía muertas y no lo estaban**: `scripts/entrega/bench-ocr`
-  lo ancla `scripts/verificar-impresos.ts:143` con `createRequire` (es lo que hace reproducibles
-  los números del banco); en `importar-chandra.ts` solo estaba muerto el `export`;
+  lo ancla el `createRequire` de `scripts/verificar-impresos.ts` (es lo que hace reproducibles
+  los números del banco); (`importar-chandra.ts` se RETIRÓ entero el 2026-12-06 — D1 + decisión del dueño, ver CAMBIOS #72);
   `reinicioSondeoCamara()` es una salida de escape documentada; y el `new Image()` de
   `pdf-export.ts` lee `naturalWidth` en síncrono con fallback sin DOM, que `loadImageMemo`
   (async y memoizado) no reproduce. **Un grafo de imports no prueba que algo no se use.**
@@ -549,3 +551,18 @@ y auditor T1–T8. No se duplican aquí; se apunta lo que ya costó mediciones:
    aplicará al primer molde que se versione.
 6. Tras cambiar código de `packages/*`: corre `bun run agent:map` para dejar
    el mapa del repo al día y los tests de los paquetes afectados.
+
+## Continuidad de sesión de un agente (2026-12-06, inventario P1)
+
+Una sesión de agente que muere a mitad de refactor pierde el trabajo que no
+está en disco. Protocolo:
+
+1. **Al empezar un trabajo multi-paso**, deja un `PROGRESO-SESION.md` en la
+   raíz: objetivo, checklist por fase, rutas tocadas, comando de verificación
+   y «cómo reanudar». Si lo versionas, añade su fila a `docs/NOTAS.md` (clase
+   `vigente`) o el guard romperá el build.
+2. **Checkpoint en disco a cada paso** — nada del estado vive solo en la
+   conversación; el archivo se actualiza con cada checkbox cerrado.
+3. **Al cerrar**: la fila de `CAMBIOS.md` (+ lección si hubo causa raíz) y el
+   `PROGRESO-SESION.md` se borra o rota a `historial/` — la memoria en curso
+   no compite con la memoria permanente.

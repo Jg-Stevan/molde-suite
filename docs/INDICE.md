@@ -51,6 +51,9 @@ script).
 | [PROBAR-EN-EL-CEL.md](PROBAR-EN-EL-CEL.md) | — | Guía de prueba en celular real (celular del dueño = pendiente). |
 | [auditoria/2026-12-02-informe-tamiz-a56.md](auditoria/2026-12-02-informe-tamiz-a56.md) | 2026-12-02 | **Diagnóstico abierto** (solo reportar): 11 errores y sus causas en Tamiz con la cámara en vivo del A56 — quad identidad, anclas «Firma» perdidas, firma vacía que no llega a ámbar. |
 | [auditoria/2026-12-05-ancla-local-a56.md](auditoria/2026-12-05-ancla-local-a56.md) | 2026-12-05 | Mediciones de la Fase 2 en el A56 (tres corridas + overlay + censo de la biblioteca del cel): **nueve filas, tres del mismo recibo y cero anclas con `rect`** — el origen del doble molde que cerró #55. |
+| [auditoria/2026-12-06-revision-codigo.md](auditoria/2026-12-06-revision-codigo.md) | 2026-12-06 | Auditoría archivo por archivo (P0/P1/D1-D9 ejecutados: CAMBIOS #72). |
+| [auditoria/2026-12-06-inventario-documentacion.md](auditoria/2026-12-06-inventario-documentacion.md) | 2026-12-06 | Inventario de docs y comentarios con densidades medidas y recomendaciones D1-D8. |
+| [auditoria/2026-12-06-plan-reduccion.md](auditoria/2026-12-06-plan-reduccion.md) | 2026-12-06 | Plan de reducción con decisiones del dueño (clase `vigente`) y tabla de vigencia D8. |
 | [PROMPT-MOLDE-CHAT.md](PROMPT-MOLDE-CHAT.md) | — | Cómo pedir un molde a un chat de IA con el contrato actual. |
 | [benchmark-v3/RESULTADOS.md](benchmark-v3/RESULTADOS.md) | 2026-11-27 | Resultados consolidados del benchmark V3 (latencia, calidad, tinta, fidelidad). |
 | [benchmark-v3/MOTORES.md](benchmark-v3/MOTORES.md) | 2026-11-27 | Fichas de motores y compatibilidad `onnxruntime-web` 1.31.1; veredicto Chandra. |
@@ -63,9 +66,7 @@ script).
 |---|---|---|
 | [INFORME-PERFIL-A13.md](INFORME-PERFIL-A13.md) | 2026-11-25 | Perfilado de memoria y tiempos en un Galaxy A13 real — de las pocas mediciones en hardware del dueño. |
 | [DLA-INTEGRACION.md](DLA-INTEGRACION.md) | 2026-11-22 | Blueprint de integración de PP-DocLayout (implementado). |
-| [investigacion/2026-11-22-pp-doclayout-en-navegador.md](investigacion/2026-11-22-pp-doclayout-en-navegador.md) | 2026-11-22 | Viabilidad del detector en navegador. |
-| [investigacion/2026-11-22-spike-s-estructura.md](investigacion/2026-11-22-spike-s-estructura.md) | 2026-11-22 | Spike del que salió la decisión F0 (S 16/19, 0 FP). |
-| [investigacion/pp-doclayout/](investigacion/pp-doclayout/) | — | Notas y materiales del detector. |
+| [investigacion/LEEME.md](investigacion/LEEME.md) | 2026-12-06 | Condensado D7 de los 3 dossier de prosa (PP-DocLayout en navegador + spike F0); los JSON de `pp-doclayout/` quedan intactos (evidencia no regenerable). Texto completo en el git. |
 
 ## Cerrado (registro de una fecha)
 
@@ -77,6 +78,7 @@ lleva la receta de recuperación (`git show 8ef337a:docs/historial/<archivo>`).
 | Doc | Fecha | De dónde sale |
 |---|---|---|
 | [historial/README.md](historial/README.md) | — | Índice del archivo: qué se condensó, qué se retiró y cómo recuperar lo que ya no está en el índice. |
+| [historial/2026-12-06-cambios-rotados.md](historial/2026-12-06-cambios-rotados.md) | 2026-12-06 | Rotación D9 del log: filas de índice y secciones ≤2026-11-30 de `CAMBIOS.md`, íntegras y con los mismos números. |
 | [historial/2026-12-05-recreacion-repo-purga-v6.md](historial/2026-12-05-recreacion-repo-purga-v6.md) | 2026-12-05 | Por qué `main` tiene la historia reescrita y qué quedó declarado pendiente. Se mantiene a propósito: sin este documento, el agente de mañana vuelve a purgar lo que ya no está. |
 
 Retirados del índice (recuperables en `8ef337a`, **no** son enlaces vivos): los 6 informes de

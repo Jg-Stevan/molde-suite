@@ -16,19 +16,14 @@ import { describe, expect, test } from "bun:test";
 import type { Documento, ResumenMoldeCampo } from "@molde-suite/scanner-core/dominio/types";
 import {
   construirChecklist,
-  conteoDeGrupo,
   PLANTILLA_DOCUMENTO,
-  resumenDe,
-  tonoDeGrupo,
   tonoDeStatus,
   type GrupoChecklist,
 } from "../src/lib/documento/checklist";
 import { TEXTO_MOTIVO, type MotivoOperador } from "../src/lib/documento/errores";
 import {
-  SHUTTER_SCORE_VISOR,
   TECHO_ESCUDO_FONDO,
   TECHO_SIN_SENAL,
-  TECHO_SEGUNDO_INTENTO,
   TIMEOUT_ALTO_MS,
   TIMEOUT_BAJO_MS,
   TIMEOUT_MEDIO_MS,
@@ -196,10 +191,13 @@ describe("checklist.ts — construirChecklist (documento completo)", () => {
   });
 
   test("contadores: resumen global [pasados/total]", () => {
-    const r = resumenDe(pl);
+    // resumenDe se retiró (inventario P1): el conteo va inline.
+    const items = pl.grupos.flatMap((g) => g.items);
+    const total = items.length;
+    const pasados = items.filter((it) => it.estado === "ok").length;
     // firmas 3 + obligatorios 4 + integridad 5 + variables 2.
-    expect(r.total).toBe(3 + 4 + 5 + 2);
-    expect(r.pasados).toBe(r.total - 5); // 2 firmas + 1 obligatorio + 2 variables no-ok
+    expect(total).toBe(3 + 4 + 5 + 2);
+    expect(pasados).toBe(total - 5); // 2 firmas + 1 obligatorio + 2 variables no-ok
   });
 });
 
@@ -304,30 +302,6 @@ describe("checklist.ts — degradaciones honestas", () => {
 });
 
 describe("checklist.ts — tonos del semáforo", () => {
-  const g = (estados: Array<"ok" | "alerta" | "fallo">): GrupoChecklist => ({
-    id: "g",
-    titulo: "G",
-    items: estados.map((estado, i) => ({
-      id: `i${i}`,
-      etiqueta: `I${i}`,
-      detalle: null,
-      estado,
-    })),
-  });
-
-  test("tonoDeGrupo: fallo→crit · alerta→warn · ok→ok", () => {
-    expect(tonoDeGrupo(g(["ok", "ok"]))).toBe("ok");
-    expect(tonoDeGrupo(g(["ok", "alerta"]))).toBe("warn");
-    expect(tonoDeGrupo(g(["alerta", "fallo"]))).toBe("crit");
-  });
-
-  test("conteoDeGrupo cuenta SOLO los ok como pasados", () => {
-    expect(conteoDeGrupo(g(["ok", "alerta", "fallo", "ok"]))).toEqual({
-      pasados: 2,
-      total: 4,
-    });
-  });
-
   test("tonoDeStatus replica el semáforo de los 3 estados", () => {
     expect(tonoDeStatus("DOCUMENTO_NO_RECONOCIDO")).toBe("crit");
     expect(tonoDeStatus("DATOS_FALTANTES")).toBe("warn");
@@ -340,10 +314,8 @@ describe("checklist.ts — tonos del semáforo", () => {
 describe("politica/umbrales.ts — ÚNICA fuente de verdad del gate", () => {
   test("umbrales de calidad y techos del gate (escala del mantenedor 0..10)", () => {
     expect(UMBRAL_RECHAZO_SCORE).toBe(6.5);
-    expect(SHUTTER_SCORE_VISOR).toBe(0.55);
     expect(TECHO_SIN_SENAL).toBe(6.9);
     expect(TECHO_ESCUDO_FONDO).toBe(7.2);
-    expect(TECHO_SEGUNDO_INTENTO).toBe(8.9);
   });
 
   test("timeouts por tier de dispositivo (ms)", () => {

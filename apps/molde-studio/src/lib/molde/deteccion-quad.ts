@@ -16,8 +16,15 @@
 
 import { getScannerWorker } from '@molde-suite/scanner-core/core/detector-client';
 import { loadImageMemo } from '@molde-suite/scanner-core/dominio/image-utils';
-import { detectDocumentEdgesDetail } from '@molde-suite/scanner-core/core/image-processor';
-import type { OrigenQuad } from '@molde-suite/scanner-core/core/image-processor';
+// Núcleo compartido del quad (inventario P1): conTimeout/quadArea/quadDeCorners
+// estaban duplicados aquí y en la cámara de Tamiz.
+import {
+  conTimeout,
+  quadArea,
+  quadDeCorners,
+  detectDocumentEdgesDetail,
+  type OrigenQuad,
+} from '@molde-suite/scanner-core/core/image-processor';
 import { defaultQuad, type Quad } from '@molde-suite/scanner-core/core/types';
 
 /** Tope por etapa: un worker colgado no puede frenar la corrida (el Sobel
@@ -40,20 +47,6 @@ const FRACCION_PAPEL = 0.97;
  *  para el arnés). Solo se usa como DIAGNÓSTICO y para relajar la escala del
  *  re-encuadre; NO cambia el warp ni las dims de salida. */
 const PAPELO_PERIMETRO_MAX = 0.98;
-
-function conTimeout<T>(p: Promise<T>, valor: T, ms: number): Promise<T> {
-  return Promise.race([
-    p,
-    new Promise<T>((resolve) => window.setTimeout(() => resolve(valor), ms)),
-  ]);
-}
-
-function areaDeQuad(q: Quad): number {
-  const [tl, tr, br, bl] = q;
-  const tri = (a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }) =>
-    Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2;
-  return tri(tl!, tr!, br!) + tri(tl!, br!, bl!);
-}
 
 /** true cuando el anillo exterior es casi todo papel: la imagen ya es la
  *  página (escaneo a sangre) y no hay fondo que recortar. */
@@ -131,37 +124,30 @@ export async function detectarQuadDeFoto(
   } catch {
     /* decode inválido → el detector/Sobel deciden (o lanza HEIC aguas abajo) */
   }
-  try {
-    const worker = getScannerWorker();
-    if (worker && (await conTimeout(worker.waitReady(), false, ESPERA_WORKER_MS))) {
-      if (!img) img = await loadImageMemo(foto);
-      const out = await conTimeout(
-        worker.detect(img, img.naturalWidth, img.naturalHeight),
-        null,
-        DETECCION_TIMEOUT_MS,
-      );
-      const f = out?.corners;
-      if (f && f.length === 8 && Array.from(f).every((v) => Number.isFinite(v))) {
-        const punto = (i: number): { x: number; y: number } => ({
-          x: Math.min(1, Math.max(0, f[2 * i]!)),
-          y: Math.min(1, Math.max(0, f[2 * i + 1]!)),
-        });
-        const quad: Quad = [punto(0), punto(1), punto(2), punto(3)];
-        const area = areaDeQuad(quad);
-        if (area >= AREA_MINIMA && area <= AREA_MAXIMA) {
+    try {
+      const worker = getScannerWorker();
+      if (worker && (await conTimeout(worker.waitReady(), false, ESPERA_WORKER_MS))) {
+        if (!img) img = await loadImageMemo(foto);
+        const out = await conTimeout(
+          worker.detect(img, img.naturalWidth, img.naturalHeight),
+          null,
+          DETECCION_TIMEOUT_MS,
+        );
+        const quad = quadDeCorners(out?.corners);
+        const area = quad ? quadArea(quad) : 0;
+        if (quad && area >= AREA_MINIMA && area <= AREA_MAXIMA) {
           return { quad, origen: 'detector', papel: ladosDe(img) };
         }
       }
+    } catch {
+      /* worker roto o assets sin materializar → heurística del core */
     }
-  } catch {
-    /* worker roto o assets sin materializar → heurística del core */
-  }
-  const detalle = await detectDocumentEdgesDetail(foto);
-  if (detalle.origen !== 'identidad') {
-    const area = areaDeQuad(detalle.quad);
-    if (area < AREA_MINIMA || area > AREA_MAXIMA) {
-      return { quad: defaultQuad(), origen: 'identidad', papel: ladosDe(img) };
+    const detalle = await detectDocumentEdgesDetail(foto);
+    if (detalle.origen !== 'identidad') {
+      const area = quadArea(detalle.quad);
+      if (area < AREA_MINIMA || area > AREA_MAXIMA) {
+        return { quad: defaultQuad(), origen: 'identidad', papel: ladosDe(img) };
+      }
     }
+    return { ...detalle, papel: ladosDe(img) };
   }
-  return { ...detalle, papel: ladosDe(img) };
-}

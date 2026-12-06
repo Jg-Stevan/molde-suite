@@ -46,7 +46,6 @@ export function SideNav() {
   const navegar = useDocumentoStore((s) => s.navegar);
   const documentosSesion = useDocumentoStore((s) => s.documentosSesion);
   const online = useDocumentoStore((s) => s.online);
-  const colaOffline = useDocumentoStore((s) => s.colaOffline);
 
   return (
     <aside
@@ -105,11 +104,6 @@ export function SideNav() {
                   {hint}
                 </span>
               </span>
-              {v === "historial" && documentosSesion > 0 && (
-                <span className="shrink-0 px-1.5 py-0.5 bg-marca text-black font-mono font-bold text-s2 rounded-full shadow-sm tabular-nums">
-                  {documentosSesion}
-                </span>
-              )}
             </button>
           );
         })}
@@ -137,9 +131,6 @@ export function SideNav() {
               >
                 {online ? "En línea" : "Sin conexión"}
               </span>
-            </span>
-            <span className="font-mono text-s2 text-tinta-2 tabular-nums shrink-0">
-              {online ? "" : `COLA ${colaOffline}`}
             </span>
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-linea/80 pt-2">

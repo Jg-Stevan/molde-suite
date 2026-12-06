@@ -219,11 +219,35 @@ function isValidQuadFloats(f: Float32Array | null): f is Float32Array {
   return true;
 }
 
-function quadArea(q: Quad): number {
+/** Área del quad (shoelace de los dos triángulos). Exportada (inventario P1:
+ *  la MISMA función estaba privada aquí y duplicada en las dos apps). */
+export function quadArea(q: Quad): number {
   const [tl, tr, br, bl] = q;
   const tri = (a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }) =>
     Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2;
   return tri(tl!, tr!, br!) + tri(tl!, br!, bl!);
+}
+
+/** Convierte los 8 números de `corners` del detector (OpenCV) en un Quad
+ *  clampado a [0,1]; null si no traen 8 finitos. Único cuerpo para Tamiz y
+ *  Studio (inventario P1: la conversión estaba duplicada en las dos apps). */
+export function quadDeCorners(f: ArrayLike<number> | null | undefined): Quad | null {
+  if (!f || f.length !== 8 || !Array.from(f).every((v) => Number.isFinite(v))) return null;
+  const punto = (i: number): { x: number; y: number } => ({
+    x: Math.min(1, Math.max(0, f[2 * i]!)),
+    y: Math.min(1, Math.max(0, f[2 * i + 1]!)),
+  });
+  return [punto(0), punto(1), punto(2), punto(3)];
+}
+
+/** Carrera contra el reloj con valor de degradación (un worker colgado no
+ *  puede frenar al llamador). `window` guardado para entornos sin DOM. */
+export function conTimeout<T>(p: Promise<T>, valor: T, ms: number): Promise<T> {
+  if (typeof window === 'undefined') return p;
+  return Promise.race([
+    p,
+    new Promise<T>((resolve) => window.setTimeout(() => resolve(valor), ms)),
+  ]);
 }
 
 /** P2 (digielect14 0.4.0): umbral de pico y penalización por lateral vivo. */
