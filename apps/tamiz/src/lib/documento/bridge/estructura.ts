@@ -103,7 +103,7 @@ export async function evaluarEstructuraDelActa(
       })),
     };
   } catch (e) {
-    logger.warn('[e14] gate estructural no disponible', {
+    logger.warn('[tamiz] gate estructural no disponible', {
       mensaje: (e as Error).message,
     });
     return null;

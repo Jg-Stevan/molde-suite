@@ -404,7 +404,7 @@ function compactarActa(acta: Documento): SlotActa {
   // §4 — observabilidad: bytes REALES que duermen en IDB (Blob.size = el
   // monitor de IDB deja de reportar len×4/3 del base64). Solo con foto.
   if (slot.fotoOriginalBlob || slot.fotoProcesadaBlob || fotoOriginal || fotoProcesada) {
-    console.info("[e14] memoria acta", {
+    console.info("[tamiz] memoria acta", {
       statusActa: acta.status,
       fuente: acta.fuente ?? null,
       fotoOriginalBytes: slot.fotoOriginalBlob?.size ?? 0,

@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 /**
- * KIT e14-fallback-worker-v1 (Ola 5 §5.4 — R2) — WORKER del FALLBACK canvas.
+ * KIT fallback-worker-v1 (Ola 5 §5.4 — R2) — WORKER del FALLBACK canvas.
  *
  * HOY: si el DetectionWorker (OpenCV) muere, el warp bilineal + realce corren
  * en el hilo principal (image-processor.ts `processImageCanvas`): getImageData

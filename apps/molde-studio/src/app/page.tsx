@@ -193,7 +193,7 @@ export default function Home() {
                 <ol className="list-decimal space-y-2 pl-5 text-sm text-on-surface-variant">
                   <li>
                     <strong className="text-on-surface">Biblioteca:</strong> crea el molde desde cero o importa
-                    un JSON (universal v3 o E-14 v2, que se convierte automáticamente).
+                    un JSON (universal v3 o documento v2, que se convierte automáticamente).
                   </li>
                   <li>
                     <strong className="text-on-surface">Editor:</strong> sube el escaneo de referencia por

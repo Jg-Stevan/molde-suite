@@ -5,7 +5,7 @@
 // universal compartido (packages/scanner-core/molde).
 //
 // Persistencia: localStorage (`tamiz.moldeActivo.v1`) — sobrevive recargas
-// del PWA sin backend. El JSON de un molde E-14 v3 ronda los ~20-60 KB
+// del PWA sin backend. El JSON de un molde v3 ronda los ~20-60 KB
 // (imagen de referencia aparte): bajo el presupuesto de localStorage.
 
 import { esMoldeUniversal, erroresMolde, type MoldeUniversal } from '@molde-suite/scanner-core/molde/universal-types';

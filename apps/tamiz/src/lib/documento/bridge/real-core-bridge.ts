@@ -49,7 +49,7 @@ import { estadoDeScore } from "@molde-suite/scanner-core/dominio/types";
 import type { Documento, ProgresoAnalisis } from "@molde-suite/scanner-core/dominio/types";
 import type { BridgeAnalisis, OpcionesEscaneo } from "@molde-suite/scanner-core/dominio/bridge";
 import { IMAGENES_SIMULADAS } from "../simulacion-imagenes";
-// KIT e14-ocr-tessbest-v1 (GO-B): presupuesto del ESCANEO por tier — el
+// KIT ocr-tessbest-v1 (GO-B): presupuesto del ESCANEO por tier — el
 // default lo resuelve `presupuestoEscaneoEfectivo()` (adaptacion/plan.ts).
 import { presupuestoEscaneoEfectivo } from "../adaptacion/plan";
 import { leerFlags } from "../flags";
@@ -120,7 +120,7 @@ export class RealCoreBridge implements BridgeAnalisis {
     // Resolución de la entrada (L3 §5 CAMARA + F1 SIMULACIÓN):
     //  · CAMARA + archivo (ZSL/captureSmart/iOS) → MISMO pipeline que ARCHIVO.
     //  · CAMARA sin archivo + frameActual (video vivo) → grab síncrono.
-    //  · SIMULACIÓN sin archivo (D35) → el acta E-14 incluida, EXACTAMENTE
+    //  · SIMULACIÓN sin archivo (D35) → el documento incluida, EXACTAMENTE
     //    como un archivo de IMPORTAR (la foto real del mantenedor, EXIF incluido).
     //  · Sin entrada → error explícito (el guard del store ya avisó).
     let entrada: EntradaPipeline;
@@ -174,7 +174,7 @@ export class RealCoreBridge implements BridgeAnalisis {
           status: "DOCUMENTO_NO_RECONOCIDO",
           rechazo: { tipo: "ILEGIBLE", detalle: DETALLE_TIMEOUT },
         });
-        // KIT e14-remediacion-movil-v1 (B1 — P0 #3): el WATCHDOG EMITE SU
+        // KIT remediacion-movil-v1 (B1 — P0 #3): el WATCHDOG EMITE SU
         // PerfActa con `vencido: true` y los parciales ya medidos (proceso/
         // calidad hasta donde existan — parcial.msParciales). Antes, si el
         // pipeline no llegaba a su emisor final, la muestra del peor caso se
@@ -265,17 +265,17 @@ export class RealCoreBridge implements BridgeAnalisis {
           resolve(acta);
         },
         (error) => {
-          // KIT e14-heic-tope-v1 — el rescate HEIC rechazo o agotó su plazo, la
+          // KIT heic-tope-v1 — el rescate HEIC rechazo o agotó su plazo, la
           // trazabilidad NO puede depender de que el llamador recuerde loggear:
           // el mantenedor necesita ver en el registro que un acta murió por el
           // formato de la foto, no por el motor.
           if (error instanceof ErrorRescateHeic) {
-            logger.warn("[e14] rescate HEIC topado", { mensaje: error.message });
+            logger.warn("[tamiz] rescate HEIC topado", { mensaje: error.message });
           }
           if (vencido) {
             // e67: el pipeline TARDÍO falló — traza honesta; el acta
             // queda RECHAZADA por tiempo (correcto, caso C del kit).
-            logger.info("[e14] pipeline falló tras timeout", {
+            logger.info("[tamiz] pipeline falló tras timeout", {
               mensaje: error instanceof Error ? error.message : String(error),
             });
             return;
@@ -331,7 +331,7 @@ export class RealCoreBridge implements BridgeAnalisis {
    * que escanearActa: resuelve un acta RECHAZADA ILEGIBLE controlada.
    * F4/D37: `rotacionOverride` (4º parámetro) hornea la rotación LOCAL del
    * editor — el retorno de pipelineRecorte fija `rotation: rotacionUsada`.
-   * KIT e14-esquinas-suaves-v1 (Q2): `manual` (6º parámetro, default false)
+   * KIT esquinas-suaves-v1 (Q2): `manual` (6º parámetro, default false)
    * marca el recorte del EDITOR (decisión CON VISTA — escudo-manual: la tinta
    * al filo del crop manual nunca RECHAZA). Solo lo pasa el store
    * (aplicarRecorte); mejorarResolución conserva el default (conservador).
@@ -341,12 +341,12 @@ export class RealCoreBridge implements BridgeAnalisis {
     quad: Quad,
     onProgreso?: (p: ProgresoAnalisis) => void,
     rotacionOverride?: number,
-    // KIT e14-quad-sobel-v1 (P1 §4-B): origen del quad cuando la detección
+    // KIT quad-sobel-v1 (P1 §4-B): origen del quad cuando la detección
     // corrió (mejorarResolución). El recorte MANUAL del editor (store) no lo
     // pasa — el quad lo puso el usuario, ninguna detección corrió → undefined
     // → token ausente (n/d no miente).
     quadOrigen?: OrigenQuad | "pagina-completa" | null,
-    // KIT e14-esquinas-suaves-v1 (Q2): recorte del editor = decisión CON VISTA.
+    // KIT esquinas-suaves-v1 (Q2): recorte del editor = decisión CON VISTA.
     manual = false,
   ): Promise<Documento> {
     const fotoOriginal = acta.fotoOriginal;
@@ -354,7 +354,7 @@ export class RealCoreBridge implements BridgeAnalisis {
       return Promise.reject(new Error("SIN FOTO ORIGINAL PARA RECORTAR"));
     }
     const rotacion = rotacionOverride ?? acta.rotation ?? 0;
-    // KIT e14-recorte-manual-v1 (T1): acumulador del recorte YA HORNEADO —
+    // KIT recorte-manual-v1 (T1): acumulador del recorte YA HORNEADO —
     // pipelineRecorte lo llena apenas el warp completa (patrón `parcial` del
     // escaneo §5, A7); el timeout lo usa para que el acta RECHAZADA por
     // tiempo muestre EL RECORTE NUEVO del mantenedor y no la foto anterior. Si el
@@ -370,7 +370,7 @@ export class RealCoreBridge implements BridgeAnalisis {
         vencido = true;
         // §5: el timeout NO rechaza la Promise — resuelve el acta RECHAZADA
         // controlada (el toast sale del flujo normal del store).
-        // KIT e14-recorte-manual-v1 (T1): `...parcial` trae el recorte ya
+        // KIT recorte-manual-v1 (T1): `...parcial` trae el recorte ya
         // horneado si el warp alcanzó a correr — el mantenedor ve SU recorte
         // (puede re-aplicar/reintentar), no la foto anterior. Gate y score
         // INTACTOS: sigue RECHAZADA ILEGIBLE por tiempo.
@@ -434,7 +434,7 @@ export class RealCoreBridge implements BridgeAnalisis {
     //    Sobel del core — MISMA vía del pipeline de escaneo). Si no detecta
     //    (imagen sin bordes), quad identidad: la foto entera es el acta —
     //    degradación honesta (§0: sin datos reales no se inventa).
-    //    KIT e14-quad-sobel-v1 (P1 §4-B): el origen viaja con el quad — y en
+    //    KIT quad-sobel-v1 (P1 §4-B): el origen viaja con el quad — y en
     //    el catch el origen es null (ni siquiera corrió el Sobel — n/d no
     //    miente, misma filosofía del T-A).
     let quad: Quad;
@@ -518,7 +518,7 @@ export class RealCoreBridge implements BridgeAnalisis {
   /**
    * F-OCR del lab (EditorView.tsx L1360-1395): corre requestOcr sobre la
    * imagen PROCESADA del acta y devuelve el texto crudo.
-   * KIT e14-ocr-lee-original-v1 (PROD-1 §4.3): coherencia con la regla del
+   * KIT ocr-lee-original-v1 (PROD-1 §4.3): coherencia con la regla del
    * producto — el re-OCR manual del editor aplica la MISMA regla: lee el
    * RECORTE SIN filtro ("original", el crudo del warp) cuando hay
    * fotoOriginal + quadDetectado; fallback a la procesada (comportamiento de
@@ -527,9 +527,9 @@ export class RealCoreBridge implements BridgeAnalisis {
    * crudo colapsa chars — §1.2 del kit, esperado).
    * ADAPTACIÓN documentada: el lab elige imagen con prioridad
    * `preview ?? procesada-fresca ?? original` (L1373-1376) porque tiene
-   * previewCache; en e14 la procesada SIEMPRE está fresca (todo cambio pasa
+   * previewCache; en Tamiz la procesada SIEMPRE está fresca (todo cambio pasa
    * por el pipeline) → se usa fotoProcesada directa. El guard `previewLoading`
-   * (L1364-1370) NO aplica (no hay preview en e14) → omitido. Sin timeout
+   * (L1364-1370) NO aplica (no hay preview en Tamiz) → omitido. Sin timeout
    * extra (igual que el lab L1379 — requestOcr se gobierna solo).
    */
   async reconocerTexto(acta: Documento): Promise<string> {

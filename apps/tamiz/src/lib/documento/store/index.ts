@@ -1,4 +1,4 @@
-// Índice del store e14 (zustand): compone los slices navegación + envío +
+// Índice del store de Tamiz (zustand): compone los slices navegación + envío +
 // captura/análisis/edición y expone useDocumentoStore + tipos.
 
 import { create } from 'zustand';
@@ -31,7 +31,7 @@ import { DETALLE_TIMEOUT } from '../bridge/protocolo';
 import { leerFlags } from '../flags';
 import { datosDeActa, decidirAutoGuardado, procedeArchivadoAutomatico } from '../politica/auto-guardado';
 import { editarCampoActa } from './edicion';
-import type { E14Get, E14Set, DocumentoStore } from './tipos';
+import type { DocumentoGet, DocumentoSet, DocumentoStore } from './tipos';
 
 export type { DocumentoStore } from './tipos';
 
@@ -46,7 +46,7 @@ let rotandoFotoEnVuelo = false;
 
 /** Título humano del registro de archivo/envío. El nombre del MOLDE enrutado
  *  identifica el documento; sin identificación cae al título genérico. */
-function tituloDeArchivo(get: E14Get, respaldo?: string | null): string {
+function tituloDeArchivo(get: DocumentoGet, respaldo?: string | null): string {
   const acta = get().documentoActual;
   return (
     acta?.evaluacionMolde?.moldeNombre ||
@@ -67,8 +67,8 @@ function tituloDeArchivo(get: E14Get, respaldo?: string | null): string {
  *  veredicto real (si termina en envío, se retira) — una sola fila por documento
  *  (doctrina §5). */
 export async function reevaluarTrasEdicionDeCaptura(
-  set: E14Set,
-  get: E14Get,
+  set: DocumentoSet,
+  get: DocumentoGet,
   marca: string,
 ): Promise<void> {
   const acta = get().documentoActual;
@@ -262,7 +262,7 @@ function crearCaptura(
             return await bridge.escanearActa(opciones);
           } catch (errPrimero) {
             if (!esFalloMemoriaMotor(errPrimero)) throw errPrimero;
-            logger.error('[e14] sesión OCR caída (familia bad_alloc) — 1 reintento', {
+            logger.error('[tamiz] sesión OCR caída (familia bad_alloc) — 1 reintento', {
               mensaje: errPrimero instanceof Error ? errPrimero.message : String(errPrimero),
             });
             // Desarmar la auto-captura hasta interacción del operador (fin del

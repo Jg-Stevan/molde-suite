@@ -30,7 +30,7 @@ const ROTULO: Record<EtapaAnalisis, string> = {
 const ROTULO_OK = "VALIDACIÓN COMPLETADA CON ÉXITO";
 
 /** Piso escénico (D16): mínimo en pantalla antes de poder cerrar al 100 %.
- *  KIT e14-velocidad-5s-v1: ahora es flag (`pisoEscenicoMs`, default 300) —
+ *  KIT velocidad-5s-v1: ahora es flag (`pisoEscenicoMs`, default 300) —
  *  con el pipeline bajo 5 s, el piso de 1200 ms + el snap de 350 ms eran 1.5 s
  *  de teatro puro sobre el reloj del mantenedor. override {"pisoEscenicoMs":1200}
  *  ⇒ la animación de siempre (snap 350 incluido). */
@@ -46,7 +46,7 @@ export function AnalyzingView() {
   // Ola 3.2 (U4 — plan 3.2): salida del ANALIZANDO estancado (hasta 120 s de
   // watchdog encerrados sin botón). El store limpia y vuelve a ESCANEAR.
   const cancelarAnalisis = useDocumentoStore((s) => s.cancelarAnalisis);
-  // KIT e14-remediacion-movil-v1 (A3 — P0 #4): interrupción honesta — ocultar
+  // KIT remediacion-movil-v1 (A3 — P0 #4): interrupción honesta — ocultar
   // la app en mitad del análisis NO deja RECHAZADA 0.0 silenciosa: desenlace
   // explícito «INTERRUMPIDA» + rescate si el pipeline terminó válido.
   useEffect(() => {
@@ -63,7 +63,7 @@ export function AnalyzingView() {
     document.addEventListener("visibilitychange", alCambio);
     return () => document.removeEventListener("visibilitychange", alCambio);
   }, []);
-  // KIT e14-remediacion-movil-v1 (A2 — P0 #5): el análisis ocurre FUERA de la
+  // KIT remediacion-movil-v1 (A2 — P0 #5): el análisis ocurre FUERA de la
   // cámara — el Wake Lock se MANTIENE aquí (el escaneo de 120 s no debe
   // apagar la pantalla sin que nadie toque nada).
   useWakeLock(true);
@@ -125,7 +125,7 @@ export function AnalyzingView() {
       const { global, resuelto } = datosRef.current;
       // Piso escénico D16: nunca 100 hasta (pipeline resuelto && ≥piso).
       const puedeCerrar = resuelto && t - inicioReloj >= pisoEscenicoMs;
-      // KIT e14-velocidad-5s-v1 (`cierreInstantaneo`): el teatro de abajo gasta
+      // KIT velocidad-5s-v1 (`cierreInstantaneo`): el teatro de abajo gasta
       // ~600 ms del reloj del mantenedor DESPUÉS de que el trabajo ya terminó (el
       // tween exponencial al 0.995 ≈ 2,3·TAU = 320 ms + el `setTimeout` de
       // cierre). Con el flag, en cuanto se puede cerrar se cierra.

@@ -1,4 +1,4 @@
-// ETAPA B (plan "interfaz única E-14") — evaluación de MOLDES en el acta.
+// ETAPA B (plan "interfaz única documento") — evaluación de MOLDES en el acta.
 //
 // Antes (FASE 0): solo el molde ACTIVO del operador se evaluaba tras el gate
 // y su resumen era estrictamente ADITIVO (nadie lo mostraba). Ahora este
@@ -12,7 +12,7 @@
 //      mejor candidato (motor universal, modo ligero) — incluso habiendo molde
 //      activo, que solo desempata y sirve de fallback si nadie responde.
 //   3. El resumen marca `identificado` (qué plantilla es) y, si el molde leyó
-//      algo y no es el acta E-14 reconocida, también `enrutado` (el veredicto
+//      algo y no es el documento reconocida, también `enrutado` (el veredicto
 //      del acta deriva del MOLDE). Identificar ≠ aprobar: un documento
 //      identificado puede salir RECHAZADA por campos obligatorios faltantes.
 //
@@ -500,7 +500,7 @@ export async function evaluarMoldeEnActa(
         alt.tiempos.ocr_ms = Math.round(alt.tiempos.ocr_ms + ocrRouterMs);
         const okA = obligatoriosOk(molde, resultado);
         const okB = obligatoriosOk(hermano, alt);
-        logger.info('[molde] desempate por evidencia entre hermanos (E14)', {
+        logger.info('[molde] desempate por evidencia entre hermanos (multipágina)', {
           hermanos: [molde.nombre, hermano.nombre],
           obligatoriosOk: { [molde.nombre]: okA, [hermano.nombre]: okB },
           elegido: okB > okA ? hermano.nombre : molde.nombre,

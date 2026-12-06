@@ -3,7 +3,7 @@
 /**
  * Shell único (D3): TopBar (solo REVISIÓN) + vista activa por estado (zustand)
  * + BottomNav. Transiciones 150 ms.
- * STITCH REDESIGN (SPEC-e14-redesign-stitch §4/D2): el sistema de
+ * STITCH REDESIGN (SPEC-redesign-stitch §4/D2): el sistema de
  * notificaciones flotantes queda ELIMINADO — FloatingBanner ya NO se monta
  * (archivo borrado) y `notificar` desaparece del store. El feedback vive
  * SIEMPRE en la UI persistente de estado (píldora/nube/bloque ENVIADO/
@@ -60,7 +60,7 @@ const ResumenView = dynamic(
 import { PwaRegister } from "@/components/documento/PwaRegister";
 // Task 4: guía de uso (onboarding 1.ª visita + «?»/«h» + SideNav).
 import { AyudaOverlay, abrirAyuda } from "@/components/documento/AyudaOverlay";
-// KIT e14-observabilidad-v1 (A1-C7): bootstrap del rastreo — captura de
+// KIT observabilidad-v1 (A1-C7): bootstrap del rastreo — captura de
 // errores + ErrorBoundary + breadcrumbs + uso + salud (modo dev) +
 // transporte (stub → agente 3) + refresco de flags. TODO idempotente y
 // silencioso (§2.4): la app se comporta IDÉNTICA con esto en marcha.
@@ -69,21 +69,21 @@ import { iniciarBreadcrumbs } from "@molde-suite/scanner-core/obs-base/breadcrum
 import {
   iniciarDetectorHang, // ANEXO Agente C (Pieza 2) — sensor de congelones
   iniciarMuestreoSalud,
-  iniciarSensorHangEnCurso, // KIT e14-obs-hang-atribucion-v1 (§C.7) — heartbeat + WAL (idempotente, silencioso, kill-switch hangEnCurso)
+  iniciarSensorHangEnCurso, // KIT tamiz-obs-hang-atribucion-v1 (§C.7) — heartbeat + WAL (idempotente, silencioso, kill-switch hangEnCurso)
   iniciarTransporte,
   iniciarUso,
-  // KIT e14-remediacion-movil-v1 (D3 — #13 · P2): LCP/CLS observables —
+  // KIT remediacion-movil-v1 (D3 — #13 · P2): LCP/CLS observables —
   // consume la publicación del script de <head> (o instala observers propios
   // con buffered:true si el script no corrió) y publica el evento obs perf
-  // "obs:lcp-cls" al buffer + window.__e14LcpCls. Idempotente y silencioso.
+  // "obs:lcp-cls" al buffer + window.__tamizLcpCls. Idempotente y silencioso.
   instalarObserverLcpCls,
 } from "@/lib/documento/obs/sensores";
-// KIT e14-puente-supervision-v1 (§7): auto-push de actas ENVIADAS hacia el
+// KIT puente-supervision-v1 (§7): auto-push de actas ENVIADAS hacia el
 // panel de supervisión (hub Workers) — idempotente, silencioso, con cola
 // propia; jamás rompe el bootstrap (misma regla §2.4 del rastreo).
 import { iniciarPuenteSupervision } from "@/lib/documento/puente/enganche";
 import { refrescarFlags } from "@/lib/documento/flags";
-// KIT e14-rastreo-tiempos-v1: bootstrap del rastreo de tiempos (idempotente,
+// KIT rastreo-tiempos-v1: bootstrap del rastreo de tiempos (idempotente,
 // silencioso) — retoma la sesión activa si quedó de una recarga. La sesión
 // se activa/detiene desde el modo desarrollador (PanelDev §9).
 import { iniciarRastreo } from "@/lib/documento/rastreo/motor";
@@ -103,7 +103,7 @@ export default function Page() {
     void arrancarJornada();
   }, [arrancarJornada]);
 
-  // KIT e14-observabilidad-v1 (A1-C7): bootstrap del rastreo — UNA vez por
+  // KIT observabilidad-v1 (A1-C7): bootstrap del rastreo — UNA vez por
   // carga, TODAS las piezas idempotentes. El muestreo de salud NO crea
   // timer si el modo dev está OFF (cero costo); el transporte es no-op sin
   // endpoint (D1). Nada de esto renderiza ni toca la UI.
@@ -114,18 +114,18 @@ export default function Page() {
       iniciarUso();
       iniciarMuestreoSalud();
       iniciarDetectorHang(); // ANEXO Agente C — longtask + drift (idempotente, silencioso)
-      iniciarSensorHangEnCurso(); // KIT e14-obs-hang-atribucion-v1 (§C.7) — drena el WAL + heartbeat del hang-en-curso (idempotente, silencioso, kill-switch hangEnCurso)
+      iniciarSensorHangEnCurso(); // KIT tamiz-obs-hang-atribucion-v1 (§C.7) — drena el WAL + heartbeat del hang-en-curso (idempotente, silencioso, kill-switch hangEnCurso)
       iniciarTransporte();
-      instalarObserverLcpCls(); // KIT e14-remediacion-movil-v1 (D3 — #13): LCP/CLS — publicar la medición al buffer (idempotente, silencioso)
-      iniciarPuenteSupervision(); // KIT e14-puente-supervision-v1 (§7) — auto-push al panel de supervisión (idempotente, silencioso)
+      instalarObserverLcpCls(); // KIT remediacion-movil-v1 (D3 — #13): LCP/CLS — publicar la medición al buffer (idempotente, silencioso)
+      iniciarPuenteSupervision(); // KIT puente-supervision-v1 (§7) — auto-push al panel de supervisión (idempotente, silencioso)
       void refrescarFlags();
-      iniciarRastreo(); // KIT e14-rastreo-tiempos-v1 — idempotente y silencioso
+      iniciarRastreo(); // KIT rastreo-tiempos-v1 — idempotente y silencioso
     } catch {
       /* el rastreo jamás rompe la app (§2.4) */
     }
   }, []);
 
-  // KIT e14-esquinas-suaves-v1 (T-R): tick del SIM VIVO en el SHELL — corre en
+  // KIT esquinas-suaves-v1 (T-R): tick del SIM VIVO en el SHELL — corre en
   // TODAS las vistas (el mantenedor mira RESUMEN y el puesto se llena a la vista).
   // Antes vivía en ACTAS (se pausaba al navegar). Misma cadencia 5 s, mismo
   // guard: OFF o guion completo → sin ticks (AC-SIM1). D6 intocable: solo lee.
@@ -165,7 +165,7 @@ export default function Page() {
 
   return (
     <ErrorBoundaryObs>
-      {/* KIT e14-observabilidad-v1 (A1-C7): ErrorBoundaryObs envuelve el
+      {/* KIT observabilidad-v1 (A1-C7): ErrorBoundaryObs envuelve el
           shell COMPLETO — un error de render → evento en el buffer + UI de
           fallo sobria con Recargar (nada de pantalla blanca muda). */}
       {/* D38 (F5): shell candado a h-dvh (NO min-h) — la cadena de alturas

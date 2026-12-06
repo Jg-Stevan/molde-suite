@@ -1,5 +1,5 @@
 /**
- * KIT e14-observabilidad-v1 (A1-C1) — digests de errores: el agrupamiento
+ * KIT observabilidad-v1 (A1-C1) — digests de errores: el agrupamiento
  * que convierte una avalancha de eventos en una lista legible.
  *
  * · digestDe(mensaje, tipo, stack) — FNV-1a 8 hex sobre la TRIPLETA

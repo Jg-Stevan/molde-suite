@@ -297,7 +297,7 @@ async function detectSobel(foto: string): Promise<Quad> {
       return bestY / H;
     };
 
-    /** P2 (0.4.0, kit e14-quad-sobel-v1 §3-B): el borde del PAPEL, no el
+    /** P2 (0.4.0, kit quad-sobel-v1 §3-B): el borde del PAPEL, no el
      *  máximo de energía. La banda de nivelación de la mesa le ganaba al
      *  borde papel/pupitre → quad corto → falso INCOMPLETA. Mismo mapa de
      *  energía a 160px; solo cambia cuál fila del rango inferior se elige.
@@ -405,7 +405,7 @@ async function detectSobel(foto: string): Promise<Quad> {
  * Devuelve { processed } como dataURL.
  */
 
-// ─── KIT e14-fallback-worker-v1 (Ola 5 §5.4 — R2, port Tamiz universal) ────
+// ─── KIT fallback-worker-v1 (Ola 5 §5.4 — R2, port Tamiz universal) ────
 // El warp + filtros + encode PNG salen del hilo principal al worker IIFE
 // `public/scanner/fallback-canvas.worker.js` (build: scripts/build-fallback-
 // canvas-worker.mjs — fuentes en workers/fallback-canvas.ts con los filtros

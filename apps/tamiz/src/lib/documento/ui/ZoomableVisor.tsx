@@ -3,7 +3,7 @@
 /**
  * ZOOMABLE VISOR — capa React de la base de digitalización (@jg-stevan/scanner-ui).
  *
- * PROCEDENCIA (KIT e14-ui-vendorizado-v1): copia LOCAL de
+ * PROCEDENCIA (KIT ui-vendorizado-v1): copia LOCAL de
  * `packages/scanner-ui/src/ZoomableVisor.tsx` de github.com/Jg-Stevan/web-scanner
  * en el commit `feba267cb9c01a896f0135ed2e406b7567bec663` (= 0.1.0, MIT — el
  * texto está en `LICENSE-scanner-ui.md`). Deja de ser dependencia de npm: lo que
@@ -74,7 +74,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { AnimatePresence, animate, motion, useMotionValue } from "framer-motion";
-// KIT e14-remediacion-movil-v1 (D5 — #19): única desviación del contrato de
+// KIT remediacion-movil-v1 (D5 — #19): única desviación del contrato de
 // pureza de la copia vendorizada — la vibración de comparación la dispara un
 // setTimeout (sin gesto) y navigator.vibrate directo ensuciaba la consola.
 import { vibrarSeguro } from "@/lib/documento/core/vibrar";

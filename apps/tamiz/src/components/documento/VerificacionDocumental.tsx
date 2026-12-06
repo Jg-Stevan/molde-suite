@@ -241,7 +241,7 @@ export function VerificacionDocumental({
   // universal con el semáforo de siempre (B.3); el nombre del documento vive en
   // el banner.
   const molde = (mandaElMolde(acta) ? acta.evaluacionMolde : null) ?? null;
-  // Plan primera ola (Fase 4): molde evaluado que NO manda (acta E-14 con
+  // Plan primera ola (Fase 4): molde evaluado que NO manda (acta documento con
   // clasificación real → el check list curado conserva la autoridad) → pista de
   // una línea (el % y las filas del checklist NO cambian).
   // Dueño 2026-12-04: la pista se quita cuando NO HAY identificación. Nombrar

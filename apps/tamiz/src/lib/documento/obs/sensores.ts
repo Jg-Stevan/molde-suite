@@ -89,8 +89,8 @@ if(e.entryType==='layout-shift'&&!e.hadRecentInput)cls+=e.value;
 po.observe({type:'largest-contentful-paint',buffered:true});
 po.observe({type:'layout-shift',buffered:true});
 }
-window.__e14LcpCls={lcp:function(){return lcp},cls:function(){return cls}};
-window.dispatchEvent(new CustomEvent('e14-lcp-cls'));
+window.__tamizLcpCls={lcp:function(){return lcp},cls:function(){return cls}};
+window.dispatchEvent(new CustomEvent('tamiz-lcp-cls'));
 }catch(e){/* la medición jamás rompe la app */}})();`;
 
 let lcpInstalado = false;
@@ -100,11 +100,11 @@ export function instalarObserverLcpCls(): void {
   if (lcpInstalado || typeof window === 'undefined') return;
   lcpInstalado = true;
   const reportar = () => {
-    const m = (window as Window & { __e14LcpCls?: { lcp(): number; cls(): number } }).__e14LcpCls;
+    const m = (window as Window & { __tamizLcpCls?: { lcp(): number; cls(): number } }).__tamizLcpCls;
     if (m) console.debug('[obs] lcp/cls', { lcp: Math.round(m.lcp()), cls: Math.round(m.cls() * 1000) / 1000 });
   };
-  if ((window as Window & { __e14LcpCls?: unknown }).__e14LcpCls) reportar();
-  else window.addEventListener('e14-lcp-cls', reportar, { once: true });
+  if ((window as Window & { __tamizLcpCls?: unknown }).__tamizLcpCls) reportar();
+  else window.addEventListener('tamiz-lcp-cls', reportar, { once: true });
 }
 
 // ---- transporte y uso --------------------------------------------------------

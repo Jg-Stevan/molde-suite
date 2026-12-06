@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-// KIT e14-remediacion-movil-v1 (D3 — #13 · P2): script inline del observer
+// KIT remediacion-movil-v1 (D3 — #13 · P2): script inline del observer
 // LCP/CLS — IIFE JS plano (sin imports) que corre en <head> ANTES de
 // hidratar (requisito del plan: instalación temprana).
 import { SCRIPT_LCP_CLS } from "@/lib/documento/obs/sensores";
 import { rutaPublica } from "@/lib/rutas";
 
-/** Estructura (SPEC-e14-redesign-stitch §1): Inter (TODO el texto,
+/** Estructura (SPEC-redesign-stitch §1): Inter (TODO el texto,
  *  400–800) + JetBrains Mono (scores, chips, códigos, horas, banner).
  *  Vía next/font/google — 0 peticiones a fonts.googleapis en runtime
  *  (AC12). El Caveat manuscrita del mock NO se porta (§1: la tarjeta
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     "Digitalizador de documentos: escaneo con score de calidad, verificación documental y envío verificado.",
   applicationName: "Digitalizador de Documentos",
   formatDetection: { telephone: false },
-  // §12 PWA (SPEC-e14-cyber-neon): pantalla completa sin barras del
+  // §12 PWA (SPEC-cyber-neon): pantalla completa sin barras del
   // navegador — standalone + manifest (Next emite <link rel="manifest">).
   // F5 (PLAN-AGENTE-LAYOUT): public/manifest.webmanifest + SW offline-first
   // (public/sw.js). theme-color vive en `viewport.themeColor` (Next lo emite
@@ -71,12 +71,12 @@ export default function RootLayout({
     <html lang="es" suppressHydrationWarning>
       <head>
         {/*
-         * KIT e14-remediacion-movil-v1 (D3 — #13 · P2): LCP/CLS OBSERVABLES —
+         * KIT remediacion-movil-v1 (D3 — #13 · P2): LCP/CLS OBSERVABLES —
          * observer instalado ANTES de la carga. El LCP 14,7 s de campo llegó
          * SIN elemento por observer retrospectivo (element: null); esta IIFE
          * registra largest-contentful-paint + layout-shift con buffered:true
-         * (recupera entradas previas), expone window.__e14LcpCls y despacha
-         * "e14-lcp-cls". El lado TS (instalarObserverLcpCls en el bootstrap
+         * (recupera entradas previas), expone window.__tamizLcpCls y despacha
+         * "tamiz-lcp-cls". El lado TS (instalarObserverLcpCls en el bootstrap
          * del shell) publica el evento obs perf "obs:lcp-cls" al buffer.
          * try/catch total — silencioso si no hay PerformanceObserver.
          */}

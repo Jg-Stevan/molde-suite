@@ -1,12 +1,12 @@
 /**
- * R-27 (H-17, auditoría 2026-11-16) — CONTRATO compartido de la tienda e14.
+ * R-27 (H-17, auditoría 2026-11-16) — CONTRATO compartido de la tienda de Tamiz.
  * La ex tienda-dios `src/lib/documento/store.ts` quedó partida en slices de dominio
  * (`src/lib/documento/store/*.ts`); ESTE módulo es la única fuente de la forma del
  * estado: la interfaz completa (campos + acciones, con su documentación) y
  * los tipos que cruzan slices (Vista, DocumentoEnCurso) o que la
  * fachada re-exporta a los consumidores.
  * Toda la data nace del bridge (D1) — las vistas nunca tocan el bridge
- * directamente. STITCH REDESIGN (SPEC-e14-redesign-stitch §4/D2): el sistema
+ * directamente. STITCH REDESIGN (SPEC-redesign-stitch §4/D2): el sistema
  * de notificaciones flotantes queda ELIMINADO (estado + acción + call-sites).
  * El feedback vive en la UI persistente de estado (píldoras, nube, bloque
  * ENVIADO, franja del visor, feedback en botón).
@@ -22,7 +22,7 @@ import type { ImagenSimuladaId } from "../simulacion-imagenes";
 // junto con la cola/bandeja (src/lib/documento/masiva/ y MasivaView retirados).
 export type Vista = "escanear" | "analizando" | "revision" | "historial" | "resumen";
 
-/** KIT e14-simulacion-imagenes-v1: opciones de simulación por imagen.
+/** KIT simulacion-imagenes-v1: opciones de simulación por imagen.
  *  SOLO store↔dispararEscaneo; el bridge resuelve el File por
  *  `imagenSimulada`. NO lleva score ni atajos: el pipeline es el MISMO de
  *  IMPORTAR. */
@@ -51,7 +51,7 @@ export interface DocumentoStore {
   fuente: FuenteCaptura;
   /** Archivo elegido para la fuente ARCHIVO (L2 lo consume). */
   archivoPendiente: File | null;
-  /** KIT e14-remediacion-movil-v1 (D4 — P2 #24): bandera SÍNCRONA del
+  /** KIT remediacion-movil-v1 (D4 — P2 #24): bandera SÍNCRONA del
    *  IMPORTAR — nace en el `onChange` del input file (el procesamiento del
    *  archivo es async ~1-2 s antes de setArchivoPendiente) y BLOQUEA el
    *  disparo automático de la cámara mientras vuela. Si el disparo automático
@@ -66,7 +66,7 @@ export interface DocumentoStore {
   analisisResuelto: boolean;
   /** L5 §7.5: true mientras el bridge re-corre el pipeline del RECORTE. */
   recortando: boolean;
-  /** KIT e14-recorte-manual-v1 (T2): aviso visible cuando el pipeline del
+  /** KIT recorte-manual-v1 (T2): aviso visible cuando el pipeline del
    *  recorte FALLA (error duro — el catch silencioso se acabó). El catch
    *  sólo avisa: no cambia el gate ni el score. `null` = sin error; se
    *  limpia al iniciar un recorte y a los ~6 s (píldora en REVISIÓN). */
@@ -102,7 +102,7 @@ export interface DocumentoStore {
    *  `evaluarMoldeMultipagina` y el veredicto resultante manda en el acta.
    *  `null` = flujo de una página de siempre. */
   documentoEnCurso: DocumentoEnCurso | null;
-  /** KIT e14-optimizacion-v1 (T5): contador en memoria de sesión «por qué
+  /** KIT optimizacion-v1 (T5): contador en memoria de sesión «por qué
    *  no se envió» — espejo PASIVO de desenlaces YA ocurridos. Sin
    *  persistencia (igual que historial): se resetea al recargar. Claves:
    *  advertencia:<techo> · revision:clasif-<nivel> · rechazo:<tipo>. */
@@ -120,7 +120,7 @@ export interface DocumentoStore {
   avanzarSimulacion: () => void;
   setFuente: (fuente: FuenteCaptura) => void;
   setArchivoPendiente: (archivo: File | null) => void;
-  /** KIT e14-remediacion-movil-v1 (D4): setea/limpia la bandera síncrona del
+  /** KIT remediacion-movil-v1 (D4): setea/limpia la bandera síncrona del
    *  IMPORTAR (llamar SIEMPRE en el onChange, antes de cualquier await). */
   setImportPendiente: (v: boolean) => void;
   /** Registra el <video> vivo de la cámara (null al detener el stream). */
@@ -130,14 +130,14 @@ export interface DocumentoStore {
    *  CONTINÚA el ciclo de repetición si el acta previa sigue sin resolver
    *  (RECHAZADA o EN_REVISION_HUMANA «repetir-primero») — el contador cuenta
    *  CAPTURAS; ciclo nuevo (ENVIADA/OPTIMA/ADVERTENCIA/agotada) → 1.
-   *  KIT e14-simulacion-imagenes-v1: `sim` presente SOLO cuando el disparo
+   *  KIT simulacion-imagenes-v1: `sim` presente SOLO cuando el disparo
    *  viene de la galería (simularImagen) — enruta el MISMO camino con fuente
    *  SIMULACION + imagen elegida; los guards de ARCHIVO/CAMARA no aplican y
    *  no consume archivoPendiente/framePendiente. */
   dispararEscaneo: (intento?: number, sim?: OpcionesSimEscaneo) => Promise<void>;
   /** Destello de captura del shell (key nueva = animación desde cero). */
   destellar: () => void;
-  /** KIT e14-simulacion-imagenes-v1: dispara el MISMO camino de
+  /** KIT simulacion-imagenes-v1: dispara el MISMO camino de
    *  dispararEscaneo (REVISIÓN, banner, toast y ACTAS idénticos) con la
    *  fuente SIMULACION y la imagen elegida en la galería (catálogo en
    *  ./simulacion-imagenes). El pipeline corre EXACTAMENTE como «Importar»
@@ -200,7 +200,7 @@ export interface DocumentoStore {
    * bridge.recortar re-ejecuta el pipeline con el quad manual (F5-MANUAL) y
    * NO consume intento. F4/D37: `rotacionNueva` hornea la rotación LOCAL
    * del editor (undefined = conserva acta.rotation). Toast según resultado.
-   * KIT e14-recorte-manual-v1 (T2): devuelve `true` si el recorte RESOLVIÓ
+   * KIT recorte-manual-v1 (T2): devuelve `true` si el recorte RESOLVIÓ
    * (éxito o timeout-controlado — el acta se actualizó) y `false` en error
    * duro (el editor NO se cierra — REVISIÓN pinta `errorRecorte`).
    */
@@ -214,11 +214,11 @@ export interface DocumentoStore {
   /**
    * F-OCR del lab (EditorView.tsx L1360-1395, D39): re-reconoce el texto del
    * acta sobre la PROCESADA y lo guarda. Toaster = copia de los toasts del lab
-   * (títulos en mayúsculas = estilo de toasts e14, descripciones verbatim).
+   * (títulos en mayúsculas = estilo de toasts de Tamiz, descripciones verbatim).
    */
   reconocerTextoActa: () => Promise<void>;
   /** Contador «por qué no se envió» (extraído de analisisCompletado —
-   *  kit e14-optimizacion-v1 T5 A2): MISMAS claves, mismo Set anti-dup por
+   *  kit optimizacion-v1 T5 A2): MISMAS claves, mismo Set anti-dup por
    *  id, mismo incremento. Lo llama el flujo normal (analisisCompletado). */
   contarMotivoNoEnvioActa: (acta: Documento) => void;
   /** KIT errores-operador-v1 (plan 3.1 — U1/C5): aviso PERSISTENTE del visor.
@@ -248,7 +248,7 @@ export interface DocumentoStore {
   }) => void;
   /** Descarta el aviso del visor (botón × de la franja). */
   descartarAvisoVisor: () => void;
-  /** KIT e14-remediacion-movil-v1 (A4 + H3): la auto-captura quedó
+  /** KIT remediacion-movil-v1 (A4 + H3): la auto-captura quedó
    *  DESARMADA tras un fallo de sesión OCR (fin del bucle condenado de
    *  ~6 s). Persiste al remontar ScanView y NO la deshace el re-arme D9 al
    *  reabrir la cámara — era justo lo que reconstruía el bucle condenado
@@ -270,7 +270,7 @@ export interface DocumentoStore {
    *  cancelación dirigida a su generación) — sin acta fantasma ni rescate
    *  del watchdog. */
   cancelarAnalisis: () => void;
-  /** KIT e14-remediacion-movil-v1 (A3 — P0 #4): el análisis fue INTERRUMPIDO
+  /** KIT remediacion-movil-v1 (A3 — P0 #4): el análisis fue INTERRUMPIDO
    *  por el ocultamiento de la app (visibilitychange → hidden con
    *  vista === "analizando" — lo llama AnalyzingView). Desenlace EXPLÍCITO:
    *  fila de historial «— INTERRUMPIDA» + aviso del visor + bandera de
@@ -342,7 +342,7 @@ export interface DocumentoEnCurso {
 // composición de la fachada `store.ts`): escribir cualquier campo y leer el
 // estado COMPLETO (DocumentoStore) sin importar la fachada (cero ciclos).
 
-/** set de la tienda e14 (mismo tipo que pasa `create<DocumentoStore>`). */
-export type E14Set = StoreApi<DocumentoStore>["setState"];
-/** get de la tienda e14 — siempre devuelve el estado completo. */
-export type E14Get = StoreApi<DocumentoStore>["getState"];
+/** set de la tienda de Tamiz (mismo tipo que pasa `create<DocumentoStore>`). */
+export type DocumentoSet = StoreApi<DocumentoStore>["setState"];
+/** get de la tienda de Tamiz — siempre devuelve el estado completo. */
+export type DocumentoGet = StoreApi<DocumentoStore>["getState"];

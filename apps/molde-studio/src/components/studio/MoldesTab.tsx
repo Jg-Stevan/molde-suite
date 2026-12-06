@@ -668,7 +668,7 @@ export default function MoldesTab() {
             <p className="font-medium">{moldes.length === 0 ? 'Aún no hay moldes' : 'Sin resultados para este filtro'}</p>
             <p className="max-w-md text-sm text-on-surface-variant">
               {moldes.length === 0
-                ? 'Crea un molde desde cero o importa un JSON existente (formato universal v3 o el molde E-14 v2 anterior, que se convierte automáticamente).'
+                ? 'Crea un molde desde cero o importa un JSON existente (formato universal v3 o el molde v2 anterior, que se convierte automáticamente).'
                 : 'Ningún molde cumple con la búsqueda o el filtro rápido seleccionado.'}
             </p>
           </CardContent>
@@ -949,7 +949,7 @@ export default function MoldesTab() {
                 aria-label="Archivo JSON del molde"
               />
               <p className="text-[11px] leading-4 text-muted-foreground">
-                Prellena campos y metas desde un JSON exportado (formato universal v3 o molde E-14, que se
+                Prellena campos y metas desde un JSON exportado (formato universal v3 o molde, que se
                 convierte automáticamente). El nombre y la categoría que escribas arriba tienen precedencia.
               </p>
               {jsonMoldeNuevo ? (
@@ -988,7 +988,7 @@ export default function MoldesTab() {
           <DialogHeader>
             <DialogTitle>Importar molde</DialogTitle>
             <DialogDescription>
-              Acepta un molde universal v3, un molde E-14 v2 anterior (se convierte) o la
+              Acepta un molde universal v3, un molde v2 anterior (se convierte) o la
               SALIDA CHANDRA (datalab-convert): el humano define el mapa, la máquina lo ejecuta.
             </DialogDescription>
           </DialogHeader>

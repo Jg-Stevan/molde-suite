@@ -2,7 +2,7 @@
 
 /**
  * REVISIÓN (§7.4–§7.5) — documento + banner por estado + CTAs.
- * STITCH REDESIGN (SPEC-e14-redesign-stitch Rev. 1 §3.2, mocks 2-6): UN
+ * STITCH REDESIGN (SPEC-redesign-stitch Rev. 1 §3.2, mocks 2-6): UN
  * mismo esqueleto con 6 vestidos — TopBar (en page.tsx: retro + píldora de
  * estado + nube) + banner de ubicación (mono, dot del estado; ruta con `>`
  * en óptima/enviada) + chips grid-cols-3 (activo sólido del color del
@@ -39,7 +39,7 @@ import { ZoomableVisor } from "@/lib/documento/ui/ZoomableVisor";
 import { DOCUMENTO_NO_RECONOCIDO, notaDelBanner, tituloDelAviso } from "@/lib/documento/ui/banner";
 import { tonoDeStatus } from "@/lib/documento/checklist";
 // VERIFICACIÓN DOCUMENTAL (mock del mantenedor, 2026-11-16) — P4 del plan
-// PLAN-AJUSTES-VISUALES (adaptación E-14 del zip): overlay sobre la foto con
+// PLAN-AJUSTES-VISUALES (adaptación visual del zip): overlay sobre la foto con
 // acordeón por estado (P4) y documento sin plantilla → «NO RECONOCIDO».
 import { VerificacionDocumental } from "../VerificacionDocumental";
 // FitScale (P5 del plan): la FOTO es el único elemento flexible — se escala
@@ -403,7 +403,7 @@ export function ReviewView() {
   // pantallas siguen usando su propio selector.
   const recortando = useDocumentoStore((s) => s.recortando);
   const aplicarRecorte = useDocumentoStore((s) => s.aplicarRecorte);
-  // KIT e14-recorte-manual-v1 (T2): fallo del recorte VISIBLE — píldora sobre
+  // KIT recorte-manual-v1 (T2): fallo del recorte VISIBLE — píldora sobre
   // el editor (que NO se cierra en error duro).
   const errorRecorte = useDocumentoStore((s) => s.errorRecorte);
   const rotarFoto = useDocumentoStore((s) => s.rotarFoto);
@@ -530,9 +530,9 @@ export function ReviewView() {
   }, [visorAbierto]);
 
   // G4 (KIT camara-visor-v1) — botón «Imagen»: descarga la foto PROCESADA
-  // (la evidencia que ve el visor — D3 del kit; e14 NO reprocesa a 4032:
+  // (la evidencia que ve el visor — D3 del kit; Tamiz NO reprocesa a 4032:
   // el pipeline ya produce fotoProcesada definitiva). Nombre de archivo:
-  // DOCUMENTO_CAPTURA_<hora>. Feedback en el propio botón (estilo e14, D2).
+  // DOCUMENTO_CAPTURA_<hora>. Feedback en el propio botón (estilo Tamiz, D2).
   const descargarImagen = async (): Promise<void> => {
     const foto = acta?.fotoProcesada;
     if (!foto) return;
@@ -566,7 +566,7 @@ export function ReviewView() {
   // `dotUbicacion`, que no alimentaban otra cosa.
   const notaBanner = notaDelBanner(acta);
 
-  // §D4 (SPEC-e14-score-ocr): el visor NUNCA queda vacío — sin
+  // §D4 (SPEC-score-ocr): el visor NUNCA queda vacío — sin
   // fotoProcesada (detección con excepción/timeout) o procesada SIN tinta
   // (warp degenerado sobre superficie lisa → blanco puro) se muestra la
   // ORIGINAL con nota tenue. Con tinta (aunque poca, p. ej. la borrosa
@@ -591,7 +591,7 @@ export function ReviewView() {
   const mostrarCruda = Boolean(acta.fotoOriginal) && fotoSinTinta && !hayCamposOverlay;
   const fotoVisible = mostrarCruda ? acta.fotoOriginal : acta.fotoProcesada;
   const mostrandoOriginal = mostrarCruda;
-  // §D8.4/AC4/AC14 (SPEC-e14-score-ocr Rev. 3) + SERIE 1 (sync-visor
+  // §D8.4/AC4/AC14 (SPEC-score-ocr Rev. 3) + SERIE 1 (sync-visor
   // §3): contain UNIVERSAL (REV. 2 — visor invariante por score; el
   // precedente as-is ya lo estrenó). El warp real produce un acta ALTA
   // (aspecto de página ~0.46–0.7) y la tarjeta flex-1 tiene otro aspecto →
@@ -731,7 +731,7 @@ export function ReviewView() {
         return { texto: `${scoreTxt} · DOCUMENTO INCOMPLETO${acta.rechazo.detalle ? ` · ${acta.rechazo.detalle}` : ""}`, tono: "crit" as const };
       if (acta.rechazo?.tipo === "BAJO")
         return { texto: `${scoreTxt} · SCORE BAJO${acta.rechazo.detalle ? ` · ${acta.rechazo.detalle}` : ""}`, tono: "crit" as const };
-      // KIT e14-gate-v2 (G2): marcador obligatorio de votos fallido — copy
+      // KIT gate-v2 (G2): marcador obligatorio de votos fallido — copy
       // CORTO y descriptivo (decisión del mantenedor: SIN guía de cámara).
       // Dueño 2026-12-03: `DOCUMENTO SIN DATOS` fuera — era un SINÓNIMO de la
       // píldora de arriba y la regla 7 no admite sinónimos.
@@ -817,7 +817,7 @@ export function ReviewView() {
   const filaAcciones =
     status !== "ENVIADA" ? (
       // Resto de estados: Recortar · Rotar 90° · Imagen — UNA sola fila de 3
-      // fija (KIT e14-fuera-informes-v1 R-3: fuera la 4ª celda «DIAGNÓSTICO ↓»
+      // fija (KIT fuera-informes-v1 R-3: fuera la 4ª celda «DIAGNÓSTICO ↓»
       // y el grid-cols-4 condicional — el botón manual del paquete ZIP muere
       // con el sistema de informes; grid-cols-3 como toda la barra).
       <div className="w-full flex flex-col gap-2">
@@ -916,7 +916,7 @@ export function ReviewView() {
             lógica: solo se retiró el bloque visual del KIT consenso-frankfurt
             (Task 122, FASE 5 §6.2). */}
 
-        {/* G4 (KIT e14-gate-v2): el banner informativo del envío manual
+        {/* G4 (KIT gate-v2): el banner informativo del envío manual
             fue ELIMINADO — el recorte es un flujo NORMAL: re-evalúa y si
             da OPTIMA se auto-envía (aplicarRecorte → mismo camino de
             analisisCompletado). OPTIMA es un estado TRANSITORIO: nunca se
@@ -1046,7 +1046,7 @@ export function ReviewView() {
               aplicando={recortando}
               onCancelar={() => setEditando(false)}
               onAplicar={(quad, rotacion) => {
-                // KIT e14-recorte-manual-v1 (T2): el editor SOLO se cierra si el
+                // KIT recorte-manual-v1 (T2): el editor SOLO se cierra si el
                 // recorte resolvió (éxito o timeout-controlado → `true`). En
                 // error duro queda ABIERTO — la píldora avisa y el mantenedor
                 // reintenta SIN perder su quad (antes el .then cerraba SIEMPRE).
@@ -1059,7 +1059,7 @@ export function ReviewView() {
           )
         : null}
 
-      {/* KIT e14-recorte-manual-v1 (T2): el fallo del recorte DEJA DE SER
+      {/* KIT recorte-manual-v1 (T2): el fallo del recorte DEJA DE SER
           SILENCIOSO — píldora del estilo existente (tono crit), fija SOBRE
           el overlay del editor (z-[60] > z-50 del QuadEditor) porque el
           editor NO se cierra en error duro. Se limpia sola (~6 s) o al
@@ -1080,7 +1080,7 @@ export function ReviewView() {
         : null}
 
       {/* L5 §7 — PANTALLA COMPLETA: visor modal con F-ZOOM (SERIE 1
-          e14-sync-visor §4 — COPIA del stage del lab): pinza 1×–6×
+          sync-visor §4 — COPIA del stage del lab): pinza 1×–6×
           anclada · pan con clamps · doble toque 2,5× · rueda · F-COMPARE
           manteniendo pulsado (si hay original) · chip % + RESTABLECER ·
           hint 6 s. Se conservan el role=dialog, el fondo bg-black/90 y
@@ -1268,7 +1268,7 @@ function BtnGuardarCruda({ acta }: { acta: Documento }) {
 export function ReviewCtas() {
   const acta = useDocumentoStore((s) => s.documentoActual);
   const navegar = useDocumentoStore((s) => s.navegar);
-  // G4 (KIT e14-gate-v2) + decisión del dueño 2026-12-04: NO hay envío manual.
+  // G4 (KIT gate-v2) + decisión del dueño 2026-12-04: NO hay envío manual.
   // `enviarActa` se borró del store — lo que es legible se auto-guarda solo
   // (analisisCompletado §4, también tras el recorte y tras el rescate
   // post-timeout) y lo que no es legible sale por REPETIR / GUARDAR CRUDA /

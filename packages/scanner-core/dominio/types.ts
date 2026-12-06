@@ -73,9 +73,9 @@ export interface ResumenMoldeActa {
   campos?: ResumenMoldeCampo[];
   /**
    * ETAPA B — true cuando este resultado MOLDE es el veredicto del acta
-   * (documento NO identificado como E-14 que la biblioteca reconoció): el
+   * (documento NO identificado como documento que la biblioteca reconoció): el
    * score/estado/banner del acta derivan de aquí. false/ausente = evaluación
-   * ADITIVA de siempre (el E-14 manda).
+   * ADITIVA de siempre (el documento manda).
    */
   enrutado?: boolean;
   /**

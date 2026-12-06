@@ -9,12 +9,12 @@
  *  · warn/error — SIEMPRE (útiles en producción: degradaciones visibles en
  *    devtools del operador de mesa, p. ej. divipol → MANUAL).
  *
- * El formato de los mensajes NO cambia (prefijo `[e14] …` incluido en el
+ * El formato de los mensajes NO cambia (prefijo `[tamiz] …` incluido en el
  * propio mensaje del caller) — las trazas que los QA y la consola del mantenedor
  * conocen quedan byte-idénticas en desarrollo.
  *
- * KIT e14-observabilidad-v1 (A1-C3): warn/error TRANSPORTAN al buffer obs
- * (IndexedDB `e14-obs`) — SIEMPRE con:
+ * KIT observabilidad-v1 (A1-C3): warn/error TRANSPORTAN al buffer obs
+ * (IndexedDB `tamiz-obs`) — SIEMPRE con:
  *  · import LAZY (`import("../obs-base/buffer")` dentro del método) — no carga
  *    obs en SSR/edge ni crea ciclos estáticos (logger ← muchos módulos),
  *    con `.catch(() => {})` total.

@@ -16,7 +16,7 @@ import { ITEMS_NAV } from "./items-nav";
 import { abrirAyuda } from "./AyudaOverlay";
 
 /** Marca: documento con brackets de encuadre + línea de escaneo. */
-function MarcaE14() {
+function MarcaSuite() {
   return (
     <span
       className="relative w-10 h-10 rounded-xl bg-ink-2 border border-linea flex items-center justify-center shrink-0"
@@ -55,7 +55,7 @@ export function SideNav() {
     >
       {/* Marca */}
       <div className="px-5 pt-6 pb-5 border-b border-linea/60 flex items-center gap-3">
-        <MarcaE14 />
+        <MarcaSuite />
         <div className="min-w-0">
           <p className="text-s4 font-extrabold tracking-tight text-white leading-tight">
             DIGITALIZADOR

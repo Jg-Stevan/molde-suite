@@ -794,7 +794,7 @@ export default function VerificacionTab() {
           // documento fuente, no solo la primera. Antes `subirFuente(ordenados[0])`
           // dejaba la página 1 como única fuente y la re-ejecución reconstruía un
           // documento incompleto: los campos de las páginas 2+ quedaban
-          // `pagina_faltante` y el score caía (33.3% con el molde E-14).
+          // `pagina_faltante` y el score caía (33.3% con el molde).
           // La corrida solo se declara re-ejecutable multi-página con el SET
           // COMPLETO — un set parcial reproduciría el defecto en silencio.
           const fuentes: string[] = [];
@@ -975,7 +975,7 @@ export default function VerificacionTab() {
         // COMPLETO de páginas fuente (fuente_urls), el documento se reconstruye
         // ENTERO — antes se descargaba solo la página 1 (fuente_url) y los
         // campos de las páginas 2+ quedaban `pagina_faltante` (score 33.3% con
-        // el molde E-14). Las corridas antiguas (pre-corrección) siguen el
+        // el molde). Las corridas antiguas (pre-corrección) siguen el
         // camino de 1 fuente y su aviso de faltantes queda honesto en el toast.
         const urlsPaginas = corrida.fuente_urls && corrida.fuente_urls.length >= 2 ? corrida.fuente_urls : null;
         let doc: Awaited<ReturnType<typeof renderArchivos>>;

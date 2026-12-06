@@ -1,5 +1,5 @@
 /**
- * KIT e14-observabilidad-v1 (A1-C3/C4) — breadcrumbs: el ring buffer 30 en
+ * KIT observabilidad-v1 (A1-C3/C4) — breadcrumbs: el ring buffer 30 en
  * memoria del «cómo llegamos al fallo».
  *
  * · registrarBreadcrumb(b) — push público (ring FIFO, max 30).

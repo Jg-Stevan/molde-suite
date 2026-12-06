@@ -12,7 +12,7 @@ import { sha256HexDeDataUrl } from "../hash";
 import type { HistorialRow } from "@molde-suite/scanner-core/dominio/types";
 import { loadImageMemo } from "@molde-suite/scanner-core/dominio/image-utils";
 import { guardarCrudaEnIdb } from "../jornada";
-import type { E14Get, E14Set, DocumentoStore } from "./tipos";
+import type { DocumentoGet, DocumentoSet, DocumentoStore } from "./tipos";
 
 /** FIX (auditoría 2-a #10): contador de ids de historial — dos filas creadas
  *  en el MISMO milisegundo (envío auto + escalación) colisionaban como React
@@ -28,8 +28,8 @@ function idHistorial(): string {
  *  aplicarRecorte/mejorarFotoActa) — el registro del envío sigue atómico
  *  para la UI porque el set ocurre al final. */
 export async function registrarEnvio(
-  set: E14Set,
-  get: E14Get,
+  set: DocumentoSet,
+  get: DocumentoGet,
   tituloPagina: string,
 ): Promise<{ online: boolean; hora: string }> {
   const bridge = getBridge();
@@ -74,7 +74,7 @@ export async function registrarEnvio(
     },
     ...get().pdfLibro,
   ].slice(0, 30);
-  // KIT e14-sin-relleno-v1: conteo HONESTO de envíos reales (antes el cap
+  // KIT sin-relleno-v1: conteo HONESTO de envíos reales (antes el cap
   // «Math.min(+1, asignadasHoy)» era herencia del seed demo 12/9 — con
   // asignadasHoy 0 congelaba el contador a cero para siempre).
   set({
@@ -127,8 +127,8 @@ export async function registrarEnvio(
  * mesas y huecos no se tocan). Idempotente por acta (capturaArchivada).
  */
 export async function archivarCaptura(
-  set: E14Set,
-  get: E14Get,
+  set: DocumentoSet,
+  get: DocumentoGet,
   titulo: string,
 ): Promise<boolean> {
   const acta = get().documentoActual;
@@ -179,18 +179,18 @@ export async function archivarCaptura(
   return true;
 }
 
-export function tituloPaginaActual(get: E14Get): string {
+export function tituloPaginaActual(get: DocumentoGet): string {
   const { paginaObjetivo, documentoActual } = get();
   const nombre = documentoActual?.evaluacionMolde?.moldeNombre || documentoActual?.titulo || "DOCUMENTO";
   const pagina = paginaObjetivo?.pagina ?? 1;
   return `${nombre} — P${pagina}`;
 }
 
-/** Slice envío: estado inicial (jornada a cero — KIT e14-sin-relleno-v1) +
+/** Slice envío: estado inicial (jornada a cero — KIT sin-relleno-v1) +
  *  acciones de envío/escalación. */
 export function crearEnvio(
-  set: E14Set,
-  get: E14Get,
+  set: DocumentoSet,
+  get: DocumentoGet,
 ): Pick<
   DocumentoStore,
   | "completadas"

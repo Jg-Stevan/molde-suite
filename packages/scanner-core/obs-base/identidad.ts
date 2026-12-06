@@ -1,9 +1,9 @@
 /**
- * KIT e14-observabilidad-v1 (A1-C1) — identidad ANÓNIMA del rastreo.
+ * KIT observabilidad-v1 (A1-C1) — identidad ANÓNIMA del rastreo.
  *
  * · idSesion() — UUID por sesión de página (en memoria, muere al cerrar).
  * · idDispositivo() — UUID anónimo PERSISTENTE en localStorage
- *   `e14-obs-device-id` (clave del contrato README-KITS §4.1).
+ *   `tamiz-obs-device-id` (clave del contrato README-KITS §4.1).
  * · appVersion() — de package.json (resolveJsonModule — Next lo soporta).
  * · fnv1a8() — FNV-1a 32-bit → 8 hex: el hash compartido de obs (digests
  *   de errores y hash de actaId en perf — CERO PII: jamás sale un id plano,
@@ -18,7 +18,7 @@
 // paquete no lee el package.json de ninguna app (§3.4 del mapa).
 import { configObsBase } from "./config";
 
-const CLAVE_DISPOSITIVO = "e14-obs-device-id";
+const CLAVE_DISPOSITIVO = "tamiz-obs-device-id";
 
 let sesionMemo: string | null = null;
 

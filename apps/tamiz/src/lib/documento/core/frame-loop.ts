@@ -109,7 +109,7 @@ export class CameraFrameLoop {
   private dynamicThrottleMs = 65; // ~15 FPS en gama alta, hasta 200ms (~5 FPS) en gama baja
 
   /*
-   * KIT e14-remediacion-movil-v1 (C3 #20): modo espera eliminado — era código muerto (setIdle sin llamadores; idleMode inalcanzable). La decisión del plan era cablear (2 fps de espera en REVISIÓN) o borrar: se BORRA porque cablear exige medición en dispositivo (protocolo §12.7) no disponible; el régimen real (backpressure + throttle 200 ms) queda byte-idéntico.
+   * KIT remediacion-movil-v1 (C3 #20): modo espera eliminado — era código muerto (setIdle sin llamadores; idleMode inalcanzable). La decisión del plan era cablear (2 fps de espera en REVISIÓN) o borrar: se BORRA porque cablear exige medición en dispositivo (protocolo §12.7) no disponible; el régimen real (backpressure + throttle 200 ms) queda byte-idéntico.
    */
 
   private quadHistory: QuadSample[] = [];
