@@ -18,7 +18,7 @@
  * inactivo = `tinta-2`. El marcador ocupa altura siempre para que el layout no
  * baile. SIN indicador home — `pb-safe` conserva la zona segura iOS. El badge
  * de conteo de la sesión sobrevive sobre HISTORIAL (data-driven, solo si
- * actasSesion > 0). El slot `children` (CTAs de ReviewCtas en REVISIÓN) se
+ * documentosSesion > 0). El slot `children` (CTAs de ReviewCtas en REVISIÓN) se
  * conserva sobre la barra, igual que antes.
  */
 import type { ReactNode } from "react";
@@ -35,7 +35,7 @@ export function BottomNav({
 }) {
   const vista = useDocumentoStore((s) => s.vista);
   const navegar = useDocumentoStore((s) => s.navegar);
-  const actasSesion = useDocumentoStore((s) => s.actasSesion);
+  const documentosSesion = useDocumentoStore((s) => s.documentosSesion);
 
   const itemLateral = ({ vista: v, label, Icon }: ItemNav) => {
     const activo = vista === v;
@@ -50,9 +50,9 @@ export function BottomNav({
       >
         <span className="relative">
           <Icon className="h-5 w-5" />
-          {v === "historial" && actasSesion > 0 && (
+          {v === "historial" && documentosSesion > 0 && (
             <span className="absolute -right-2.5 -top-1.5 rounded-full bg-marca px-1.5 py-px font-mono text-s1 font-bold text-ok-tinta tabular-nums">
-              {actasSesion}
+              {documentosSesion}
             </span>
           )}
         </span>

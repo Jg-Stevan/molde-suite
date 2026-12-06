@@ -73,7 +73,7 @@ export interface DocumentoStore {
   errorRecorte: string | null;
   /** F2 §F2.2: true mientras el bridge re-procesa la foto con un filtro. */
   revelando: boolean;
-  actasSesion: number;
+  documentosSesion: number;
   /** Bloque 2.6 — libro de SESIÓN para la exportación PDF (JPEG 1280 por
    *  documento, tope FIFO 30 — memoria acotada; NUNCA dataURLs de 12 MP). */
   pdfLibro: PdfLibroEntry[];
@@ -116,7 +116,7 @@ export interface DocumentoStore {
   /** KIT actas-vivas-paginas-v1 (FASE A): un tick del SIM VIVO — «sube» un
    *  documento al guion demo (marca la próxima página como OK cada 5 s).
    *  Overlay de VISTA: SOLO escribe simUltima/simCompleta,
-   *  JAMÁS historial/completadas/actasSesion. */
+   *  JAMÁS historial/completadas/documentosSesion. */
   avanzarSimulacion: () => void;
   setFuente: (fuente: FuenteCaptura) => void;
   setArchivoPendiente: (archivo: File | null) => void;

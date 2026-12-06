@@ -31,7 +31,14 @@ import type { HistorialRow } from "@molde-suite/scanner-core/dominio/types";
 // fundido; cada callsite conserva su texto de contexto, ver ./idb.ts).
 import { pedir } from "./idb";
 
-const DB_NOMBRE = "e14-jornada-v1";
+/** DECISIÓN del dueño (inventario P1): la base deja de llamarse
+ *  `e14-jornada-v1` (resto del dominio electoral) → `tamiz-jornada-v1`.
+ *  IndexedDB no renombra bases: la PRIMERA lectura con la base nueva vacía
+ *  copia los tres stores de la legada (cursor a cursor, ver
+ *  `migrarBaseLegada`) y la borra. Fallo de la legada → la nueva sigue
+ *  limpia (arranque fresco honesto, jamás tumba el escaneo). */
+const DB_NOMBRE = "tamiz-jornada-v1";
+const DB_NOMBRE_LEGADO = "e14-jornada-v1";
 const DB_VERSION = 2;
 const STORE_ESTADO = "estado";
 const STORE_ACTA = "acta";
@@ -43,7 +50,10 @@ const KEY_ACTA = "en-revision";
  *  en una jornada de 100+ actas con re-escaneos). */
 export const TOPE_HISTORIAL = 200;
 
-const VERSION_FORMATO = 1;
+/** v2 — renombre `actasSesion` → `documentosSesion` (inventario P1). Los
+ *  registros v1 se normalizan EN CALIENTE al leer (mismo criterio del plan
+ *  e68: normalizar solo al leer); versiones desconocidas → null. */
+const VERSION_FORMATO = 2;
 
 /** Estado liviano de la jornada (lo que sobrevive a una recarga). */
 // knip C3: de-export — uso SOLO interno (cargar/guardarJornada).
@@ -52,10 +62,25 @@ interface EstadoJornada {
   historial: HistorialRow[];
   completadas: number;
   asignadasHoy: number;
-  actasSesion: number;
+  documentosSesion: number;
   colaOffline: number;
   solicitudesRescaneo: number;
   motivosNoEnvio: Record<string, number>;
+}
+
+/** Registro del formato 1 (pre-renombre): el contador de la sesión se
+ *  llamaba `actasSesion`. Lo normaliza `normalizarEstadoJornada`. */
+type EstadoJornadaV1 = Omit<EstadoJornada, "documentosSesion"> & { actasSesion: number };
+
+/** VERSION_FORMATO 2 en caliente: v1 llega con `actasSesion` y sale con
+ *  `documentosSesion` (el store entero ya usa el nombre nuevo). */
+function normalizarEstadoJornada(registro: EstadoJornada): EstadoJornada | null {
+  if (registro.version === VERSION_FORMATO) return registro;
+  if (registro.version === 1) {
+    const { actasSesion, ...resto } = registro as unknown as EstadoJornadaV1;
+    return { ...resto, documentosSesion: actasSesion ?? 0, version: VERSION_FORMATO };
+  }
+  return null;
 }
 
 let dbSingleton: IDBDatabase | null = null;
@@ -152,18 +177,93 @@ function notificarFallo(contexto: FalloEscrituraJornada["contexto"], err: unknow
   }
 }
 
+/** Migración de la base LEGADA (`e14-jornada-v1`) a la nueva. Copia SOLO los
+ *  huecos (estado/slot/crudas vacíos en la nueva — si el operador ya escribió
+ *  algo, lo nuevo manda y la legada se descarta), cierra y borra la legada.
+ *  Naturalmente idempotente: tras el primer éxito la legada ya no existe y
+ *  las siguientes llamadas son no-ops baratos (open que aborta su creación). */
+async function migrarBaseLegada(nueva: IDBDatabase): Promise<void> {
+  let legada: IDBDatabase | null = null;
+  try {
+    legada = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open(DB_NOMBRE_LEGADO);
+      // La legada solo DEBE existir: si no existe, open() sin versión
+      // dispararía una creación vacía — abortar el upgrade lo impide.
+      req.onupgradeneeded = () => req.transaction?.abort();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error ?? new Error("SIN_BASE_LEGADA"));
+    });
+    const vacio = async (nombre: string): Promise<boolean> => {
+      if (!nueva.objectStoreNames.contains(nombre)) return true;
+      const total = await pedir<number>(
+        nueva.transaction(nombre, "readonly").objectStore(nombre).count(),
+        "IDB_NUEVA_CONTAR",
+      );
+      return total === 0;
+    };
+    // LEE todo primero (cursor sobre la legada) y escribe DESPUÉS en una tx
+    // nueva: la tx de escritura debe recibir su primer put síncronamente en
+    // su tarea de creación — si se abre vacía esperando el cursor, se
+    // auto-commitea antes del primer put (pitfall clásico de IndexedDB).
+    const base = legada;
+    const leerTodo = (nombre: string) =>
+      new Promise<{ clave: IDBValidKey; valor: unknown }[]>((resolve, reject) => {
+        const pares: { clave: IDBValidKey; valor: unknown }[] = [];
+        const req = base.transaction(nombre, "readonly").objectStore(nombre).openCursor();
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) return resolve(pares);
+          pares.push({ clave: cursor.key, valor: cursor.value });
+          cursor.continue();
+        };
+        req.onerror = () => reject(req.error ?? new Error("IDB_LEGADA_LEER"));
+      });
+    const copiarStore = async (nombre: string) => {
+      const pares = await leerTodo(nombre);
+      if (!pares.length) return;
+      await new Promise<void>((resolve, reject) => {
+        const tx = nueva.transaction(nombre, "readwrite");
+        const destino = tx.objectStore(nombre);
+        for (const { clave, valor } of pares) {
+          // «crudas» tiene keyPath «id» (la clave viaja DENTRO del valor y
+          // put() con clave externa lanzaría DataError); «estado» y «acta»
+          // son de clave fuera de línea: hay que pasarla explícita.
+          if (nombre === STORE_CRUDAS) destino.put(valor);
+          else destino.put(valor, clave);
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error ?? new Error("IDB_LEGADA_COPIAR"));
+        tx.onabort = () => reject(tx.error ?? new Error("IDB_LEGADA_COPIAR_ABORTADA"));
+      });
+    };
+    if (await vacio(STORE_ESTADO)) await copiarStore(STORE_ESTADO);
+    if (await vacio(STORE_ACTA)) await copiarStore(STORE_ACTA);
+    if (await vacio(STORE_CRUDAS)) await copiarStore(STORE_CRUDAS);
+    legada.close();
+    indexedDB.deleteDatabase(DB_NOMBRE_LEGADO);
+  } catch {
+    // sin base legada / ilegible / bloqueada: la nueva sigue limpia
+  } finally {
+    legada?.close();
+  }
+}
+
 /** Carga la jornada persistida. null si no hay registro o la versión del
- *  formato no es la esperada (arranque fresco honesto — sin migraciones
- *  frágiles entre versiones de desarrollo). */
+ *  formato es desconocida (arranque fresco honesto). El formato 1 (contador
+ *  `actasSesion`) se normaliza al leer; la base legada `e14-jornada-v1` se
+ *  migra en la primera lectura con huecos. */
 export async function cargarJornada(): Promise<EstadoJornada | null> {
   try {
     const db = await abrirJornada();
+    // La base dejó de llamarse e14-jornada-v1: la primera lectura copia la
+    // legada antes de leer (migración P1; no-op si ya migró o nunca existió).
+    await migrarBaseLegada(db);
     const registro = await pedir<EstadoJornada | undefined>(
       db.transaction(STORE_ESTADO, "readonly").objectStore(STORE_ESTADO).get(KEY_ESTADO),
       "IDB_JORNADA_LEER",
     );
-    if (!registro || registro.version !== VERSION_FORMATO) return null;
-    return registro;
+    if (!registro) return null;
+    return normalizarEstadoJornada(registro);
   } catch {
     return null; // IDB caída → arranque fresco (honesto)
   }
@@ -366,6 +466,9 @@ export async function guardarActaEnRevision(acta: Documento | null): Promise<voi
 export async function leerActaEnRevision(): Promise<Documento | null> {
   try {
     const db = await abrirJornada();
+    // Misma migración que cargarJornada: el slot «acta» de la legada debe
+    // estar en la nueva ANTES de leerlo (arrancarJornada lee estado → slot).
+    await migrarBaseLegada(db);
     const registro = await pedir<SlotActa | Documento | null>(
       db.transaction(STORE_ACTA, "readonly").objectStore(STORE_ACTA).get(KEY_ACTA),
       "IDB_ACTA_LEER",
