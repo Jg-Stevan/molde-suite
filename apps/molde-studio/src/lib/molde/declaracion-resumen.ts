@@ -139,22 +139,3 @@ export function agregarDeclaracion(
     ocultos: ocultos.length ? ocultos : undefined,
   };
 }
-
-/** Quita un campo de la declaración (NO borra el campo del molde). La lista
- *  se conserva (aunque quede vacía): vacía = resumen sin datos declarados. */
-export function quitarDeclaracion(
-  config: ConfigResumen | null | undefined,
-  campoId: string,
-): ConfigResumen {
-  const prev = config ?? {};
-  const campos = (prev.campos ?? []).filter((id) => id !== campoId);
-  const etiquetas = { ...(prev.etiquetas ?? {}) };
-  delete etiquetas[campoId];
-  const ocultos = (prev.ocultos ?? []).filter((id) => id !== campoId);
-  return {
-    ...prev,
-    campos,
-    etiquetas: Object.keys(etiquetas).length ? etiquetas : undefined,
-    ocultos: ocultos.length ? ocultos : undefined,
-  };
-}

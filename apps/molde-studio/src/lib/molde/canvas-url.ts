@@ -17,11 +17,21 @@ import { canvasMotor } from '@/lib/ocr/ocr-client';
 import { escalarCanvas } from '@/lib/ocr/pdf-client';
 import { repo } from '@/lib/repo';
 
-async function imagenACanvas(url: string): Promise<HTMLCanvasElement> {
+/** Decodificación ÚNICA de la imagen de referencia (las tres escalas la
+ *  consumen; la escala la aplica el llamador sobre el naturalSize). El
+ *  `crossOrigin='anonymous'` es inofensivo en same-origin y evita el canvas
+ *  manchado si una referencia viniera de otra ruta servida. */
+export async function decodificarImagen(url: string): Promise<HTMLImageElement> {
   const img = new Image();
+  img.crossOrigin = 'anonymous';
   // En modo estático la URL puede ser una clave IndexedDB: se resuelve a object URL.
   img.src = await repo.resolverUrl(url);
   await img.decode();
+  return img;
+}
+
+async function imagenACanvas(url: string): Promise<HTMLCanvasElement> {
+  const img = await decodificarImagen(url);
   const c = document.createElement('canvas');
   c.width = img.naturalWidth;
   c.height = img.naturalHeight;
@@ -54,10 +64,7 @@ export function canvasDe(url: string): Promise<HTMLCanvasElement> {
 // interpolados que la cámara del operador no produce. El editor sigue calibrando
 // sobre el render de 1000 px; este canvas solo alimenta el motor OCR.
 async function imagenACanvasMotor(url: string): Promise<HTMLCanvasElement> {
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.src = await repo.resolverUrl(url);
-  await img.decode();
+  const img = await decodificarImagen(url);
   const c = document.createElement('canvas');
   c.width = img.naturalWidth;
   c.height = img.naturalHeight;

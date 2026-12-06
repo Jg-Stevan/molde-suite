@@ -294,8 +294,9 @@ de sitios donde el programa se contradice a sí mismo.
   `fechaDeTexto` (Tamiz, lee el .md) vs `fechaLegible` (Studio, formatea un valor), `veredictoDe`
   (display de Studio) vs `clasificarDesenlace` (motor de Tamiz), y el cuarto `pedir`
   (`almacen.ts:35-40`, 6 líneas, radio prohibido).
-  *(Los pares Chandra salieron de esta lista con la vía datalab: `chandra-bridge.ts` e
-  `importar-chandra.ts` se retiraron el 2026-12-06 — D1 + decisión del dueño, CAMBIOS #72.)*
+  *(Los pares Chandra quedaron disueltos: `importar-chandra.ts` (Studio) y
+  `chandra-bridge.ts` (Tamiz) se retiraron el 2026-12-06 — D1 + decisión del
+  dueño, CAMBIOS #72. El serializador `conversion/` del sidecar sigue vivo.)*
 - **Falsos positivos del censo de exports (Fase G), para no re-medirlos**: los 8 exports residuales
   de `apps/molde-studio/src/components/ui/*` son librería vendida por shadcn (`components.json` está
   en el repo y la CLI regenera esos archivos), no superficie propia. Y `comoXYXY` aparece duplicada

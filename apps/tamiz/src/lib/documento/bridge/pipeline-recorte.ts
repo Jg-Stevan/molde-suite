@@ -8,7 +8,8 @@ import { senalDeLectura } from '@molde-suite/scanner-core/dominio/senal-lectura'
 import { processImage } from '@molde-suite/scanner-core/core/image-processor';
 import type { Quad } from '@molde-suite/scanner-core/core/types';
 import type { Documento, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
-import type { OrigenQuad } from '@molde-suite/scanner-core/core/image-processor';
+// (revisión 2026-12-06): el import de OrigenQuad salió con el parámetro
+// _quadOrigen — recibido y nunca usado en todo el pipeline de recorte.
 import type { ResultadoGate } from './protocolo';
 import { conRampa } from './progreso';
 import { calidadDeActa, contrasteEfectivoDe, esquinasDeActa, scoreDeCalidad } from './calidad';
@@ -48,7 +49,6 @@ export async function correrPipelineRecorte(
   quad: Quad,
   rotacion: number,
   emitir: (p: ProgresoAnalisis) => void,
-  _quadOrigen?: OrigenQuad | 'pagina-completa' | null,
   manual = false,
   parcial: ParcialRecorte = {},
 ): Promise<Documento> {

@@ -436,7 +436,10 @@ export default function VerificacionTab() {
   const corridaActualDesactualizada = detalle
     ? esCorridaDesactualizada(detalle.updated_at ?? detalle.createdAt)
     : false;
-  const moldeSucio = Boolean(molde && moldeDB && JSON.stringify(molde) !== moldeDB.json);
+  // El «sucio» compara por JSON pero memoizado (patrón de EditorTab): sin el
+  // useMemo, cada render de Verificación re-serializa el molde completo.
+  const moldeJson = useMemo(() => (molde ? JSON.stringify(molde) : null), [molde]);
+  const moldeSucio = Boolean(moldeJson && moldeDB && moldeJson !== moldeDB.json);
 
   const guardarDesdeBanner = async () => {
     setGuardandoBanner(true);

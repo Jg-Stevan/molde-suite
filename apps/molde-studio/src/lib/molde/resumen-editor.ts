@@ -26,11 +26,10 @@ import {
 import { evaluarDocumentoUniversal } from '@/lib/molde/universal-engine';
 import { resumenDeCorrida, type ResumenCorrida } from '@/lib/molde/resumen-corrida';
 import type { MoldeUniversal } from '@/lib/molde/universal-types';
-import { canvasMotorDe } from '@/lib/molde/canvas-url';
+import { canvasMotorDe, decodificarImagen } from '@/lib/molde/canvas-url';
 import { ocrLines } from '@/lib/ocr/ocr-client';
 import { MOTOR_LITERT } from '@/lib/ocr/ocr-motor';
 import { cargarOcr, guardarOcr } from '@/lib/ocr/ocr-persistencia';
-import { repo } from '@/lib/repo';
 
 /** Identidad del motor en el sidecar: la MISMA constante que ejecuta la capa
  *  del editor (`MOTOR_LITERT` de ocr-motor.ts). Si cambia el motor del editor,
@@ -54,12 +53,10 @@ const PROVEEDOR_BLOQUEADO: ProveedorOcr = {
     Promise.reject(new Error('resumen del editor: rescates OCR desactivados (vista previa)')),
 };
 
-/** Canvas de la imagen escalado a las dims EXACTAS del OCR persistido. */
+/** Canvas de la imagen escalado a las dims EXACTAS del OCR persistido
+ *  (las bboxes de las líneas viven en ese espacio de píxeles). */
 async function canvasEnDims(imagen: string, dims: { w: number; h: number }): Promise<HTMLCanvasElement> {
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.src = await repo.resolverUrl(imagen);
-  await img.decode();
+  const img = await decodificarImagen(imagen);
   const c = document.createElement('canvas');
   c.width = dims.w;
   c.height = dims.h;

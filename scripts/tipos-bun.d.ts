@@ -30,10 +30,11 @@ interface ScriptProcess {
 }
 declare var process: ScriptProcess;
 
-// ── Buffer (solo lo que usan medir-pagina.ts y generar-sidecar-campo.ts) ────
+// ── Buffer (solo lo que usa generar-sidecar-campo.ts) ────
 // `Uint8Array<ArrayBuffer>`: con la lib genérica de TS 5.7+ un Buffer es SIEMPRE
 // no-shared; extender `Uint8Array` a secas (ArrayBufferLike) lo hacía no-asignable
-// a los parámetros `Uint8Array` de zlib/Bun.write y rompía medir-pagina en cada paso.
+// a los parámetros `Uint8Array` de zlib/Bun.write y rompía el typecheck en cada paso.
+// (medir-pagina.ts, el otro consumidor, salió del repo el 2026-12-06 — sin referencias.)
 interface Buffer extends Uint8Array<ArrayBuffer> {
   toString(encoding?: string, start?: number, end?: number): string;
   readUInt32BE(offset: number): number;
