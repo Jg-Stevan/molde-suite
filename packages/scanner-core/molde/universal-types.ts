@@ -813,14 +813,6 @@ export interface MoldeUniversal {
  *  SCHEMA_VERSION_MOLDE no cambia. */
 export const MOLDE_UNIVERSAL_VERSION = '3.6.0';
 
-/** Colores por tipo de campo (Tailwind) — ontología de visión del diseño Stitch. */
-export const COLOR_TIPO: Record<TipoCampo, string> = {
-  texto: 'sky',
-  presencia: 'emerald',
-  firma: 'violet',
-  checkbox: 'amber',
-};
-
 export function hexTipo(tipo: string): string {
   switch (tipo) {
     case 'texto':

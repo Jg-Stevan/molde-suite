@@ -56,11 +56,6 @@ export function proveedorOcr(): ProveedorOcr {
   return proveedor;
 }
 
-/** ¿Hay proveedor registrado? (para UIs que deshabilitan el flujo sin OCR). */
-export function hayProveedorOcr(): boolean {
-  return proveedor !== null;
-}
-
 /** JPEG de página/campo para previews — replicado del pdf-client del Studio
  * (escala a maxW y comprime); vive aquí para que el motor no dependa del
  * cliente PDF de una app concreta. */

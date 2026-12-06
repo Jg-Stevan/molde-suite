@@ -75,8 +75,9 @@ function gauss8(A: number[][], b: number[]): Matriz8 {
   return h as Matriz8;
 }
 
-/** Aplica la homografía a un punto. */
-export function aplicarHomografia(H: Matriz8, x: number, y: number): { x: number; y: number } {
+/** Aplica la homografía a un punto. Interna: el único consumidor es
+ *  warpPerspectiva (inventario P1: sin llamador externo). */
+function aplicarHomografia(H: Matriz8, x: number, y: number): { x: number; y: number } {
   const d = H[6] * x + H[7] * y + 1;
   return { x: (H[0] * x + H[1] * y + H[2]) / d, y: (H[3] * x + H[4] * y + H[5]) / d };
 }
