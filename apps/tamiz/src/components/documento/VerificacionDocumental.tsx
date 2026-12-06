@@ -23,10 +23,10 @@
  *        «DOCUMENTO NO RECONOCIDO» + qué hacer (regla 7 de AGENTS.md).
  *
  * Lo TÉCNICO (geometría de la página, confianza por campo, diagnóstico para el
- * chat que autoró el molde) salió del panel y tiene que aterrizar en el visor
- * «VER LO LEÍDO» — PENDIENTE. Los módulos puros que lo calculan
- * (`ui/forense.ts`, `molde/diagnostico-chat.ts`) están probados por tests pero
- * hoy NO los consume ninguna pantalla: siguen a la espera de ese pendiente.
+ * chat que autoró el molde) salió del panel y tenía que aterrizar en el visor
+ * «VER LO LEÍDO». Decisión del dueño (2026-12-06, D1): `diagnostico-chat.ts` y
+ * `conversion/chandra-bridge.ts` se RETIRAN (con sus tests); `ui/forense.ts`
+ * se CONSERVA probado por tests a la espera de ese visor.
  *
  * Los datos siguen siendo los MISMOS data-driven de lib/documento/checklist.ts
  * (cero lógica nueva en el motor, solo la piel del mock).
