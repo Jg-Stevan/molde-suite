@@ -41,7 +41,7 @@ import type {
   ResultadoValidacion,
 } from '@molde-suite/scanner-core/molde/universal-types';
 import type {
-  ResumenMoldeActa,
+  ResumenMoldeDocumento,
   ResumenMoldeCampo,
 } from '@molde-suite/scanner-core/dominio/types';
 import type { VeredictoMolde } from './enrutamiento';
@@ -97,7 +97,7 @@ function validacionesDe(molde: MoldeUniversal, filas: ResumenMoldeCampo[]): Resu
 
  interface ResultadoReevaluacion {
   /** Resumen re-derivado (mismo moldeNombre, campos con overrides aplicados). */
-  resumen: ResumenMoldeActa;
+  resumen: ResumenMoldeDocumento;
   /** Veredicto nuevo del acta (SOLO si el resumen era el veredicto — enrutado). */
   veredicto: VeredictoMolde | null;
   /** Todos los obligatorios presentes/válidos tras la edición (§4). */
@@ -111,7 +111,7 @@ function validacionesDe(molde: MoldeUniversal, filas: ResumenMoldeCampo[]): Resu
  * estado honesto sin la definición — el llamador conserva el acta intacta).
  */
 export function reevaluarResumenConEdiciones(
-  resumenPrevio: ResumenMoldeActa,
+  resumenPrevio: ResumenMoldeDocumento,
   molde: MoldeUniversal,
   valoresEditados: Record<string, string | boolean>,
 ): ResultadoReevaluacion {
@@ -201,7 +201,7 @@ export function reevaluarResumenConEdiciones(
     validaciones.some((v) => v.ok !== true) ||
     campos.some((c) => c.estado === 'requiere_revision');
 
-  const resumen: ResumenMoldeActa = {
+  const resumen: ResumenMoldeDocumento = {
     ...resumenPrevio,
     total,
     ok: okCount,

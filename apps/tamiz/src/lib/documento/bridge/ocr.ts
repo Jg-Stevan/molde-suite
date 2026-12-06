@@ -59,7 +59,7 @@ export async function reconocerTesseractPagina(
     const texto = (data.text ?? '').trim() || lines.map((l) => l.texto).join('\n');
     const ms = Math.round(performance.now() - t0);
     logger.info(
-      `[e14] ocr-pagina motor=tesseract psm=3 lado=${Math.max(W, H)} lineas=${lines.length} ` +
+      `[tamiz] ocr-pagina motor=tesseract psm=3 lado=${Math.max(W, H)} lineas=${lines.length} ` +
         `chars=${texto.length} conf=${conf == null ? '·' : conf.toFixed(2)} ms=${ms}`,
     );
     onProgress?.(1);

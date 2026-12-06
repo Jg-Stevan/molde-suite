@@ -9,7 +9,7 @@
  * vive en el obs/tipos.ts de CADA app, que re-exporta esta base.
  */
 /**
- * KIT e14-observabilidad-v1 — contratos del módulo obs.
+ * KIT observabilidad-v1 — contratos del módulo obs.
  * SOLO tipos: cero lógica runtime. Fuente de verdad: README-KITS.md §4.
  */
 import type { ResumenLectura } from "./eventos-lectura";
@@ -45,7 +45,7 @@ export interface PerfActa {
    *  lectura (motor aceptante, intentos con gate, ms por motor). Ausente en
    *  perf legacy — jamás inventar (D57: campo opcional al final). */
   lectura?: ResumenLectura;
-  // KIT e14-remediacion-movil-v1 (B1 — P0 #3 + P1 #22) — ADITIVOS AL FINAL
+  // KIT remediacion-movil-v1 (B1 — P0 #3 + P1 #22) — ADITIVOS AL FINAL
   // (D57): la muestra del caso PEOR ya no se pierde. `vencido: true` marca la
   // emisión del WATCHDOG (el pipeline no terminó — los parciales son los que
   // existían al vencer; B3 deja el exceso medido, no invisible). `camino`
@@ -58,7 +58,7 @@ export interface PerfActa {
   tramos?: TramosOcr;
 }
 
-/** KIT e14-remediacion-movil-v1 (B3 — P1 #9): tramos del OCR SIN atribuir.
+/** KIT remediacion-movil-v1 (B3 — P1 #9): tramos del OCR SIN atribuir.
  *  `msCrops` (recortes por caja) · `msSegundaPasada` (re-OCR/ROI del
  *  escalonado — antes fuera de intentos/msPorMotor) · `msProbe` (sondeo de
  *  orientación consolidado) · `msBanda` (2.ª pasada del sello — antes suma
@@ -79,7 +79,7 @@ export interface SaludSnapshot {
   storageLibreMB: number | null;
   tier: Tier;
   tierInferido: boolean;
-  /** KIT e14-obs-hang-atribucion-v1 (§F v1.1) — Date.now() al CAPTURAR. Sin
+  /** KIT tamiz-obs-hang-atribucion-v1 (§F v1.1) — Date.now() al CAPTURAR. Sin
    *  ts, las narrativas de memoria (picos/GC/recuperación) son indatables
    *  (dictamen 1045/1048: baterías 0.74 → 0.54 → 0.53 = horas de span, no un
    *  ciclo de una corrida). AUSENTE en eventos legacy — jamás inventar. */
@@ -98,7 +98,7 @@ export interface UsoContador {
  *  momentos — jamás contenido de actas. breadcrumbs = los últimos 30 al
  *  momento del congelón (Breadcrumb ya es sin-contenido por contrato). */
 export interface HangEvento {
-  fuente: "drift" | "longtask" | "hang-en-curso"; // drift = gap del intervalo 500 ms · longtask = PerformanceObserver · hang-en-curso = marca del WAL drenada al arranque (KIT e14-obs-hang-atribucion-v1 §C — la duración real murió con la página: duracionMs = umbralMs, mínimo demostrable §1; resumenHangsDe ya filtra typeof duracionMs === "number" y el mínimo es honesto para cuenta/mayor/total)
+  fuente: "drift" | "longtask" | "hang-en-curso"; // drift = gap del intervalo 500 ms · longtask = PerformanceObserver · hang-en-curso = marca del WAL drenada al arranque (KIT tamiz-obs-hang-atribucion-v1 §C — la duración real murió con la página: duracionMs = umbralMs, mínimo demostrable §1; resumenHangsDe ya filtra typeof duracionMs === "number" y el mínimo es honesto para cuenta/mayor/total)
   duracionMs: number; // gap REAL medido (kit: captura el gap real) o duración de la task
   umbralMs: number; // umbral que disparó el registro (3 000 drift · 50 longtask)
   breadcrumbs: Breadcrumb[]; // contexto de navegación alrededor (sin contenido)
@@ -108,13 +108,13 @@ export interface HangEvento {
    *  real del informe 1230: 117 s de pantalla bloqueada contaban como hang).
    *  Eventos legacy sin el campo → tratar como visible (`?? true`). */
   visible: boolean;
-  /** KIT e14-obs-hang-atribucion-v1 (D58) — última operación REGISTRADA al
+  /** KIT tamiz-obs-hang-atribucion-v1 (D58) — última operación REGISTRADA al
    *  detectarse el hang (§A — vocabulario append-only). Ausente = sin
    *  registro (eventos legacy / nada marcado — jamás inventar). */
   op?: string;
   /** Edad de la marca al emitir (ms) — el sesgo es parte del dato. */
   opEdadMs?: number;
-  // ─── KIT e14-obs-hang-atribucion-v1 (§C.6) — SOLO fuente "hang-en-curso" ───
+  // ─── KIT tamiz-obs-hang-atribucion-v1 (§C.6) — SOLO fuente "hang-en-curso" ───
   /** epoch ms del último beat ANTES del silencio (marca del WAL). */
   inicio?: number;
   /** epoch ms en que el worker cruzó el umbral (marca del WAL). */

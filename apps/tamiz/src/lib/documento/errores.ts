@@ -31,7 +31,7 @@ export const TEXTO_MOTIVO: Record<MotivoOperador, string> = {
   MEMORIA_AGOTADA: 'La memoria del motor se agotó. Toca RECARGAR para continuar.',
 };
 
-/** A4 (kit e14-remediacion-movil-v1) — ¿el fallo es de memoria del motor OCR
+/** A4 (kit remediacion-movil-v1) — ¿el fallo es de memoria del motor OCR
  *  (std::bad_alloc de ONNX Runtime)? Familia medida en el A13: `bad_alloc`,
  *  ERROR_CODE 6, «Can't create a session», RangeError de ArrayBuffer. El
  *  store la usa para reiniciar el runtime real y reintentar UNA vez. */

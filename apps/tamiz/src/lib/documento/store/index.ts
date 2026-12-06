@@ -1,4 +1,4 @@
-// Índice del store e14 (zustand): compone los slices navegación + envío +
+// Índice del store de Tamiz (zustand): compone los slices navegación + envío +
 // captura/análisis/edición y expone useDocumentoStore + tipos.
 
 import { create } from 'zustand';
@@ -14,7 +14,7 @@ import { crearNavegacion } from './navegacion';
 import { archivarCaptura, crearEnvio, registrarEnvio, tituloPaginaActual } from './envio';
 import { moldeActivo, paginasEsperadas } from '../molde/registry';
 import { veredictoDeResumen } from '../molde/enrutamiento';
-import type { ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/types';
+import type { ResumenMoldeDocumento } from '@molde-suite/scanner-core/dominio/types';
 import type { DocumentoEnCurso } from './tipos';
 import {
   borrarCrudasDeIdb,
@@ -31,9 +31,9 @@ import { DETALLE_TIMEOUT } from '../bridge/protocolo';
 import { leerFlags } from '../flags';
 import { datosDeActa, decidirAutoGuardado, procedeArchivadoAutomatico } from '../politica/auto-guardado';
 import { editarCampoActa } from './edicion';
-import type { E14Get, E14Set, E14Store } from './tipos';
+import type { DocumentoGet, DocumentoSet, DocumentoStore } from './tipos';
 
-export type { E14Store } from './tipos';
+export type { DocumentoStore } from './tipos';
 
 // ---------------------------------------------------------------------------
 // Slice de CAPTURA + ANÁLISIS + EDICIÓN (la parte que faltaba del store).
@@ -46,7 +46,7 @@ let rotandoFotoEnVuelo = false;
 
 /** Título humano del registro de archivo/envío. El nombre del MOLDE enrutado
  *  identifica el documento; sin identificación cae al título genérico. */
-function tituloDeArchivo(get: E14Get, respaldo?: string | null): string {
+function tituloDeArchivo(get: DocumentoGet, respaldo?: string | null): string {
   const acta = get().documentoActual;
   return (
     acta?.evaluacionMolde?.moldeNombre ||
@@ -67,8 +67,8 @@ function tituloDeArchivo(get: E14Get, respaldo?: string | null): string {
  *  veredicto real (si termina en envío, se retira) — una sola fila por documento
  *  (doctrina §5). */
 export async function reevaluarTrasEdicionDeCaptura(
-  set: E14Set,
-  get: E14Get,
+  set: DocumentoSet,
+  get: DocumentoGet,
   marca: string,
 ): Promise<void> {
   const acta = get().documentoActual;
@@ -127,10 +127,10 @@ function reciclarWorkersPostEscaneo(): void {
 }
 
 function crearCaptura(
-  set: (partial: Partial<E14Store> | ((s: E14Store) => Partial<E14Store>)) => void,
-  get: () => E14Store,
+  set: (partial: Partial<DocumentoStore> | ((s: DocumentoStore) => Partial<DocumentoStore>)) => void,
+  get: () => DocumentoStore,
 ): Pick<
-  E14Store,
+  DocumentoStore,
   | 'documentoActual'
   | 'paginaObjetivo'
   | 'fuente'
@@ -262,7 +262,7 @@ function crearCaptura(
             return await bridge.escanearActa(opciones);
           } catch (errPrimero) {
             if (!esFalloMemoriaMotor(errPrimero)) throw errPrimero;
-            logger.error('[e14] sesión OCR caída (familia bad_alloc) — 1 reintento', {
+            logger.error('[tamiz] sesión OCR caída (familia bad_alloc) — 1 reintento', {
               mensaje: errPrimero instanceof Error ? errPrimero.message : String(errPrimero),
             });
             // Desarmar la auto-captura hasta interacción del operador (fin del
@@ -383,7 +383,7 @@ function crearCaptura(
           });
           return;
         }
-        let resumen: ResumenMoldeActa | null = null;
+        let resumen: ResumenMoldeDocumento | null = null;
         let loteSinEvaluar = false;
         try {
           const { evaluarMoldeMultipagina } = await import('../molde/evaluacion');
@@ -865,9 +865,9 @@ function crearCaptura(
 // ---------------------------------------------------------------------------
 
 function crearJornada(
-  set: (partial: Partial<E14Store> | ((s: E14Store) => Partial<E14Store>)) => void,
-  get: () => E14Store,
-): Pick<E14Store, 'arrancarJornada' | 'reiniciarJornada' | 'contarMotivoNoEnvioActa'> {
+  set: (partial: Partial<DocumentoStore> | ((s: DocumentoStore) => Partial<DocumentoStore>)) => void,
+  get: () => DocumentoStore,
+): Pick<DocumentoStore, 'arrancarJornada' | 'reiniciarJornada' | 'contarMotivoNoEnvioActa'> {
   return {
     arrancarJornada: async () => {
       try {
@@ -877,7 +877,7 @@ function crearJornada(
             historial: registro.historial.slice(-TOPE_HISTORIAL),
             completadas: registro.completadas,
             asignadasHoy: registro.asignadasHoy,
-            actasSesion: registro.actasSesion,
+            documentosSesion: registro.documentosSesion,
             colaOffline: registro.colaOffline,
             solicitudesRescaneo: registro.solicitudesRescaneo,
             motivosNoEnvio: registro.motivosNoEnvio,
@@ -907,7 +907,7 @@ function crearJornada(
         historial: [],
         completadas: 0,
         asignadasHoy: 0,
-        actasSesion: 0,
+        documentosSesion: 0,
         colaOffline: 0,
         solicitudesRescaneo: 0,
         motivosNoEnvio: {},
@@ -921,7 +921,7 @@ function crearJornada(
         historial: [],
         completadas: 0,
         asignadasHoy: 0,
-        actasSesion: 0,
+        documentosSesion: 0,
         colaOffline: 0,
         solicitudesRescaneo: 0,
         motivosNoEnvio: {},
@@ -945,13 +945,13 @@ function crearJornada(
 // Composición del store.
 // ---------------------------------------------------------------------------
 
-export const useDocumentoStore = create<E14Store>()((set, get) => ({
+export const useDocumentoStore = create<DocumentoStore>()((set, get) => ({
   ...crearNavegacion(set, get),
   ...crearEnvio(set, get),
   ...crearCaptura(set, get),
   ...crearJornada(set, get),
   // Estado derivado restante (contadores de sesión).
-  actasSesion: 0,
+  documentosSesion: 0,
   pdfLibro: [],
   completadas: 0,
   asignadasHoy: 0,
@@ -989,7 +989,7 @@ if (typeof window !== 'undefined') {
       historial: s.historial.slice(-TOPE_HISTORIAL),
       completadas: s.completadas,
       asignadasHoy: s.asignadasHoy,
-      actasSesion: s.actasSesion,
+      documentosSesion: s.documentosSesion,
       colaOffline: s.colaOffline,
       solicitudesRescaneo: s.solicitudesRescaneo,
       motivosNoEnvio: s.motivosNoEnvio,

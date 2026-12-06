@@ -73,11 +73,11 @@ async function ocrTextoUnico(
     // BUG CORREGIDO (worker compartido): el PSM/whitelist fijado para el recorte
     // quedaba vigente para toda la sesión — el OCR de PÁGINA COMPLETA de la
     // PÁGINA SIGUIENTE del motor universal corría en modo "una línea" (psm 7)
-    // y todas sus anclas fallaban (también afectaba moldes multipágina E-14).
+    // y todas sus anclas fallaban (también afectaba moldes multipágina).
     // tesseract.js v7 no expone getParameters, así que la restauración es
     // explícita al estado que el OCR de página completa espera: PSM AUTO ('3',
     // el default de createWorker) sin whitelist — el mismo valor que asumen
-    // ocrLines (aquí) y el OCR de bandas de E-14 (lib/documento/ocr/tesseract.ts).
+    // ocrLines (aquí) y el OCR de bandas del documento (lib/documento/ocr/tesseract.ts).
     const cambio = Boolean(opts?.psm || opts?.whitelist !== undefined);
     if (cambio) {
       await worker.setParameters({

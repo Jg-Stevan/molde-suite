@@ -16,7 +16,7 @@ import { ITEMS_NAV } from "./items-nav";
 import { abrirAyuda } from "./AyudaOverlay";
 
 /** Marca: documento con brackets de encuadre + línea de escaneo. */
-function MarcaE14() {
+function MarcaSuite() {
   return (
     <span
       className="relative w-10 h-10 rounded-xl bg-ink-2 border border-linea flex items-center justify-center shrink-0"
@@ -44,7 +44,7 @@ function MarcaE14() {
 export function SideNav() {
   const vista = useDocumentoStore((s) => s.vista);
   const navegar = useDocumentoStore((s) => s.navegar);
-  const actasSesion = useDocumentoStore((s) => s.actasSesion);
+  const documentosSesion = useDocumentoStore((s) => s.documentosSesion);
   const online = useDocumentoStore((s) => s.online);
   const colaOffline = useDocumentoStore((s) => s.colaOffline);
 
@@ -55,7 +55,7 @@ export function SideNav() {
     >
       {/* Marca */}
       <div className="px-5 pt-6 pb-5 border-b border-linea/60 flex items-center gap-3">
-        <MarcaE14 />
+        <MarcaSuite />
         <div className="min-w-0">
           <p className="text-s4 font-extrabold tracking-tight text-white leading-tight">
             DIGITALIZADOR
@@ -105,9 +105,9 @@ export function SideNav() {
                   {hint}
                 </span>
               </span>
-              {v === "actas" && actasSesion > 0 && (
+              {v === "historial" && documentosSesion > 0 && (
                 <span className="shrink-0 px-1.5 py-0.5 bg-marca text-black font-mono font-bold text-s2 rounded-full shadow-sm tabular-nums">
-                  {actasSesion}
+                  {documentosSesion}
                 </span>
               )}
             </button>
@@ -147,7 +147,7 @@ export function SideNav() {
               Documentos de sesión
             </span>
             <span className="font-mono text-s5 font-extrabold text-white tabular-nums">
-              {String(actasSesion).padStart(2, "0")}
+              {String(documentosSesion).padStart(2, "0")}
             </span>
           </div>
         </div>

@@ -191,13 +191,18 @@ const DEROGADO = [
 ];
 const DBS_PERMITIDAS = new Set([
   'tamiz-moldes-v1', // biblioteca de moldes: definición de reglas, sin dato de documento
-  'e14-jornada-v1',  // archivo del turno: SALIDA consultable, jamás fuente de verdad
+  'e14-jornada-v1',  // (LEGADA — inventario P1) nombre viejo del turno: la migración la lee,
+                     // copia sus registros y la borra; jamás se crea nueva
+  'tamiz-jornada-v1', // archivo del turno: SALIDA consultable, jamás fuente de verdad
+                      // (renombrada desde e14-jornada-v1, misma causa)
   'keyval-store',    // caché de tesseract.js (./spa.traineddata): modelo, no documento
   'molde-studio',    // laboratorio de autoría: el papel fuente se necesita PARA calibrar;
                      // `pruebas.resultadoJson` es salida histórica, no alimenta un veredicto nuevo
-  'e14-obs',         // métricas y errores (tope 500, TTL 30 d). Riesgo residual: el tipo
+  'e14-obs',         // (LEGADA — inventario P2) nombre viejo del buffer obs; ya no se crea
+  'tamiz-obs',       // métricas y errores (tope 500, TTL 30 d). Riesgo residual: el tipo
                      // `datos` admite Record<string, unknown> — por eso el texto leído no
                      // puede añadirse aquí, lo corteja esta misma guarda al revisar diffs
+                     // (renombrada desde e14-obs, misma causa)
 ]);
 // Escritura de lecturas/campos/OCR a localStorage: la forma exacta que tendría una
 // caché que sustituye una lectura. Se ancla al patrón, no al archivo, para que una

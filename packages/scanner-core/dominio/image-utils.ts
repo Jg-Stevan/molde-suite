@@ -5,7 +5,7 @@
  *
  * F-ROT-RAPID — rota una data URL en múltiplos de 90° SIN reprocesar el
  * pipeline (warp+enhance). Matemáticamente equivalente: el warp ya ocurrió y
- * el realce es conmutativo con rotaciones de 90°. e14 usa la rotación
+ * el realce es conmutativo con rotaciones de 90°. Tamiz usa la rotación
  * horneada en `Documento.rotation` para el PDF (§6: el adaptador ya la pasa al
  * ScanDocument).
  */
@@ -33,7 +33,7 @@ function encodePngDataUrl(canvas: HTMLCanvasElement): Promise<string> {
 
 import { loadImage } from "../core/image-processor";
 
-/** KIT e14-optimizacion-v1 (T1): memo de decodificación tope 2 — la
+/** KIT optimizacion-v1 (T1): memo de decodificación tope 2 — la
  *  MISMA dataURL del acta en vuelo se decodifica UNA vez aunque 4-5 etapas
  *  del pipeline la pidan (tinta/vacía/completitud/banda/calidad). Tope 2 =
  *  solo el acta en vuelo: RAM acotada (lección L7 de hidratación/RAM), el
@@ -205,7 +205,7 @@ export function canvasCon(ancho: number, alto: number): HTMLCanvasElement {
 
 
 /**
- * §D4 (SPEC-e14-score-ocr) — cobertura de TINTA de la foto PROCESADA.
+ * §D4 (SPEC-score-ocr) — cobertura de TINTA de la foto PROCESADA.
  * El realce por defecto es B/N adaptativo (Bradley-Roth + despeckle del
  * core): binario — tinta ≈ 0, papel ≈ 255. Un warp de un quad degenerado
  * sobre una superficie LISA queda blanco puro → «sin tinta» → REVISIÓN
@@ -248,7 +248,7 @@ export async function procesadaVaciaDataUrl(url: string): Promise<boolean> {
 
 /**
  * Rota una data URL `deg` grados (múltiplos de 90) con canvas puro.
- * El lab devuelve también miniatura/w/h para su carrusel; e14 solo consume
+ * El lab devuelve también miniatura/w/h para su carrusel; Tamiz solo consume
  * `url` (los demás campos se conservan por fidelidad de la copia).
  */
 export async function rotateProcessedDataUrl(

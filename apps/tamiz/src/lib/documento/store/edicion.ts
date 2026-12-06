@@ -23,10 +23,10 @@ import { reevaluarResumenConEdiciones, campoEditable } from '../molde/edicion';
 import { candidatosDeSesion } from '../molde/enrutamiento';
 import { guardarActaEnRevision } from '../jornada';
 import { registrarEnvio, tituloPaginaActual } from './envio';
-import type { E14Get, E14Set } from './tipos';
+import type { DocumentoGet, DocumentoSet } from './tipos';
 
 /** Título de la fila al editar — el mismo del acta (sin re-derivar). */
-function tituloDeEdicion(get: E14Get, acta: Documento): string {
+function tituloDeEdicion(get: DocumentoGet, acta: Documento): string {
   return (
     acta.titulo ||
     acta.evaluacionMolde?.moldeNombre ||
@@ -41,8 +41,8 @@ function tituloDeEdicion(get: E14Get, acta: Documento): string {
  * indisponible — el panel conserva el valor anterior).
  */
 export async function editarCampoActa(
-  set: E14Set,
-  get: E14Get,
+  set: DocumentoSet,
+  get: DocumentoGet,
   campoId: string,
   valor: string | boolean,
 ): Promise<boolean> {

@@ -1,9 +1,9 @@
 /**
- * KIT e14-observabilidad-v1 (A1-C2) — buffer CIRCULAR de eventos en
+ * KIT observabilidad-v1 (A1-C2) — buffer CIRCULAR de eventos en
  * IndexedDB VANILLA (patrón de masiva/cola.ts, DB PROPIA — jamás abrir la
  * de la cola masiva).
  *
- * Contrato README-KITS §4.1/§4.3: DB `e14-obs` v1, store `eventos` con
+ * Contrato README-KITS §4.1/§4.3: DB `tamiz-obs` v1, store `eventos` con
  * keyPath `id` e índice por `ts` · tope 500 · TTL 30 días (FIFO: al pasarse
  * el tope se borran los MÁS VIEJOS por ts).
  *
@@ -20,12 +20,12 @@ import { agregarErrores, digestDe } from "./digest";
 import { obtenerBreadcrumbs } from "./breadcrumbs";
 import type { ErroresAgrupados, EventoObs } from "./tipos";
 
-const DB_NOMBRE = "e14-obs";
+const DB_NOMBRE = "tamiz-obs";
 const DB_VERSION = 1;
 const STORE = "eventos";
 export const TOPE_EVENTOS = 500; // contrato §4.1 (constante expuesta para tests)
 export const TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 días
-// KIT e14-remediacion-movil-v1 (B2.4) — cuota PROPIA del tipo "hang": un
+// KIT remediacion-movil-v1 (B2.4) — cuota PROPIA del tipo "hang": un
 // longtask > 50 ms emite un evento y en mitad del escaneo hay decenas —
 // inundaban el FIFO de 500 (88-96 % medido) y EXPULSABAN las muestras
 // PerfActa de los escaneos. Máximo 1 hang cada 5 s entra al buffer.
@@ -126,7 +126,7 @@ function completarEvento(e: Omit<EventoObs, "id">): EventoObs {
  *  obs disparado durante la emisión, o un evento que nace del propio
  *  handler de captura) se descarta — el rastreo jamás se auto-rastrea.
  *
- *  KIT e14-remediacion-movil-v1 (B2.2) — el flag pasa de GLOBAL a POR TIPO:
+ *  KIT remediacion-movil-v1 (B2.2) — el flag pasa de GLOBAL a POR TIPO:
  *  antes, un `hang` en vuelo tumbaría un `PerfActa` que llegara en mitad de
  *  su emisión (el descarte era silencioso y global). Con la clave por tipo,
  *  la recursión QUE SE QUIERE CORTAR es la de un evento re-entrante DEL
@@ -135,7 +135,7 @@ function completarEvento(e: Omit<EventoObs, "id">): EventoObs {
  *  rendimiento ya no se come su propia casa. */
 let tipoEnVuelo: string | null = null;
 
-// KIT e14-remediacion-movil-v1 (B2.1) — contador de descartes POR MOTIVO.
+// KIT remediacion-movil-v1 (B2.1) — contador de descartes POR MOTIVO.
 // Ningún descarte queda mudo: appendEvento cuenta cada evento descartado
 // (anti-recursion:<tipo> · cuota-hang · idb-error) y `registrarDescarteBuffer`
 // queda disponible para los emisores que descartan ANTES de llegar aquí
@@ -181,7 +181,7 @@ export function descartesDeBuffer(): Record<string, number> {
   return { ...descartes };
 }
 
-// KIT e14-remediacion-movil-v1 (B2.4) — ventana de la cuota hang.
+// KIT remediacion-movil-v1 (B2.4) — ventana de la cuota hang.
 let ultimoHangAceptado = 0;
 
 /** Abrir el buffer ANTES de usarlo (idempotente — el bootstrap C7 la llama
@@ -227,7 +227,7 @@ export async function appendEvento(e: Omit<EventoObs, "id">): Promise<void> {
 
 /** TTL + tope sobre el contenido real del store (post-append).
  *
- *  KIT e14-remediacion-movil-v1 (B2.3) — la versión anterior hacía
+ *  KIT remediacion-movil-v1 (B2.3) — la versión anterior hacía
  *  `getAll()` de TODO el store + sort POR CADA append (60-87 ms y 701 KB
  *  leídos EN MAIN en mitad del escaneo). Ahora:
  *   · `count()` (barato) decide si hay trabajo.

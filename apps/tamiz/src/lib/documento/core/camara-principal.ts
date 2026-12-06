@@ -38,8 +38,8 @@ const PROBE_TIMEOUT_MS = 2000;
 const OPEN_TIMEOUT_MS = 15_000;
 
 /** Clave de la elección (la misma del upstream: tamiz es la continuación de
- *  e14, y el cacheado es por origen, así que no colisiona con el lab). */
-const MAIN_CAMERA_CACHE_KEY = 'e14-main-camera-v1';
+ *  la app anterior, y el cacheado es por origen, así que no colisiona con el lab). */
+const MAIN_CAMERA_CACHE_KEY = 'tamiz-main-camera-v1';
 
 /** Regla relativa (E15): una trasera con < 65 % del área de la mayor no puede
  *  ser la principal (ultra gran angular/macro), aunque su sonda reporte AF.

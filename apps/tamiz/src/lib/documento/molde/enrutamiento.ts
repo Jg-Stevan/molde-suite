@@ -29,7 +29,7 @@ import {
   UMBRAL_ADMISIBLE_SCORE,
   type EstadoDocumento,
   type RechazoActa,
-  type ResumenMoldeActa,
+  type ResumenMoldeDocumento,
 } from '@molde-suite/scanner-core/dominio/types';
 import { guardarMolde, listarMoldes, mismoPapel } from './almacen';
 import { moldeActivo } from './registry';
@@ -229,7 +229,7 @@ export interface CandidatoMolde {
  *     sobre el ratio de campos (la cabecera identifica aunque una zona del
  *     cuerpo sea ilegible). Desempate: más hits → mayor ratio de campos →
  *     orden de la biblioteca (el molde activo ya viene primero).
- *  2. LEGACY (moldes v3.0-3.3, E-14 incluido): mejor ratio de anclas de campo
+ *  2. LEGACY (moldes v3.0-3.3, documento incluido): mejor ratio de anclas de campo
  *     con el umbral de siempre — intacto.
  */
 export function elegirCandidato(
@@ -269,7 +269,7 @@ export function elegirCandidato(
 
 export interface VeredictoMolde {
   status: EstadoDocumento;
-  /** Score 0-10 del acta (misma escala del gate E-14). */
+  /** Score 0-10 del acta (misma escala del gate documento). */
   score: number;
   rechazo: RechazoActa | null;
 }
@@ -287,7 +287,7 @@ export interface VeredictoMolde {
  *    admisible no hay verde automático.
  *  Sin filas (host viejo / resumen mínimo): faltantes o score bajo el umbral
  *  → DATOS_FALTANTES. Jamás inventa: usa SOLO lo medido. */
-export function veredictoDeResumen(r: ResumenMoldeActa): VeredictoMolde {
+export function veredictoDeResumen(r: ResumenMoldeDocumento): VeredictoMolde {
   const scoreActa = Math.round((r.score / 10) * 10) / 10;
   const faltantes = (motivo: string): VeredictoMolde => ({
     status: 'DATOS_FALTANTES',

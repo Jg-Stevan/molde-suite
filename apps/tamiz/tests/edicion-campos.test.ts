@@ -9,7 +9,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { MoldeUniversal, ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
+import type { MoldeUniversal, ResumenMoldeDocumento, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import type { MoldeUniversal as MoldeDef } from '@molde-suite/scanner-core/molde/universal-types';
 import {
   BANDERA_EDICION,
@@ -37,7 +37,7 @@ function fila(parciales: Partial<ResumenMoldeCampo> & { id: string; etiqueta: st
 }
 
 /** Resumen enrutado con VALOR faltante en «VALOR A PAGAR» (obligatorio). */
-function resumenConFaltante(): ResumenMoldeActa {
+function resumenConFaltante(): ResumenMoldeDocumento {
   const campos = [
     fila({ id: 'suscriptor', etiqueta: 'NÚMERO DE SUSCRIPTOR', obligatorio: true, estado: 'ok', valor: '1234567', conf: 0.9 }),
     fila({ id: 'periodo', etiqueta: 'PERIODO FACTURADO', obligatorio: true, estado: 'ok', valor: '2026-11', conf: 0.88 }),

@@ -25,7 +25,7 @@
 //    líneas (jornada persiste filas livianas, KIT L6) — re-correr es el mismo
 //    comportamiento que la evaluación, sin estado nuevo ni contrato tocado.
 
-import type { ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
+import type { ResumenMoldeDocumento, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import { canvasDesdeDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen';
 import {
   convertirTodo,
@@ -226,7 +226,7 @@ function bandaSuperior(regiones: RegionLayout[]): RegionLayout | null {
  *  sintetizadas. Con `resumen` usa la geometría del molde; sin él, solo bandas. */
 async function paginaDesdeFoto(
   foto: string,
-  resumen: ResumenMoldeActa | null,
+  resumen: ResumenMoldeDocumento | null,
   avisos: string[],
   capturas: CapturaPagina[],
 ): Promise<PaginaPipeline> {
@@ -307,7 +307,7 @@ function recortesDeFirma(paginas: PaginaPipeline[]): Map<string, string> {
 /** Campos del resumen del molde + recorte de firma para el visor. Nunca
  *  inventa: sin resumen de molde devuelve [] y el visor lo declara. */
 function camposParaVisor(
-  resumen: ResumenMoldeActa | null,
+  resumen: ResumenMoldeDocumento | null,
   paginas: PaginaPipeline[],
 ): CampoResumenVisor[] {
   const campos = resumen?.campos ?? [];
@@ -334,7 +334,7 @@ function camposParaVisor(
  *  JSON/MD/HTML datalab-convert. */
 export async function convertirActaAChandra(
   fotos: string[],
-  resumen: ResumenMoldeActa | null,
+  resumen: ResumenMoldeDocumento | null,
 ): Promise<ResultadoConversionChandra> {
   const avisos: string[] = [];
   const paginas: PaginaPipeline[] = [];

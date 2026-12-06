@@ -15,7 +15,7 @@
  * mancha que el motor llama tinta.
  */
 import { describe, expect, test } from "bun:test";
-import type { Documento, ResumenMoldeActa } from "@molde-suite/scanner-core/dominio/types";
+import type { Documento, ResumenMoldeDocumento } from "@molde-suite/scanner-core/dominio/types";
 import { debeEnrutar } from "../src/lib/documento/molde/enrutamiento";
 import { DOCUMENTO_NO_RECONOCIDO, estaIdentificado, textoDelBanner } from "../src/lib/documento/ui/banner";
 
@@ -48,7 +48,7 @@ describe("hoja sin documento → DOCUMENTO NO RECONOCIDO en pantalla", () => {
     ],
     identificado: false,
     enrutado: false,
-  } as unknown as ResumenMoldeActa;
+  } as unknown as ResumenMoldeDocumento;
 
   test("sin texto ni candidato el molde NO está identificado", () => {
     expect(estaIdentificado(sinDocumento)).toBe(false);

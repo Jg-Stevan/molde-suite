@@ -40,7 +40,7 @@ export type OpcionesEscaneoExtendidas = OpcionesEscaneo & {
 };
 
 /** API pública del núcleo de escaneo. */
-export interface E14Bridge {
+export interface BridgeAnalisis {
   escanearActa(opciones: OpcionesEscaneoExtendidas): Promise<Documento>;
   recortar(
     acta: Documento,
@@ -56,3 +56,8 @@ export interface E14Bridge {
   horaEnvio(): string;
   horaHistorial(): string;
 }
+
+/** Alias retrocompatible (renombre Acta→Documento, inventario P1): el nombre
+ *  histórico sigue exportado para consumidores externos; dentro del monorepo
+ *  ya nadie lo usa. Retirable cuando no queden terceros con el nombre viejo. */
+export type E14Bridge = BridgeAnalisis;

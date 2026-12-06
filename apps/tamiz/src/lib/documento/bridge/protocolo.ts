@@ -39,7 +39,7 @@ export const DETALLE_INCOMPLETA = "EL DOCUMENTO ESTÁ CORTADO EN EL ENCUADRE —
 // KIT e63d-escaneo-ya-recortado-v1 (F3.4): copy de la rama escaneo RETIRADO
 // junto con el módulo masiva (el origen del archivo era señal exclusiva del
 // runner MASIVA — sin cola no hay flujos «escaneo»).
-// KIT e14-gate-v2 (FASE G2): detalle del rechazo por el MARCADOR
+// KIT gate-v2 (FASE G2): detalle del rechazo por el MARCADOR
 // OBLIGATORIO de votos fallido — copy CORTO y descriptivo (decisión del
 // mantenedor: SIN guía de cámara). El rechazo directo regresa el flujo a
 // captura (comportamiento existente de RECHAZADA).
@@ -53,7 +53,7 @@ export const DETALLE_BAJO = "NO SE RECONOCE INFORMACIÓN DEL DOCUMENTO — REPIT
 export const DETALLE_ESTRUCTURA = "EL DOCUMENTO NO CORRESPONDE A LA PLANTILLA DEL MOLDE ACTIVO";
 
 /**
- * §D1 (SPEC-e14-score-ocr): SEÑAL DE CONTENIDO del documento — se calcula
+ * §D1 (SPEC-score-ocr): SEÑAL DE CONTENIDO del documento — se calcula
  * DESPUÉS del OCR. El score del mantenedor mide el RECONOCIMIENTO («el score
  * se basa en el reconocimiento del documento por ocr y que esté completo»),
  * no solo las métricas fotográficas. La señal es GENÉRICA (anclas de
@@ -72,12 +72,12 @@ export function senalDeContenido(texto: string): boolean {
 // filo del recorte (tabla de decisión §2 del spec). Historia completa del
 // guard y su calibración: comentario del helper + CHANGES 0-decimoquinto.
 
-/** KIT e14-masiva-ux-v1 (T4) — RETIRADA DEL MÓDULO MASIVA: el runner que
+/** KIT masiva-ux-v1 (T4) — RETIRADA DEL MÓDULO MASIVA: el runner que
  *  pasaba 120_000 ya no existe; el presupuesto opcional y el rescate
  *  post-timeout (e67) siguen disponibles para el flujo individual. */
 export type OpcionesEscaneoConTimeout = OpcionesEscaneo & {
   /** Presupuesto total del pipeline para ESTA llamada (ms). Ausente =
-   *  presupuestoEscaneoEfectivo() (plan por tier — KIT e14-ocr-tessbest-v1:
+   *  presupuestoEscaneoEfectivo() (plan por tier — KIT ocr-tessbest-v1:
    *  ALTO 120_000 desde e67 — 15_000 antes — · MEDIO 240_000 · BAJO 480_000). */
   timeoutMs?: number;
   /** e67-watchdog-rescate-v1 (cambio B — RESCATE post-timeout): el pipeline
@@ -90,7 +90,7 @@ export type OpcionesEscaneoConTimeout = OpcionesEscaneo & {
    *  revierte el rechazo. Firmas intactas.
    *  `tiempoRealMs` = ms reales del pipeline completo (dato, jamás inventado). */
   onRescateTardio?: (acta: Documento, tiempoRealMs: number) => void;
-  /** KIT e14-simulacion-imagenes-v1: imagen del catálogo elegida en la
+  /** KIT simulacion-imagenes-v1: imagen del catálogo elegida en la
    *  galería del visor (fuente SIMULACION). Ausente sin elección = primera
    *  imagen del catálogo. No altera el pipeline: se procesa como IMPORTAR. */
   imagenSimulada?: ImagenSimuladaId;
@@ -107,7 +107,7 @@ export interface ParcialPipeline {
   fotoOriginal?: string;
   /** D57 T2 — ms del probe de orientación (aditivo, diagnóstico). */
   probeMsOrientacion?: number | null;
-  /** KIT e14-remediacion-movil-v1 (B1 — P0 #3): parciales de TIEMPO ya
+  /** KIT remediacion-movil-v1 (B1 — P0 #3): parciales de TIEMPO ya
    *  medidos al vencer el watchdog — el acta de timeout deja de emitir una
    *  muestra sin cuerpo. El pipeline (pipeline.ts) sincroniza este objeto en
    *  cada frontera de fase (decode/detect/proceso/calidad/orient/ocr);
@@ -125,7 +125,7 @@ export interface ParcialPipeline {
  *  firma para poder inyectar el método en `PasosPipelineL2` — mismo contrato). */
 export type CamposActa = {
   fotoProcesada?: string;
-  /** §D4 (SPEC-e14-score-ocr): la procesada salió sin tinta. */
+  /** §D4 (SPEC-score-ocr): la procesada salió sin tinta. */
   procesadaVacia?: boolean;
   /** KIT actas-vivas-paginas-v1 (FASE C): OCR de secciones detectó el
    *  recorte del papel (faltaSeccionInferior). */
@@ -138,7 +138,7 @@ export type CamposActa = {
   calidad?: PageQuality;
   ocrTexto?: string;
   motor?: "worker" | "canvas";
-  /** §D8.3 (SPEC-e14-score-ocr Rev. 3): filtro del acta al nacer —
+  /** §D8.3 (SPEC-score-ocr Rev. 3): filtro del acta al nacer —
    *  "original" cuando el asset sim corrió as-is, "bw" (default del
    *  producto) en el pipeline normal. */
   filtro?: PageFilter;
@@ -148,7 +148,7 @@ export type CamposActa = {
   status: EstadoDocumento;
   rechazo: Documento["rechazo"];
   /** FASE 0 (blueprint DLA): evaluación del molde activo tras el gate. */
-  evaluacionMolde?: import("@molde-suite/scanner-core/dominio/types").ResumenMoldeActa | null;
+  evaluacionMolde?: import("@molde-suite/scanner-core/dominio/types").ResumenMoldeDocumento | null;
   /** PLAN-AGENTE-LAYOUT F4: veredicto del gate estructural (etapa LAYOUT).
    *  null = molde sin layout o modelo no configurado (etapa saltada). */
   estructura?: EstructuraActa | null;
@@ -230,7 +230,7 @@ type PasosMolde = {
       fotoOriginal?: string;
       recorte?: { recortada: boolean; lados?: string[] };
     },
-  ) => Promise<import("@molde-suite/scanner-core/dominio/types").ResumenMoldeActa | null>;
+  ) => Promise<import("@molde-suite/scanner-core/dominio/types").ResumenMoldeDocumento | null>;
 };
 
 /**

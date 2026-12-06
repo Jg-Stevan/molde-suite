@@ -154,7 +154,7 @@ export const MapPinIcon = ({ className = "w-4 h-4" }: IconProps) => (
   </svg>
 );
 
-/** FolderInput (SPEC-e14-cyber-neon-captura §1/§8 — botón IMPORTAR de la fila
+/** FolderInput (SPEC-cyber-neon-captura §1/§8 — botón IMPORTAR de la fila
  *  de disparo: carpeta con flecha entrando; trazo calca el `folder-input` de
  *  lucide, strokeWidth 1.8 como pide la spec). */
 export const FolderImportIcon = ({ className = "w-4 h-4" }: IconProps) => (
@@ -172,7 +172,7 @@ export const FolderImportIcon = ({ className = "w-4 h-4" }: IconProps) => (
 );
 
 /* ══════════════════════════════════════════════════════════════════
-   STITCH REDESIGN (SPEC-e14-redesign-stitch §1) — SVG inline del ZIP
+   STITCH REDESIGN (SPEC-redesign-stitch §1) — SVG inline del ZIP
    copiados TAL CUAL (download/stitch-e14-redesign/...). Se usan en el
    chrome re-vestido; los paths/valores son verbatim de los code.html.
    ══════════════════════════════════════════════════════════════════ */
@@ -356,7 +356,7 @@ export const StitchArrowLeftIcon = ({ className = "w-6 h-6" }: IconProps) => (
 
 // Fuente: lucide-react «gauge» (mismo path que usa la pill del medidor de
 // captura del lab — apps/scanner-lab/src/components/scanner/CameraView.tsx
-// L3410-3414 usa <Gauge/> de lucide). KIT camara-visor-v1 G7: e14 no tiene
+// L3410-3414 usa <Gauge/> de lucide). KIT camara-visor-v1 G7: Tamiz no tiene
 // lucide-react (cero dependencias nuevas) → el path EXACTO del icono,
 // re-vestido con el patrón stroke de los iconos propios.
 export const GaugeIcon = ({ className = "w-4 h-4" }: IconProps) => (

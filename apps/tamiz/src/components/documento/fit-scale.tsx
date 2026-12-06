@@ -1,7 +1,7 @@
 'use client';
 
 /* ============================================================
-   FitScale — P5 del plan PLAN-AJUSTES-VISUALES (adaptado a E-14)
+   FitScale — P5 del plan PLAN-AJUSTES-VISUALES (adaptación visual)
    Escala su contenido con transform:scale para que quepa COMPLETO
    dentro de su contenedor (fit-contain), sin recortes ni scroll.
    En REVISIÓN es lo que hace que la FOTO DEL DOCUMENTO sea el

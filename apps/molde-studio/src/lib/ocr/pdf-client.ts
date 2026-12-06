@@ -107,7 +107,7 @@ export async function renderDocumento(
     await loadingTask.destroy();
     return { canvases, numPaginas: canvases.length, renderMsPorPagina };
   }
-  // imagen suelta (foto recortada del acta)
+  // imagen suelta (foto recortada del documento)
   const bitmap = await createImageBitmap(file);
   const src = document.createElement('canvas');
   src.width = bitmap.width;

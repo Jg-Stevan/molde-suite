@@ -39,7 +39,7 @@ const useAyudaStore = create<{
  *  «export muerto» ≠ «código muerto»; aquí es muerto del todo). */
 export const abrirAyuda = () => useAyudaStore.getState().abrir();
 
-const LS_KEY = "e14-ayuda-vista";
+const LS_KEY = "tamiz-ayuda-vista";
 
 const PASOS = [
   {

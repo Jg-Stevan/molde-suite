@@ -31,7 +31,7 @@ export function capturarFrame(video: HTMLVideoElement): string | null {
   }
 }
 
-// PR-2 upstream (kit e14-masiva-tiempos-v1): memo POR INSTANCIA con WeakMap —
+// PR-2 upstream (kit masiva-tiempos-v1): memo POR INSTANCIA con WeakMap —
 // el GC puede liberar el File y su dataURL; un Map<File,string> fijo retenía
 // hasta 12 dataURLs completos (~50-100 MB en RAM con fotos de 12 MP).
 const cacheDecode = new WeakMap<File, string>();

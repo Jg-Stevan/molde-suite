@@ -1,5 +1,5 @@
 // Formato universal de molde (v3): sirve para CUALQUIER documento con zonas
-// de interés sobre una referencia escaneada. No está acoplado al E-14.
+// de interés sobre una referencia escaneada. No está acoplado al documento.
 //
 // Conceptos:
 // - Coordenadas normalizadas 0-1 (independientes de la resolución de la foto).
@@ -292,7 +292,7 @@ export interface CampoUniversal {
   /**
    * Solo para ancla_relativa: si es true, zona.x es ABSOLUTO (0-1 de la página)
    * y solo y se offsetea desde el ancla. Útil para bandas horizontales que
-   * ocupan columnas fijas del documento (semántica del E-14 fila/banda).
+   * ocupan columnas fijas del documento (semántica del documento fila/banda).
    */
   x_absoluto?: boolean;
   /**
@@ -552,7 +552,7 @@ export interface FixtureMolde {
 // del OCR ("un documento equivocado no debe gastar un OCR completo").
 // ADR-0001 (docs/adr/0001-reglas-layout-aditivas.md): `pagina` y las
 // restricciones de tamaño (minW/maxW/minH/maxH) son campos ADITIVOS sobre el
-// contrato del plan — necesarios para expresar las reglas E-14 validadas.
+// contrato del plan — necesarios para expresar las reglas del documento validadas.
 
 /** Clases canónicas del detector de layout (semántica compartida S/plus-L).
  *  Los alias de otros exportes (p. ej. "Picture", "Table") se NORMALIZAN a
@@ -1676,7 +1676,7 @@ export function erroresMolde(obj: unknown): string[] {
   );
   if (tinta.length > 0) {
     // El BLOQUEO es por molde (letra del plan §E). Medido el 2026-12-04: el acta real
-    // e14 tiene 6 zonas de tinta en la página 2 y solo 2 anclas votantes ahí — bloquear
+    // un documento multipágina tiene 6 zonas de tinta en la página 2 y solo 2 anclas votantes ahí — bloquear
     // por página volvería inguardables moldes que hoy funcionan. Lo por-página se AVISA
     // (`avisosGeometricosDe`) y el motor lo tolera con `arnes_geometria_insuficiente`.
     const votos = anclasGeometricasDe(

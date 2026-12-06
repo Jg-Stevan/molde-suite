@@ -21,7 +21,7 @@
  *   · Tween del quad (L39/L873–887, animador del lab) → REEMPLAZADO: el
  *     aterrizaje del quad corre por rAF propio del lab (easeOutCubic,
  *     TWEEN_MS=280) y las animaciones de contenedor/pulso pasan a CSS
- *     (~280 ms, keyframes en globals.css). e14 NO agrega la lib de animación.
+ *     (~280 ms, keyframes en globals.css). Tamiz NO agrega la lib de animación.
  *   · D19: PROHIBIDO el store del core — el editor es PURO: recibe
  *     fotoOriginal/quadInicial/rotation y devuelve el quad por onAplicar(quad).
  *
@@ -399,7 +399,7 @@ export function QuadEditor({
     draggingRef.current = false;
     setHandleActivo(null);
     setLoupe(null);
-    // (el lab persiste aquí al store del core; D19: e14 NO — el quad se
+    // (el lab persiste aquí al store del core; D19: Tamiz NO — el quad se
     // entrega al APLICAR y el acta solo cambia por store.aplicarRecorte).
   }, []);
 

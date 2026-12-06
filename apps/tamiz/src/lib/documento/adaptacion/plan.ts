@@ -1,5 +1,5 @@
 // Plan de adaptación por capacidad del dispositivo: presupuesto de tiempo
-// del pipeline según tier (KIT e14-ocr-tessbest-v1: ALTO 120s · MEDIO 240s ·
+// del pipeline según tier (KIT ocr-tessbest-v1: ALTO 120s · MEDIO 240s ·
 // BAJO 480s) y tope seguro de resolución del sensor.
 
 import { TIMEOUT_ALTO_MS, TIMEOUT_BAJO_MS, TIMEOUT_MEDIO_MS } from '../politica/umbrales';

@@ -62,11 +62,6 @@ async function descomprimirMolde1(payload: string): Promise<string> {
   return await new Response(stream).text();
 }
 
-interface Props {
-  /** Avisa al host (PanelDev) que el molde activo cambió — refresca su dl. */
-  onCambio?: () => void;
-}
-
 /** Vista previa del molde importado (antes de Activar/Guardar). */
 interface VistaPrevia {
   molde: MoldeUniversal;
@@ -74,7 +69,7 @@ interface VistaPrevia {
   leidoEn: Date;
 }
 
-export function PanelMoldes({ onCambio }: Props) {
+export function PanelMoldes() {
   const [previa, setPrevia] = useState<VistaPrevia | null>(null);
   const [textoPegado, setTextoPegado] = useState('');
   const [errores, setErrores] = useState<string[]>([]);
@@ -245,7 +240,6 @@ export function PanelMoldes({ onCambio }: Props) {
       void refrescarGuardados();
       setEstado(`MOLDE ACTIVO: ${r.nombre}`);
       setPrevia(null);
-      onCambio?.();
     } else {
       setErrores(r.errores);
     }
@@ -277,7 +271,6 @@ export function PanelMoldes({ onCambio }: Props) {
     const r = await activarGuardado(id);
     if (r.ok) {
       setEstado(`MOLDE ACTIVO: ${nombre}`);
-      onCambio?.();
     } else {
       setErrores(r.errores);
     }

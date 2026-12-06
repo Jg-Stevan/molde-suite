@@ -30,7 +30,7 @@ import {
 import { leerFlags, opcionesRescateHeic } from "@/lib/documento/flags";
 import { getSensorSafeCap, dentroDelTope, type SensorProfile } from "@/lib/documento/core/sensor-profiler";
 import type { Documento } from "@/lib/documento/fachada";
-// KIT e14-remediacion-movil-v1 (D5 — #19): vibración con guard de gesto — sin
+// KIT remediacion-movil-v1 (D5 — #19): vibración con guard de gesto — sin
 // ella, la llamada sin gesto activo ensuciaba la consola del campo.
 import { vibrarSeguro } from "@/lib/documento/core/vibrar";
 import { useDocumentoStore } from "@/lib/documento/store";
@@ -40,7 +40,7 @@ import { logger } from "@/lib/logger";
  *  el shell (store.destelloKey) para que ANALIZANDO entre EN EL MISMO
  *  INSTANTE de la vibración sin que el cambio de vista corte el destello. */
 
-/** KIT e14-heic-tope-v1 (D82). El decodificador de reserva (heic2any 0.0.4) no
+/** KIT heic-tope-v1 (D82). El decodificador de reserva (heic2any 0.0.4) no
  *  admite `width`/`height` y un HEIC por encima del tope no termina nunca, así
  *  que el acta no entra. Copy corta y en mayúsculas — el estilo del repo
  *  (D1/gate-v2): dice el hecho y la salida, sin guía larga. Los 6 s porque el
@@ -100,7 +100,7 @@ async function downscaleImage(
   }
 }
 
-/** KIT e14-velocidad-5s-v1 — re-escala FUERA del hilo principal una foto de
+/** KIT velocidad-5s-v1 — re-escala FUERA del hilo principal una foto de
  *  galería más grande que el tope: el decodificador hace el resize (sin pasar
  *  por un <img> ni por base64) y el encode sale por OffscreenCanvas. null =
  *  no soportado o fallo ⇒ el llamador cae al camino robusto de siempre. */
@@ -153,7 +153,7 @@ interface UseDestelloParams {
   /** Acciones del store (identidad exacta del original). */
   setArchivoPendiente: (archivo: File) => void;
   dispararEscaneo: () => Promise<unknown>;
-  /** Franja del visor (propietario: ScanView). KIT e14-heic-tope-v1: un HEIC
+  /** Franja del visor (propietario: ScanView). KIT heic-tope-v1: un HEIC
    *  por encima del tope ya no muere en silencio — el puesto tiene que saber
    *  que la foto no entró, y por qué. Mismo canal de useLinterna y
    *  useSesionCamara. */
@@ -219,10 +219,10 @@ export function useDestello({
 
   // Fuente: apps/scanner-lab/src/components/scanner/CameraView.tsx L574-L589
   // (dispatch de handleCaptureDataUrl — decode ÚNICO + capa 3 del
-  //  F-SENSOR-PROFILER, remediación H2). Adaptación e14 (fila 4 de la
-  //  auditoría): el lab entrega dataUrl a su pipeline; el bridge de e14
+  //  F-SENSOR-PROFILER, remediación H2). Adaptación Tamiz (fila 4 de la
+  //  auditoría): el lab entrega dataUrl a su pipeline; el bridge de Tamiz
   //  recibe File → esta función decodifica UNA vez, aplica el tope por GAMA
-  //  y devuelve el File YA dentro del tope — el pipeline de e14 recibe la
+  //  y devuelve el File YA dentro del tope — el pipeline de Tamiz recibe la
   //  foto ya dentro del tope, SIN IMPORTAR LA FUENTE (CÁMARA takePhoto/ZSL +
   //  IMPORTAR 12–48 MP + foto nativa iOS). `robusto` = Files del picker
   //  (F-IMPORT del core: HEIC/EXIF/12-48MP seguros — el lab hace exactamente
@@ -232,7 +232,7 @@ export function useDestello({
     async (archivo: File, robusto: boolean): Promise<File | null> => {
       try {
         const cap = sensorProfileRef.current?.safeCapPx ?? getSensorSafeCap();
-        // KIT e14-velocidad-5s-v1 + KIT captura-fluida-v1 — RUTA CORTA del
+        // KIT velocidad-5s-v1 + KIT captura-fluida-v1 — RUTA CORTA del
         // JPEG. Las dimensiones se leen del contenedor (256 KB, sin
         // decodificar): si la foto ya está dentro del tope el File pasa
         // INTACTO y si no se re-escala fuera del hilo. El camino robusto de
@@ -273,7 +273,7 @@ export function useDestello({
         if (!blob.size) return archivo;
         return new File([blob], archivo.name, { type: blob.type || "image/jpeg" });
       } catch (e) {
-        // KIT e14-heic-tope-v1: el rechazo del rescate HEIC NO es un fallo
+        // KIT heic-tope-v1: el rechazo del rescate HEIC NO es un fallo
         // cualquiera — no hay nada que el bridge pueda reintentar (la foto no
         // entra en el decodificador). Sube y despacharArchivo lo pinta.
         if (e instanceof ErrorRescateHeic) throw e;
@@ -302,7 +302,7 @@ export function useDestello({
           final = (await archivoDentroDeTope(base, robusto)) ?? base;
         } catch (e) {
           if (e instanceof ErrorRescateHeic) {
-            logger.warn("[e14] captura rechazada por el tope HEIC", { mensaje: e.message });
+            logger.warn("[tamiz] captura rechazada por el tope HEIC", { mensaje: e.message });
             mostrarAviso(MSG_HEIC_TOPADO, "crit", HEIC_AVISO_MS);
             return;
           }
@@ -318,7 +318,7 @@ export function useDestello({
   );
 
   // Fuente: apps/scanner-lab/src/components/scanner/CameraView.tsx L1806-1842
-  // (runSilentUpgrade — LOTE 5.4/5.5, adaptado a e14).
+  // (runSilentUpgrade — LOTE 5.4/5.5, adaptado a Tamiz).
   /** G3 — UPGRADE SILENCIOSO: la foto full-res del sensor aterrizó (~15-18 s)
    *  tras el disparo rápido por peldaño → re-procesa el acta EN REVISIÓN
    *  (store.mejorarFotoActa → bridge.mejorarResolucion: re-proceso sin

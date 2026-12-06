@@ -18,7 +18,7 @@ motor, y se corrige antes de publicar.
 |---|---|---|
 | UI de pestañas | `src/components/studio/` | `MoldesTab` (biblioteca), `EditorTab` (autoría), `VerificacionTab` (corridas contra documentos reales), `LayoutAssistant`, `ResumenCorridaPanel` |
 | Estado | `src/lib/studio-store.ts` | Zustand: `Pestana = 'moldes' \| 'editor' \| 'verificacion'` — **3 pestañas**, no 4 |
-| Dominio local | `src/lib/molde/` | Tipos del molde e14 (`types.ts`), auditoría, importación E-14, re-exports del paquete |
+| Dominio local | `src/lib/molde/` | Auditoría de moldes (`auditoria.ts`), importador Chandra (`importar-chandra.ts`), autoría de referencias (`autoría.ts`) y los shims de re-export del paquete (`imageproc`, `tabla-detect`, `universal-engine`, `universal-types`) |
 | OCR | `src/lib/ocr/` | Cliente OCR de la app (capa host) |
 | Persistencia | `prisma/schema.prisma` + `src/app/api/` | **SQLite LOCAL** (Prisma) y rutas `/api/*` servidas en la misma máquina. No es un servicio remoto |
 

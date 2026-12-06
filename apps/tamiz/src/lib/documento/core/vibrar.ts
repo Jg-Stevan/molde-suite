@@ -1,5 +1,5 @@
 /**
- * KIT e14-remediacion-movil-v1 (D5 — #19): vibración SEGURA sin ensuciar la
+ * KIT remediacion-movil-v1 (D5 — #19): vibración SEGURA sin ensuciar la
  * consola.
  *
  * PROBLEMA (#19): `navigator.vibrate()` llamada SIN gesto de usuario vigente

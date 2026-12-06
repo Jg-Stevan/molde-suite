@@ -31,7 +31,7 @@ import type { Documento } from "@/lib/documento/fachada";
 import { useDocumentoStore } from "@/lib/documento/store";
 import { downloadBlob, nombrePdf, pdfConsolidadoDeActas, type DocPdf } from "@/lib/documento/core/pdf-export";
 import { construirChecklist } from "@/lib/documento/checklist";
-// KIT e14-puente-supervision-v1 (§7): tarjeta del puente al panel de
+// KIT puente-supervision-v1 (§7): tarjeta del puente al panel de
 // supervisión — estado del singleton + sincronización manual inline.
 import type { EstadoPuente } from "@/lib/documento/puente/tipos";
 import {
@@ -42,10 +42,6 @@ import {
   fijarHubLocal,
 } from "@/lib/documento/puente/envio";
 import { contarPendientes } from "@/lib/documento/puente/cola";
-// KIT e14-observabilidad-v1 (agente 2 · C1): puerta del modo desarrollador.
-import { TuercaResumen } from "../dev/TuercaResumen";
-// KIT e14-observabilidad-v1 (agente 2 · C4): panel completo del modo dev.
-import { PanelDev } from "../dev/PanelDev";
 import { DocLineIcon, StitchDocIcon } from "../icons";
 import { importarMoldeDesdeTexto } from "@/lib/documento/molde/importar";
 import { activarMolde, desactivarMolde, moldeActivo } from "@/lib/documento/molde/registry";
@@ -59,7 +55,7 @@ interface MoldeLocal {
   fecha: string;
 }
 
-const CLAVE_MOLDE = "e14-molde-local";
+const CLAVE_MOLDE = "tamiz-molde-local";
 
 function leerMoldeLocal(): MoldeLocal | null {
   try {
@@ -100,13 +96,10 @@ export function ResumenView() {
   const [textoPegadoMold, setTextoPegadoMold] = useState("");
   const inputArchivo = useRef<HTMLInputElement>(null);
 
-  // KIT e14-observabilidad-v1 (agente 2 · C4): el panel SOLO se abre desde
-  // la tuerca (sin ruta ni query param).
-  const [panelAbierto, setPanelAbierto] = useState(false);
   // AJUSTES DE SISTEMA (colapsado al pie del mock).
   const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
 
-  // KIT e14-puente-supervision-v1 (§7): estado del puente leído del
+  // KIT puente-supervision-v1 (§7): estado del puente leído del
   // singleton (snapshot COPIA) + cola pendiente real + feedback inline del
   // botón (sin modales ni toasts — D2 del redesign).
   const [puenteEstado, setPuenteEstado] = useState<EstadoPuente | null>(null);
@@ -171,7 +164,7 @@ export function ResumenView() {
 
   // ── PREVIEW de la plantilla ACTIVA (REAL): si hay molde universal activo
   // (registry, misma fuente que usa el pipeline) el preview lista SUS campos
-  // agrupados; si no, los grupos de la plantilla base E-14. Antes se llamaba
+  // agrupados; si no, los grupos de la plantilla base documento. Antes se llamaba
   // siempre a construirChecklist({} as Documento) y el panel mentía con un molde
   // importado activo.
   const previewMolde = useMemo(() => {
@@ -211,7 +204,7 @@ export function ResumenView() {
   // ── Carga del molde personalizado: la MISMA puerta que PanelMoldes
   // (importarMoldeDesdeTexto valida el sobre/checksum del contrato). Antes
   // solo se guardaba nombre/tamaño/fecha en localStorage y el JSON se
-  // descartaba: el motor nunca veía el molde y Tamiz seguía en la base E-14.
+  // descartaba: el motor nunca veía el molde y Tamiz seguía en la base documento.
   // El texto puede venir de un archivo .json o PEGADO desde un chat de IA —
   // mismo camino, mismos rechazos, mismo registro en el dispositivo.
   const registrarMolde = async (
@@ -280,12 +273,7 @@ export function ResumenView() {
   return (
     <div className="flex-1 min-h-0 overflow-y-auto thin-scroll bg-ink-1 flex flex-col">
       <header className="sticky top-0 z-40 w-full bg-ink-1/92 backdrop-blur-xl border-b border-linea/80 px-4 h-14 shrink-0 shadow-xs">
-        {/* KIT e14-observabilidad-v1 (agente 2 · C1): tuerca SIEMPRE visible
-            arriba-izquierda del header; el contenido se corre a la derecha. */}
-        <div className="absolute left-2 top-1/2 -translate-y-1/2 z-50">
-          <TuercaResumen onAbrirPanel={() => setPanelAbierto(true)} />
-        </div>
-        <div className="max-w-md lg:max-w-2xl mx-auto w-full h-full flex items-center justify-between pl-[56px]">
+        <div className="max-w-md lg:max-w-2xl mx-auto w-full h-full flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
             <StitchDocIcon className="w-4 h-4 text-marca shrink-0" />
             <h1 className="text-s5 font-bold tracking-widest text-marca uppercase truncate">
@@ -643,10 +631,6 @@ export function ResumenView() {
           )}
         </section>
       </div>
-
-      {/* KIT e14-observabilidad-v1 (agente 2 · C4): panel de diagnóstico —
-          overlay fijo (z-[70]) montado desde la tuerca. */}
-      {panelAbierto && <PanelDev onClose={() => setPanelAbierto(false)} />}
     </div>
   );
 }

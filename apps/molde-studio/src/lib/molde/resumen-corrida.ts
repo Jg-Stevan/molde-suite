@@ -13,9 +13,9 @@ import type {
   ResultadoUniversal,
 } from '@/lib/molde/universal-types';
 // Fase F (dedupe): `valorTexto`, `dniDe`, `nombreDe` y la guarda del data URL de
-// firma son UNA sola vez en el monorepo — Tamiz exporta el acta con los mismos
+// firma son UNA sola vez en el monorepo — Tamiz exporta el documento con los mismos
 // criterios. Aquí se pide `quitarRotulo` (la cabeza «Recibí de:», «recibe» o
-// «entrega»); el acta de Tamiz conserva el rótulo porque forma parte del HTML que
+// «entrega»); el documento de Tamiz conserva el rótulo porque forma parte del HTML que
 // el operador ve hoy. El corte de cola que usa esa función es el ancho que vivía
 // en esta copia (DNI/NIF/NIE/CIF + «, en calidad de») y subió al paquete con la
 // salida de Tamiz intacta — ver `valores-leidos.ts`. Lo que NO subió es

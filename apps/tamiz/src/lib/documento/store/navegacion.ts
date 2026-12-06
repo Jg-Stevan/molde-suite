@@ -6,14 +6,14 @@
  * cero cambio de comportamiento.
  */
 import { sha256HexDeDataUrl } from "../hash";
-import type { E14Get, E14Set, E14Store } from "./tipos";
+import type { DocumentoGet, DocumentoSet, DocumentoStore } from "./tipos";
 
 /** Slice navegación: estado inicial + acciones de vista/conexión. */
 export function crearNavegacion(
-  set: E14Set,
-  get: E14Get,
+  set: DocumentoSet,
+  get: DocumentoGet,
 ): Pick<
-  E14Store,
+  DocumentoStore,
   | "vista"
   | "vistaPrevia"
   | "destelloKey"

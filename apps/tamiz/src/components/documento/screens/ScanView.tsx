@@ -1,19 +1,19 @@
 "use client";
 
 /**
- * ESCANEAR (§7.1) — CYBER-NEÓN PANTALLA CÁMARA (SPEC-e14-cyber-neon-
+ * ESCANEAR (§7.1) — CYBER-NEÓN PANTALLA CÁMARA (SPEC-cyber-neon-
  * captura Rev. 1): visor full-bleed #030504 limpio fuera de CÁMARA, pill de
  * modos con chip blanco data-driven (IA/cuadrícula/AUTO), HUD ámbar + ⋮,
  * fila de estado, chips de calidad y fila de disparo con
  * obturador-documento. La LÓGICA de cámara (fallbacks, disparo por
  * plataforma, linterna, ZSL, gate) queda INTACTA — solo capa visual.
- * CÁMARA FUNCIONAL (SPEC-e14-camara-funcional Rev. 1 — ronda de
+ * CÁMARA FUNCIONAL (SPEC-camara-funcional Rev. 1 — ronda de
  * FUNCIONALIDAD, estética neón conservada al píxel): botón ámbar = captura
  * automática (§B), menú ⋮ (§C), flash honesto (§D), aviso de cámara con
  * reintento y fin del rebote silencioso (§E), fila de estado centrada sin
  * «ISO: 1600» (§A). La lógica intocable (disparo por plataforma, cascada,
  * sondas, gate, ZSL) queda byte a byte.
- * SIMULACIÓN POR IMÁGENES (KIT e14-simulacion-imagenes-v1): el icono de
+ * SIMULACIÓN POR IMÁGENES (KIT simulacion-imagenes-v1): el icono de
  * simulación arriba a la derecha abre la galería «Imágenes simuladas» — las
  * fotos de prueba del repo (completa, color, rotada, inclinada, con sombras y
  * recortada por arriba o por abajo) con título, descripción y desenlace
@@ -29,7 +29,7 @@
  * FASE LÓGICA L3 (§7 rev.3 — interfaz de escaneo del lab COPIADA de
  * apps/scanner-lab/src/components/scanner/CameraView.tsx y re-vestida con la
  * estética Precision Monitor, con CERO dependencias nuevas: solo las que ya
- * tiene e14 + funciones puras del core):
+ * tiene Tamiz + funciones puras del core):
  *  · <video> en el marco existente + CameraFrameLoop del core (detección en
  *    vivo OpenCV, score compuesto, k-de-n, isDeviceStable).
  *  · HUD "CALIDAD 82%" + "ACTA DETECTADA / NO DETECTADA" (font-data).
@@ -81,15 +81,15 @@ import { useDocumentoStore } from "@/lib/documento/store";
 // KIT errores-operador-v1 (plan 3.1): TEXTO_MOTIVO pinta el aviso del store
 // en la franja del visor (bloque de error persistente, 4.3.1).
 import { TEXTO_MOTIVO } from "@/lib/documento/errores";
-// KIT e14-remediacion-movil-v1 (A2 — P0 #5): Wake Lock del escaneo.
+// KIT remediacion-movil-v1 (A2 — P0 #5): Wake Lock del escaneo.
 import { useWakeLock } from "@/lib/documento/core/wake-lock";
-// KIT e14-ocr-tessbest-v1 (GO-B): pre-warm de TESSERACT — ÚNICO motor del
+// KIT ocr-tessbest-v1 (GO-B): pre-warm de TESSERACT — ÚNICO motor del
 // escaneo desde el plan 2026-11-29 (motor único): el worker compartido y sus
 // assets arrancan al abrir el visor y el SW los cachea ⇒ la 1.ª captura ya
 // compite con assets calientes.
 import { tessPrecalentar } from "@/lib/documento/ocr/tesseract";
 import { leerFlags } from "@/lib/documento/flags";
-// KIT e14-simulacion-imagenes-v1: galería «Imágenes simuladas» (icono de
+// KIT simulacion-imagenes-v1: galería «Imágenes simuladas» (icono de
 // simulación del header) — catálogo compartido con el bridge en
 // lib/documento/simulacion-imagenes.
 import { GaleriaSimulacion } from "../GaleriaSimulacion";
@@ -124,7 +124,7 @@ export function ScanView() {
   const destellar = useDocumentoStore((s) => s.destellar);
   const fuente = useDocumentoStore((s) => s.fuente);
   const setFuente = useDocumentoStore((s) => s.setFuente);
-  // KIT e14-simulacion-imagenes-v1: la galería abre desde el icono de
+  // KIT simulacion-imagenes-v1: la galería abre desde el icono de
   // simulación (header) y desde el aviso de cámara; elegir una tarjeta
   // dispara simularImagen (mismo camino de dispararEscaneo).
   const simularImagen = useDocumentoStore((s) => s.simularImagen);
@@ -139,7 +139,7 @@ export function ScanView() {
   // informativa con timer; el del store es el de ERROR persistente.
   const avisoOperador = useDocumentoStore((s) => s.avisoVisor);
   const descartarAvisoVisor = useDocumentoStore((s) => s.descartarAvisoVisor);
-  // KIT e14-remediacion-movil-v1 (A4 — P0 #21): el store desarma la
+  // KIT remediacion-movil-v1 (A4 — P0 #21): el store desarma la
   // auto-captura cuando la sesión del motor OCR cayó (familia bad_alloc) —
   // el bucle condenado de ~6 s muere aquí. La bandera es PERSISTENTE (H3):
   // sobrevive al remontaje y el re-arme D9 de la cámara la respeta; solo el
@@ -162,7 +162,7 @@ export function ScanView() {
    *  `capturarInteligente`. */
   const capturandoRef = useRef(false);
   const cooldownRef = useRef(0);
-  // D9 (SPEC-e14-guard-borde Rev. 2): captura automática ARMADA por defecto —
+  // D9 (SPEC-guard-borde Rev. 2): captura automática ARMADA por defecto —
   // REVISA el default OFF de D22/D24 por mandato del mantenedor («cuando se habra
   // la camara siempre este activado la captura automatica»). El estado nace
   // armado Y cada APERTURA de cámara RE-ARMA (setAutoArmado(true) en el
@@ -183,7 +183,7 @@ export function ScanView() {
    *  useSesionCamara (profileActiveSensor) y lo LEE useDestello
    *  (archivoDentroDeTope) — identidad única compartida por inyección. */
   const sensorProfileRef = useRef<SensorProfile | null>(null);
-  // STITCH REDESIGN (SPEC-e14-redesign-stitch §3.1.4): los avisos que antes
+  // STITCH REDESIGN (SPEC-redesign-stitch §3.1.4): los avisos que antes
   // eran toasts flotantes viven como FRANJA DENTRO del visor (sin
   // notificaciones — §4/D2). tono crit = borde/texto rojo; warn = ámbar.
   const [avisoVisor, setAvisoVisor] = useState<
@@ -223,7 +223,7 @@ export function ScanView() {
   // useLinterna — propietario de ese estado.
   autoRef.current = autoArmado;
 
-  // KIT e14-remediacion-movil-v1 (A4 — P0 #21): el store desarma la
+  // KIT remediacion-movil-v1 (A4 — P0 #21): el store desarma la
   // auto-captura cuando la sesión del motor OCR cayó (familia bad_alloc) —
   // el bucle condenado de ~6 s muere aquí, sin re-arme hasta que el
   // operador la reactive o recargue (H3: el re-arme D9 ya respeta la
@@ -238,7 +238,7 @@ export function ScanView() {
     );
   }, [autoCapturaDesarmada, mostrarAviso]);
 
-  // KIT e14-remediacion-movil-v1 (A2 — P0 #5): Wake Lock durante SCANEAR —
+  // KIT remediacion-movil-v1 (A2 — P0 #5): Wake Lock durante SCANEAR —
   // un escaneo de 120 s no debe apagarse la pantalla sola (reproduce el
   // P0 #4 sin que nadie toque una llamada). Re-adquisición al volver de
   // segundo plano vive dentro del hook; sin API → no-op silencioso.
@@ -247,7 +247,7 @@ export function ScanView() {
   // §9: precarga OpenCV.js del worker sin bloquear la UI.
   useEffect(() => {
     warmUpScannerWorker();
-    // KIT e14-prowarm-ocr-v1 (T2b): pre-warm del OCR diferido 2 s (app recién
+    // KIT prowarm-ocr-v1 (T2b): pre-warm del OCR diferido 2 s (app recién
     // abierta — no competir con la carga). Idempotente (flag de módulo).
     // F4: kill-switch ocrProwarmScanView — OFF ⇒ sin pre-warm al montar.
     // Plan 2026-11-29: Tesseract es el ÚNICO motor — se calienta de una vez.
@@ -361,10 +361,10 @@ export function ScanView() {
   const vistaPrevia = useDocumentoStore((s) => s.vistaPrevia);
   const navegar = useDocumentoStore((s) => s.navegar);
   const volverAlApp = useCallback(() => {
-    navegar(vistaPrevia === "actas" || vistaPrevia === "resumen" ? vistaPrevia : "actas");
+    navegar(vistaPrevia === "historial" || vistaPrevia === "resumen" ? vistaPrevia : "historial");
   }, [vistaPrevia, navegar]);
 
-  /** KIT e14-simulacion-imagenes-v1: abrir la galería de imágenes simuladas
+  /** KIT simulacion-imagenes-v1: abrir la galería de imágenes simuladas
    *  (icono del header y aviso de cámara). Con una captura en vuelo no se
    *  abre: el disparo de la simulación se ignoraría (guard del store). */
   const abrirGaleriaSim = () => {
@@ -400,7 +400,7 @@ export function ScanView() {
     void dispararEscaneo();
   }, [descartarAvisoVisor, setAvisoCamara, setReintentoCamara, dispararEscaneo]);
 
-  /** Captura inteligente (lab captureSmart L785-885, adaptada a e14: el
+  /** Captura inteligente (lab captureSmart L785-885, adaptada a Tamiz: el
    *  resultado entra al pipeline del bridge como File):
    *  1. ZSL pre-tap (ganador del ring, anti tap-shock).
    *  2. Foto full-res del sensor (takePhoto) si hay ImageCapture → gana
@@ -474,7 +474,7 @@ export function ScanView() {
         (f): f is { canvas: HTMLCanvasElement; lapVar: number } => f !== null,
       );
       if (candidatos.length === 0) {
-        // Último recurso (lab B8 → e14): grab del video vivo por el bridge
+        // Último recurso (lab B8 → Tamiz): grab del video vivo por el bridge
         // (frameActual → canvas a resolución del stream). No hay blob que
         // despachar: el escaneo usa `framePendiente` y el gate del loop se
         // protege solo con `analisisEnVuelo` del store.
@@ -784,7 +784,7 @@ export function ScanView() {
               </div>
 
               {/* Selector de modo rápido segmented: [CÁMARA | SIMULACIÓN].
-                  KIT e14-simulacion-imagenes-v1: el antiguo «SUBIR» se
+                  KIT simulacion-imagenes-v1: el antiguo «SUBIR» se
                   reemplazó por el icono SIMULACIÓN — abre la galería de
                   imágenes simuladas. Importar foto real sigue en el dock.
                   MOCK escaneo libre: OCULTO en modo cámara (la pantalla
@@ -879,10 +879,10 @@ export function ScanView() {
                     </p>
                   )}
                   <div className="mt-4 flex flex-col sm:flex-row gap-2">
-                    {/* KIT e14-sin-relleno-v1: la vía de SIMULACIÓN solo se
+                    {/* KIT sin-relleno-v1: la vía de SIMULACIÓN solo se
                         ofrece con «SIM» (ACTAS) o modo desarrollador — el
                         flujo público degrada a cámara/subir. */}
-                    {/* KIT e14-simulacion-imagenes-v1: abre la galería de
+                    {/* KIT simulacion-imagenes-v1: abre la galería de
                         imágenes simuladas en vez de cambiar en silencio la
                         fuente (el operador elige la condición a probar). */}
                     <button
@@ -1068,7 +1068,7 @@ export function ScanView() {
 
             </>
           ) : (
-            /* SIMULACIÓN/ARCHIVO: Visor con marco táctico E-14. Task 2-b: en
+            /* SIMULACIÓN/ARCHIVO: Visor con marco táctico. Task 2-b: en
                lg+ el marco gana tamaño (max-w/max-h mayores) — los brackets
                tácticos son spans posicionados al contenedor y escalan solos. */
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-6 pb-32 text-center select-none">
@@ -1192,7 +1192,7 @@ export function ScanView() {
                       Reintentar
                     </button>
                   )}
-                  {/* KIT e14-remediacion-movil-v1 (A4): estado explícito
+                  {/* KIT remediacion-movil-v1 (A4): estado explícito
                       MEMORIA AGOTADA — única salida honesta tras el reinicio
                       + 1 reintento del motor (A4.2). */}
                   {avisoOperador.accion === "recargar" && (
@@ -1301,7 +1301,7 @@ export function ScanView() {
         </div>
       </footer>
 
-      {/* KIT e14-simulacion-imagenes-v1: galería de imágenes simuladas sobre
+      {/* KIT simulacion-imagenes-v1: galería de imágenes simuladas sobre
           el visor (z-50, cubre también el dock). */}
       <GaleriaSimulacion
         abierta={galeriaSim}
