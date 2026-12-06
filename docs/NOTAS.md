@@ -123,6 +123,8 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `docs/historial/2026-12-06-cambios-rotados.md` | `histórico` | cerrado (rotación D9: filas y secciones ≤2026-11-30 del log, mismos números) | Auditoría 2026-12-06 |
 | `packages/layout-core/AGENTS.md` | `contrato` | contrato | Dueño → agentes del paquete |
 | `packages/dla-onnx/AGENTS.md` | `contrato` | contrato | Dueño → agentes del paquete |
+| `docs/auditoria/2026-12-06-plan-correcciones.md` | `vigente` | vivo (plan de correcciones de la revisión externa; respeta los vetos «con medición en contra» de la fila #72 — se cierra con su fila en CAMBIOS) | Revisión externa 2026-12-06 → ejecución |
+| `docs/PLANTILLA-PROGRESO-SESION.md` | `plantilla` | plantilla (protocolo «Continuidad de sesión» del AGENTS.md raíz; el PROGRESO-SESION.md de la raíz NO se versiona) | Revisión externa 2026-12-06 → agentes |
 
 ## Las cuatro trampas que este índice intenta cerrar
 

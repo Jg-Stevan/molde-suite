@@ -180,6 +180,11 @@ apps/molde-studio/.pruebas-tmp.json
 # `preparar-ocr.mjs` desde el árbol npm instalado (assets-ocr.lock.json,
 # copias_npm); se versiona el GENERADOR, no la salida.
 /apps/molde-studio/public/pdfjs/
+
+# (1b) Sesión de agente en curso (protocolo «Continuidad de sesión» del
+#      AGENTS.md raíz): memoria de trabajo vivo, NO versionada. La plantilla
+#      sí se versiona: docs/PLANTILLA-PROGRESO-SESION.md (clase `plantilla`).
+/PROGRESO-SESION.md
 #
 # (2) Mapas de consulta: `.agent/` (252 KB) y el inventario de exports. Los
 #     producen `bun run agent:map` y `bun run analyze-exports`. Son clase

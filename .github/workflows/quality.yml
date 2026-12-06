@@ -80,6 +80,11 @@ jobs:
       - name: Tests — packages/layout-core
         run: cd packages/layout-core && bun test
 
+      # Plan de correcciones (2026-12-06): el paquete corría test pero NO
+      # typecheck — la asimetría con dla-onnx invitaba a un TS2304 silencioso.
+      - name: Type check — packages/layout-core
+        run: cd packages/layout-core && bunx tsc -p tsconfig.json --noEmit
+
       # Inventario P1 (2026-12-06): el paquete del detector corría en NINGÚN
       # gate — sus tests y su typecheck eran manuales. Ahora los exige CI.
       - name: Tests — packages/dla-onnx
