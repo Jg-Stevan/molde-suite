@@ -1,5 +1,5 @@
 /// <reference types="bun-types" />
-// Batería de pruebas del v3.3.0 — PLAN-DESARROLLO Fases 3, 4, 5, 6 y 9.
+// Batería de pruebas del v3.3.0 — PLAN-DESARROLLO Fases 3, 4 y 9 (herencia).
 // Ejecutar desde la raíz del monorepo: bun test tests/fases-v330.test.ts
 //
 // Cubre:
@@ -9,26 +9,20 @@
 //   FASE 4  — grupos con restricciones espaciales: alineación, orden,
 //             espaciado uniforme (repetidor), seccion sin checks, evidencia
 //             insuficiente (no se opina), validador (miembros/páginas).
-//   FASE 5  — proponerAnclas: cercanía, unicidad, exclusión de la zona,
-//             conflicto de dígitos (el molde no debe nacer ambiguo).
-//   FASE 6  — identificarDocumento (cartero en cascada): frases,
-//             minFrases, penalización de esqueleto, empates, sin huella.
-//   FASE 9  — herencia por tipo (umbral/patrón), schemaVersion, fixtures de
-//             verdad de terreno (string/boolean/number/estado) y validadores.
+//   FASE 9  — herencia por tipo (umbral/patrón) y schemaVersion.
+//   (Los bloques de proponerAnclas/identificarDocumento/verificarFixture
+//    salieron con la decisión D4 del dueño 2026-12-06: la API prevista sin
+//    host se retiró del motor — ver fila de CAMBIOS con la nota de recuperación.)
 
 import { describe, expect, test } from 'bun:test';
 
 import {
   ANCLA_SCORE_MIN,
   endurecerFallbackNoVerificado,
-  identificarDocumento,
-  proponerAnclas,
   resolverRectCampo,
   umbralEfectivo,
   patronEfectivo,
-  verificarFixture,
   evaluarGrupos,
-  type CandidatoHuella,
 } from '@molde-suite/scanner-core/molde/universal-engine';
 import {
   esMoldeUniversal,
@@ -43,7 +37,6 @@ import type {
   CampoUniversal,
   GrupoMolde,
   ResultadoCampoUniversal,
-  ResultadoUniversal,
 } from '@molde-suite/scanner-core/molde/universal-types';
 import type { LineaOcr, PalabraOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 
@@ -399,134 +392,6 @@ describe('FASE 4 — grupos con restricciones espaciales', () => {
 
 // ===================== FASE 5 — auto-propuesta de anclas =====================
 
-describe('FASE 5 — proponerAnclas (UX-1)', () => {
-  const zona = { x: 0.15, y: 0.30, w: 0.3, h: 0.02 };
-
-  test('propone las etiquetas CERCANAS y únicas, fuera de la zona, determinista', () => {
-    const lineas = [
-      linea('Concepto de pago', 0.28 * H), // justo arriba de la zona
-      linea('Otra etiqueta lejana', 0.95 * H),
-      linea('Fecha', 0.31 * H), // al lado (dy dentro de la banda)
-    ];
-    const p = proponerAnclas(lineas, W, H, zona, 3);
-    expect(p.length).toBeGreaterThan(0);
-    expect(p.length).toBeLessThanOrEqual(3);
-    expect(p[0].ocurrencias).toBe(1);
-    // Determinismo: misma entrada → misma salida (orden y scores).
-    const p2 = proponerAnclas(lineas, W, H, zona, 3);
-    expect(p2.map((x) => x.texto)).toEqual(p.map((x) => x.texto));
-    expect(p2.map((x) => x.score)).toEqual(p.map((x) => x.score));
-  });
-
-  test('las líneas DENTRO de la zona nunca son propuestas (la etiqueta no es el dato)', () => {
-    const lineas = [linea('Texto del valor', 0.307 * H, 160)];
-    const p = proponerAnclas(lineas, W, H, zona, 3);
-    expect(p).toHaveLength(0);
-  });
-
-  test('conflicto de dígitos: dos propuestas que solo difieren en dígitos se marcan', () => {
-    const lineas = [
-      linea('FIRMA 1', 0.28 * H),
-      linea('FIRMA 2', 0.285 * H, 120),
-    ];
-    const p = proponerAnclas(lineas, W, H, zona, 3);
-    expect(p.length).toBe(2);
-    expect(p.some((x) => x.conflictoDigito)).toBe(true);
-    expect(p.some((x) => x.conflictoDigito)).toBe(true);
-  });
-
-  test('la unicidad penaliza: una etiqueta repetida puntúa menos que la única', () => {
-    const repetida = linea('Fecha', 0.28 * H);
-    const otra = linea('Fecha', 0.5 * H, 400);
-    const tercera = linea('Fecha', 0.9 * H, 700);
-    const unica = linea('Lugar', 0.285 * H, 120);
-    const p = proponerAnclas([repetida, otra, tercera, unica], W, H, zona, 3);
-    const lugar = p.find((x) => x.texto === 'Lugar')!;
-    const fecha = p.find((x) => x.texto === 'Fecha')!;
-    expect(lugar.ocurrencias).toBe(1);
-    expect(fecha.ocurrencias).toBe(3);
-    expect(lugar.score).toBeGreaterThan(fecha.score);
-  });
-});
-
-// ===================== FASE 6 — cartero en cascada =====================
-
-describe('FASE 6 — identificarDocumento (cascada)', () => {
-  const huellaRecibo: CandidatoHuella = {
-    moldeId: 'molde_recibo',
-    nombre: 'Recibo de pago',
-    huella: {
-      frasesClave: ['RECIBO DE PAGO', 'N.9 Recibo', 'La suma de', 'Forma de pago'],
-      paginas: 1,
-    },
-  };
-  const huellaActa: CandidatoHuella = {
-    moldeId: 'molde_acta',
-    nombre: 'Acta E-14',
-    huella: {
-      frasesClave: ['ACTA DE ESCRUtiny', 'DIVIPOL', 'Mesa electoral'],
-      paginas: 2,
-    },
-  };
-
-  test('capa 1: frases de la cabecera identifican el documento', () => {
-    const lineas = [
-      linea('RECIBO DE PAGO', 0.06 * H, 300),
-      linea('N.9 Recibo REC-2026-0314', 0.12 * H, 250),
-      linea('La suma de 2.480,50', 0.35 * H), // fuera de la franja default (0.2)
-    ];
-    const r = identificarDocumento(lineas, W, H, 1, [huellaRecibo, huellaActa]);
-    expect(r).not.toBeNull();
-    expect(r!.moldeId).toBe('molde_recibo');
-    expect(r!.metodo).toBe('frases');
-    expect(r!.frasesEncontradas).toContain('RECIBO DE PAGO');
-    expect(r!.paginasCoinciden).toBe(true);
-  });
-
-  test('sin las frases mínimas → null (duda honesta, jamás se adivina)', () => {
-    const lineas = [linea('Pagina de otro documento', 0.05 * H)];
-    expect(identificarDocumento(lineas, W, H, 1, [huellaRecibo, huellaActa])).toBeNull();
-  });
-
-  test('capa 2 (esqueleto): la discrepancia de páginas PENALIZA el score', () => {
-    const lineas = [
-      linea('RECIBO DE PAGO', 0.06 * H, 300),
-      linea('N.9 Recibo REC-2026-0314', 0.12 * H, 250),
-      linea('La suma de 2.480,50', 0.15 * H, 200),
-    ];
-    // 3/4 frases → score 0.75 con páginas iguales; con páginas distintas 0.6.
-    const rOk = identificarDocumento(lineas, W, H, 1, [huellaRecibo]);
-    const rMal = identificarDocumento(lineas, W, H, 3, [huellaRecibo]);
-    expect(rOk!.paginasCoinciden).toBe(true);
-    expect(rOk!.score).toBeCloseTo(0.75, 5);
-    expect(rMal!.paginasCoinciden).toBe(false);
-    expect(rMal!.score).toBeCloseTo(0.75 * 0.8, 5);
-  });
-
-  test('empate de score: gana el que más frases encontró', () => {
-    const lineas = [
-      linea('RECIBO DE PAGO', 0.06 * H, 300),
-      linea('N.9 Recibo REC-2026-0314', 0.12 * H, 250),
-    ];
-    // recibo: 2/4 = 0.5 · acta huella alternativa con 2 frases de 2 → 1.0
-    const acta2: CandidatoHuella = {
-      moldeId: 'molde_acta2',
-      huella: { frasesClave: ['RECIBO DE PAGO', 'N.9 Recibo'] },
-    };
-    const r = identificarDocumento(lineas, W, H, 1, [huellaRecibo, acta2]);
-    expect(r!.moldeId).toBe('molde_acta2');
-  });
-
-  test('la normalización (acentos/mayúsculas) aplica igual que en las anclas', () => {
-    const lineas = [linea('Acta de Escrutinio', 0.05 * H, 200), linea('DIVIPOL', 0.09 * H, 300)];
-    const r = identificarDocumento(lineas, W, H, 2, [huellaActa]);
-    expect(r).not.toBeNull();
-    expect(r!.moldeId).toBe('molde_acta');
-  });
-});
-
-// ===================== FASE 9 — herencia, schemaVersion, fixtures =====================
-
 describe('FASE 9 — herencia por tipo (§7)', () => {
   test('umbralEfectivo: campo explícito GANA; si falta, hereda del tipo', () => {
     const campo = campoBase({ tipo: 'firma', umbral: 0.05 });
@@ -575,127 +440,6 @@ describe('FASE 9 — herencia por tipo (§7)', () => {
     expect(esMoldeUniversal(negativa)).toBe(false);
   });
 });
-
-describe('FASE 9 — fixtures de verdad de terreno (§7)', () => {
-  const resultado: ResultadoUniversal = {
-    archivo: 'prueba.png',
-    paginas: [
-      {
-        pagina: 1,
-        ocr_conf: 0.9,
-        campos: [
-          resultadoBase({ id: 'importe', valor: '3.150,00 €', estado: 'ok' }),
-          resultadoBase({ id: 'firma_emisor', tipo: 'firma', valor: true, estado: 'ok' }),
-          resultadoBase({ id: 'firma_pagador', tipo: 'firma', valor: false, estado: 'no_encontrado', banderas: ['firma_ausente'] }),
-        ],
-      },
-    ],
-    total: 3,
-    ok_count: 2,
-    score: 66.7,
-    pct_diligenciado: 50,
-    pct_lectura: null,
-    obligatorios_faltantes: [],
-    validaciones: [],
-    requiere_revision: false,
-    tiempos: { render_ms: 1, ocr_ms: 1, motor_ms: 1 },
-  };
-
-  test('string exacto (trim), boolean estricto y number vía valorNumerico', () => {
-    const r = verificarFixture(resultado, {
-      id: 'caso-limpio',
-      nombre: 'limpia',
-      esperado: { importe: '3.150,00 €', firma_emisor: true, firma_pagador: false },
-    });
-    expect(r.ok).toBe(true);
-    expect(r.fallos).toHaveLength(0);
-    const importe = verificarFixture(resultado, {
-      id: 'importe-num',
-      nombre: 'importe numérico',
-      esperado: { importe: 3150 },
-    });
-    expect(importe.ok).toBe(true);
-  });
-
-  test('un valor que NO es la verdad de terreno produce fallo con evidencia', () => {
-    const r = verificarFixture(resultado, {
-      id: 'caso-otro',
-      nombre: 'otro importe',
-      esperado: { importe: '9.999,99 €' },
-    });
-    expect(r.ok).toBe(false);
-    expect(r.fallos).toHaveLength(1);
-    expect(r.fallos[0].campoId).toBe('importe');
-    expect(r.fallos[0].obtenido).toBe('3.150,00 €');
-  });
-
-  test('estadosEsperados: exigir no_encontrado en el caso negativo (sin firmas)', () => {
-    const r = verificarFixture(resultado, {
-      id: 'sin-firmas',
-      nombre: 'sin firmas',
-      esperado: { firma_pagador: false },
-      estadosEsperados: { firma_pagador: 'no_encontrado', importe: 'ok' },
-    });
-    expect(r.ok).toBe(true);
-    const mal = verificarFixture(resultado, {
-      id: 'sin-firmas-mal',
-      nombre: 'sin firmas (estado incorrecto)',
-      esperado: { firma_pagador: false },
-      estadosEsperados: { firma_pagador: 'ok' },
-    });
-    expect(mal.ok).toBe(false);
-    expect(mal.fallos[0].tipo).toBe('estado');
-  });
-
-  test('campo sin resultado en la corrida: fallo honesto con obtenido null', () => {
-    const r = verificarFixture(resultado, {
-      id: 'campo-fantasma',
-      nombre: 'fantasma',
-      esperado: { campo_inexistente: 'X' },
-    });
-    expect(r.ok).toBe(false);
-    expect(r.fallos[0].obtenido).toBeNull();
-  });
-
-  test('validador: fixtures con campoId inexistente o esperado vacío se rechazan', () => {
-    const base = {
-      tipo: 'universal',
-      nombre: 'M',
-      campos: [
-        { id: 'a', etiqueta: 'A', pagina: 1, tipo: 'texto', estrategia: 'zona_fija', zona: { x: 0, y: 0, w: 0.1, h: 0.01 }, umbral: 0.02, obligatorio: true },
-      ],
-      fixtures: [{ id: 'f1', nombre: 'caso', esperado: { a: 'X' } }],
-    };
-    expect(esMoldeUniversal(base)).toBe(true);
-    const fantasma = JSON.parse(JSON.stringify(base));
-    fantasma.fixtures[0].esperado = { no_existe: 'X' };
-    expect(esMoldeUniversal(fantasma)).toBe(false);
-    expect(erroresMolde(fantasma).join(' ')).toContain('no existe en molde.campos');
-    const vacio = JSON.parse(JSON.stringify(base));
-    vacio.fixtures[0].esperado = {};
-    expect(esMoldeUniversal(vacio)).toBe(false);
-  });
-
-  test('validador: huella exige 3-5 frases y minFrases entero', () => {
-    const base = {
-      tipo: 'universal',
-      nombre: 'M',
-      campos: [
-        { id: 'a', etiqueta: 'A', pagina: 1, tipo: 'texto', estrategia: 'zona_fija', zona: { x: 0, y: 0, w: 0.1, h: 0.01 }, umbral: 0.02, obligatorio: true },
-      ],
-      huella: { frasesClave: ['A', 'B', 'C'] },
-    };
-    expect(esMoldeUniversal(base)).toBe(true);
-    const pocas = JSON.parse(JSON.stringify(base));
-    pocas.huella.frasesClave = ['A'];
-    expect(esMoldeUniversal(pocas)).toBe(false);
-    const minMal = JSON.parse(JSON.stringify(base));
-    minMal.huella.minFrases = 0;
-    expect(esMoldeUniversal(minMal)).toBe(false);
-  });
-});
-
-// ===================== FASE 4+9 — integración con el molde completo =====================
 
 describe('v3.3.0 — molde con todas las extensiones carga limpio', () => {
   test('grupos + herencia + huella + fixtures + schemaVersion + anclas[] juntos', () => {
