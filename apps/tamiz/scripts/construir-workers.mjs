@@ -2,7 +2,7 @@
  * construir-workers.mjs — materializa en `public/scanner/` los workers del motor.
  *
  * Dos procedencias distintas, un solo gate:
- *  · Los 2 IIFE del paquete (`packages/scanner-core/workers/*.ts`) se COMPILAN
+ *  · Los IIFE del paquete (`packages/scanner-core/workers/*.ts`) se COMPILAN
  *    con los scripts del propio paquete. Son artefactos de build: no van al repo.
  *  · `detection-worker.js` NO tiene fuente compilable en la suite (viene
  *    precompilado del proyecto vendorizado) — viaja como asset de
@@ -22,12 +22,10 @@ const PAQUETE = join(MONOREPO, "packages", "scanner-core");
 const DESTINO = join(RAIZ, "public", "scanner");
 
 const IIFE = [
-  "build-capa0-worker.mjs",
   "build-fallback-canvas-worker.mjs",
 ];
 
 const ARCHIVOS_IIFE = [
-  "capa0-qr.worker.js",
   "fallback-canvas.worker.js",
 ];
 

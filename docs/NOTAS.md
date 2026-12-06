@@ -71,13 +71,6 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `docs/PROBAR-EN-EL-CEL.md` | `vigente` | vivo (guía de prueba) | Dueño (regla citada) / guía de agente |
 | `docs/PROMPT-MOLDE-CHAT.md` | `vigente` | vivo (es la copia de la guía pública) | Equipo (para chats de IA externos) |
 | `docs/RECETA-MOLDE.md` | `vigente` | vivo (receta operativa) | Dueño / equipo, con fallos medidos |
-| `lessons/acta_e14/2026-11-21-cairo-fp-jurado4.md` | `leccion` | cerrada (defecto corregido en motor) | Auditoría post-verificación (pre-F1-fix) |
-| `lessons/acta_e14/2026-11-21-f4-1-guarda-sin-celdas-vacias.md` | `leccion` | cerrada (fix con tests 17/17) | Auditoría post-verificación §6.1 |
-| `lessons/acta_e14/2026-11-21-fase8-clustering-umbral.md` | `leccion` | cerrada (implementada) | Plan (post 4d4c871, Fase 8) |
-| `lessons/acta_e14/2026-11-21-frankfurt-colision-anclas.md` | `leccion` | cerrada (ancla_colision detectada hoy) | Auditoría post-verificación (pre-F1-fix) |
-| `lessons/acta_e14/2026-11-22-layout-e14-f0-spike.md` | `leccion` | cerrada (19/19 estable) | Ronda feat/layout-gate (packages/layout-core) |
-| `lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md` | `leccion` | cerrada (ficha de rescate; molde retirado) | Doctrina del dueño vía regla 4 del AGENTS |
-| `lessons/acta_e14/2026-12-04-saneado-sin-nombres-y-la-cota-del-faro.md` | `leccion` | vivo (R17/R18) | Reglas R17/R18 de RECETA-MOLDE; guarda V6 |
 | `lessons/app_tamiz/2026-11-25-multipagina-tamiz.md` | `leccion` | cerrada (fix e4ef18b) | Fase 3 plan rosy-meadow-swan |
 | `lessons/app_tamiz/2026-11-26-overlay-verificacion-documental.md` | `leccion` | cerrada | Petición y RECHAZO explícitos del dueño |
 | `lessons/app_tamiz/2026-11-26-perf-f4-f2-a56.md` | `leccion` | vivo (kill-switches OFF por defecto) | Objetivo del dueño: ≤10 s; síntoma reportado por el dueño |
@@ -106,7 +99,6 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `docs/ADR-001-clasificador-titulos-tarjeta.md` | `decisión` | cerrado (decisión de no implementar) | Agente A con autorización del cierre §9 |
 | `docs/adr/0001-reglas-layout-aditivas.md` | `decisión` | aceptado (pendiente revisión del dueño) | Decisión de agente sobre PLAN-AGENTE-LAYOUT |
 | `docs/adr/0002-fase7-alineacion-visual.md` | `decisión` | cerrado (decisión de no implementar) | Decisión de agente bajo restricciones del dueño |
-| `docs/adr/0003-estado-duplicada.md` | `decisión` | decisión numerada de arquitectura | dueño → agentes |
 | `docs/adr/0004-modelo-layout-y-decodificacion-onnx.md` | `decisión` | decisión numerada de arquitectura | dueño → agentes |
 | `apps/molde-studio/README.md` | `referencia` | vivo (parcialmente desalineado) | Dueño (público) |
 | `apps/tamiz/README.md` | `referencia` | vivo (con registro histórico) | Dueño (público) |

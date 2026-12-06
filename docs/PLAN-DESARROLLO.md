@@ -34,7 +34,6 @@ TEMPLATES.md       # [RETIRADO 2026-11-29] → sin índice hasta que un molde se
 lessons/
   INDEX.md         # patrones de fallo recurrentes (P1-P4)
   TEMPLATE.md      # ficha de lección (frontmatter + causa raíz + evidencia)
-  acta_e14/        # 2 lecciones reales de la auditoría (Cairo FP J4, Frankfurt colisión)
 ```
 
 ## Fase 3 — Opción 1.1 de la conversación: múltiples anclas con voto (IMPLEMENTADO ✅ v3.3.0)
@@ -95,7 +94,6 @@ ya quedó sembrada en `sugerirUmbral`; esta fase es su solución de fondo.
 - **Pruebas:** `tests/fase8-clustering.test.ts` — 17 casos (caso residual,
   auditoría, ratio 0, ruido sobre el corte fijo, entrelazadas, guardas del
   techo, determinismo, regresiones de compatibilidad).
-- **Lección:** `lessons/acta_e14/2026-11-21-fase8-clustering-umbral.md`.
 
 **knip (pendiente 6.4 — CERRADO como bloqueo de toolchain):** tres corridas
 (heap 4/6 GB, `--production`, sin lockfile) reproducen el mismo crash de
@@ -122,7 +120,7 @@ Correcciones sobre el informe de verificación del zip de mejoras (detalles y ev
 
 ---
 
-## Criterios de aceptación (conservados en `lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md`)
+## Criterios de aceptación
 
 - [ ] Ningún campo resuelve el mismo rect que otro (colisión = 0)
 - [ ] Cada campo obligatorio tiene ancla + respaldo, o ancla + desambiguadores

@@ -20,7 +20,7 @@
 // El informe clasifica cada campo según qué tan profunda es la caída posible.
 
 import type { CampoUniversal } from '@/lib/molde/universal-types';
-import type { LineaOcr } from '@/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { clampZona } from '@/lib/molde/geometria-editor';
 import {
   normTxt,

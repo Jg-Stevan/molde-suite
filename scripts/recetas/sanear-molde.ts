@@ -189,7 +189,7 @@ type Familia = {
 const FAMILIAS: Record<string, Familia> = {
   e26_acta: {
     documento: 'acta/e26_parcial',
-    nombre: 'Acta de escrutinio parcial (formulario electoral)',
+    nombre: 'Documento de escrutinio parcial (formulario electoral)',
     descripcion:
       'Molde saneado del acta de escrutinio parcial de 6 páginas: las anclas son rótulos ' +
       'impresos del formulario y las cajas de las firmas cuelgan del rótulo de ROL (R16). ' +
@@ -214,7 +214,7 @@ const FAMILIAS: Record<string, Familia> = {
   },
   e14_acta: {
     documento: 'acta/e14_transmision',
-    nombre: 'Acta E-14 de transmisión de resultados (formulario electoral)',
+    nombre: 'Documento E-14 de transmisión de resultados (formulario electoral)',
     descripcion:
       'Molde saneado del acta de transmisión de 2 páginas: anclas de divisorias y de rol ' +
       '(«FIRMA JURADO n»). Las filas de candidatos quedaron en zona fija porque el ' +

@@ -3,7 +3,7 @@
 // Panel de diagnóstico (DEV): estado del puente, sesión y modo dev.
 
 import { useEffect, useState } from 'react';
-import { useE14Store } from '@/lib/documento/store';
+import { useDocumentoStore } from '@/lib/documento/store';
 import { estadoPuente, hubEnUso } from '@/lib/documento/puente/envio';
 import { sesionActual } from '@/lib/documento/rastreo/motor';
 import { alternarModoDev, useModoDev } from './puente';
@@ -21,7 +21,7 @@ interface Props {
 }
 
 export function PanelDev({ onClose }: Props) {
-  const store = useE14Store();
+  const store = useDocumentoStore();
   const modoDev = useModoDev();
   const [puente, setPuente] = useState(estadoPuente());
   useEffect(() => setPuente(estadoPuente()), []);

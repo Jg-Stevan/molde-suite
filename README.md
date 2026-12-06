@@ -9,7 +9,7 @@ El proyecto es una **plataforma genérica de validación documental**, no una ap
 | App | Carpeta | Qué es |
 | --- | --- | --- |
 | **Molde Studio** | `apps/molde-studio/` | Editor de moldes y plantillas de documentos: diseño visual sobre documentos escaneados, calibración asistida por OCR y generación del molde `.json` que describe cada tipo de documento. App completa (Next.js 16 + Prisma + SQLite). |
-| **Tamiz** | `apps/tamiz/` | El **digitalizador automático**: escaneo inmersivo (cámara / importación / simulación), análisis con detección de bordes, calidad y OCR, verificación documental contra el molde e historial de escaneos con los 6 estados de `ActaStatus` (**ÓPTIMA / ADVERTENCIA / RECHAZADA / EN_REVISION_HUMANA / ENVIADA / DUPLICADA** — ver ARCHITECTURE §3). Ejecutable (decisión D8-B: núcleo mínimo `packages/scanner-core` + módulos de runtime propios). |
+| **Tamiz** | `apps/tamiz/` | El **digitalizador automático**: escaneo inmersivo (cámara / importación / simulación), análisis con detección de bordes, calidad y OCR, verificación documental contra el molde e historial de escaneos con los 3 estados de `EstadoDocumento` (**ENVIADA / DATOS_FALTANTES / DOCUMENTO_NO_RECONOCIDO** — ver ARCHITECTURE §3). Ejecutable (decisión D8-B: núcleo mínimo `packages/scanner-core` + módulos de runtime propios). |
 
 ## Apps publicadas (GitHub Pages)
 

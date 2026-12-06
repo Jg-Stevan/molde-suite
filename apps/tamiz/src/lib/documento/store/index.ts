@@ -1,8 +1,8 @@
 // Índice del store e14 (zustand): compone los slices navegación + envío +
-// captura/análisis/edición y expone useE14Store + tipos.
+// captura/análisis/edición y expone useDocumentoStore + tipos.
 
 import { create } from 'zustand';
-import type { Acta, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
+import type { Documento, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
 import type { PageFilter } from '@molde-suite/scanner-core/core/types';
 import { getBridge } from '../get-bridge';
 import { rotarDataUrl90 } from '@molde-suite/scanner-core/core/canvas-imagen';
@@ -12,7 +12,6 @@ import { esFalloMemoriaMotor, type AvisoOperador } from '../errores';
 import { logger } from '../../logger';
 import { crearNavegacion } from './navegacion';
 import { archivarCaptura, crearEnvio, registrarEnvio, tituloPaginaActual } from './envio';
-import { refrescarMesasDeArchivo } from './guion';
 import { moldeActivo, paginasEsperadas } from '../molde/registry';
 import { veredictoDeResumen } from '../molde/enrutamiento';
 import type { ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/types';
@@ -30,11 +29,11 @@ import { ErrorRescateHeic } from '@molde-suite/scanner-core/core/image-processor
 import { reiniciarWorkerTesseractSiInactivo } from '../bridge/ocr-worker';
 import { DETALLE_TIMEOUT } from '../bridge/protocolo';
 import { leerFlags } from '../flags';
-import { decidirAutoGuardado, procedeArchivadoAutomatico } from '../politica/auto-guardado';
+import { datosDeActa, decidirAutoGuardado, procedeArchivadoAutomatico } from '../politica/auto-guardado';
 import { editarCampoActa } from './edicion';
 import type { E14Get, E14Set, E14Store } from './tipos';
 
-export type { ActaArchivada, PuestoActual, E14Store } from './tipos';
+export type { E14Store } from './tipos';
 
 // ---------------------------------------------------------------------------
 // Slice de CAPTURA + ANÁLISIS + EDICIÓN (la parte que faltaba del store).
@@ -45,16 +44,11 @@ export type { ActaArchivada, PuestoActual, E14Store } from './tipos';
  *  giraría 180°). */
 let rotandoFotoEnVuelo = false;
 
-/** Título humano del registro de archivo/envío. El `titulo` del acta solo es
- *  FIABLE cuando hay clasificación electoral AUTO (puesto/mesa reales); sin
- *  ella el clasificador deja «— · DOC — —» con huecos y el nombre del MOLDE
- *  enrutado identifica el documento (medido 2026-11-26 en el A56). */
+/** Título humano del registro de archivo/envío. El nombre del MOLDE enrutado
+ *  identifica el documento; sin identificación cae al título genérico. */
 function tituloDeArchivo(get: E14Get, respaldo?: string | null): string {
-  const acta = get().actaActual;
-  const tituloElectoral =
-    acta?.clasificacion?.nivel === 'AUTO' && acta.titulo ? acta.titulo : '';
+  const acta = get().documentoActual;
   return (
-    tituloElectoral ||
     acta?.evaluacionMolde?.moldeNombre ||
     respaldo ||
     moldeActivo()?.nombre ||
@@ -77,9 +71,9 @@ export async function reevaluarTrasEdicionDeCaptura(
   get: E14Get,
   marca: string,
 ): Promise<void> {
-  const acta = get().actaActual;
+  const acta = get().documentoActual;
   if (!acta || acta.status === 'ENVIADA') return;
-  const decision = decidirAutoGuardado(acta, leerFlags().autoGuardado);
+  const decision = decidirAutoGuardado(datosDeActa(acta), leerFlags().autoGuardado);
   const filaPrev = acta.capturaArchivada ? (acta.historialFilaId ?? null) : null;
   if (!decision.autoEnviar) {
     // Sin envío: la fila de evidencia de la captura previa pasa al veredicto
@@ -103,12 +97,12 @@ export async function reevaluarTrasEdicionDeCaptura(
   }
   try {
     const { hora } = await registrarEnvio(set, get, tituloDeArchivo(get));
-    const actual = get().actaActual;
+    const actual = get().documentoActual;
     if (actual) {
-      set({ actaActual: { ...actual, status: 'ENVIADA', enviadoAutomaticamente: hora } });
+      set({ documentoActual: { ...actual, status: 'ENVIADA', enviadoAutomaticamente: hora } });
     }
     // El envío estampa SU fila: la de la captura previa (ya sin efecto) se retira.
-    const nuevaFila = get().actaActual?.historialFilaId ?? null;
+    const nuevaFila = get().documentoActual?.historialFilaId ?? null;
     if (filaPrev && nuevaFila !== filaPrev) {
       set({
         historial: get().historial.filter((h) => h.id !== filaPrev),
@@ -137,7 +131,7 @@ function crearCaptura(
   get: () => E14Store,
 ): Pick<
   E14Store,
-  | 'actaActual'
+  | 'documentoActual'
   | 'paginaObjetivo'
   | 'fuente'
   | 'archivoPendiente'
@@ -183,7 +177,7 @@ function crearCaptura(
   | 'interrumpirAnalisis'
 > {
   return {
-    actaActual: null,
+    documentoActual: null,
     paginaObjetivo: null,
     fuente: 'CAMARA',
     archivoPendiente: null,
@@ -235,7 +229,7 @@ function crearCaptura(
       // el watchdog y el pipeline (construirActa usa Date.now + contador), así
       // que la identidad se fija aquí y no por referencia — archivar la captura
       // reemplaza el objeto en el store (espejo del guard de mejorarFotoActa).
-      let vencidaDeEsteDisparo: Acta | null = null;
+      let vencidaDeEsteDisparo: Documento | null = null;
       const opciones: Parameters<typeof bridge.escanearActa>[0] = {
         archivo: archivo ?? undefined,
         fuente,
@@ -246,7 +240,7 @@ function crearCaptura(
         imagenSimulada: sim?.imagenSimulada,
         onProgreso: (p: ProgresoAnalisis) => set({ progresoAnalisis: p }),
         onRescateTardio: (real, tiempoRealMs) => {
-          const enPantalla = get().actaActual;
+          const enPantalla = get().documentoActual;
           // Identidad del DISPARO: el bridge entrega solo el acta tardía, así que
           // el cierre es el único que sabe a qué captura pertenece. Las guardas
           // de PANTALLA (otra captura en vuelo, operador fuera de REVISIÓN) las
@@ -263,7 +257,7 @@ function crearCaptura(
         // fallar, el catch externo monta MEMORIA_AGOTADA (nunca una cadena de
         // reintentos condenados). Plan 2026-11-29: sin RapidOCR en el camino
         // no hay runtime ONNX que reiniciar — queda el reintento.
-        const acta = await (async (): Promise<Acta> => {
+        const acta = await (async (): Promise<Documento> => {
           try {
             return await bridge.escanearActa(opciones);
           } catch (errPrimero) {
@@ -278,7 +272,7 @@ function crearCaptura(
           }
         })();
         vencidaDeEsteDisparo = acta;
-        set({ actaActual: acta, analisisResuelto: true, archivoPendiente: null, framePendiente: null });
+        set({ documentoActual: acta, analisisResuelto: true, archivoPendiente: null, framePendiente: null });
       } catch (e) {
         logger.warn('[store] escaneo falló', { mensaje: (e as Error).message });
         // El decode clasifica la causa: HEIC (iPhone) merece SU aviso, no el
@@ -287,7 +281,7 @@ function crearCaptura(
         const esHeic = e instanceof ErrorRescateHeic;
         const esMemoria = esFalloMemoriaMotor(e);
         set({
-          actaActual: null,
+          documentoActual: null,
           analisisResuelto: true,
           avisoVisor: {
             tipo: 'error',
@@ -324,9 +318,9 @@ function crearCaptura(
     },
 
     analisisCompletado: async () => {
-      const { actaActual, analisisEnVuelo, documentoEnCurso } = get();
+      const { documentoActual, analisisEnVuelo, documentoEnCurso } = get();
       if (analisisEnVuelo) return;
-      if (!actaActual) {
+      if (!documentoActual) {
         set({ vista: 'escanear', progresoAnalisis: null, analisisResuelto: false });
         return;
       }
@@ -341,8 +335,8 @@ function crearCaptura(
       // incompleto, ilegible, baja calidad, timeout) piden repetir.
       // AUTO: las páginas las declara el molde EVALUADO en esta acta (identificado
       // o activo como fallback); sin evaluación, el molde activo de siempre.
-      const esperadas = actaActual.evaluacionMolde?.paginasDelMolde ?? paginasEsperadas();
-      const rechazo = actaActual.rechazo;
+      const esperadas = documentoActual.evaluacionMolde?.paginasDelMolde ?? paginasEsperadas();
+      const rechazo = documentoActual.rechazo;
       const rechazoFisico =
         rechazo != null &&
         (rechazo.tipo === 'INCOMPLETA' ||
@@ -350,13 +344,13 @@ function crearCaptura(
           rechazo.tipo === 'SIN_VOTOS' ||
           rechazo.tipo === 'BAJO' ||
           rechazo.tipo === 'TIMEOUT');
-      const fotoPagina = actaActual.fotoProcesada;
-      if (esperadas > 1 && fotoPagina && !actaActual.procesadaVacia && !rechazoFisico) {
+      const fotoPagina = documentoActual.fotoProcesada;
+      if (esperadas > 1 && fotoPagina && !documentoActual.procesadaVacia && !rechazoFisico) {
         const sesion: DocumentoEnCurso = documentoEnCurso ?? {
           // AUTO: la identidad del documento en curso es el molde que eligió el
           // router (no el activo de localStorage) — de ahí salen el nombre de
           // archivo y el batch del ZIP.
-          moldeNombre: actaActual.evaluacionMolde?.moldeNombre || moldeActivo()?.nombre || '',
+          moldeNombre: documentoActual.evaluacionMolde?.moldeNombre || moldeActivo()?.nombre || '',
           esperadas,
           paginas: [],
         };
@@ -365,9 +359,9 @@ function crearCaptura(
           {
             pagina: sesion.paginas.length + 1,
             fotoProcesada: fotoPagina,
-            fotoOriginal: actaActual.fotoOriginal,
-            quad: actaActual.quadDetectado,
-            rotation: actaActual.rotation,
+            fotoOriginal: documentoActual.fotoOriginal,
+            quad: documentoActual.quadDetectado,
+            rotation: documentoActual.rotation,
           },
         ];
         if (paginas.length < sesion.esperadas) {
@@ -405,7 +399,7 @@ function crearCaptura(
             mensaje: (e as Error).message,
           });
         }
-        let actaFinal = actaActual;
+        let actaFinal = documentoActual;
         if (resumen) {
           // F1 (regla 5 de AGENTS.md): el motor gira la página que no lee en 0° y
           // entrega los rects en ESE cuadro. Sin hornear el mismo giro en cada foto,
@@ -431,14 +425,15 @@ function crearCaptura(
           }
           const veredicto = veredictoDeResumen(resumen);
           actaFinal = {
-            ...actaActual,
+            ...documentoActual,
             score: veredicto.score,
             status: veredicto.status,
             rechazo: veredicto.rechazo,
+            requiereRevision: veredicto.status !== 'ENVIADA',
             evaluacionMolde: resumen,
           };
         } else if (loteSinEvaluar) {
-          // HUECO CERRADO (2026-11-30): antes `actaFinal` era `actaActual` — el
+          // HUECO CERRADO (2026-11-30): antes `actaFinal` era `documentoActual` — el
           // veredicto de la ÚLTIMA PÁGINA — y `decidirAutoGuardado` lo tomaba por
           // bueno (:350 más abajo). Un lote de N páginas nunca evaluado como lote
           // podía auto-registrarse con una fila de historial. No se inventa
@@ -446,13 +441,14 @@ function crearCaptura(
           // automático (`politica/auto-guardado.ts`, test 3 y comentario de
           // :364-365). Lo que sí se afirma aquí es que NO HAY evidencia de lote.
           actaFinal = {
-            ...actaActual,
-            status: 'EN_REVISION_HUMANA',
+            ...documentoActual,
+            status: 'DATOS_FALTANTES',
+            requiereRevision: true,
             evaluacionMolde: null,
           };
         }
         set({
-          actaActual: actaFinal,
+          documentoActual: actaFinal,
           documentoEnCurso: { ...sesion, paginas },
           vista: 'revision',
           progresoAnalisis: null,
@@ -460,10 +456,10 @@ function crearCaptura(
           // `rechazosConsecutivos` se lee AQUÍ, no al arrancar el handler: entre
           // medias hay tres `await` (archivar, evaluar, set) y el valor destruido
           // en la firma podía ser de otra captura. Es la regla 1 del AGENTS de
-          // Studio, violada en Tamiz; el mismo archivo ya hace `get().actaActual`
+          // Studio, violada en Tamiz; el mismo archivo ya hace `get().documentoActual`
           // bien en :397.
           rechazosConsecutivos:
-            actaFinal.status === 'RECHAZADA' ? get().rechazosConsecutivos + 1 : 0,
+            actaFinal.status === 'DOCUMENTO_NO_RECONOCIDO' ? get().rechazosConsecutivos + 1 : 0,
         });
         // Documento multipágina COMPLETO: REGLA DE ORO §4 (plan cierre 2
         // agentes) — la decisión la toma decidirAutoGuardado (pura, testeada):
@@ -471,7 +467,7 @@ function crearCaptura(
         // relacion_ambigua) → UN solo registrarEnvio (una fila de historial);
         // lote NO legible (RECHAZADA / obligatorios faltantes / sin tinta) →
         // la última captura queda archivada con su veredicto real.
-        const decisionLote = decidirAutoGuardado(actaFinal, leerFlags().autoGuardado);
+        const decisionLote = decidirAutoGuardado(datosDeActa(actaFinal), leerFlags().autoGuardado);
         if (decisionLote.autoEnviar) {
           try {
             await registrarEnvio(set, get, tituloDeArchivo(get, sesion.moldeNombre));
@@ -514,14 +510,14 @@ function crearCaptura(
       //    flag apagado → NO auto-guarda (excepciones del plan).
       // Al enviar: status ENVIADA para que REVISIÓN muestre el banner
       // «GUARDADO AUTOMÁTICAMENTE» + CTA SEGUIR ESCANEANDO.
-      const decision = decidirAutoGuardado(actaActual, leerFlags().autoGuardado);
+      const decision = decidirAutoGuardado(datosDeActa(documentoActual), leerFlags().autoGuardado);
       if (decision.autoEnviar) {
         try {
           const { hora } = await registrarEnvio(set, get, tituloDeArchivo(get));
-          const actual = get().actaActual;
+          const actual = get().documentoActual;
           if (actual) {
             set({
-              actaActual: { ...actual, status: 'ENVIADA', enviadoAutomaticamente: hora },
+              documentoActual: { ...actual, status: 'ENVIADA', enviadoAutomaticamente: hora },
             });
           }
         } catch (e) {
@@ -541,7 +537,7 @@ function crearCaptura(
         reciclarWorkersPostEscaneo();
         return;
       }
-      logger.info('[store] sin auto-guardado', { motivo: decision.motivo, status: actaActual.status });
+      logger.info('[store] sin auto-guardado', { motivo: decision.motivo, status: documentoActual.status });
       // RECHAZADA también va a REVISIÓN: el veredicto y su motivo (incluido
       // el corte temprano del gate estructural) deben llegar al operador —
       // volver a ESCANEAR en silencio ocultaba la regla que faltó.
@@ -553,9 +549,9 @@ function crearCaptura(
       // fuera de TODO archivado automático (requiere humano). T3: el MISMO
       // predicado puro gobierna el lote multipágina (paridad garantizada).
       if (
-        procedeArchivadoAutomatico(actaActual.status) &&
-        !actaActual.capturaArchivada &&
-        (actaActual.fotoProcesada || actaActual.fotoOriginal)
+        procedeArchivadoAutomatico(documentoActual.status) &&
+        !documentoActual.capturaArchivada &&
+        (documentoActual.fotoProcesada || documentoActual.fotoOriginal)
       ) {
         try {
           await archivarCaptura(set, get, tituloDeArchivo(get));
@@ -573,7 +569,7 @@ function crearCaptura(
         // capturas (repetirFoto NO lo toca); cualquier desenlace distinto lo
         // pone a cero. ≥ 2 → REVISIÓN ofrece GUARDAR CRUDA.
         rechazosConsecutivos:
-          actaActual.status === 'RECHAZADA' ? get().rechazosConsecutivos + 1 : 0,
+          documentoActual.status === 'DOCUMENTO_NO_RECONOCIDO' ? get().rechazosConsecutivos + 1 : 0,
       });
       reciclarWorkersPostEscaneo();
     },
@@ -581,8 +577,8 @@ function crearCaptura(
     rescatarActaPostTimeout: async (vencida, real, tiempoRealMs) => {
       // Solo actas válidas rescatan el rechazo por tiempo (e67 cambio B): el
       // gate ya decidió DENTRO del pipeline, aquí no se inventa veredicto.
-      if (real.status !== 'OPTIMA' && real.status !== 'ADVERTENCIA') return;
-      const enPantalla = get().actaActual;
+      if (real.status === 'DOCUMENTO_NO_RECONOCIDO') return;
+      const enPantalla = get().documentoActual;
       // Guardas de pantalla: con otro escaneo en vuelo, con el operador fuera de
       // REVISIÓN o con otra captura arriba, el resultado tardío se TIRA y la
       // vencida queda RECHAZADA (nunca se pisa un trabajo más nuevo — Regla 5).
@@ -604,7 +600,7 @@ function crearCaptura(
       // una segunda fila por la misma captura (dos filas, un documento).
       const filaId = enPantalla.historialFilaId ?? null;
       const sustituye =
-        filaId != null && get().historial.some((h) => h.id === filaId && h.estado === 'RECHAZADA');
+        filaId != null && get().historial.some((h) => h.id === filaId && h.estado === 'DOCUMENTO_NO_RECONOCIDO');
       if (sustituye && filaId) {
         const nota = `LECTURA TARDÍA · ${real.status} — llegó en ${(ms / 1000).toFixed(1)} s`;
         set({
@@ -615,7 +611,7 @@ function crearCaptura(
         });
       }
       set({
-        actaActual: {
+        documentoActual: {
           ...real,
           ...(sustituye
             ? {
@@ -631,13 +627,13 @@ function crearCaptura(
       });
       // EL DESENLACE VA POR LA MISMA RUTA del flujo normal: decidirAutoGuardado
       // §4, el auto-guardado, el archivado de evidencia y el contador de
-      // rechazos. Antes el rescate hacía solo `set({ actaActual })` y dejaba un
+      // rechazos. Antes el rescate hacía solo `set({ documentoActual })` y dejaba un
       // documento legible colgado en REVISIÓN sin guardar (decisión duplicada).
       await get().analisisCompletado();
       // Una sola fila por documento (doctrina §5 de la edición): si el rescate
       // terminó en envío, registrarEnvio estampa SU fila y la del timeout se
       // retira — quedó un documento guardado, no un rechazo fantasma.
-      const final = get().actaActual;
+      const final = get().documentoActual;
       if (sustituye && filaId && final?.status === 'ENVIADA' && final.historialFilaId !== filaId) {
         set({
           historial: get().historial.filter((h) => h.id !== filaId),
@@ -656,7 +652,7 @@ function crearCaptura(
         if (docNuevo) {
           if (docNuevo.paginas.length < docNuevo.esperadas) {
             const ultima = docNuevo.paginas[docNuevo.paginas.length - 1];
-            if (s.actaActual && ultima && ultima.fotoProcesada === s.actaActual.fotoProcesada) {
+            if (s.documentoActual && ultima && ultima.fotoProcesada === s.documentoActual.fotoProcesada) {
               const paginas = docNuevo.paginas.slice(0, -1);
               docNuevo = paginas.length > 0 ? { ...docNuevo, paginas } : null;
             }
@@ -667,7 +663,7 @@ function crearCaptura(
         return {
           vista: 'escanear',
           vistaPrevia: s.vista,
-          actaActual: null,
+          documentoActual: null,
           progresoAnalisis: null,
           analisisResuelto: false,
           documentoEnCurso: docNuevo,
@@ -677,7 +673,7 @@ function crearCaptura(
     siguientePagina: () =>
       set({
         vista: 'escanear',
-        actaActual: null,
+        documentoActual: null,
         progresoAnalisis: null,
         analisisResuelto: false,
       }),
@@ -686,13 +682,13 @@ function crearCaptura(
       set({
         documentoEnCurso: null,
         vista: 'escanear',
-        actaActual: null,
+        documentoActual: null,
         progresoAnalisis: null,
         analisisResuelto: false,
       }),
 
     aplicarRecorte: async (quad, rotacionNueva) => {
-      const acta = get().actaActual;
+      const acta = get().documentoActual;
       if (!acta?.fotoOriginal) return false;
       // Guard SIMÉTRICO (upstream edicion.ts FIX M5): un revelado/mejora en
       // vuelo compite por el motor y su resolve tardío sobrescribiría el
@@ -709,7 +705,7 @@ function crearCaptura(
           undefined,
           true,
         );
-        set({ actaActual: actaNueva, progresoAnalisis: null, recortando: false });
+        set({ documentoActual: actaNueva, progresoAnalisis: null, recortando: false });
         // §4 también tras el recorte a mano: si enderezar el papel completó la
         // lectura, el documento SE GUARDA SOLO — no existe botón de envío.
         await reevaluarTrasEdicionDeCaptura(set, get, 'RECORTE MANUAL');
@@ -728,7 +724,7 @@ function crearCaptura(
     },
 
     cambiarFiltro: async (filtro) => {
-      const acta = get().actaActual;
+      const acta = get().documentoActual;
       if (!acta?.fotoOriginal) return;
       if (get().revelando) return; // guard de reentrada (upstream edicion.ts:154)
       set({ revelando: true });
@@ -737,8 +733,8 @@ function crearCaptura(
         const actaNueva = await bridge.revelar(acta, filtro as PageFilter);
         // Identidad al resolver (upstream FIX M5): un recorte aplicado durante
         // el revelado NO debe ser sobrescrito por este resolve.
-        if (get().actaActual !== acta) return;
-        set({ actaActual: actaNueva });
+        if (get().documentoActual !== acta) return;
+        set({ documentoActual: actaNueva });
       } catch (e) {
         // El revelado es un preview: al fallar, el acta conserva la foto y el
         // filtro anterior (upstream edicion.ts:168-174) — sin rechazo propagado.
@@ -751,7 +747,7 @@ function crearCaptura(
     },
 
     reconocerTextoActa: async () => {
-      const acta = get().actaActual;
+      const acta = get().documentoActual;
       // Guard (upstream spec §F2.1): sin foto procesada no hay nada que reconocer.
       if (!acta?.fotoProcesada) return;
       try {
@@ -760,7 +756,7 @@ function crearCaptura(
         // ocrTextIsValid del upstream (edicion.ts:189): una lectura vacía NO
         // sobrescribe el OCR previo válido.
         if (texto.trim().length > 0) {
-          set({ actaActual: { ...acta, ocrTexto: texto } });
+          set({ documentoActual: { ...acta, ocrTexto: texto } });
         }
       } catch (e) {
         logger.debug('[store] re-OCR falló — el texto previo queda', {
@@ -770,7 +766,7 @@ function crearCaptura(
     },
 
     rotarFoto: async () => {
-      const acta = get().actaActual;
+      const acta = get().documentoActual;
       // F-ROT-RAPID (upstream edicion.ts:123-147): gira la PROCESADA sin
       // re-ejecutar el pipeline (rápido, sin OCR) y la rotación queda HORNEADA.
       if (!acta?.fotoProcesada) return;
@@ -807,7 +803,7 @@ function crearCaptura(
             }
           : undefined;
         set({
-          actaActual: {
+          documentoActual: {
             ...acta,
             fotoProcesada: url,
             ...(evaluacion ? { evaluacionMolde: evaluacion } : {}),
@@ -826,7 +822,7 @@ function crearCaptura(
       // Guardas del lab (upstream edicion.ts:199-205 — silenciosas: el upgrade
       // JAMÁS rompe nada): identidad de captura, acta ya enviada, recorte o
       // revelado en vuelo.
-      const acta = get().actaActual;
+      const acta = get().documentoActual;
       if (!acta || acta !== objetivo) return;
       if (acta.status === 'ENVIADA') return;
       if (get().recortando || get().revelando) return;
@@ -839,8 +835,8 @@ function crearCaptura(
         );
         // El usuario pudo actuar mientras el upgrade volaba: solo escribo si
         // el acta SIGUE siendo la misma (identidad por referencia).
-        if (get().actaActual !== objetivo) return;
-        set({ actaActual: actaNueva, progresoAnalisis: null });
+        if (get().documentoActual !== objetivo) return;
+        set({ documentoActual: actaNueva, progresoAnalisis: null });
         // Misma regla que el recorte (tipos.ts lo prometía desde gate-v2): la
         // foto mejorada que resulta legible se auto-guarda, sin intervención.
         await reevaluarTrasEdicionDeCaptura(set, get, 'FOTO MEJORADA');
@@ -878,8 +874,6 @@ function crearJornada(
         const registro = await cargarJornada();
         if (registro) {
           set({
-            archivadas: registro.archivadas,
-            puestoActual: registro.puestoActual,
             historial: registro.historial.slice(-TOPE_HISTORIAL),
             completadas: registro.completadas,
             asignadasHoy: registro.asignadasHoy,
@@ -888,13 +882,12 @@ function crearJornada(
             solicitudesRescaneo: registro.solicitudesRescaneo,
             motivosNoEnvio: registro.motivosNoEnvio,
           });
-          refrescarMesasDeArchivo(set as never, get);
         }
       } catch {
         logger.warn('[store] jornada ilegible: arranca limpia');
       }
       // F4-002 (auditoría): la mitad lectora del slot en-revisión, cableada.
-      // El slot persiste el actaActual REAL (CAMARA/ARCHIVO — la regla del
+      // El slot persiste el documentoActual REAL (CAMARA/ARCHIVO — la regla del
       // módulo jornada excluye SIMULACIÓN y MASIVA) para sobrevivir a un
       // crash; ahora se recupera al arrancar: el operador encuentra la
       // revisión donde la dejó, en vez de que las fotos se escriban MB a MB
@@ -903,7 +896,7 @@ function crearJornada(
       try {
         const actaEnRevision = await leerActaEnRevision();
         if (actaEnRevision) {
-          set({ actaActual: actaEnRevision, vista: 'revision' });
+          set({ documentoActual: actaEnRevision, vista: 'revision' });
         }
       } catch {
         logger.warn('[store] slot en-revisión ilegible: revisión arranca vacía');
@@ -911,10 +904,7 @@ function crearJornada(
     },
     reiniciarJornada: async () => {
       set({
-        archivadas: {},
-        puestoActual: null,
         historial: [],
-        mesas: [],
         completadas: 0,
         asignadasHoy: 0,
         actasSesion: 0,
@@ -923,13 +913,11 @@ function crearJornada(
         motivosNoEnvio: {},
         rechazosConsecutivos: 0,
         documentoEnCurso: null,
-        actaActual: null,
+        documentoActual: null,
         vista: 'escanear',
       });
       await guardarJornada({
         version: 1,
-        archivadas: {},
-        puestoActual: null,
         historial: [],
         completadas: 0,
         asignadasHoy: 0,
@@ -945,7 +933,7 @@ function crearJornada(
       await borrarCrudasDeIdb();
     },
     contarMotivoNoEnvioActa: (acta) => {
-      const motivo = acta.status === 'RECHAZADA' ? 'RECHAZADA' : acta.status;
+      const motivo = acta.status === 'DOCUMENTO_NO_RECONOCIDO' ? 'DOCUMENTO_NO_RECONOCIDO' : acta.status;
       set((s) => ({
         motivosNoEnvio: { ...s.motivosNoEnvio, [motivo]: (s.motivosNoEnvio[motivo] ?? 0) + 1 },
       }));
@@ -957,17 +945,14 @@ function crearJornada(
 // Composición del store.
 // ---------------------------------------------------------------------------
 
-export const useE14Store = create<E14Store>()((set, get) => ({
+export const useDocumentoStore = create<E14Store>()((set, get) => ({
   ...crearNavegacion(set, get),
   ...crearEnvio(set, get),
   ...crearCaptura(set, get),
   ...crearJornada(set, get),
   // Estado derivado restante (contadores de sesión).
   actasSesion: 0,
-    pdfLibro: [],
-  mesas: [],
-  archivadas: {},
-  puestoActual: null,
+  pdfLibro: [],
   completadas: 0,
   asignadasHoy: 0,
   colaOffline: 0,
@@ -981,7 +966,7 @@ export const useE14Store = create<E14Store>()((set, get) => ({
  *  silencio y el turno se perdía sin señal (kit upstream store/persistencia). */
 if (typeof window !== 'undefined') {
   enFalloEscrituraJornada((fallo) => {
-    useE14Store.setState({
+    useDocumentoStore.setState({
       avisoVisor: {
         tipo: 'warning',
         motivo: 'ALMACENAMIENTO_LLENO',
@@ -998,11 +983,9 @@ if (typeof window !== 'undefined') {
 /** Persistencia de la jornada al cerrar (best-effort). */
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => {
-    const s = useE14Store.getState();
+    const s = useDocumentoStore.getState();
     void guardarJornada({
       version: 1,
-      archivadas: s.archivadas,
-      puestoActual: s.puestoActual,
       historial: s.historial.slice(-TOPE_HISTORIAL),
       completadas: s.completadas,
       asignadasHoy: s.asignadasHoy,

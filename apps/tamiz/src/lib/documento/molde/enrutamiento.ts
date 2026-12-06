@@ -1,8 +1,6 @@
-// ETAPA B (plan "interfaz única E-14") — ENRUTAMIENTO UNIVERSAL de moldes.
+// ETAPA B — ENRUTAMIENTO UNIVERSAL de moldes.
 //
-// El flujo E-14 clasifica SU documento (cabecera electoral); todo lo demás
-// hoy moría en «DOCUMENTO SIN IDENTIFICAR». Este módulo cierra el puente
-// Studio→Tamiz para CUALQUIER plantilla:
+// El router reconoce el papel contra la biblioteca de moldes:
 //
 //   1. OCR de página completa UNA sola vez (proveedor Tesseract compartido).
 //   2. PREFILTRO por molde: cada ancla declarada se busca con la MISMA
@@ -11,13 +9,10 @@
 //      candidato.
 //   3. La evaluación COMPLETA corre una sola vez (motor universal compartido
 //      `evaluarDocumentoUniversal`, modo ligero).
-//   4. Si el molde ganador NO es el del acta E-14 (o el documento no fue
-//      reconocido como electoral) y el candidato LEYÓ algo (ok_count > 0), el
-//      resultado del MOLDE se convierte en el veredicto del acta (`enrutado:
-//      true`): score/estado/banner salen del molde. Identificar NO es aprobar:
-//      el molde puede mandar y dictar RECHAZADA por campos faltantes. Solo un
-//      acta E-14 reconocida contra su propio molde deja el resultado ADITIVO
-//      (doctrina intacta — el gate electoral manda).
+//   4. Si el candidato LEYÓ texto (ok_count de texto > 0), el resultado del
+//      MOLDE se convierte en el veredicto del acta (`enrutado: true`):
+//      score/estado/banner salen del molde. Identificar NO es aprobar:
+//      el molde puede mandar y dictar RECHAZADA por campos faltantes.
 //
 // Molde demo: si la biblioteca está vacía se siembra UNA vez «RECIBO DE LUZ»
 // calibrado contra el fixture SIM «recibo» (simulacion-imagenes.ts) para que
@@ -30,7 +25,12 @@ import {
   type HitIdentificacionMolde,
 } from '@molde-suite/scanner-core/molde/identificacion-molde';
 import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
-import type { ActaStatus, RechazoActa, ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/types';
+import {
+  UMBRAL_ADMISIBLE_SCORE,
+  type EstadoDocumento,
+  type RechazoActa,
+  type ResumenMoldeActa,
+} from '@molde-suite/scanner-core/dominio/types';
 import { guardarMolde, listarMoldes, mismoPapel } from './almacen';
 import { moldeActivo } from './registry';
 import { clasificarDesenlace } from './desenlaces';
@@ -44,35 +44,16 @@ export const UMBRAL_RUTA_ANCLAS = 0.5;
 /** Score mínimo de un hit de ancla individual (mismo criterio del motor). */
 const UMBRAL_HIT_ANCLA = 0.6;
 
-/** Contexto que el pipeline entrega al router: ¿el clasificador E-14
- *  reconoció el documento? (tipo TRANSMISION/DELEGADOS). */
-export interface ContextoE14Acta {
-  esE14: boolean;
-}
-
-/** ¿Este molde cede el veredicto al gate estructural? Decide lo que el molde
- *  DECLARA (`meta.electoral`), no lo que el OCR del papel parezca decir. Se
- *  acepta también el `documento` histórico porque los E-14 ya importados en los
- *  dispositivos lo traen y offline-first no puede exigirles re-importar. */
-export function moldeElectoral(molde: MoldeUniversal): boolean {
-  return molde.meta?.electoral === true || molde.documento === 'acta_e14';
-}
-
-/** ¿El veredicto del MOLDE sustituye al del gate? El criterio es qué molde
- *  ganó, no si el clasificador electoral leyó algo: `esE14` se enciende con
- *  cualquier cabecera/MESA/tipo del OCR, así que un recibo que mencione
- *  «MESA» o «DELEGADOS» quedaba aditivo y nunca se enrutaba. El gate solo
- *  conserva la autoridad sobre un acta E-14 reconocida evaluada contra su
- *  propio molde; el resto de la biblioteca manda sobre cualquier documento.
+/** ¿El veredicto del MOLDE sustituye al del gate?
  *
  *  AUTO (2026-11-27) — IDENTIFICAR ≠ APROBAR: el umbral de score deja de
  *  condicionar la ruta. Exigir `score >= UMBRAL_RUTA_SCORE` para escuchar al
  *  molde significaba que un recibo reconocido al 42 % de anclas se quedaba con
- *  el veredicto electoral y el operador NO veía los datos que la plantilla
- *  pide. Basta con que el molde HAYA LEÍDO algo para que su veredicto —que
- *  puede ser RECHAZADA por faltantes— sea el del acta. El score sigue siendo
- *  el insumo de `veredictoDeResumen` (semáforo) y del umbral de calidad, no una
- *  puerta de display.
+ *  un veredicto ajeno y el operador NO veía los datos que la plantilla pide.
+ *  Basta con que el molde HAYA LEÍDO algo para que su veredicto —que puede ser
+ *  RECHAZADA por faltantes— sea el del acta. El score sigue siendo el insumo de
+ *  `veredictoDeResumen` (semáforo) y del umbral de calidad, no una puerta de
+ *  display.
  *
  *  Dueño 2026-12-04 — LO LEÍDO TIENE QUE SER TEXTO: medir una hoja sin
  *  documento producía `ok_count > 0` SOLO por las firmas, porque la tinta se
@@ -82,13 +63,7 @@ export function moldeElectoral(molde: MoldeUniversal): boolean {
  *  VERIFICACIÓN DOCUMENTAL desplegaba los campos del molde sobre una foto sin
  *  papel. `okTexto` cuenta únicamente campos `ok` con valor de texto no vacío:
  *  una mancha que el motor llama firma no identifica un documento. */
-export function debeEnrutar(
-  molde: MoldeUniversal,
-  contexto: ContextoE14Acta | undefined,
-  score: number,
-  okTexto: number,
-): boolean {
-  if (moldeElectoral(molde) && contexto?.esE14) return false;
+export function debeEnrutar(okTexto: number): boolean {
   return okTexto > 0;
 }
 
@@ -293,30 +268,41 @@ export function elegirCandidato(
 // ────────────────────────────────────────────────────────────────────────────
 
 export interface VeredictoMolde {
-  status: ActaStatus;
+  status: EstadoDocumento;
   /** Score 0-10 del acta (misma escala del gate E-14). */
   score: number;
   rechazo: RechazoActa | null;
 }
 
-/** Convierte el resumen del motor universal en veredicto del acta.
- *  Con FILAS por campo (v1.5.2) el plan §5 exige TRES desenlaces honestos:
- *  · ausencia obligatoria COMPROBADA o regla del molde incumplida → RECHAZADA;
- *  · obligatorio sin ubicación/lectura segura → EN_REVISION_HUMANA (jamás se
- *    afirma que falta lo que no se localizó con certeza);
- *  · obligatorio declarado `ok` que el predicado de la regla 2 no admite, o
- *    acta sin una sola fila leída → EN_REVISION_HUMANA (nunca verde automático);
- *  · obligatorios verificados → ADVERTENCIA u ÓPTIMA según las demás reglas
- *    (el % de campos, incluidos opcionales, ya no rechaza por sí solo).
- *  Sin filas (host viejo / resumen mínimo) conserva el comportamiento
- *  histórico: faltantes o score bajo el umbral → RECHAZADA. Jamás inventa:
- *  usa SOLO lo medido. */
+/** Convierte el resumen del motor universal en veredicto del acta (3 estados).
+ *  Con FILAS por campo (v1.5.2) el plan §5 exige desenlaces honestos:
+ *  · pie de la hoja FUERA del encuadre → DOCUMENTO_NO_RECONOCIDO (`INCOMPLETA`):
+ *    el papel no está entero en la foto y no se puede certificar;
+ *  · ausencia obligatoria COMPROBADA o regla del molde incumplida →
+ *    DATOS_FALTANTES con el motivo (el papel se leyó; le falta el dato);
+ *  · obligatorio sin ubicación/lectura segura, filas contradictorias, cero
+ *    filas leídas o firmas pendientes → DATOS_FALTANTES (revisión visible,
+ *    jamás se afirma que falta lo que no se localizó);
+ *  · todo verificado y score ≥ admisible → ENVIADA. Por debajo del umbral
+ *    admisible no hay verde automático.
+ *  Sin filas (host viejo / resumen mínimo): faltantes o score bajo el umbral
+ *  → DATOS_FALTANTES. Jamás inventa: usa SOLO lo medido. */
 export function veredictoDeResumen(r: ResumenMoldeActa): VeredictoMolde {
   const scoreActa = Math.round((r.score / 10) * 10) / 10;
-  const rechazo = (motivo: string): VeredictoMolde => ({
-    status: 'RECHAZADA',
+  const faltantes = (motivo: string): VeredictoMolde => ({
+    status: 'DATOS_FALTANTES',
     score: scoreActa,
     rechazo: { tipo: 'MOLDE', detalle: `MOLDE ${r.moldeNombre.toUpperCase()} — ${motivo}` },
+  });
+  const revisar = (): VeredictoMolde => ({
+    status: 'DATOS_FALTANTES',
+    score: scoreActa,
+    rechazo: null,
+  });
+  const enviada = (): VeredictoMolde => ({
+    status: 'ENVIADA',
+    score: scoreActa,
+    rechazo: null,
   });
 
   const desenlace = clasificarDesenlace(r);
@@ -334,7 +320,7 @@ export function veredictoDeResumen(r: ResumenMoldeActa): VeredictoMolde {
         0,
       );
       return {
-        status: 'RECHAZADA',
+        status: 'DOCUMENTO_NO_RECONOCIDO',
         score: scoreActa,
         rechazo: {
           tipo: 'INCOMPLETA',
@@ -348,44 +334,41 @@ export function veredictoDeResumen(r: ResumenMoldeActa): VeredictoMolde {
     }
     if (desenlace.ausentes.length > 0) {
       const etiquetas = [...new Set(desenlace.ausentes.map((c) => c.etiqueta))];
-      return rechazo(`CAMPOS OBLIGATORIOS AUSENTES: ${etiquetas.join(', ')}`);
+      return faltantes(`CAMPOS OBLIGATORIOS AUSENTES: ${etiquetas.join(', ')}`);
     }
     if (desenlace.regla.length > 0) {
       const etiquetas = [...new Set(desenlace.regla)];
-      return rechazo(`REGLA DEL MOLDE INCUMPLIDA: ${etiquetas.join(', ')}`);
+      return faltantes(`REGLA DEL MOLDE INCUMPLIDA: ${etiquetas.join(', ')}`);
     }
     if (desenlace.inciertos.length > 0 || desenlace.sinFila.length > 0 || desenlace.contradictorios.length > 0 || desenlace.sinEvidencia) {
       // Hay obligatorios que el OCR no resolvió: no se puede afirmar que
-      // falten. Decide un humano, no un veredicto inventado. Va ANTES de las
+      // falten. Revisión visible, nunca verde automático. Va ANTES de las
       // firmas pendientes: la incertidumbre de un obligatorio manda sobre la
       // archivabilidad de una firma en blanco (nunca un falso ok).
-      // `contradictorios` (regla 2) y `sinEvidencia` (cero filas leídas sobre un
-      // molde con campos declarados) caen aquí por la misma razón: el papel puede
-      // traer el dato, lo que falló fue la lectura — JAMÁS RECHAZADA.
-      return { status: 'EN_REVISION_HUMANA', score: scoreActa, rechazo: null };
+      return revisar();
     }
     if (desenlace.firmasPendientes.length > 0) {
       // v3.4.0 (plan §O fase 3): firmas obligatorias EN BLANCO en un
-      // formulario por lo demás válido → advertencia archivable (el papel se
-      // entrega para firmar); jamás RECHAZADA.
-      return { status: 'ADVERTENCIA', score: scoreActa, rechazo: null };
+      // formulario por lo demás válido → revisión visible (el papel se
+      // entrega para firmar); jamás un verde automático.
+      return revisar();
     }
-    if (r.requiereRevision || r.score < UMBRAL_RUTA_SCORE) {
-      return { status: 'ADVERTENCIA', score: scoreActa, rechazo: null };
+    if (r.requiereRevision || scoreActa < UMBRAL_ADMISIBLE_SCORE) {
+      return revisar();
     }
-    return { status: 'OPTIMA', score: scoreActa, rechazo: null };
+    return enviada();
   }
 
   if (r.obligatoriosFaltantes.length > 0) {
-    return rechazo(`CAMPOS OBLIGATORIOS FALTANTES: ${r.obligatoriosFaltantes.join(', ')}`);
+    return faltantes(`CAMPOS OBLIGATORIOS FALTANTES: ${r.obligatoriosFaltantes.join(', ')}`);
   }
-  if (r.score < UMBRAL_RUTA_SCORE) {
-    return rechazo(`SCORE ${r.score}% BAJO EL UMBRAL DE CONFIANZA`);
+  if (scoreActa < UMBRAL_ADMISIBLE_SCORE) {
+    return faltantes(`SCORE ${r.score}% BAJO EL UMBRAL DE CONFIANZA`);
   }
   if (r.requiereRevision) {
-    return { status: 'ADVERTENCIA', score: scoreActa, rechazo: null };
+    return revisar();
   }
-  return { status: 'OPTIMA', score: scoreActa, rechazo: null };
+  return enviada();
 }
 
 // ────────────────────────────────────────────────────────────────────────────

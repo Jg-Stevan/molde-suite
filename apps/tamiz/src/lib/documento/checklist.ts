@@ -1,20 +1,19 @@
 /**
  * CHECK LIST VERIFICACIÓN — capa data-driven del panel desplegable de
- * REVISIÓN (mocks «CHECK LIST VERIFICACIÓN» del mantenedor).
+ * REVISIÓN.
  *
  * PRIMER LADRILLO DEL APP UNIVERSAL: los grupos del checklist y sus reglas
- * viven en la CONFIG de la PLANTILLA (DefinicionPlantilla), NO en la UI.
- * Agregar un documento nuevo (recibo de agua, forma, certificado) = agregar
- * una DefinicionPlantilla; el panel de REVISIÓN no cambia una línea.
+ * viven en el MOLDE (campos obligatorios/opcionales y su veredicto), NO en la
+ * UI. Agregar un documento nuevo (recibo de agua, forma, certificado) = crear
+ * un molde; el panel de REVISIÓN no cambia una línea.
  *
- * La plantilla E-14 construye sus grupos SOLO desde señales REALES que el
- * motor ya produjo (misma doctrina honesta del repo — nada inventado):
+ * Los grupos se construyen SOLO desde señales REALES que el motor ya produjo
+ * (misma doctrina honesta del repo — nada inventado):
  *  · HUELLAS / FIRMAS      → acta.firmas (estado OK/TENUE/NO_DETECTADO).
- *  · CAMPOS OBLIGATORIOS   → QR capa 0, cabecera, tipo, mesa, página
- *                            (clasificacion + parciales + tipoDeBanda).
+ *  · CAMPOS OBLIGATORIOS   → evaluacionMolde.campos con obligatorio=true.
  *  · INTEGRIDAD DE IMAGEN  → diagnostico.gate (completa/fondo/votos/
  *                            procesadaVacia) + recortada/recorteLado.
- *  · CAMPOS VARIABLES      → lectura OCR display (dep/mun/puesto/kit).
+ *  · CAMPOS VARIABLES      → campos NO obligatorios del molde.
  *
  * ESTADOS por item: ok (verde) · alerta (ámbar — lectura parcial o señal
  * que no bloquea) · fallo (rojo — dato obligatorio ausente o corte).
@@ -22,9 +21,7 @@
  * (RECHAZADA→crit · ADVERTENCIA/EN_RH→warn · resto→ok), como el mock.
  */
 
-import type { Acta } from "@molde-suite/scanner-core/dominio/types";
-import { tipoDeBanda } from "@molde-suite/scanner-core/dominio/clasificador";
-import { clasificacionAuto } from "./ui/banner";
+import type { Documento, ResumenMoldeCampo } from "@molde-suite/scanner-core/dominio/types";
 
 /** Estado de UN item del checklist (semáforo del mock). */
 export type EstadoChecklist = "ok" | "alerta" | "fallo";
@@ -66,7 +63,7 @@ export interface PlantillaChecklist {
 export interface DefinicionPlantilla {
   id: string;
   nombre: string;
-  construir: (acta: Acta) => PlantillaChecklist;
+  construir: (acta: Documento) => PlantillaChecklist;
 }
 
 /** recorteLado/ladoEsquina → nombre legible (kit identificacion-codigo-v1). */
@@ -92,30 +89,14 @@ function itemFallo(id: string, etiqueta: string, detalle: string): ItemChecklist
   return { id, etiqueta, detalle, estado: "fallo" };
 }
 
-function pad3(n: number): string {
-  return String(n).padStart(3, "0");
-}
-
-/** Etiqueta UNIVERSAL del tipo de formulario: los valores internos
- *  "TRANSMISION"/"DELEGADOS" son datos del motor (paquete scanner-core,
- *  NO se tocan) — la UI los pinta genéricos. Exportada para que el
- *  historial de envíos y el panel de clasificación usen la MISMA piel. */
-export function etiquetaFormulario(t: string): string {
-  if (t === "TRANSMISION" || t === "TRANSMISIÓN") return "PRINCIPAL";
-  if (t === "DELEGADOS") return "ANEXO";
-  return t;
-}
-
-/** G1 del mock — las marcas físicas que la plantilla exige en el papel.
- *  E-14: firmas de los jurados (ActaFirma — OK/TENUE/NO_DETECTADO). */
-function grupoFirmas(acta: Acta): GrupoChecklist | null {
+/** G1 del mock — las marcas físicas que el molde exige en el papel.
+ *  `acta.firmas` (ActaFirma — OK/TENUE/NO_DETECTADO). */
+function grupoFirmas(acta: Documento): GrupoChecklist | null {
   // Guarda defensiva: fixtures/actas parciales pueden venir sin `firmas`.
   if (!acta.firmas?.length) return null;
   const items = acta.firmas.map((f, i) => {
-    // Universal: si el nombre trae «JURADO» (dato del acta E-14) se pinta
-    // genérico «Firma N» — misma disciplina de etiquetaFormulario.
-    const bruto = (f.nombre && f.nombre !== "—" ? f.nombre : null) ?? f.jurado ?? null;
-    const etiqueta = bruto && !/jurado/i.test(bruto) ? bruto : `Firma ${i + 1}`;
+    const bruto = f.nombre && f.nombre !== "—" ? f.nombre : null;
+    const etiqueta = bruto ?? `Firma ${i + 1}`;
     if (f.estado === "OK") return itemOk(`firma-${i}`, etiqueta, "Presente");
     if (f.estado === "TENUE") return itemAlerta(`firma-${i}`, etiqueta, "Tenue / baja nitidez");
     return itemFallo(`firma-${i}`, etiqueta, "No detectado");
@@ -123,63 +104,44 @@ function grupoFirmas(acta: Acta): GrupoChecklist | null {
   return { id: "huellas", titulo: "Huellas / Firmas", items };
 }
 
-/** G2 del mock — datos que la plantilla EXIGE leer (su ausencia bloquea). */
-function grupoObligatorios(acta: Acta): GrupoChecklist {
-  const clasif = acta.clasificacion ?? null;
-  const clasifAuto = clasificacionAuto(clasif);
-  const tipoBanda = tipoDeBanda(acta.ocrTexto ?? "");
-  const items: ItemChecklist[] = [];
+/** Estado del checklist para una fila del molde. El motor ya clasificó:
+ *  `ok` → verde; `requiere_revision`/`firma_pendiente` → ámbar (lectura
+ *  parcial, no concluyente); `no_encontrado` → rojo. */
+function estadoDeCampo(c: ResumenMoldeCampo): EstadoChecklist {
+  if (c.estado === "ok") return "ok";
+  if (c.estado === "no_encontrado") return "fallo";
+  return "alerta";
+}
 
-  // QR capa 0 (C-10: solo presencia, jamás contenido del payload).
-  if (acta.qrPayload != null) {
-    items.push(itemOk("qr", "Código QR (capa 0)", "Payload leído"));
-  } else if (acta.qrEstado === "sin-payload") {
-    items.push(itemFallo("qr", "Código QR (capa 0)", "Ilegible / Sin lectura"));
-  } else {
-    items.push(itemAlerta("qr", "Código QR (capa 0)", "No corrió en esta captura"));
-  }
+function itemDeCampo(c: ResumenMoldeCampo): ItemChecklist {
+  const estado = estadoDeCampo(c);
+  const detalle =
+    typeof c.valor === "string" && c.valor.trim() !== ""
+      ? c.valor
+      : c.valor === true
+        ? "Presente"
+        : estado === "fallo"
+          ? "No encontrado"
+          : "Sin lectura segura";
+  return {
+    id: c.id,
+    etiqueta: c.etiqueta,
+    detalle,
+    estado,
+    conf: c.conf,
+    forense: c.banderas?.length ? c.banderas.join(" · ") : null,
+  };
+}
 
-  // Cabecera de la plantilla (E-14 → E-14/REGISTRADURÍA).
-  const cabeceraMatch = clasif?.parciales?.cabecera === true || clasifAuto != null;
-  if (cabeceraMatch) {
-    items.push(itemOk("cabecera", "Cabecera del documento", "Match de cabecera"));
-  } else if (clasif != null) {
-    items.push(itemAlerta("cabecera", "Cabecera del documento", "Cabecera sin match"));
-  } else {
-    items.push(itemFallo("cabecera", "Cabecera del documento", "Ilegible / Sin lectura"));
-  }
-
-  // Tipo de formulario (AUTO → lectura validada · banda OCR → parcial).
-  if (clasifAuto?.tipo != null) {
-    items.push(itemOk("tipo", "Tipo de formulario", etiquetaFormulario(clasifAuto.tipo)));
-  } else if (tipoBanda != null) {
-    items.push(itemAlerta("tipo", "Tipo de formulario", `Por banda · ${etiquetaFormulario(tipoBanda)}`));
-  } else {
-    items.push(itemFallo("tipo", "Tipo de formulario", "Ilegible / Sin lectura"));
-  }
-
-  // Documento n.º (AUTO → validado · parciales → cruda display-only).
-  const mesaParcial = clasif?.parciales?.mesa ?? null;
-  if (clasifAuto?.mesa != null) {
-    items.push(itemOk("mesa", "Número de documento", `N.º ${pad3(clasifAuto.mesa)}`));
-  } else if (mesaParcial != null) {
-    items.push(itemAlerta("mesa", "Número de documento", `N.º ${pad3(mesaParcial)} · parcial`));
-  } else {
-    items.push(itemFallo("mesa", "Número de documento", "Ilegible / Sin lectura"));
-  }
-
-  // Página (misma honestidad del chip: PÁG X DE Y o sin lectura).
-  if (clasif != null && acta.pagina != null) {
-    items.push(itemOk("pagina", "Página", `Pág ${acta.pagina.index} de ${acta.pagina.total}`));
-  } else {
-    items.push(itemFallo("pagina", "Página", "Sin lectura"));
-  }
-
-  return { id: "obligatorios", titulo: "Campos Obligatorios", items };
+/** G2 del mock — datos que el molde EXIGE leer (su ausencia bloquea). */
+function grupoObligatorios(acta: Documento): GrupoChecklist | null {
+  const campos = (acta.evaluacionMolde?.campos ?? []).filter((c) => c.obligatorio);
+  if (!campos.length) return null;
+  return { id: "obligatorios", titulo: "Campos Obligatorios", items: campos.map(itemDeCampo) };
 }
 
 /** G3 del mock — integridad FÍSICA del papel y de la foto procesada. */
-function grupoIntegridad(acta: Acta): GrupoChecklist {
+function grupoIntegridad(acta: Documento): GrupoChecklist {
   const d = acta.diagnostico;
   const items: ItemChecklist[] = [];
 
@@ -263,43 +225,24 @@ function grupoIntegridad(acta: Acta): GrupoChecklist {
   return { id: "integridad", titulo: "Integridad de Imagen", items };
 }
 
-/** G4 del mock — lectura OCR display de los campos VARIABLES de la plantilla
+/** G4 del mock — lectura OCR display de los campos VARIABLES del molde
  *  (informativa: no bloquean el gate — ausencia = ámbar, jamás rojo). */
-function grupoVariables(acta: Acta): GrupoChecklist {
-  const clasif = acta.clasificacion ?? null;
-  const items: ItemChecklist[] = [];
-
-  const pushCampo = (id: string, etiqueta: string, valor: string | null | undefined): void => {
-    if (valor) items.push(itemOk(id, etiqueta, valor));
-    else items.push(itemAlerta(id, etiqueta, "Sin lectura"));
-  };
-
-  pushCampo("departamento", "Departamento", clasif?.departamento?.nombre ?? null);
-  pushCampo("municipio", "Municipio", clasif?.municipio?.nombre ?? null);
-  pushCampo("puesto", "Sede", clasif?.puesto?.nombre ?? null);
-
-  if (clasif?.kit != null) {
-    items.push(
-      itemOk(
-        "kit",
-        "Kit",
-        `Kit ${clasif.kit}${clasif.kitFuente ? ` · ${clasif.kitFuente}` : ""}`,
-      ),
-    );
-  } else {
-    items.push(itemAlerta("kit", "Kit", "Sin lectura"));
-  }
-
+function grupoVariables(acta: Documento): GrupoChecklist | null {
+  const campos = (acta.evaluacionMolde?.campos ?? []).filter((c) => !c.obligatorio);
+  if (!campos.length) return null;
+  const items = campos.map((c) => {
+    const item = itemDeCampo(c);
+    return { ...item, estado: item.estado === "fallo" ? ("alerta" as const) : item.estado };
+  });
   return { id: "variables", titulo: "Campos Variables", items };
 }
 
-/** PLANTILLA ACTIVA — E-14. El día que existan recibos/formas: otra
- *  DefinicionPlantilla en este registro y el selector de plantilla. */
-export const PLANTILLA_E14: DefinicionPlantilla = {
-  id: "e14",
+/** PLANTILLA ACTIVA — cualquier documento cuyo molde esté identificado. */
+export const PLANTILLA_DOCUMENTO: DefinicionPlantilla = {
+  id: "documento",
   nombre: "DOCUMENTO",
   construir: (acta) => ({
-    id: "e14",
+    id: "documento",
     nombre: "DOCUMENTO",
     grupos: [
       grupoFirmas(acta),
@@ -310,10 +253,10 @@ export const PLANTILLA_E14: DefinicionPlantilla = {
   }),
 };
 
-/** Construye el checklist del acta según la plantilla (default: E-14). */
+/** Construye el checklist del acta según la plantilla (default: DOCUMENTO). */
 export function construirChecklist(
-  acta: Acta,
-  plantilla: DefinicionPlantilla = PLANTILLA_E14,
+  acta: Documento,
+  plantilla: DefinicionPlantilla = PLANTILLA_DOCUMENTO,
 ): PlantillaChecklist {
   return plantilla.construir(acta);
 }
@@ -343,8 +286,8 @@ export function tonoDeGrupo(g: GrupoChecklist): TonoChecklist {
 }
 
 /** Tono del contador GLOBAL — el del GATE (mock: el semáforo del desenlace). */
-export function tonoDeStatus(status: Acta["status"]): TonoChecklist {
-  if (status === "RECHAZADA") return "crit";
-  if (status === "ADVERTENCIA" || status === "EN_REVISION_HUMANA") return "warn";
+export function tonoDeStatus(status: Documento["status"]): TonoChecklist {
+  if (status === "DOCUMENTO_NO_RECONOCIDO") return "crit";
+  if (status === "DATOS_FALTANTES") return "warn";
   return "ok";
 }

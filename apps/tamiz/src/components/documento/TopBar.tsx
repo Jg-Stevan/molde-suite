@@ -14,8 +14,8 @@
  * hoja. La lógica de datos (palabra real por estado, score real, alternar
  * conexión) queda INTACTA de D1 — solo re-vestida.
  */
-import { useE14Store } from "@/lib/documento/store";
-import type { Acta, ActaStatus } from "@/lib/documento/fachada";
+import { useDocumentoStore } from "@/lib/documento/store";
+import type { Documento, EstadoDocumento } from "@/lib/documento/fachada";
 import { textoDelBanner } from "@/lib/documento/ui/banner";
 import { StitchArrowLeftIcon, StitchCloudCheckIcon } from "./icons";
 // KIT e14-observabilidad-v1 (agente 2 · C2): badge DEV — chip no intrusivo
@@ -39,35 +39,28 @@ import { BotonConversionDev } from "./dev/BotonConversionDev";
  *  el runner MASIVA retirado — en el flujo del móvil el status es
  *  inalcanzable); sin caso la función devuelve undefined y PillEstado no
  *  pinta píldora. */
-function estiloTopBar(status: ActaStatus) {
+function estiloTopBar(status: EstadoDocumento) {
   switch (status) {
     case "ENVIADA":
-    case "OPTIMA":
       return {
         pill: "bg-ink-2 border border-marca/30 shadow-[0_0_12px_color-mix(in_srgb,_var(--color-ok)_15%,_transparent)]",
         dot: "bg-marca",
         ping: true,
       };
-    case "ADVERTENCIA":
-    case "EN_REVISION_HUMANA":
-      // Mock 4: ámbar con glow. UNIFICADO (limpieza 2026-12-03): las dos
-      // ramas devolvían objetos byte a byte idénticos.
+    case "DATOS_FALTANTES":
+      // Mock 4: ámbar con glow — revisión visible.
       return {
         pill:
           "bg-alerta/60 border border-alerta shadow-[0_0_12px_color-mix(in srgb, var(--color-alerta) 25%, transparent)]",
         dot: "bg-alerta",
         ping: false,
       };
-    case "RECHAZADA":
+    case "DOCUMENTO_NO_RECONOCIDO":
       return {
         pill: "bg-ink-2 border border-rechazo/40 shadow-sm",
         dot: "bg-rechazo",
         ping: true,
       };
-    default:
-      // C-26 — «DUPLICADA» inalcanzable en el móvil: sin píldora (no se
-      // fabrica un estilo para un estado que no se produce).
-      return undefined;
   }
 }
 
@@ -75,17 +68,17 @@ function estiloTopBar(status: ActaStatus) {
  *  · VERDE  = online y (ENVIADA u ÓPTIMA a punto de auto-enviarse)
  *  · ROJA   = offline (cola pendiente) o RECHAZADA (no se transmite)
  *  · ÁMBAR  = ADVERTENCIA / EN_REVISION_HUMANA online (pendiente de envío) */
-function nubeTransmision(status: ActaStatus, online: boolean) {
-  if (!online || status === "RECHAZADA") {
+function nubeTransmision(status: EstadoDocumento, online: boolean) {
+  if (!online || status === "DOCUMENTO_NO_RECONOCIDO") {
     return "bg-rechazo/20 border border-rechazo/40 text-rechazo";
   }
-  if (status === "ENVIADA" || status === "OPTIMA") {
+  if (status === "ENVIADA") {
     return "bg-marca-oscura border border-marca/40 text-marca";
   }
   return "bg-alerta/60 border border-alerta text-alerta shadow-[0_0_12px_color-mix(in srgb, var(--color-alerta) 25%, transparent)]";
 }
 
-function PillEstado({ acta }: { acta: Acta }) {
+function PillEstado({ acta }: { acta: Documento }) {
   // C-26 — estiloTopBar devuelve undefined para estados no producidos por el
   // móvil (DUPLICADA): sin píldora, sin fabricar estilos muertos.
   const est = estiloTopBar(acta.status);
@@ -122,10 +115,10 @@ function PillEstado({ acta }: { acta: Acta }) {
 }
 
 export function TopBar() {
-  const online = useE14Store((s) => s.online);
-  const alternarConexion = useE14Store((s) => s.alternarConexion);
-  const navegar = useE14Store((s) => s.navegar);
-  const acta = useE14Store((s) => s.actaActual);
+  const online = useDocumentoStore((s) => s.online);
+  const alternarConexion = useDocumentoStore((s) => s.alternarConexion);
+  const navegar = useDocumentoStore((s) => s.navegar);
+  const acta = useDocumentoStore((s) => s.documentoActual);
   // KIT e14-observabilidad-v1 (agente 2 · C2): modo dev reactivo.
   const modoDev = useModoDev();
 

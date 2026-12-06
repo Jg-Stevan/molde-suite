@@ -33,7 +33,7 @@ import { canvasGrayscale, otsuThreshold } from '@/lib/molde/imageproc';
 import { lineasDesdeBlocksTesseract } from '@molde-suite/scanner-core/molde/ocr-mapeo';
 import { LADO_OCR_MOTOR } from '@molde-suite/scanner-core/molde/escala-ocr';
 import { reducirALado } from '@/lib/ocr/pdf-client';
-import type { LineaOcr, PalabraOcr } from '@/lib/molde/types';
+import type { LineaOcr, PalabraOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 
 // Estados del ciclo de vida de litert-ocr que la UI muestra con barra de
 // progreso. Cualquier otro mensaje ('notice', bytes de un archivo) es ruido.

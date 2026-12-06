@@ -27,7 +27,7 @@ import { useEffect } from "react";
 // (cargarla con un import diferido retrasaría el primer paint útil).
 // Los props/firmas de cada vista NO cambian: dynamic los transmite tal cual.
 import dynamic from "next/dynamic";
-import { useE14Store } from "@/lib/documento/store";
+import { useDocumentoStore } from "@/lib/documento/store";
 import { TopBar } from "@/components/documento/TopBar";
 import { BottomNav } from "@/components/documento/BottomNav";
 import { SideNav } from "@/components/documento/SideNav";
@@ -46,8 +46,8 @@ const ReviewCtas = dynamic(
   () => import("@/components/documento/screens/ReviewView").then((m) => m.ReviewCtas),
   { ssr: false }
 );
-const ActasView = dynamic(
-  () => import("@/components/documento/screens/ActasView").then((m) => m.ActasView),
+const HistorialView = dynamic(
+  () => import("@/components/documento/screens/HistorialView").then((m) => m.HistorialView),
   { ssr: false }
 );
 const ResumenView = dynamic(
@@ -92,16 +92,16 @@ import { refrescarFlags } from "@/lib/documento/flags";
 import { iniciarRastreo } from "@/lib/documento/rastreo/motor";
 
 export default function Page() {
-  const vista = useE14Store((s) => s.vista);
-  const navegar = useE14Store((s) => s.navegar);
+  const vista = useDocumentoStore((s) => s.vista);
+  const navegar = useDocumentoStore((s) => s.navegar);
   // Destello de captura en el SHELL: sobrevive al cambio a ANALIZANDO (antes
   // vivía en ScanView y la navegación lo cortaba, así que se retrasaba 260 ms).
-  const destelloKey = useE14Store((s) => s.destelloKey);
+  const destelloKey = useDocumentoStore((s) => s.destelloKey);
 
   // KIT L6: arranque de la jornada persistida — UNA vez por carga (la
   // acción es idempotente: guarda de doble montaje incluida). Sin registro
   // persistido la app arranca fresca exactamente como hoy.
-  const arrancarJornada = useE14Store((s) => s.arrancarJornada);
+  const arrancarJornada = useDocumentoStore((s) => s.arrancarJornada);
   useEffect(() => {
     void arrancarJornada();
   }, [arrancarJornada]);
@@ -132,9 +132,9 @@ export default function Page() {
   // TODAS las vistas (el mantenedor mira RESUMEN y el puesto se llena a la vista).
   // Antes vivía en ACTAS (se pausaba al navegar). Misma cadencia 5 s, mismo
   // guard: OFF o guion completo → sin ticks (AC-SIM1). D6 intocable: solo lee.
-  const modoSimulacion = useE14Store((s) => s.modoSimulacion);
-  const simCompleta = useE14Store((s) => s.simCompleta);
-  const avanzarSimulacion = useE14Store((s) => s.avanzarSimulacion);
+  const modoSimulacion = useDocumentoStore((s) => s.modoSimulacion);
+  const simCompleta = useDocumentoStore((s) => s.simCompleta);
+  const avanzarSimulacion = useDocumentoStore((s) => s.avanzarSimulacion);
   useEffect(() => {
     if (!modoSimulacion || simCompleta) return;
     const t = window.setInterval(avanzarSimulacion, 5000);
@@ -193,7 +193,7 @@ export default function Page() {
               {vista === "escanear" && <ScanView />}
               {vista === "analizando" && <AnalyzingView />}
               {vista === "revision" && <ReviewView />}
-              {vista === "actas" && <ActasView />}
+              {vista === "actas" && <HistorialView />}
               {vista === "resumen" && <ResumenView />}
             </div>
           </main>

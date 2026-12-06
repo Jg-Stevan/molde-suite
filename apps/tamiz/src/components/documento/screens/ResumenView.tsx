@@ -27,8 +27,8 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Acta } from "@/lib/documento/fachada";
-import { useE14Store } from "@/lib/documento/store";
+import type { Documento } from "@/lib/documento/fachada";
+import { useDocumentoStore } from "@/lib/documento/store";
 import { downloadBlob, nombrePdf, pdfConsolidadoDeActas, type DocPdf } from "@/lib/documento/core/pdf-export";
 import { construirChecklist } from "@/lib/documento/checklist";
 // KIT e14-puente-supervision-v1 (§7): tarjeta del puente al panel de
@@ -74,10 +74,10 @@ function leerMoldeLocal(): MoldeLocal | null {
 }
 
 export function ResumenView() {
-  const navegar = useE14Store((s) => s.navegar);
-  const reiniciarJornada = useE14Store((s) => s.reiniciarJornada);
+  const navegar = useDocumentoStore((s) => s.navegar);
+  const reiniciarJornada = useDocumentoStore((s) => s.reiniciarJornada);
   const [reiniciarArmado, setReiniciarArmado] = useState(false);
-  const pdfLibro = useE14Store((s2) => s2.pdfLibro);
+  const pdfLibro = useDocumentoStore((s2) => s2.pdfLibro);
   const [pdfEnVuelo, setPdfEnVuelo] = useState(false);
   // Bloque 2.6 — exportar la SESIÓN a PDF multipágina (una página por
   // documento del libro; jspdf, sin ZIP).
@@ -86,7 +86,7 @@ export function ResumenView() {
     setPdfEnVuelo(true);
     try {
       const docs: DocPdf[] = pdfLibro.map((e) => ({
-        titulo: e.titulo, estado: e.estado, score: e.score, foto: e.foto, hora: e.hora, qr: e.qr ?? null,
+        titulo: e.titulo, estado: e.estado, score: e.score, foto: e.foto, hora: e.hora,
       }));
       downloadBlob(pdfConsolidadoDeActas(docs), nombrePdf(docs.length, "documentos-tamiz"));
     } finally {
@@ -172,7 +172,7 @@ export function ResumenView() {
   // ── PREVIEW de la plantilla ACTIVA (REAL): si hay molde universal activo
   // (registry, misma fuente que usa el pipeline) el preview lista SUS campos
   // agrupados; si no, los grupos de la plantilla base E-14. Antes se llamaba
-  // siempre a construirChecklist({} as Acta) y el panel mentía con un molde
+  // siempre a construirChecklist({} as Documento) y el panel mentía con un molde
   // importado activo.
   const previewMolde = useMemo(() => {
     const activo = moldeActivo();
@@ -190,7 +190,7 @@ export function ResumenView() {
         opcionales: activo.campos.filter((c) => !c.obligatorio).length,
       };
     }
-    const pl = construirChecklist({} as Acta);
+    const pl = construirChecklist({} as Documento);
     const grupos = pl.grupos.map((g) => ({ titulo: g.titulo, total: g.items.length }));
     const totalVerificaciones = grupos.reduce((n, g) => n + g.total, 0);
     const obligatorios = grupos

@@ -7,35 +7,20 @@ import type { Quad } from '../core/types';
 
 export type { Quad };
 
-export type ActaStatus =
-  | "OPTIMA"
-  | "ADVERTENCIA"
-  | "RECHAZADA"
-  | "EN_REVISION_HUMANA"
+export type EstadoDocumento =
+  | "DATOS_FALTANTES"
   | "ENVIADA"
-  | "DUPLICADA";
+  | "DOCUMENTO_NO_RECONOCIDO";
 
 export type FuenteCaptura = "CAMARA" | "ARCHIVO" | "SIMULACION";
 
-/** Tipo de página del documento (el E-14 tiene PRINCIPAL y ANEXO). */
-export type TipoPagina = "TRANSMISIÓN" | "DELEGADOS";
-
-export interface UbicacionActa {
-  departamento: string;
-  municipio: string;
-  zona: string;
-  puesto: string;
-  mesa: string;
-}
-
 export interface ActaFirma {
   nombre: string;
-  jurado: string;
   estado: "OK" | "TENUE" | "NO_DETECTADO";
 }
 
 export interface RechazoActa {
-  tipo: "ILEGIBLE" | "INCOMPLETA" | "SIN_VOTOS" | "BAJO" | "TIMEOUT" | (string & {});
+  tipo: "ILEGIBLE" | "INCOMPLETA" | "BAJO" | "TIMEOUT" | (string & {});
   detalle: string | null;
 }
 
@@ -304,18 +289,29 @@ export interface EstructuraActa {
 }
 
 /** El documento escaneado: foto + calidad + OCR + clasificación + desenlace. */
-export interface Acta {
+export interface Documento {
   id: string;
   titulo: string;
-  ubicacion: UbicacionActa;
   tipo: string;
   pagina: PaginaActa | null;
   candidatos: unknown[];
   firmas: ActaFirma[];
   score: number;
   scoreVisual?: number;
-  status: ActaStatus;
+  status: EstadoDocumento;
   rechazo: RechazoActa | null;
+  /**
+   * F3 (3 estados) — la lectura del OCR fue utilizable. Insumo de la decisión
+   * de auto-guardado: sin lectura no se afirma nada y el acta no se envía sola.
+   * `undefined` = acta de un host viejo que no lo calculó.
+   */
+  legible?: boolean;
+  /**
+   * F3 — el veredicto pide revisión visible aunque haya lectura (campos
+   * dudosos, score bajo el umbral admisible o firmas pendientes). Es lo que
+   * impide el auto-envío; el estado que la UI muestra sigue siendo `status`.
+   */
+  requiereRevision?: boolean;
   intento: number;
   maxIntentos: number;
   fuente: FuenteCaptura;
@@ -331,7 +327,6 @@ export interface Acta {
   quadDetectado?: Quad;
   rotation?: number | null;
   filtro?: string;
-  clasificacion?: import("./clasificador").ClasificacionE14 | null;
   diagnostico?: DiagnosticoActa | null;
   /** FASE 0 (blueprint DLA): evaluación por molde tras el gate (opcional). */
   evaluacionMolde?: ResumenMoldeActa | null;
@@ -339,8 +334,6 @@ export interface Acta {
    *  null/ausente = molde sin layout o modelo no configurado, etapa saltada). */
   estructura?: EstructuraActa | null;
   hashSha256?: string;
-  qrPayload?: string | null;
-  qrEstado?: "leido" | "sin-payload";
   enviadoAutomaticamente?: string | null;
   /**
    * GUARDADO_CRUDO (fase 2): la foto ORIGINAL del acta quedó archivada cruda
@@ -399,19 +392,6 @@ export interface HistorialRow {
   nota?: string | null;
 }
 
-export interface MesaPagina {
-  tipo: TipoPagina;
-  pagina: 1 | 2;
-  estado: "PENDIENTE" | "OK" | "RESCANEO";
-}
-
-export interface Mesa {
-  id: string;
-  estado: "PENDIENTE" | "COMPLETADA" | "EN_PROCESO";
-  progresoPct: number;
-  paginas: MesaPagina[];
-}
-
 /** PLAN-AGENTE-LAYOUT F4: etapa LAYOUT (gate estructural) entre CALIDAD y OCR. */
 export type EtapaAnalisis =
   | "DETECTANDO"
@@ -428,20 +408,17 @@ export interface ProgresoAnalisis {
 }
 
 /**
- * Status por score (escala del mantenedor 0..10): ≥ UMBRAL_ADMISIBLE → OPTIMA,
- * si no ADVERTENCIA.
+ * Estado por score (escala 0..10): ≥ 8.5 → ENVIADA, si no DATOS_FALTANTES.
+ * `legible=false` (el OCR no devolvió una lectura utilizable) → DOCUMENTO_NO_
+ * RECONOCIDO: no se puede afirmar nada sobre un papel que no se leyó.
  *
- * F2-003 (auditoría) — contrato REAL de 2 ramas, antes documentado como 3
- * ramas con un UMBRAL_RECHAZO_SCORE que no existe en este paquete. El rechazo
- * por score vive en Tamiz (politica/umbrales.ts: `UMBRAL_RECHAZO_SCORE = 6.5`
- * + gate de captura `evaluarGate`, consumido por real-core-bridge): este
- * paquete NUNCA devuelve RECHAZADA por score — `statusDeScore(0)` es
- * ADVERTENCIA, no RECHAZADA. Si se quiere el rechazo aquí, es un cambio de
- * firma con decisión aparte (no hacerlo en silencio).
+ * Sin lectura no hay veredicto posible: el estado negativo por contenido se
+ * decide ANTES del score, nunca por geometría de captura (regla 3).
  */
 export const UMBRAL_ADMISIBLE_SCORE = 8.5;
 
-export function statusDeScore(score: number): ActaStatus {
-  if (score >= UMBRAL_ADMISIBLE_SCORE) return "OPTIMA";
-  return "ADVERTENCIA";
+export function estadoDeScore(score: number, legible: boolean): EstadoDocumento {
+  if (!legible) return "DOCUMENTO_NO_RECONOCIDO";
+  if (score >= UMBRAL_ADMISIBLE_SCORE) return "ENVIADA";
+  return "DATOS_FALTANTES";
 }

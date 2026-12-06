@@ -9,7 +9,7 @@
  * baja. Era el único punto del camino normal sin worker. AHORA: la ruta de
  * degradación corre AQUÍ y el hilo principal solo decodifica y transfiere.
  *
- * CONTRATO de mensajes (el mismo estilo del capa0-qr.worker):
+ * CONTRATO de mensajes (el mismo estilo de los workers del núcleo):
  *   petición  `{ id, bitmap, quad, filter, rotation, maxLongSide }`
  *             — `bitmap` ImageBitmap TRANSFERIDO (cero copia), `quad`
  *             normalizado aplanado [x,y]×4 (TL,TR,BR,BL), `filter`
@@ -20,7 +20,7 @@
  *             `ProcessResult.processed`.
  *             `{ id, ok: false, error }` ante CUALQUIER fallo.
  *
- * RED LINES (heredadas del kit e73 / capa0-qr worker):
+ * RED LINES (heredadas del kit e73):
  *  · JAMÁS throw: cualquier error → `{ok:false}` y el main cae a la ruta
  *    canvas local de siempre (la app NUNCA se rompe — §5.4 contained).
  *  · `bitmap.close()` inmediato tras el draw (pico ~48 MB liberado al
@@ -347,7 +347,7 @@ async function procesar(p: PeticionFallback): Promise<RespuestaFallback> {
 }
 
 /** Cableado del mensaje — SOLO en un entorno de worker real (el worker se
- *  importa desde tests como módulo puro; mismo guard del capa0-qr.worker).
+ *  importa desde tests como módulo puro; mismo guard de los workers del núcleo).
  *  El Blob viaja por structured clone (no es transferible); el bitmap ya fue
  *  cerrado en pixelesDe — nada más que devolver. */
 if (typeof window === "undefined" && typeof self !== "undefined") {

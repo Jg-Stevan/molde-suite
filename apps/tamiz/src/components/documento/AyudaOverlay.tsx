@@ -6,7 +6,7 @@
  * bajo demanda desde SideNav («CÓMO FUNCIONA»), el botón «?» del HUD de
  * ESCANEAR y la tecla «?» del teclado. Estado propio en un mini-store
  * zustand LOCAL a este módulo (cero cambios al store de negocio —
- * `useE14Store` queda intacto).
+ * `useDocumentoStore` queda intacto).
  */
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
@@ -63,7 +63,7 @@ const PASOS = [
   {
     Icon: StitchCloudCheckIcon,
     titulo: "4 · ENVÍA",
-    // C-12 (Vía B — copys honestos): ADVERTENCIA no tiene CTA de envío
+    // C-12 (Vía B — copys honestos): DATOS FALTANTES no tiene CTA de envío
     // manual (el botón se retiró con el gate-v2): lo real es repetir la foto
     // (o revisión humana tras varios intentos).
     detalle:
@@ -96,23 +96,23 @@ const PRIVACIDAD: [string, string][] = [
 
 const NIVELES = [
   {
-    chip: "ÓPTIMA",
-    rango: "score ≥ 8.0",
+    chip: "ENVIADA",
+    rango: "score ≥ 8.5",
     color: "text-marca border-marca/40 bg-marca/10",
     accion: "Se envía automáticamente.",
   },
   {
-    chip: "ADVERTENCIA",
-    rango: "6.5 – 7.9",
+    chip: "DATOS FALTANTES",
+    rango: "score 6.5 – 8.4 o campos pendientes",
     color: "text-alerta border-alerta/40 bg-alerta/10",
     // C-12 (Vía B): lo que HACE la app hoy — sin promesa de CTA retirado.
-    accion: "No se envía sola: toca REPETIR FOTO; tras varios intentos, revisión humana.",
+    accion: "No se envía sola: revisa el check list o toca REPETIR FOTO.",
   },
   {
-    chip: "RECHAZADA",
-    rango: "score < 6.5",
+    chip: "DOCUMENTO NO RECONOCIDO",
+    rango: "sin lectura utilizable",
     color: "text-rechazo border-rechazo/40 bg-rechazo/10",
-    accion: "Hay que repetir la foto (varios intentos → revisión humana).",
+    accion: "Hay que repetir la foto con el papel entero, cerca y derecho.",
   },
 ];
 
@@ -143,7 +143,7 @@ const TIPS = [
   "Luz uniforme sin sombras duras (evita el contraluz y el reflejo del flash).",
   "Documento apoyado plano: arrugas y curvas distorsionan el texto para el OCR.",
   "Llena el encuadre con el documento completo, sin cortar bordes.",
-  "Si sale RECHAZADA dos veces, prueba desde SUBIR con una foto de la galería.",
+  "Si sale DOCUMENTO NO RECONOCIDO dos veces, prueba desde SUBIR con una foto de la galería.",
 ];
 
 export function AyudaOverlay() {

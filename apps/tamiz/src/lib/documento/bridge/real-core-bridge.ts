@@ -2,7 +2,7 @@
  * RealCoreBridge — el motor REAL del repo (`src/lib/documento/core/`, SPEC-fase-logica §5).
  * FASE LÓGICA L2: fuente ARCHIVO completa —
  *   fileToCaptureDataUrl → detectDocumentEdges → processImage →
- *   evaluateQuality → requestOcr → mapeo §4 → Acta.
+ *   evaluateQuality → requestOcr → mapeo §4 → Documento.
  * FASE LÓGICA L3 (§5 CAMARA): la fuente CÁMARA reusa EL MISMO pipeline con
  *   dos entradas —
  *   · `archivo` (foto ya capturada por ZSL / captureSmart / cámara nativa
@@ -20,14 +20,11 @@
  * FASE LÓGICA L5 (§7.5): `recortar` — re-ejecuta §5 sobre `fotoOriginal` con
  * el QUAD MANUAL (F5-MANUAL del core: `manual: true` respeta el quad al
  * píxel, sin refine) → fotoProcesada nueva → evaluateQuality + gate OCR →
- * acta ACTUALIZADA. El rescate D20 NO consume intento (fuente/intento/
- * maxIntentos/paginación se preservan por spread del acta de entrada).
- *
- * Lo que sigue simulado (votos/firmas/ubicación) se rellena del seed exacto
- * (§0: no se presenta como extraído).
+ * documento ACTUALIZADO. El rescate D20 NO consume intento (fuente/intento/
+ * maxIntentos/paginación se preservan por spread del documento de entrada).
  *
  * UX-REAL F1 (SPEC-ux-real-bn-editor §F1, D35): SIMULACIÓN también pasa por
- * este pipeline — la fuente carga el acta E-14 REAL incluida (§1) y la trata
+ * este pipeline — la fuente carga la imagen incluida y la trata
  * EXACTAMENTE como un `archivo` de IMPORTAR (mismo File → fileToCaptureDataUrl
  * → F-IMPORT: EXIF/12MP). El mock de la fase gráfica se retiró.
  *
@@ -48,11 +45,9 @@ import type {
   Quad,
 } from "@molde-suite/scanner-core/core/types";
 import { ocrTextIsValid } from "@molde-suite/scanner-core/core/ocr";
-import { statusDeScore } from "@molde-suite/scanner-core/dominio/types";
-import type { Acta, ProgresoAnalisis } from "@molde-suite/scanner-core/dominio/types";
+import { estadoDeScore } from "@molde-suite/scanner-core/dominio/types";
+import type { Documento, ProgresoAnalisis } from "@molde-suite/scanner-core/dominio/types";
 import type { E14Bridge, OpcionesEscaneo } from "@molde-suite/scanner-core/dominio/bridge";
-import { tituloYUbicacionDe } from "@molde-suite/scanner-core/dominio/clasificador";
-import type { ClasificacionE14 } from "@molde-suite/scanner-core/dominio/clasificador";
 import { IMAGENES_SIMULADAS } from "../simulacion-imagenes";
 // KIT e14-ocr-tessbest-v1 (GO-B): presupuesto del ESCANEO por tier — el
 // default lo resuelve `presupuestoEscaneoEfectivo()` (adaptacion/plan.ts).
@@ -95,7 +90,6 @@ import {
   DETALLE_INCOMPLETA,
   DETALLE_SIN_VOTOS,
   DETALLE_BAJO,
-  fmtClasif,
   senalDeContenido,
   type CamposActa,
   type OpcionesEscaneoConTimeout,
@@ -122,7 +116,7 @@ function dosDigitos(n: number): string {
 export class RealCoreBridge implements E14Bridge {
   private contador = 0;
 
-  async escanearActa(opciones: OpcionesEscaneoConTimeout): Promise<Acta> {
+  async escanearActa(opciones: OpcionesEscaneoConTimeout): Promise<Documento> {
     // Resolución de la entrada (L3 §5 CAMARA + F1 SIMULACIÓN):
     //  · CAMARA + archivo (ZSL/captureSmart/iOS) → MISMO pipeline que ARCHIVO.
     //  · CAMARA sin archivo + frameActual (video vivo) → grab síncrono.
@@ -169,7 +163,7 @@ export class RealCoreBridge implements E14Bridge {
     // disparo). El watchdog y el pipeline tardío la comparten para que la
     // muestra de perf se emita una sola vez.
     parcial.escaneoId = `esc-${tInicioEscaneo}`;
-    return new Promise<Acta>((resolve, reject) => {
+    return new Promise<Documento>((resolve, reject) => {
       const timer = setTimeout(() => {
         vencido = true;
         // §5: el timeout NO rechaza la Promise — resuelve un acta RECHAZADA
@@ -177,7 +171,7 @@ export class RealCoreBridge implements E14Bridge {
         const actaVencida = this.construirActa(opciones, parcial, {
           score: 0,
           scoreVisual: 0,
-          status: "RECHAZADA",
+          status: "DOCUMENTO_NO_RECONOCIDO",
           rechazo: { tipo: "ILEGIBLE", detalle: DETALLE_TIMEOUT },
         });
         // KIT e14-remediacion-movil-v1 (B1 — P0 #3): el WATCHDOG EMITE SU
@@ -310,21 +304,18 @@ export class RealCoreBridge implements E14Bridge {
       senalDeContenido,
       esquinasDeActa,
       reconocerTesseractPagina,
-      fmtClasif,
       construirActa: (o, p, c) => this.construirActa(o, p, c),
-      evaluarGate: (s, t, c, i, m) => this.evaluarGate(s, t, c, i, m),
+      evaluarGate: (s, t, i, m) => this.evaluarGate(s, t, i, m),
       DETALLE_ILEGIBLE,
       DETALLE_INCOMPLETA,
       DETALLE_SIN_VOTOS,
       DETALLE_BAJO,
       TECHO_SIN_SENAL,
       TECHO_ESCUDO_FONDO,
-      // FASE 0 (blueprint DLA): evaluación del molde tras el gate —
-      // ETAPA B: reenvía el CONTEXTO E-14 al router universal (el molde
-      // puede convertirse en el veredicto del acta); null honesto sin
-      // moldes o con el flag apagado.
-      evaluarMolde: (fotoProcesada, contexto, opciones) =>
-        evaluarMoldeEnActa(fotoProcesada, contexto, opciones),
+      // FASE 0 (blueprint DLA): evaluación del molde tras el gate.
+      // null honesto sin moldes o con el flag apagado.
+      evaluarMolde: (fotoProcesada, opciones) =>
+        evaluarMoldeEnActa(fotoProcesada, opciones),
       // PLAN-AGENTE-LAYOUT F4: gate estructural ANTES del OCR (etapa LAYOUT)
       // — null honesto sin molde con layout / flag / modelo (etapa saltada).
       evaluarEstructuraActa: evaluarEstructuraDelActa,
@@ -346,7 +337,7 @@ export class RealCoreBridge implements E14Bridge {
    * (aplicarRecorte); mejorarResolución conserva el default (conservador).
    */
   recortar(
-    acta: Acta,
+    acta: Documento,
     quad: Quad,
     onProgreso?: (p: ProgresoAnalisis) => void,
     rotacionOverride?: number,
@@ -357,7 +348,7 @@ export class RealCoreBridge implements E14Bridge {
     quadOrigen?: OrigenQuad | "pagina-completa" | null,
     // KIT e14-esquinas-suaves-v1 (Q2): recorte del editor = decisión CON VISTA.
     manual = false,
-  ): Promise<Acta> {
+  ): Promise<Documento> {
     const fotoOriginal = acta.fotoOriginal;
     if (!fotoOriginal) {
       return Promise.reject(new Error("SIN FOTO ORIGINAL PARA RECORTAR"));
@@ -374,7 +365,7 @@ export class RealCoreBridge implements E14Bridge {
       if (!vencido) onProgreso?.(p);
     };
 
-    return new Promise<Acta>((resolve, reject) => {
+    return new Promise<Documento>((resolve, reject) => {
       const timer = setTimeout(() => {
         vencido = true;
         // §5: el timeout NO rechaza la Promise — resuelve el acta RECHAZADA
@@ -387,22 +378,14 @@ export class RealCoreBridge implements E14Bridge {
           ...acta,
           ...parcial,
           score: 0,
-          status: "RECHAZADA",
+          status: "DOCUMENTO_NO_RECONOCIDO",
           rechazo: { tipo: "ILEGIBLE", detalle: DETALLE_TIMEOUT },
-          // FIX (auditoría 2-a #8): el invariante del gate (RECHAZADA ⇒
-          // clasificación descartada) también en el timeout del recorte —
-          // el spread conservaba una clasificación AUTO previa (p. ej. de
-          // un acta ADVERTENCIA que se re-recortaba) y el título/historial
-          // mostraban mesa/tipo/página de una identificación que el propio
-          // gate acaba de descartar (undefined = sin clasificación, mismo
-          // convenio del contrato Acta).
-          clasificacion: undefined,
         });
       }, RECORTE_TIMEOUT_MS);
 
       void correrPipelineRecorte(
         {
-          evaluarGate: (s, t, c, i, m) => this.evaluarGate(s, t, c, i, m),
+          evaluarGate: (s, t, i, m) => this.evaluarGate(s, t, i, m),
         },
         acta,
         fotoOriginal,
@@ -443,10 +426,10 @@ export class RealCoreBridge implements E14Bridge {
    * clasificación — helper único §4.4).
    */
   async mejorarResolucion(
-    acta: Acta,
+    acta: Documento,
     fotoNueva: string,
     onProgreso?: (p: ProgresoAnalisis) => void,
-  ): Promise<Acta> {
+  ): Promise<Documento> {
     // 1) Detección del quad sobre la foto NUEVA (worker OpenCV → fallback
     //    Sobel del core — MISMA vía del pipeline de escaneo). Si no detecta
     //    (imagen sin bordes), quad identidad: la foto entera es el acta —
@@ -468,59 +451,36 @@ export class RealCoreBridge implements E14Bridge {
     //    gate completo, timeout 15 s igual que recortar). El acta conservada
     //    es la ORIGINAL del disparo (identidad); su fotoOriginal pasa a ser
     //    la full-res que aterrizó.
-    const actaBase: Acta = { ...acta, fotoOriginal: fotoNueva };
+    const actaBase: Documento = { ...acta, fotoOriginal: fotoNueva };
     return this.recortar(actaBase, quad, onProgreso, undefined, quadOrigen);
   }
 
   /**
-   * Gate §4.2 REVISADO (SPEC-cabecera-clasificacion §4 + §7.2 SPEC-rediseno-
-   * revision) — helper ÚNICO para AMBOS pipelines (escaneo y recorte, §4.4):
-   *  1. RECHAZADA SOLO por CALIDAD (score < UMBRAL_RECHAZO_SCORE=6.5 vía
-   *     statusDeScore, §4.1) —
-   *     la tarjeta «ACTA NO RECONOCIDA» queda reservada a este caso. Al
-   *     AGOTAR intentos la contingencia es AUTOMÁTICA (C4, sin botón manual).
-   *  2. Calidad suficiente + clasificación AUTO → status por score (OPTIMA/
-   *     ADVERTENCIA) como hoy + clasificación persistida (Fase B al envío).
-   *  3. Calidad suficiente + SUGERIDA/MANUAL (incluye OCR sin texto, §4.3) →
-   *     EN_REVISION_HUMANA: la pantalla distingue por intento (§7.3 — «repetir-
-   *     primero» antes de agotar; contingencia con panel al agotar).
-   * PATRON_CABECERA ya NO decide el estado (§4.5) — solo traza en el log.
-   * §X (SPEC-score-legible): la clasificación llega calculada desde el
-   * pipeline — alimenta el score (piso por identificación).
+   * Gate §4.2 — helper ÚNICO para AMBOS pipelines (escaneo y recorte, §4.4):
+   *  1. Calidad suficiente (score ≥ UMBRAL_RECHAZO_SCORE) → estado por score
+   *     (ENVIADA / DATOS_FALTANTES), con la lectura como condición: sin texto
+   *     utilizable → DOCUMENTO_NO_RECONOCIDO.
+   *  2. Calidad insuficiente: mismo criterio de lectura — un papel reconocido
+   *     queda en DATOS_FALTANTES; sin lectura, DOCUMENTO_NO_RECONOCIDO.
    */
   private evaluarGate(
     score: number,
     ocrTexto: string,
-    clasificacion: ClasificacionE14,
-    intento: number,
-    maxIntentos: number,
+    _intento: number,
+    _maxIntentos: number,
   ): ResultadoGate {
+    const legible = ocrTextIsValid(ocrTexto);
     if (score >= UMBRAL_RECHAZO_SCORE) {
-      if (clasificacion.nivel === "AUTO") {
-        return { status: statusDeScore(score), rechazo: null, clasificacion };
-      }
-      // SUGERIDA/MANUAL: la CONTINGENCIA (panel) llega SOLO al agotar intentos;
-      // antes, el acta viaja como EN_REVISION_HUMANA «repetir-primero» (§7.3 —
-      // la pantalla distingue por intento; el estado no cambia).
-      return { status: "EN_REVISION_HUMANA", rechazo: null, clasificacion };
+      return { status: estadoDeScore(score, legible), rechazo: null };
     }
-    // score < 6.5 — rechazo por CALIDAD. Al AGOTAR intentos: contingencia
-    // automática (C4) — el sistema escala solo, sin botón manual.
-    if (intento >= maxIntentos) {
-      return {
-        status: "EN_REVISION_HUMANA",
-        rechazo: ocrTextIsValid(ocrTexto)
-          ? { tipo: "GENERICO", detalle: DETALLE_GENERICO }
-          : { tipo: "ILEGIBLE", detalle: DETALLE_ILEGIBLE },
-        clasificacion: null,
-      };
-    }
+    // score < 6.5 — rechazo por CALIDAD. El estado negativo solo se declara
+    // cuando no hay lectura; un papel leído con mala foto es DATOS_FALTANTES.
+    const rechazo: Documento["rechazo"] = legible
+      ? { tipo: "GENERICO", detalle: DETALLE_GENERICO }
+      : { tipo: "ILEGIBLE", detalle: DETALLE_ILEGIBLE };
     return {
-      status: "RECHAZADA",
-      rechazo: ocrTextIsValid(ocrTexto)
-        ? { tipo: "GENERICO", detalle: DETALLE_GENERICO }
-        : { tipo: "ILEGIBLE", detalle: DETALLE_ILEGIBLE },
-      clasificacion: null,
+      status: legible ? "DATOS_FALTANTES" : "DOCUMENTO_NO_RECONOCIDO",
+      rechazo,
     };
   }
 
@@ -533,7 +493,7 @@ export class RealCoreBridge implements E14Bridge {
    * canvas (misma exposición al cuelgue que tiene el lab aquí — documentado
    * en worklog como ADAPTACIÓN de la opción «timeout 15 s» del spec).
    */
-  async revelar(acta: Acta, filtro: PageFilter): Promise<Acta> {
+  async revelar(acta: Documento, filtro: PageFilter): Promise<Documento> {
     const fotoOriginal = acta.fotoOriginal;
     if (!fotoOriginal) {
       throw new Error("SIN FOTO ORIGINAL PARA FILTRAR");
@@ -572,7 +532,7 @@ export class RealCoreBridge implements E14Bridge {
    * (L1364-1370) NO aplica (no hay preview en e14) → omitido. Sin timeout
    * extra (igual que el lab L1379 — requestOcr se gobierna solo).
    */
-  async reconocerTexto(acta: Acta): Promise<string> {
+  async reconocerTexto(acta: Documento): Promise<string> {
     const fotoProcesada = acta.fotoProcesada;
     if (!fotoProcesada) {
       throw new Error("SIN FOTO PROCESADA PARA RECONOCER TEXTO");
@@ -602,67 +562,39 @@ export class RealCoreBridge implements E14Bridge {
     return (await reconocerTesseractPagina(fotoProcesada)).texto; // comportamiento de hoy (fallback)
   }
 
-  /** Acta final: seed SOLO cuando la clasificación no está resuelta (§1) + campos reales §3.1. */
+  /** Documento final: campos reales §3.1 + nombre del molde cuando lo identifica. */
   private construirActa(
     opciones: OpcionesEscaneo,
     parcial: ParcialPipeline,
     campos: CamposActa,
-  ): Acta {
-    const numeroMesa = opciones.objetivo
-      ? opciones.objetivo.mesaId.replace(/\D/g, "").padStart(3, "0")
-      : "001";
+  ): Documento {
     this.contador += 1;
 
-    // §1.2 (SPEC-titulo-ubicacion): clasificación AUTO → el acta nace con
-    // título/ubicación REALES. KIT e14-sin-relleno-v1 + auditoría 2026-11-11
-    // (hallazgos #2 y #3): NINGÚN campo de pantalla viene ya del acta de
-    // demostración — sin clasificación el acta no muestra candidaturas con
-    // votos, nombres de jurados ni un barcode inventado; el tipo se deriva de
-    // la clasificación.
-    const titUbi = tituloYUbicacionDe(campos.clasificacion ?? null);
-    const tipoHonesto =
-      campos.clasificacion?.tipo === "TRANSMISION"
-        ? "SENADO DE LA REPÚBLICA"
-        : campos.clasificacion?.tipo === "DELEGADOS"
-          ? "CÓNSUL/EMBAJADOR"
-          : "SIN CLASIFICAR";
-    // ETAPA B (enrutamiento universal): acta reconocida por un MOLDE de la
-    // biblioteca → el banner/tipo llevan el NOMBRE DEL DOCUMENTO (p. ej.
-    // «RECIBO DE LUZ»), no «DOCUMENTO SIN IDENTIFICAR». La ubicación no
-    // existe en documentos no electorales: honesta con «—».
+    // Documento reconocido por un MOLDE de la biblioteca → el banner/tipo
+    // llevan el NOMBRE DEL DOCUMENTO (p. ej. «RECIBO DE LUZ»). Sin
+    // identificación el documento es genérico: nada de relleno electoral.
     const enrutado = campos.evaluacionMolde?.enrutado === true;
     const nombreMolde = enrutado
       ? (campos.evaluacionMolde?.moldeNombre ?? "DOCUMENTO").toUpperCase()
       : null;
     return {
       id: `acta-${Date.now()}-${this.contador}`,
-      titulo: nombreMolde ?? (titUbi?.titulo ?? "DOCUMENTO SIN IDENTIFICAR"),
-      ubicacion: titUbi?.ubicacion ?? {
-        departamento: "—",
-        municipio: "—",
-        zona: "—",
-        puesto: "—",
-        mesa: numeroMesa,
+      titulo: nombreMolde ?? "DOCUMENTO",
+      tipo: nombreMolde ?? "SIN CLASIFICAR",
+      pagina: {
+        index: opciones.objetivo?.pagina ?? 1,
+        total: campos.evaluacionMolde?.paginasDelMolde ?? 2,
       },
-      tipo: nombreMolde ?? tipoHonesto,
-      // §6: página REAL del «Ver/Pag/de» cuando la clasificación la leyó.
-      // KIT actas-vivas-paginas-v1 (FASE B): la página viaja COMO VENGA de
-      // la clasificación (null incluido — DESCONOCIDA: el chip muestra
-      // «PÁG - DE -» y el hueco va al primer libre; el default P1 mintió
-      // con la pág 2 del Frankfurt, bug del mantenedor 16-oct). Sin
-      // clasificación → objetivo seed (hoy).
-      pagina: campos.clasificacion
-        ? campos.clasificacion.pagina
-        : {
-            index: opciones.objetivo?.pagina ?? 1,
-            total: 2,
-          },
       candidatos: [],
       firmas: [],
       score: campos.score,
       scoreVisual: campos.scoreVisual,
       status: campos.status,
       rechazo: campos.rechazo,
+      // F3: los DATOS que el productor calcula junto al estado — la decisión
+      // de auto-guardado deja de leer literales de status.
+      legible: ocrTextIsValid(campos.ocrTexto),
+      requiereRevision: campos.status !== "ENVIADA",
       intento: opciones.intento ?? 1,
       maxIntentos: opciones.maxIntentos ?? 3,
 
@@ -688,24 +620,11 @@ export class RealCoreBridge implements E14Bridge {
       // nace en B/N adaptativo (Fuente: CameraView.tsx L602-604 del lab).
       // §D8.3 (Rev. 3): EXCEPTO los assets sim as-is, que nacen "original".
       filtro: campos.filtro ?? ("bw" as PageFilter),
-      // SPEC-cabecera-clasificacion §6: clasificación de cabecera (AUTO →
-      // archivada en su mesa al envío; SUGERIDA/MANUAL → panel de corrección §5).
-      clasificacion: campos.clasificacion ?? undefined,
       // FASE 0 (blueprint DLA): veredicto por molde (ADITIVO — sin score/status).
       evaluacionMolde: campos.evaluacionMolde ?? null,
       // PLAN-AGENTE-LAYOUT F4: veredicto del gate estructural (ADITIVO —
       // null = etapa saltada; el rechazo temprano lo lleva RECHAZADA).
       estructura: campos.estructura ?? null,
-      // e64-qr T-2.1 — señal de la CAPA 0 QR de cámara (ADITIVA AL FINAL,
-      // contrato D57): qrCam definido = el decodificador corrió ("leido" con
-      // payload / "sin-payload" con null); undefined (timeout — el
-      // instrumento no terminó) = los campos viajan AUSENTES (jamás
-      // inventar). SOLO presencia — jamás contenido (red line 10).
-      ...(parcial.qrCam
-        ? { qrPayload: parcial.qrCam.payload, qrEstado: "leido" as const }
-        : parcial.qrCam !== undefined
-          ? { qrEstado: "sin-payload" as const }
-          : {}),
     };
   }
 

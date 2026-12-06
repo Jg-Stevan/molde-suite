@@ -23,7 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useToast } from '@/hooks/use-toast';
 import { canvasMotorDe } from '@/lib/molde/canvas-url';
-import type { LineaOcr } from '@/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { ocrLines, setOcrProgress } from '@/lib/ocr/ocr-client';
 import { ocrLinesTesseract } from '@/lib/ocr/ocr-tesseract';
 import { MOTOR_LITERT, MOTOR_TESSERACT, MOTORES_EDITOR } from '@/lib/ocr/ocr-motor';

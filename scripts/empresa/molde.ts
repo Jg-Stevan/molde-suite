@@ -88,18 +88,6 @@ export const MOLDE_POR_TIPO: Record<string, { archivo: string; porQue: string }>
     archivo: 'comprobante_entrega_v2.molde.json',
     porQue: 'el GT curado del comprobante declara calle/nro/piso/dpto, ids que solo existen en el v2 (1.4.0)',
   },
-  // Las actas entran al registro por la misma puerta que los recibos: `verificar-impresos`
-  // lee el archivo de aquí y el motor no tiene ninguna rama especial por papel. No tienen
-  // filas en la verdad de la empresa simulada (esa base modela una empresa con recibos), así
-  // que su control es de clasificación y detección, no de cotejo contra base de datos.
-  e26_acta_parcial: {
-    archivo: 'e26_acta_parcial.molde.json',
-    porQue: 'acta E26 saneada con `scripts/recetas/sanear-molde.ts`: anclas de rol, cero dato de papel',
-  },
-  e14_acta: {
-    archivo: 'e14_acta.molde.json',
-    porQue: 'acta E14 saneada con `scripts/recetas/sanear-molde.ts`: antes versionaba nombres de candidatos',
-  },
 };
 
 export function moldeDeTipo(tipo: string): MoldeInfo | null {

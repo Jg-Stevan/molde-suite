@@ -37,7 +37,7 @@ import type {
   RelacionAncla,
   TipoCampo,
 } from '@/lib/molde/universal-types';
-import type { LineaOcr } from '@/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { useStudio } from '@/lib/studio-store';
 
  interface TabPropiedadesProps {

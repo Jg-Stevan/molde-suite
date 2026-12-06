@@ -38,7 +38,7 @@ Datos medidos (calibración v1.3.1 del molde + arnés A1 §3.5 + tinta v2 de E2)
 **Conclusión: NO existe umbral estático que separe** la textura-en-fotos (0.052+) del trazo fino real (0.0087): se solapan. Subir el umbral del molde genérico a ≥0.10 (sugerencia literal del informe E1 §3.5) **rechazaría TODAS las firmas reales** — el error peligroso («sin tinta» en documento firmado), violando la doctrina «un documento completo y legible NUNCA se rechaza».
 
 **Vías correctas** (pendientes, requieren las fotos):
-1. **Recalibrar la zona a_real** para que sea SOLO sobre la rúbrica (sin texto impreso vecino) y verificar la regla `max(sin) < 0.5×min(con)` (rescatada en `lessons/acta_e14/2026-11-29-receta-heredada-desde-templates.md`) sobre la toma más sucia.
+1. **Recalibrar la zona a_real** para que sea SOLO sobre la rúbrica (sin texto impreso vecino) y verificar la regla `max(sin) < 0.5×min(con)` sobre la toma más sucia.
 2. **Portar el método v2** (fondo local gaussiano + contraste agudo + oscuridad absoluta; 10/10 con 0 FP / 0 FN en este banco) al medidor por recorte del motor — es el cambio robusto porque normaliza el fondo por zona.
 
 **E-26 (NO aplicado — conflicto de datos resuelto por doctrina):** el informe E1 sugiere «umbral ≥ 0.04 lo arregla» (textura PIL 0.0176-0.031), PERO la calibración v1.2.0 del propio molde registra en la nota de `firma_1`: «Ratio medido **0.0238** constante en las 6 páginas (2x el umbral)» — es decir, la firma REAL mide 0.0238 en esa rendija de 14 px. Con umbral 0.04 esa firma real pasaría a «sin tinta» (el error peligroso). Los dos datos provienen de métodos distintos (PIL cruda vs `medirTinta` del motor con apertura H/V + filtro de líneas) y no son comparables.

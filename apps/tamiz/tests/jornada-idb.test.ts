@@ -1,7 +1,7 @@
 /**
  * El slot «en-revisión» y el store «crudas» ya tienen ciclo completo
  * (F4-001/F4-002, auditoría): el slot se ESCRIBE por edición y AHORA SE LEE
- * al arrancar (arrancarJornada → leerActaEnRevision → actaActual + vista
+ * al arrancar (arrancarJornada → leerActaEnRevision → documentoActual + vista
  * «revision»), y las fotos crudas archivadas sin verificación tienen ruta de
  * BORRADO (borrarCrudasDeIdb, llamada desde reiniciarJornada). Tests contra
  * fake-indexeddb: IndexedDB de verdad en memoria — sin DOM, sin red.
@@ -9,7 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import "fake-indexeddb/auto";
 
-import type { Acta } from "@molde-suite/scanner-core/dominio/types";
+import type { Documento } from "@molde-suite/scanner-core/dominio/types";
 
 import {
   borrarCrudasDeIdb,
@@ -18,14 +18,14 @@ import {
   leerActaEnRevision,
 } from "../src/lib/documento/jornada";
 
-/** Acta mínima para IDB: compactarActa solo toca fotos; sin dataURLs el slot
+/** Documento mínima para IDB: compactarActa solo toca fotos; sin dataURLs el slot
  * queda sin Blobs (ruta «actas sin fotos» del módulo). */
 const ACTA = {
   id: "acta-prueba-1",
   status: "EN_REVISION_HUMANA",
   fuente: "CAMARA",
   paginas: [],
-} as unknown as Acta;
+} as unknown as Documento;
 
 describe("slot en-revisión (F4-002)", () => {
   test("guardar → leer restaura el acta (el ciclo ya no es write-only)", async () => {

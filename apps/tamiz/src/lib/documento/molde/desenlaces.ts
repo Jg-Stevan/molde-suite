@@ -92,7 +92,9 @@ export function clasificarDesenlace(r: ResumenMoldeActa | null | undefined): Des
   const faltan = obligatoriosSinOk.filter(
     (c) => c.estado !== 'firma_pendiente' && !fueraIds.has(c.id),
   );
-  const presentes = new Set(filas.map((c) => c.etiqueta));
+  // El resumen declara los faltantes por id O por etiqueta (ambos vistos en el
+  // motor): una entrada que ya tiene fila propia no es «sin fila».
+  const presentes = new Set(filas.flatMap((c) => [c.etiqueta, c.id]));
   return {
     ausentes: faltan.filter(ausenciaComprobada),
     inciertos: faltan.filter((c) => !ausenciaComprobada(c)),

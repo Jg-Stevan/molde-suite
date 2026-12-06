@@ -1,128 +1,17 @@
-// GOLDEN tests del evaluador (PLAN F2): fixtures GRABADOS de la corrida real
-// en el celular (results-banco.jsonl) — NO se necesita el modelo ni DOM.
-//
-// Referencia del dossier (docs/investigacion/2026-11-22-pp-doclayout-en-navegador.md §5):
-//   plus-L stock 0.5            → 12/19 (F1 0.750)
-//   plus-L 0.4 + NMS            → 16/19 (F1 0.842)
-//   plus-L + estructura E-14    → 19/19 (P = R = F1 = 1.0)
-//   S 0.3 + NMS                 → 11/19 (F1 0.629)
-//   S + estructura (pool 0.1)   → 8/19  (P 1.0, R 0.421)
-//
-// Corridas fuente: phone-mwrf3lq0 (plus-L pool 0.2 sin NMS de app),
-// phone-mwrfakmk (plus-L 0.4 con NMS), phone-mwrgw19y (S, barrido).
-// Página renderizada a 676×2048 px (pdf.js escala 2, lado máximo 2048).
+// Unitarios del evaluador estructural: los casos inline no necesitan modelo ni DOM.
+// Los golden con detecciones grabadas salieron del repo con los moldes E-14
+// (2026-12-05); quedan los contratos que se sostienen sin fixture.
 
 import { describe, expect, test } from 'bun:test';
-import { evaluarEstructura, conModelo } from '../src/evaluar';
-import { metricas } from '../src/matcher';
+import { evaluarEstructura } from '../src/evaluar';
 import { normalizarClase } from '../src/clases';
 import { nmsClaseAgnostico } from '../src/nms';
-import type { CajaLayout } from '../src/tipos';
 import type { ReglaLayout } from '@molde-suite/scanner-core/molde/universal-types';
-
-import gtJson from '../fixtures/e14-p1-gt.json';
-import reglasJson from '../fixtures/e14-p1-reglas.json';
-import plusLJson from '../fixtures/plusL-e14-p1.json';
-import plusLNmsJson from '../fixtures/plusL-e14-p1-nms04.json';
-import sJson from '../fixtures/s-e14-p1.json';
-
-interface FixtureDets {
-  modelo: string;
-  run: string;
-  threshold: number;
-  W: number;
-  H: number;
-  dets: { cls: string; score: number; x1: number; y1: number; x2: number; y2: number }[];
-}
 
 const W = 676;
 const H = 2048;
 
-const gt = (gtJson as { bloques: { type: string; x1: number; y1: number; x2: number; y2: number }[] }).bloques.map(
-  (b) => ({ ...b, score: 1 }),
-);
-
-const cajas = (f: FixtureDets): CajaLayout[] =>
-  f.dets.map((d) => ({ clase: normalizarClase(d.cls), score: d.score, x1: d.x1, y1: d.y1, x2: d.x2, y2: d.y2 }));
-
-const reglas = (reglasJson as { reglas: ReglaLayout[] }).reglas;
-
-describe('matcher contra GT de Chandra (E-14 p1, 19 bloques)', () => {
-  test('plus-L stock 0.5 → 12/19 (F1 0.750)', () => {
-    const dets = cajas(plusLJson as unknown as FixtureDets).filter((d) => d.score >= 0.5);
-    const m = metricas(dets, gt);
-    expect(m.gt).toBe(19);
-    expect(m.tp).toBe(12);
-    expect(m.preds).toBe(13);
-    expect(m.F1).toBe(0.75);
-  });
-
-  test('plus-L 0.4 + NMS 0.5 → 16/19 (F1 0.842)', () => {
-    const dets = cajas(plusLNmsJson as unknown as FixtureDets);
-    const m = metricas(dets, gt);
-    expect(m.gt).toBe(19);
-    expect(m.tp).toBe(16);
-    expect(m.preds).toBe(19);
-    expect(m.F1).toBe(0.842);
-  });
-});
-
-describe('evaluador estructural — golden 19/19', () => {
-  test('plus-L pool 0.2 (73 cajas sin NMS de app) + reglas E-14 → 19/19, P=R=F1=1.0', () => {
-    const dets = cajas(plusLJson as unknown as FixtureDets);
-    expect(dets.length).toBe(73);
-    const res = conModelo(evaluarEstructura(dets, reglas, W, H), 'plusL');
-    const aceptadas = res.reglas.flatMap((r) => r.cajas);
-    const m = metricas(aceptadas, gt);
-    expect(m.tp).toBe(19);
-    expect(m.preds).toBe(19);
-    expect(m.P).toBe(1);
-    expect(m.R).toBe(1);
-    expect(m.F1).toBe(1);
-    // Gate: todas las obligatorias ok.
-    expect(res.ok).toBe(true);
-    expect(res.obligatorias_faltantes).toEqual([]);
-    // Post-proceso estructural ≤ 20 ms/página (umbral de aceptación del plan).
-    expect(res.ms).toBeLessThan(20);
-  });
-
-  test('zonas y conteo esperado por regla (dossier §6)', () => {
-    const res = conModelo(evaluarEstructura(cajas(plusLJson as unknown as FixtureDets), reglas, W, H), 'plusL');
-    const porId = new Map(res.reglas.map((r) => [r.reglaId, r]));
-    expect(porId.get('footer')?.cajas.length).toBe(3);
-    expect(porId.get('title')?.cajas.length).toBe(3);
-    expect(porId.get('candidatos')?.cajas.length).toBe(2);
-    expect(porId.get('candidatos')?.partes?.length).toBe(2);
-    expect(porId.get('nivelacion')?.estado).toBe('ok');
-    expect(porId.get('votos')?.estado).toBe('ok');
-    for (const r of res.reglas) expect(r.estado).toBe('ok');
-  });
-});
-
-describe('evaluador estructural — punto de partida de F0 (S)', () => {
-  test('S pool 0.2 + reglas E-14 actuales → 8/19 (P 1.0, R 0.421): el baseline del spike', () => {
-    const dets = cajas(sJson as unknown as FixtureDets);
-    const res = conModelo(evaluarEstructura(dets, reglas, W, H), 's');
-    const aceptadas = res.reglas.flatMap((r) => r.cajas);
-    const m = metricas(aceptadas, gt);
-    expect(m.tp).toBe(8);
-    expect(m.P).toBe(1);
-    expect(m.R).toBeCloseTo(0.421, 2);
-    // El gate estructural DEBE rechazar: faltan reglas obligatorias.
-    expect(res.ok).toBe(false);
-    expect(res.obligatorias_faltantes.length).toBeGreaterThan(0);
-  });
-});
-
 describe('retrocompatibilidad y unitarios del evaluador', () => {
-  test('sin detecciones: todas las obligatorias faltantes, ok=false', () => {
-    const res = evaluarEstructura([], reglas, W, H);
-    expect(res.ok).toBe(false);
-    expect(res.reglas.every((r) => r.estado === 'faltante')).toBe(true);
-    const obligatorias = reglas.filter((r) => r.obligatorio).map((r) => r.id);
-    expect(res.obligatorias_faltantes.sort()).toEqual([...obligatorias].sort());
-  });
-
   test('regla con margen: caja desplazada dentro de la tolerancia cuenta (2% clave del dossier)', () => {
     const regla: ReglaLayout = {
       id: 'zona_ajustada',

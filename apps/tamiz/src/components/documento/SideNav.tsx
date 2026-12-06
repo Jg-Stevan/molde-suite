@@ -11,7 +11,7 @@
  * «CÓMO FUNCIONA» abre el AyudaOverlay (módulo propio, cero lógica de
  * negocio).
  */
-import { useE14Store } from "@/lib/documento/store";
+import { useDocumentoStore } from "@/lib/documento/store";
 import { ITEMS_NAV } from "./items-nav";
 import { abrirAyuda } from "./AyudaOverlay";
 
@@ -42,11 +42,11 @@ function MarcaE14() {
 }
 
 export function SideNav() {
-  const vista = useE14Store((s) => s.vista);
-  const navegar = useE14Store((s) => s.navegar);
-  const actasSesion = useE14Store((s) => s.actasSesion);
-  const online = useE14Store((s) => s.online);
-  const colaOffline = useE14Store((s) => s.colaOffline);
+  const vista = useDocumentoStore((s) => s.vista);
+  const navegar = useDocumentoStore((s) => s.navegar);
+  const actasSesion = useDocumentoStore((s) => s.actasSesion);
+  const online = useDocumentoStore((s) => s.online);
+  const colaOffline = useDocumentoStore((s) => s.colaOffline);
 
   return (
     <aside

@@ -19,7 +19,7 @@ import {
   sugerirUmbral,
   valorNumerico,
 } from '../src/lib/molde/universal-engine';
-import type { LineaOcr } from '../src/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { erroresMolde, esMoldeUniversal, type ResultadoCampoUniversal, type ResultadoUniversal } from '../src/lib/molde/universal-types';
 
 let fallos = 0;

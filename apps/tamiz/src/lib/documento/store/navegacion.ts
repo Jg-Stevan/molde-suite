@@ -40,7 +40,7 @@ export function crearNavegacion(
     destellar: () => set((s) => ({ destelloKey: s.destelloKey + 1 })),
 
     alternarConexion: () => {
-      const { online, colaOffline, actaActual } = get();
+      const { online, colaOffline, documentoActual } = get();
       if (online) {
         set({ online: false });
         return;
@@ -51,16 +51,16 @@ export function crearNavegacion(
         // C-08 — al volver la red, el hash «EN COLA» se sustituye por el
         // SHA-256 REAL de la evidencia (jamás un relleno). Guard de
         // identidad: si el acta cambió mientras volaba el hash, no pisa.
-        if (actaActual?.hashSha256 === "EN COLA") {
-          const objetivo = actaActual;
+        if (documentoActual?.hashSha256 === "EN COLA") {
+          const objetivo = documentoActual;
           void (async () => {
             const hash = objetivo.fotoProcesada
               ? await sha256HexDeDataUrl(objetivo.fotoProcesada)
               : null;
             if (!hash) return;
-            const actual = get().actaActual;
+            const actual = get().documentoActual;
             if (actual !== objetivo || actual.hashSha256 !== "EN COLA") return;
-            set({ actaActual: { ...actual, hashSha256: hash } });
+            set({ documentoActual: { ...actual, hashSha256: hash } });
           })().catch(() => {
             /* sin crypto.subtle → el campo queda «EN COLA» (honesto) */
           });

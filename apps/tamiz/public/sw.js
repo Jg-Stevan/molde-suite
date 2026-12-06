@@ -19,7 +19,7 @@
  *    `/api/` pasa a red SIN escribir en ningún cache.
  */
 
-const CACHE_SHELL = 'tamiz-shell-v1';
+const CACHE_SHELL = 'tamiz-shell-v2';
 const CACHE_MODELOS = 'tamiz-modelos-v1';
 /** Nombres de cache VIVOS — los caches viejos de Tamiz se borran en activate. */
 const CACHES_VIVOS = [CACHE_SHELL, CACHE_MODELOS];
@@ -49,7 +49,6 @@ self.addEventListener('install', (event) => {
           '/offline.html',
           '/scanner/detection-worker.js',
           '/scanner/fallback-canvas.worker.js',
-          '/scanner/capa0-qr.worker.js',
         ].map((url) =>
           cache.add(new Request(rutaPublica(url), { cache: 'reload' })),
         ),

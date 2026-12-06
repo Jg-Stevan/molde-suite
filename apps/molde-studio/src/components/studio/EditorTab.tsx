@@ -101,7 +101,7 @@ import {
   campoDeclaradoDesdePalabras,
   type ModoLectura,
 } from '@/lib/molde/declaracion-resumen';
-import type { LineaOcr } from '@/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { detectarTablaCompleta, type TablaDetectada } from '@/lib/molde/tabla-detect';
 import { canvasMotorDe } from '@/lib/molde/canvas-url';
 import {

@@ -15,26 +15,18 @@
  * mancha que el motor llama tinta.
  */
 import { describe, expect, test } from "bun:test";
-import type { Acta, ResumenMoldeActa } from "@molde-suite/scanner-core/dominio/types";
-import { debeEnrutar, moldeElectoral } from "../src/lib/documento/molde/enrutamiento";
+import type { Documento, ResumenMoldeActa } from "@molde-suite/scanner-core/dominio/types";
+import { debeEnrutar } from "../src/lib/documento/molde/enrutamiento";
 import { DOCUMENTO_NO_RECONOCIDO, estaIdentificado, textoDelBanner } from "../src/lib/documento/ui/banner";
-
-const MOLDE_RECIBO = { tipo: "universal", documento: "generico/recibo_pago", nombre: "Recibo de pago" } as never;
 
 describe("el ruteo exige texto leído, no tinta", () => {
   test("cero lecturas de texto → NO se enruta, aunque haya ok de firma", () => {
     // El `ok_count` del motor en la corrida medida era 1: SOLO `firma_pagador`.
-    expect(debeEnrutar(MOLDE_RECIBO, undefined, 11, 0)).toBe(false);
+    expect(debeEnrutar(0)).toBe(false);
   });
 
   test("una sola lectura de texto sí identifica el papel", () => {
-    expect(debeEnrutar(MOLDE_RECIBO, undefined, 11, 1)).toBe(true);
-  });
-
-  test("el acta electoral reconocida conserva el gate (no es regresión del 2026-11-27)", () => {
-    const moldeE14 = { tipo: "universal", documento: "acta_e14", nombre: "E-14" } as never;
-    expect(moldeElectoral(moldeE14)).toBe(true);
-    expect(debeEnrutar(moldeE14, { esE14: true }, 90, 8)).toBe(false);
+    expect(debeEnrutar(1)).toBe(true);
   });
 });
 
@@ -63,7 +55,7 @@ describe("hoja sin documento → DOCUMENTO NO RECONOCIDO en pantalla", () => {
   });
 
   test("el banner no puede nombrar el molde ni pintar sus datos", () => {
-    const a = { titulo: "", status: "EN_REVISION_HUMANA", evaluacionMolde: sinDocumento } as unknown as Acta;
+    const a = { titulo: "", status: "EN_REVISION_HUMANA", evaluacionMolde: sinDocumento } as unknown as Documento;
     expect(textoDelBanner(a)).toBe(DOCUMENTO_NO_RECONOCIDO);
     expect(textoDelBanner(a)).not.toContain("Recibo de pago");
   });

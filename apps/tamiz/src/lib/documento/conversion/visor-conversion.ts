@@ -28,7 +28,7 @@ import { escapar } from "@molde-suite/scanner-core/conversion";
 // laboratorio. Aquí `nombreDe` va SIN `quitarRotulo`: en el acta exportada el
 // rótulo «Recibe» ya lo pone la etiqueta de la fila.
 import { dniDe, nombreDe, RE_DATA_JPEG, valorTexto } from "@molde-suite/scanner-core/molde/valores-leidos";
-import type { Acta } from "@molde-suite/scanner-core/dominio/types";
+import type { Documento } from "@molde-suite/scanner-core/dominio/types";
 import type { DocumentoEnCurso } from "@/lib/documento/store/tipos";
 import {
   convertirActaAChandra,
@@ -51,7 +51,7 @@ function kb(texto: string): string {
  * `fotoOriginal` (mezclar ese cambio aquí ensuciaría la regresión visual).
  */
 export function fotosAConvertir(
-  acta: Acta | null,
+  acta: Documento | null,
   enCurso: DocumentoEnCurso | null,
 ): string[] {
   if (enCurso && enCurso.paginas.length > 0) {
@@ -372,7 +372,7 @@ ${cap.html}
 
 /** Convierte (OCR incluido) y deja el documento listo como URL blob. NO abre nada. */
 export async function prepararVisorConversionDev(
-  acta: Acta,
+  acta: Documento,
   enCurso: DocumentoEnCurso | null,
 ): Promise<PreparadoVisor> {
   const fotos = fotosAConvertir(acta, enCurso);

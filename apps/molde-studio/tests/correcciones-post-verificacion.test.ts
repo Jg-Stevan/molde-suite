@@ -20,7 +20,7 @@ import {
   resolverRectCampo,
   sugerirUmbral,
 } from '@/lib/molde/universal-engine';
-import type { LineaOcr } from '@/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 
 // Lienzo de referencia del motor: 1000 px de ancho (TARGET_WIDTH), página
 // vertical con la proporción del escaneo Nairobi (≈1414 px de alto).

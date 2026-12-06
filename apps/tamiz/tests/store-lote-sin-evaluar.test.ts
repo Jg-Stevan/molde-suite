@@ -3,7 +3,7 @@
  *
  * Medido antes del arreglo: si `evaluarMoldeMultipagina` lanzaba (worker caído,
  * motor sin memoria, OCR que revienta), `analisisCompletado` dejaba
- * `actaFinal = actaActual` — el veredicto de la ÚLTIMA PÁGINA — y
+ * `actaFinal = documentoActual` — el veredicto de la ÚLTIMA PÁGINA — y
  * `decidirAutoGuardado` lo tomaba por veredicto del documento: un lote de 2
  * páginas evaluado como 1 se archivaba solo, con su fila de historial.
  *
@@ -15,7 +15,7 @@
  */
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 
-import type { Acta, ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/types';
+import type { Documento, ResumenMoldeActa } from '@molde-suite/scanner-core/dominio/types';
 import type { DocumentoEnCurso } from '../src/lib/documento/store/tipos';
 
 // ── seams ────────────────────────────────────────────────────────────────────
@@ -45,18 +45,20 @@ mock.module('../src/lib/documento/molde/evaluacion', () => ({
   evaluarMoldeMultipagina: () => evaluar(),
 }));
 
-const { useE14Store } = await import('../src/lib/documento/store');
+const { useDocumentoStore } = await import('../src/lib/documento/store');
 
 // ── fixtures ─────────────────────────────────────────────────────────────────
 
 const FOTO = 'data:image/jpeg;base64,/9j/fixture';
 
-/** Acta de la SEGUNDA página de un lote de 2: `evaluacionMolde` es la de la
- *  página (no del lote) y su status ÓPTIMO — el señuelo que C1 bloquea. */
-function actaPagina(parte: Partial<Acta> = {}): Acta {
+/** Documento de la SEGUNDA página de un lote de 2: `evaluacionMolde` es la de la
+ *  página (no del lote) y su status es verde — el señuelo que C1 bloquea. */
+function actaPagina(parte: Partial<Documento> = {}): Documento {
   return {
     titulo: 'RECIBO DE LUZ',
-    status: 'OPTIMA',
+    status: 'ENVIADA',
+    legible: true,
+    requiereRevision: false,
     score: 9,
     rechazo: null,
     fotoProcesada: FOTO,
@@ -77,7 +79,7 @@ function actaPagina(parte: Partial<Acta> = {}): Acta {
       enrutado: true,
     } as ResumenMoldeActa,
     ...parte,
-  } as unknown as Acta;
+  } as unknown as Documento;
 }
 
 function sesionConPagina1(): DocumentoEnCurso {
@@ -88,7 +90,7 @@ function sesionConPagina1(): DocumentoEnCurso {
   } as unknown as DocumentoEnCurso;
 }
 
-/** Resumen del LOTE cuyo veredicto es RECHAZADA: obligatorio ausente con
+/** Resumen del LOTE cuyo veredicto es DATOS_FALTANTES: obligatorio ausente con
  *  ancla real y tinta cero (desenlaces → `ausentes`). */
 function resumenRechazado(): ResumenMoldeActa {
   const rect = { x: 0.1, y: 0.2, w: 0.3, h: 0.05 };
@@ -124,15 +126,30 @@ function resumenRechazado(): ResumenMoldeActa {
   } as unknown as ResumenMoldeActa;
 }
 
+/** Resumen del LOTE sin lectura certificable: el pie de la hoja quedó fuera
+ *  de la foto (desenlaces → `fueraDeEncuadre` ⇒ DOCUMENTO_NO_RECONOCIDO). */
+function resumenNoReconocido(): ResumenMoldeActa {
+  return {
+    ...resumenRechazado(),
+    campos: [
+      {
+        ...resumenRechazado().campos![0]!,
+        estado: 'requiere_revision',
+        banderas: ['recorte_fuera_de_encuadre'],
+      },
+    ],
+  } as ResumenMoldeActa;
+}
+
 beforeEach(() => {
   registrarEnvio.mockClear();
   archivarCaptura.mockClear();
   evaluar = async () => {
     throw new Error('motor caído (fixture)');
   };
-  useE14Store.setState({
+  useDocumentoStore.setState({
     analisisEnVuelo: null,
-    actaActual: actaPagina(),
+    documentoActual: actaPagina(),
     documentoEnCurso: sesionConPagina1(),
     rechazosConsecutivos: 0,
   } as Partial<never> as never);
@@ -140,36 +157,37 @@ beforeEach(() => {
 
 describe('C1 — lote cuya evaluación falló', () => {
   test('no se llama registrarEnvio (antes: veredicto de la última página ⇒ auto-guardado)', async () => {
-    await useE14Store.getState().analisisCompletado();
+    await useDocumentoStore.getState().analisisCompletado();
     expect(registrarEnvio).not.toHaveBeenCalled();
   });
 
-  test('el acta queda EN_REVISION_HUMANA y SIN evaluación de lote', async () => {
-    await useE14Store.getState().analisisCompletado();
-    const acta = useE14Store.getState().actaActual!;
-    expect(acta.status).toBe('EN_REVISION_HUMANA');
+  test('el acta queda DATOS_FALTANTES y SIN evaluación de lote', async () => {
+    await useDocumentoStore.getState().analisisCompletado();
+    const acta = useDocumentoStore.getState().documentoActual!;
+    expect(acta.status).toBe('DATOS_FALTANTES');
+    expect(acta.requiereRevision).toBe(true);
     // `evaluacionMolde: null` es la afirmación honesta: no hay evidencia de lote.
     expect(acta.evaluacionMolde).toBeNull();
   });
 
-  test('tampoco se archiva la evidencia en automático (EN_REVISION_HUMANA requiere humano)', async () => {
-    useE14Store.setState({ actaActual: actaPagina({ capturaArchivada: false }) } as never);
-    await useE14Store.getState().analisisCompletado();
-    expect(archivarCaptura).not.toHaveBeenCalled();
+  test('la evidencia se archiva igual: DATOS_FALTANTES no pierde la foto', async () => {
+    useDocumentoStore.setState({ documentoActual: actaPagina({ capturaArchivada: false }) } as never);
+    await useDocumentoStore.getState().analisisCompletado();
+    expect(archivarCaptura).toHaveBeenCalled();
   });
 
   test('las páginas de la sesión se conservan (el fallo no descarta capturas)', async () => {
-    await useE14Store.getState().analisisCompletado();
-    expect(useE14Store.getState().documentoEnCurso?.paginas.length).toBe(2);
+    await useDocumentoStore.getState().analisisCompletado();
+    expect(useDocumentoStore.getState().documentoEnCurso?.paginas.length).toBe(2);
   });
 });
 
 describe('C1 — cuando el lote SÍ se evalúa, la política decide igual que antes', () => {
-  test('lote RECHAZADO por el molde → registrarEnvio no se llama y el acta trae el veredicto del lote', async () => {
+  test('lote con faltantes por el molde → registrarEnvio no se llama y el acta trae el veredicto del lote', async () => {
     evaluar = async () => resumenRechazado();
-    await useE14Store.getState().analisisCompletado();
-    const acta = useE14Store.getState().actaActual!;
-    expect(acta.status).toBe('RECHAZADA');
+    await useDocumentoStore.getState().analisisCompletado();
+    const acta = useDocumentoStore.getState().documentoActual!;
+    expect(acta.status).toBe('DATOS_FALTANTES');
     expect(acta.evaluacionMolde?.moldeNombre).toBe('RECIBO DE LUZ');
     expect(registrarEnvio).not.toHaveBeenCalled();
   });
@@ -177,21 +195,22 @@ describe('C1 — cuando el lote SÍ se evalúa, la política decide igual que an
   test('rechazosConsecutivos se lee al escribir, no al entrar (regla 1 de Studio, en Tamiz)', async () => {
     // El valor se destruía en la FIRMA del handler y entre medias hay tres
     // `await`. Aquí el contador cambia DURANTE la evaluación (otra captura
-    // rechazada, p. ej.): con el valor viejo daba 2 + 1 = 3; con la lectura
-    // fresca al escribir, 5 + 1 = 6.
-    useE14Store.setState({ rechazosConsecutivos: 2 } as never);
+    // no reconocida, p. ej.): con el valor viejo daba 2 + 1 = 3; con la
+    // lectura fresca al escribir, 5 + 1 = 6.
+    useDocumentoStore.setState({ rechazosConsecutivos: 2 } as never);
     evaluar = async () => {
-      useE14Store.setState({ rechazosConsecutivos: 5 } as never);
-      return resumenRechazado();
+      useDocumentoStore.setState({ rechazosConsecutivos: 5 } as never);
+      return resumenNoReconocido();
     };
-    await useE14Store.getState().analisisCompletado();
-    expect(useE14Store.getState().rechazosConsecutivos).toBe(6);
+    await useDocumentoStore.getState().analisisCompletado();
+    expect(useDocumentoStore.getState().documentoActual?.status).toBe('DOCUMENTO_NO_RECONOCIDO');
+    expect(useDocumentoStore.getState().rechazosConsecutivos).toBe(6);
   });
 
   test('lote sin rechazo NO toca el contador (queda en 0)', async () => {
-    useE14Store.setState({ rechazosConsecutivos: 2 } as never);
-    await useE14Store.getState().analisisCompletado();
-    // EN_REVISION_HUMANA (evaluación fallida) no es RECHAZADA → se reinicia.
-    expect(useE14Store.getState().rechazosConsecutivos).toBe(0);
+    useDocumentoStore.setState({ rechazosConsecutivos: 2 } as never);
+    await useDocumentoStore.getState().analisisCompletado();
+    // DATOS_FALTANTES (evaluación fallida) no es DOCUMENTO_NO_RECONOCIDO → se reinicia.
+    expect(useDocumentoStore.getState().rechazosConsecutivos).toBe(0);
   });
 });

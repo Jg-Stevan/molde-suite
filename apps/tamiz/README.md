@@ -11,7 +11,7 @@
 - **Pipeline de análisis real** (`lib/documento/bridge/real-core-bridge.ts`): detección de bordes del documento (quad), procesado de imagen, evaluación de calidad (nitidez/brillo/contraste), OCR escalonado/cascada, clasificación de cabecera y **gate** que combina score + OCR para producir el estado del documento. Timeout global que resuelve un rechazo controlado (nunca congela la UI) y rescate tardío si el pipeline termina después del vencimiento.
 - **Contratos del bridge** (`lib/documento/bridge/protocolo.ts`): tipos y copy canónico de rechazos (`ILEGIBLE`, `INCOMPLETA`, `SIN DATOS VISIBLES`, `TIMEOUT`…).
 - **Verificación documental** (`screens/ReviewView.tsx`): campos obligatorios/opcionales, clasificación AUTO/SUGERIDA/MANUAL con panel de corrección, contingencia al agotar intentos.
-- **Historial de escaneos** (`screens/ActasView.tsx`): filtros TODOS / ÓPTIMAS / ADVERTENCIA / RECHAZADAS.
+- **Historial de escaneos** (`screens/HistorialView.tsx`): filtros TODOS / ENVIADAS / CON FALTANTES / NO RECONOCIDOS.
 - **Plantillas** (molde `.json` con plantilla base integrada): el punto donde el molde creado en **Molde Studio** gobierna la identificación y aceptación de documentos.
 - **Cabecera `proxy.ts`**: COOP/COEP condicionales (convención `proxy` de Next.js 16) para permitir iframes de preview sin perder el OCR multihilo en navegación top-level.
 

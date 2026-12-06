@@ -19,13 +19,13 @@
 import {
   configurarProveedorOcr,
   proveedorOcr,
+  type LineaOcr,
   type ProveedorOcr,
 } from '@molde-suite/scanner-core/molde/ocr-tipos';
 
 import { evaluarDocumentoUniversal } from '@/lib/molde/universal-engine';
 import { resumenDeCorrida, type ResumenCorrida } from '@/lib/molde/resumen-corrida';
 import type { MoldeUniversal } from '@/lib/molde/universal-types';
-import type { LineaOcr } from '@/lib/molde/types';
 import { canvasMotorDe } from '@/lib/molde/canvas-url';
 import { ocrLines } from '@/lib/ocr/ocr-client';
 import { cargarOcr, guardarOcr } from '@/lib/ocr/ocr-persistencia';

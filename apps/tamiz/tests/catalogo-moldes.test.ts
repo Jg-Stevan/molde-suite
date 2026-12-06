@@ -111,7 +111,7 @@ describe("catálogo de moldes empaquetados", () => {
       { id: "vieja-2", molde: molde("Recibo de pago") },
       { id: "humana", molde: molde("Comprobante de entrega del producto"), origen: "operador" as const },
       { id: "sembrada", molde: molde("Comprobante de entrega del producto"), origen: "catalogo" as const },
-      { id: "otra", molde: molde("Acta E-14 Exterior") },
+      { id: "otra", molde: molde("Documento E-14 Exterior") },
     ]);
     expect(ids.sort()).toEqual(["sembrada", "vieja-1", "vieja-2"]);
   });
@@ -119,7 +119,7 @@ describe("catálogo de moldes empaquetados", () => {
   test("absorberDuplicados: sin duplicados no propone borrar nada", () => {
     expect(
       absorberDuplicados([
-        { id: "a", molde: molde("Acta E-14 Exterior") },
+        { id: "a", molde: molde("Documento E-14 Exterior") },
         { id: "b", molde: molde("Recibo de pago") },
       ]),
     ).toEqual([]);

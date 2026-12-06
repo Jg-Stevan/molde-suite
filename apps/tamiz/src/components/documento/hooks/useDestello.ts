@@ -29,11 +29,11 @@ import {
 } from "@/lib/documento/fachada";
 import { leerFlags, opcionesRescateHeic } from "@/lib/documento/flags";
 import { getSensorSafeCap, dentroDelTope, type SensorProfile } from "@/lib/documento/core/sensor-profiler";
-import type { Acta } from "@/lib/documento/fachada";
+import type { Documento } from "@/lib/documento/fachada";
 // KIT e14-remediacion-movil-v1 (D5 — #19): vibración con guard de gesto — sin
 // ella, la llamada sin gesto activo ensuciaba la consola del campo.
 import { vibrarSeguro } from "@/lib/documento/core/vibrar";
-import { useE14Store } from "@/lib/documento/store";
+import { useDocumentoStore } from "@/lib/documento/store";
 import { logger } from "@/lib/logger";
 
 /** Destello de captura ~320 ms (spec §7 — duración en globals.css). Vive en
@@ -158,7 +158,7 @@ interface UseDestelloParams {
    *  que la foto no entró, y por qué. Mismo canal de useLinterna y
    *  useSesionCamara. */
   mostrarAviso: (texto: string, tono: "crit" | "warn", ms?: number) => void;
-  mejorarFotoActa: (url: string, objetivo: Acta) => Promise<unknown> | void;
+  mejorarFotoActa: (url: string, objetivo: Documento) => Promise<unknown> | void;
 }
 
 export function useDestello({
@@ -170,11 +170,11 @@ export function useDestello({
   mostrarAviso,
   mejorarFotoActa,
 }: UseDestelloParams) {
-  const destellar = useE14Store((s) => s.destellar);
+  const destellar = useDocumentoStore((s) => s.destellar);
   // G3 (upgrade silencioso del lab L1806-1842): identidad del acta que ESTE
   // disparo creó (el pageId del lab) — la captura despacharCaptura al
   // resolver dispararEscaneo; el runner del upgrade la usa como guard.
-  const actaObjetivoRef = useRef<Acta | null>(null);
+  const actaObjetivoRef = useRef<Documento | null>(null);
 
   // Fuente: apps/scanner-lab/src/components/scanner/CameraView.tsx L625-L635
   /** Blob → data URL (para el takePhoto hi-res). */
@@ -211,7 +211,7 @@ export function useDestello({
       // si la llamada sería bloqueada (antes ensuciaba la consola del campo).
       vibrarSeguro(30);
       return dispararEscaneo().then(() => {
-        actaObjetivoRef.current = useE14Store.getState().actaActual;
+        actaObjetivoRef.current = useDocumentoStore.getState().documentoActual;
       });
     },
     [destellar, dispararEscaneo, setArchivoPendiente],

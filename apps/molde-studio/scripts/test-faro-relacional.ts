@@ -38,7 +38,7 @@ import {
   MOLDE_UNIVERSAL_VERSION,
   type CampoUniversal,
 } from '../src/lib/molde/universal-types';
-import type { LineaOcr } from '../src/lib/molde/types';
+import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 
 let fallos = 0;
 function check(nombre: string, cond: boolean, detalle?: string) {
