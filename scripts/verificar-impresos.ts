@@ -97,6 +97,22 @@ import { MOLDE_POR_TIPO } from './empresa/molde.ts';
 
 const MOLDE_COMPROBANTE = MOLDE_POR_TIPO.comprobante_entrega.archivo;
 
+/** El control por defecto de `--imagenes` es el molde del OTRO tipo (H3): si el
+ *  `--molde` es el comprobante, el control era el MISMO archivo (1997: `MOLDE_COMPROBANTE`
+ *  fijo) y la «exclusividad» comparaba el molde contra sí mismo — `otroHits` = `hits`,
+ *  `exclusivo=false` en toda orientación, el corte temprano jamás dispara y el plan B
+ *  por confianza de página elegía el giro (medido 2026-12-07: GEN-CMP-A-08 a 90°, 0/12).
+ *  El molde de control es el del otro tipo declarado en `MOLDE_POR_TIPO`; si `--molde`
+ *  no es ninguno de los dos, queda el comprobante (comportamiento histórico). */
+function otroMoldePorDefecto(rutaMolde: string): string {
+  const nombre = path.basename(rutaMolde);
+  const tipos = Object.values(MOLDE_POR_TIPO);
+  const propio = tipos.find((t) => t.archivo === nombre);
+  if (!propio) return MOLDE_COMPROBANTE;
+  const otro = tipos.find((t) => t !== propio);
+  return otro ? otro.archivo : MOLDE_COMPROBANTE;
+}
+
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..');
 
@@ -971,6 +987,31 @@ async function verificarImagen(
         ? evaluarCampoFirma(c, elegido.ocr.lineas, elegido.img, vocabDeRotulos(molde, c.pagina ?? 1))
         : evaluarCampoTexto(c, elegido.ocr.lineas, elegido.img, vocabDeRotulos(molde, c.pagina ?? 1)),
     );
+    // SEGUNDO PASE PSM6 POR CAMPO (2026-12-07): el PSM 3 pierde rótulos y celdas de la
+    // fila de dirección cuando segmenta la tabla por sus bordes (medido en el corpus
+    // regenerado: GEN-CMP-A-03/04 sin «NRO./PISO/DPTO.» ni sus valores). El pase PSM 6
+    // —el mismo que ya corría como respaldo de IDENTIFICACIÓN— los lee. Regla de fusión:
+    // PSM 3 manda; solo los campos cuyo ANCLA no se encontró se re-evalúan sobre el
+    // pase largo, con bandera propia para auditarlo. No elige valores: recupera lecturas.
+    // Va ANTES de respaldos y validaciones: ambas consumen las filas ya rescatadas.
+    if (filas.some((f) => f.tipo !== 'firma' && f.estado === 'no_encontrado')) {
+      const o6 = await ocr(worker, elegido.img, deps.png, '6');
+      const camposNoEncontrados = new Set(filas.filter((f) => f.tipo !== 'firma' && f.estado === 'no_encontrado').map((f) => f.id));
+      const re6 = molde.campos
+        .filter((c) => camposNoEncontrados.has(c.id) && c.tipo !== 'firma')
+        .map((c) =>
+          c.tipo === 'firma'
+            ? evaluarCampoFirma(c, o6.lineas, elegido.img, vocabDeRotulos(molde, c.pagina ?? 1))
+            : evaluarCampoTexto(c, o6.lineas, elegido.img, vocabDeRotulos(molde, c.pagina ?? 1)),
+        );
+      for (const f6 of re6) {
+        const i = filas.findIndex((f) => f.id === f6.id);
+        if (i < 0) continue;
+        if (f6.estado !== 'no_encontrado') {
+          filas[i] = { ...f6, banderas: [...f6.banderas.filter((b) => b !== 'ancla_no_encontrada'), 'segundo_pase_psm6'] };
+        }
+      }
+    }
     aplicarRespaldos(molde.respaldos, filas);
     const porId = new Map(filas.map((f) => [f.id, f]));
     const validaciones = evaluarValidaciones(molde, porId);
@@ -1154,7 +1195,7 @@ async function principal(): Promise<void> {
       ? MOLDE_SIN_CONTROL
       : controlArg
         ? cargarMoldeRuta(controlArg)
-        : cargarMolde(MOLDE_COMPROBANTE);
+        : cargarMolde(otroMoldePorDefecto(String(rutaMolde)));
     trabajos.push({
       carpeta: 'agente',
       dir: path.resolve(dirImagenes),
