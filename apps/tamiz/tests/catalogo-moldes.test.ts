@@ -9,7 +9,7 @@
  * sin IndexedDB, sin red.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MoldeUniversal } from "@molde-suite/scanner-core/molde/universal-types";
 
@@ -33,8 +33,16 @@ function molde(nombre: string): MoldeUniversal {
 }
 
 describe("catálogo de moldes empaquetados", () => {
-  test("hoy el catálogo viaja vacío (los moldes se rehacen desde cero)", () => {
-    expect([...CATALOGO_NOMBRES]).toEqual([]);
+  test("el recibo recalibrado viaja empaquetado y sin autoría de Studio", () => {
+    expect([...CATALOGO_NOMBRES]).toContain("recibo_pago_copia");
+    const ruta = join(CARPETA_MOLDES, "recibo_pago_copia.molde.json");
+    const m = JSON.parse(readFileSync(ruta, "utf8"));
+    expect(m.tipo).toBe("universal");
+    expect(Array.isArray(m.campos) && m.campos.length > 0).toBe(true);
+    const CLAVES_AUTORIA = ["imagen", "imagenHash", "ocrRef"];
+    for (const ref of m.paginasRef ?? []) {
+      expect(CLAVES_AUTORIA.some((k) => k in ref)).toBe(false);
+    }
   });
 
   test("toda entrada del catálogo tiene su .molde.json empaquetado", () => {
