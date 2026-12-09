@@ -56,6 +56,16 @@ misma función toma la otra rama: `mismaEtiqueta` sin solape de cajas ⇒ **ni `
   `ancla_no_encontrada` + `arnes_geometria_insuficiente`. La autonomía termina donde termina la
   evidencia del papel; esa hoja hay que volver a encuadrarla.
 
+- ❌ Crear que la desambiguación quedaba probada en Tamiz porque el molde estaba sembrado: en el
+  A56 la siembra actualiza la fila de IndexedDB pero **no** el molde ACTIVO
+  (`localStorage` `tamiz.moldeActivo.v1`), y `candidatosDeSesion` pone el activo delante — dos
+  barridos seguidos evaluaron un molde de 18 campos sin que nada lo advirtiera. Con el activo ya
+  fijado, el teléfono mide bien las dos cajas (`recorte_confirmado_por_papel`, delta `0,0015` /
+  `0,0018`, tinta `0,027` / `0,034` sobre umbral `0,01`) pero **ninguna cierra `ok`**: su OCR no
+  hita el rótulo «Firma» (13 de 15 anclas, `rescatados: 2`), la caja viene del arnés y
+  `lectura_inferida` prohíbe el `ok`. La misma foto y el mismo molde en Studio sí anclan las dos
+  (`0,291` / `0,669`) — la diferencia es la escala de análisis, no la declaración.
+
 ## Recomendación para próximas plantillas
 
 Cuando un formato repite un rótulo (dos «Firma», dos «Fecha», «Folio» en cabecera y pie), **el
