@@ -52,6 +52,32 @@ describe("catálogo de moldes empaquetados", () => {
     expect((m.campos ?? []).some((c: any) => c.tipo === "firma" && c.obligatorio)).toBe(true);
   });
 
+  test("las dos firmas del recibo anclan en OCCURRENICIAS distintas del mismo rótulo", () => {
+    // El papel imprime una sola raya continua y dos veces «Firma»: si los dos campos
+    // anclan en la misma palabra, `marcarColisiones` manda ambos a revisión y ninguna
+    // firma se cierra nunca. La separación se declara por `ancla.rect` — y se comprueba
+    // aquí, no en el dispositivo.
+    const m = JSON.parse(
+      readFileSync(join(CARPETA_MOLDES, "recibo_pago_copia.molde.json"), "utf8"),
+    );
+    const firmas = (m.campos ?? []).filter((c: any) => c.tipo === "firma");
+    expect(firmas.map((c: any) => c.id).sort()).toEqual(["firma_emisor", "firma_receptor"]);
+    const [a, b] = firmas;
+    expect(a.ancla.texto).toBe(b.ancla.texto);
+    expect(Math.abs(a.ancla.rect.x - b.ancla.rect.x)).toBeGreaterThan(0.3);
+    const caja = (f: any) => ({
+      x0: f.ancla.rect.x + f.zona.x,
+      x1: f.ancla.rect.x + f.zona.x + f.zona.w,
+    });
+    const [izq, der] = [caja(a), caja(b)].sort((p, q) => p.x0 - q.x0);
+    // Espejo del mismo reparto sobre cada rótulo: lo que importa es que la franja
+    // que ambos recortes se disputan sea despreciable (1 punto porcentual de hoja) —
+    // `marcarColisiones` cortaría en IoU > 0,8, y con 0,375 de separación no cerca.
+    expect(der.x0 - izq.x0).toBeGreaterThan(0.35);
+    expect(Math.max(0, izq.x1 - der.x0)).toBeLessThanOrEqual(0.01);
+    for (const f of firmas) expect(f.min_trazos).toBe(1);
+  });
+
   test("toda entrada del catálogo tiene su .molde.json empaquetado", () => {
     for (const nombre of CATALOGO_NOMBRES) {
       expect(existsSync(join(CARPETA_MOLDES, `${nombre}.molde.json`))).toBe(true);

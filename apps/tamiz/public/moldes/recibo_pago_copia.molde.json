@@ -1,6 +1,6 @@
 {
   "tipo": "universal",
-  "version": "3.9.0-firma-izq",
+  "version": "3.10.0-dos-firmas",
   "nombre": "RECIBO DE PAGO (copia)",
   "idioma": "spa",
   "campos": [
@@ -537,6 +537,32 @@
       "min_trazos": 1,
       "obligatorio": true,
       "nota": "[autonomía medida 2026-12-09] ancla «Firma» + caja 0,376x0,087: el papel confirma la caja (delta 0,0015 < ANCLA_INSIGNIA 0,015) y el campo se MIDE, no se copia de plantilla. Hoja sin firmar -> firma_pendiente con recorte visible y caja roja; hoja firmada -> ok con fuente ancla. min_trazos 1 separa la rúbrica del rayón; umbral 0,01 sobre la binaria."
+    },
+    {
+      "id": "firma_receptor",
+      "etiqueta": "Firma receptor (derecha)",
+      "pagina": 1,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.1685,
+        "y": -0.0658,
+        "w": 0.3762,
+        "h": 0.0871
+      },
+      "ancla": {
+        "texto": "Firma",
+        "rect": {
+          "x": 0.6673,
+          "y": 0.8745,
+          "w": 0.0404,
+          "h": 0.008
+        }
+      },
+      "umbral": 0.01,
+      "min_trazos": 1,
+      "obligatorio": true,
+      "nota": "[medido 2026-12-09, motor de campo] el papel imprime UNA sola raya continua 0,088..0,912 a y=0,895 y dos rótulos «Firma» (centros 0,312 y 0,688): no hay texto de rol, el lado define el campo. La caja derecha es la otra mitad del reparto (0,499..0,875, ancho 0,376 = el de la izquierda) y ancla en SU rótulo (0,6673). anclaLocal CONFIRMA la caja en las dos hojas con raya en cuadro (delta 0,0000 FIRMADA-01 / 0,0129 RAYONES-01), igual que la izquierda. min_trazos 1 y umbral 0,01: los mismos criterios medidos para firma_emisor."
     }
   ],
   "meta": {
@@ -570,7 +596,7 @@
       }
     }
   },
-  "descripcion": "Recibo de pago (1 página): 17 campos de texto leídos por ancla/relación y la FIRMA IZQUIERDA (emisor) ubicada SOLA por el motor. La caja de la firma no la fija una plantilla: la confirma la raya impresa del papel (bandera recorte_confirmado_por_papel) y después se mide la tinta. Sin trazo el campo dice FALTA FIRMA (firma_ausente + trazos_insuficientes, obligatorio); con trazo, ok. La firma derecha todavía no está declarada.",
+  "descripcion": "Recibo de pago (1 página): 17 campos de texto leídos por ancla/relación y la FIRMA IZQUIERDA (emisor) ubicada SOLA por el motor. La caja de la firma no la fija una plantilla: la confirma la raya impresa del papel (bandera recorte_confirmado_por_papel) y después se mide la tinta. Sin trazo el campo dice FALTA FIRMA (firma_ausente + trazos_insuficientes, obligatorio); con trazo, ok. La firma DERECHA (receptor) entra declarada el 2026-12-09 con el mismo criterio medido: ancla en su propio rótulo «Firma» y caja confirmada por la raya impresa.",
   "geometriaRef": [
     {
       "pagina": 1,

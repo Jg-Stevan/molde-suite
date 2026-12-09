@@ -53,8 +53,13 @@ import { borrarMolde, guardarMolde, listarMoldes, mismoPapel } from './almacen';
  * y `geometriaRef`. La firma la ubica el motor contra la raya impresa del papel; sin `geometriaRef`
  * el arnés del teléfono votaba con cero rótulos (medido: 7 en Studio / 0 aquí) y el pie de página
  * no se reubicaba.
+ * v10 (2026-12-09, `3.10.0-dos-firmas`): entra `firma_receptor`. El papel imprime UNA sola raya
+ * continua (0,088..0,912) y DOS rótulos «Firma», así que los separa el reparto entre sus centros
+ * (0,312 / 0,688): cada campo ancla en el suyo y su caja mide 0,376 de ancho sin pisar la vecina.
+ * Medido con el motor de campo sobre las tres hojas del banco: anclas 0,2917/0,6673 y 0,2240/0,6424
+ * en el recorte desplazado, 0 colisiones.
  */
-export const CATALOGO_VERSION = 9;
+export const CATALOGO_VERSION = 10;
 
 const CLAVE_MARCA = 'tamiz.catalogoMoldes.v1';
 
