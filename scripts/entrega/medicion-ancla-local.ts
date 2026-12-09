@@ -15,7 +15,7 @@
  *
  * Uso:
  *   bun scripts/entrega/medicion-ancla-local.ts [--molde <ruta>] [--w 1600]
- *     [--fixtures a.jpg,b.jpg]
+ *     [--dir <carpeta-de-imagenes>] [--fixtures a.jpg,b.jpg]
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -26,7 +26,10 @@ import type { RectNorm } from '../../packages/scanner-core/molde/universal-types
 
 // (inventario P1: scripts/ entra al gate de typecheck) `import.meta.dirname`
 // no está en los types del tsconfig de scripts/ — la ruta propia va por URL.
-const RAIZ = resolve(fileURLToPath(import.meta.url), '..', '..');
+// Tres niveles: desde `scripts/entrega/medicion-ancla-local.ts` hay que salir de
+// la app y de `scripts/` para aterrizar en la raíz del repo (el default de
+// `--canvas` vive en `node_modules/.bun/` de la raíz).
+const RAIZ = resolve(fileURLToPath(import.meta.url), '..', '..', '..');
 const arg = (n: string, d?: string) => {
   const i = process.argv.indexOf(`--${n}`);
   return i > -1 ? process.argv[i + 1] : d;
@@ -44,7 +47,9 @@ const { loadImage, createCanvas } = (await import(resolve(RAIZ, CANVAS))) as unk
 };
 
 const ANCHO = Number(arg('w', '1600'));
-const DIR_FIX = 'apps/tamiz/public/dev-fixtures';
+// `--dir` desde 2026-12-09: los papeles del banco viven en `public/_banco/`
+// (gitignored); `dev-fixtures/` se retiró con los moldes viejos.
+const DIR_FIX = arg('dir', 'apps/tamiz/public/dev-fixtures')!;
 const RUTA_MOLDE = resolve(RAIZ, arg('molde', `${DIR_FIX}/Recibo_de_pago.molde.json`)!);
 const FIXTURES = (
   arg('fixtures') ??
@@ -62,6 +67,8 @@ const FIXTURES = (
 interface Campo {
   id: string;
   tipo: string;
+  estrategia?: string;
+  ancla?: { texto?: string; rect?: RectNorm };
   zona?: RectNorm | null;
 }
 
@@ -104,7 +111,12 @@ for (const nombre of FIXTURES) {
   console.log(`\n=== ${nombre} · lienzo ${cv.width}x${cv.height}`);
 
   for (const campo of tinta) {
-    const z = campo.zona as RectNorm;
+    // Un campo `ancla_relativa` declara la zona RELATIVA a su rótulo: lo que vive
+    // en el lienzo y lo que compara `anclaLocal` es la caja absoluta (ancla + zona),
+    // igual que en el motor. Sin este traslado la medición cae fuera de la hoja.
+    const z0 = campo.zona as RectNorm;
+    const ar = campo.estrategia === 'ancla_relativa' ? campo.ancla?.rect : undefined;
+    const z: RectNorm = ar ? { x: ar.x + z0.x, y: ar.y + z0.y, w: z0.w, h: z0.h } : z0;
     const cx = z.x + z.w / 2;
     const ventana: RectNorm = {
       x: Math.max(0, z.x - 0.05),

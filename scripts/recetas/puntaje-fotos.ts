@@ -391,6 +391,8 @@ interface FilaFoto {
     tipo: string;
     estado: string;
     fuente: string | null;
+    rect: { x: number; y: number; w: number; h: number } | null;
+    ancla_rect: { x: number; y: number; w: number; h: number } | null;
     conf: number | null;
     banderas: string[];
     valor: string | null;
@@ -619,6 +621,11 @@ async function evaluarFoto(
       tipo: c.tipo,
       estado: c.estado,
       fuente: c.fuente ?? null,
+      // Geometría resuelta: sin `rect`/`ancla_rect` el JSON no permitía comprobar
+      // que dos campos con el MISMO rótulo impreso («Firma» izquierda y derecha)
+      // anclaron en ocurrencias distintas.
+      rect: c.rect ?? null,
+      ancla_rect: c.ancla_rect ?? null,
       conf: c.conf,
       banderas: c.banderas ?? [],
       valor:
