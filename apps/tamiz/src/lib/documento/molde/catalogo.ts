@@ -40,16 +40,25 @@ import { borrarMolde, guardarMolde, listarMoldes, mismoPapel } from './almacen';
  * re-siembra al subir versión, para que las correcciones de los moldes
  * empaquetados lleguen al dispositivo. Uno importado por el OPERADOR
  * (`meta.origen='operador'`) nunca se pisa.
+ *
+ * v7 (2026-12-09): `recibo_pago_copia` recalibrado — anclas «con RUT»/«con CIF»
+ * con respaldo (el «con» suelto tenía 6 ocurrencias por hoja) y `limpiar_valor`
+ * de Forma de pago con los terminadores de línea de puntos y cuenta.
+ *
+ * v8 (2026-12-09, medido en el A56): el mismo campo declara suelo de 3 caracteres
+ * y el tramo de puntos corta también con cola detrás. En el teléfono el `ok` se
+ * publicaba con el leader («Tarjeta de crédito OO», 6/13 hojas) y en A-07 con el
+ * fragmento «de» — dos falsos `ok` que el patrón de letras de 2 permitía.
  */
-export const CATALOGO_VERSION = 2;
+export const CATALOGO_VERSION = 8;
 
 const CLAVE_MARCA = 'tamiz.catalogoMoldes.v1';
 
-// CATÁLOGO VACÍO (2026-11-29): los moldes empaquetados se retiraron del repo
-// porque se rehacen desde cero. La maquinaria de siembra queda viva y probada:
-// al reintroducir un `.molde.json` en `public/moldes/` basta con añadir su
-// nombre aquí y subir CATALOGO_VERSION para que los dispositivos lo siembren.
-export const CATALOGO_NOMBRES = [] as const;
+// Retirados el 2026-11-29 porque se rehacían desde cero; vuelve a haber
+// empaquetados a partir del recibo recalibrado del 2026-12-08 (anclas de puerta
+// por parte). El archivo NO puede traer `paginasRef.imagen/imagenHash/ocrRef`:
+// eso es autoría de Studio y `traeAutoria` la rechaza en la importación.
+export const CATALOGO_NOMBRES = ['recibo_pago_copia'] as const;
 
  interface DecisionSiembra {
   /** ¿Hace falta tocar la red? (falso = catálogo ya aplicado en el dispositivo) */

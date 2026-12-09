@@ -101,6 +101,10 @@ _verificacion/
 # El acta E-14 real con cédulas de jurados se retiró el 2026-11-29 (patrones
 # explícitos más abajo y la guarda scripts/verificar-dato-personal.mjs).
 apps/tamiz/public/dev-fixtures/
+# `_banco/` (2026-12-09): las hojas del barrido por CDP, servidas al teléfono
+# como `/_banco/<nombre>` porque Chrome Android no lee /sdcard. Local y
+# regenerable, igual que dev-fixtures/ — y PNG de documentos, así que nunca al índice.
+apps/tamiz/public/_banco/
 scripts/resultados/
 
 # V6 (plan PLAN-AGENTE-V6-PRIVACIDAD-Y-PRUEBA-REC-A-2026-11-26, decisión §9-1):

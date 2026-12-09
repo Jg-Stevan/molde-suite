@@ -1,0 +1,595 @@
+{
+  "tipo": "universal",
+  "version": "3.8.4-linea",
+  "nombre": "RECIBO DE PAGO (copia)",
+  "idioma": "spa",
+  "campos": [
+    {
+      "id": "campo_ux1hxa",
+      "etiqueta": "Título del documento",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "RECIBO DE PAGO",
+        "rect": {
+          "x": 0.418,
+          "y": 0.06419180201082754,
+          "w": 0.183,
+          "h": 0.014694508894044857
+        }
+      },
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.183,
+        "h": 0.014694508894044857
+      },
+      "extraccion": {
+        "modo": "linea_ancla"
+      },
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{5,60}$"
+    },
+    {
+      "id": "campo_hm5i6k",
+      "etiqueta": "Fecha del recibo",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "Fecha:",
+        "rect": {
+          "x": 0.67,
+          "y": 0.131477184841454,
+          "w": 0.042,
+          "h": 0.014694508894044857
+        }
+      },
+      "zona": {
+        "x": 0.04699999999999993,
+        "y": 0,
+        "w": 0.168,
+        "h": 0.014694508894044857
+      },
+      "extraccion": {
+        "modo": "resto_linea"
+      },
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "\\d{1,2} de [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+ de\\s*\\d{4}",
+      "limpiar_valor": "(\\d{1,2} de [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+ de\\s*\\d{4})"
+    },
+    {
+      "id": "campo_t2jsc4",
+      "etiqueta": "Fecha de pago",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "Fecha de pago:",
+        "rect": {
+          "x": 0.141,
+          "y": 0.7849961330239753,
+          "w": 0.112,
+          "h": 0.018561484918793503
+        }
+      },
+      "zona": {
+        "x": 0.12600000000000003,
+        "y": 0,
+        "w": 0.082,
+        "h": 0.018561484918793503
+      },
+      "extraccion": {
+        "modo": "resto_linea"
+      },
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "\\d{1,2}/\\d{1,2}/\\d{4}",
+      "limpiar_valor": "(\\d{1,2}/\\d{1,2}/\\d{4})"
+    },
+    {
+      "id": "campo_nrki61",
+      "etiqueta": "Valor",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "La suma de:",
+        "rect": {
+          "x": 0.133,
+          "y": 0.3294663573085847,
+          "w": 0.086,
+          "h": 0.018561484918793503
+        }
+      },
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.086,
+        "h": 0.018561484918793503
+      },
+      "extraccion": {
+        "modo": "resto_linea"
+      },
+      "patron": "^\\d{1,3}(?:\\.\\d{3})*(?:,\\d{1,2})?\\s*€$",
+      "limpiar_valor": "([\\d.,]+\\s*€)"
+    },
+    {
+      "id": "campo_xa56pg",
+      "etiqueta": "Concepto",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "En concepto de:",
+        "rect": {
+          "x": 0.137,
+          "y": 0.36736272235112144,
+          "w": 0.107,
+          "h": 0.014694508894044857
+        }
+      },
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.107,
+        "h": 0.014694508894044857
+      },
+      "extraccion": {
+        "modo": "resto_linea"
+      },
+      "patron": "^[^:]{4,200}$",
+      "limpiar_valor": "^(.*?)\\s*\\.?\\s*$"
+    },
+    {
+      "id": "campo_jcv5lx",
+      "etiqueta": "N.º Recibo",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "N.º Recibo:",
+        "rect": {
+          "x": 0.69,
+          "y": 0.16009280742459397,
+          "w": 0.074,
+          "h": 0.014694508894044857
+        }
+      },
+      "zona": {
+        "x": 0.08100000000000007,
+        "y": 0,
+        "w": 0.112,
+        "h": 0.014694508894044857
+      },
+      "extraccion": {
+        "modo": "resto_linea"
+      },
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.\\-/]{3,40}$"
+    },
+    {
+      "id": "campo_z4d3sy",
+      "etiqueta": "Forma de pago",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": true,
+      "ancla": {
+        "texto": "Forma de pago:",
+        "rect": {
+          "x": 0.138,
+          "y": 0.7610208816705336,
+          "w": 0.116,
+          "h": 0.01237432327919567
+        }
+      },
+      "zona": {
+        "x": 0.11334360974060263,
+        "y": 0,
+        "w": 0.6245143394607439,
+        "h": 0.02544254860398701
+      },
+      "extraccion": {
+        "modo": "resto_linea"
+      },
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{2,40}$",
+      "limpiar_valor": "^[_·.\\s]*(?:[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{0,6})?(?:[Ff]orma\\s+de\\s+pago:?\\s*)?[_·.\\s]*(?:[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]\\s+(?=[A-ZÁÉÍÓÚÜÑ]))?([A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{0,40}?)(?:\\s*[—–-]\\s*.*|\\s*[\\(\\[\\]/,;].*|\\s+(?:[Dd]e\\s+)?(?:a\\s+)?(?:la\\s+)?[Cc]uenta\\b.*|\\s*\\d.*|(?:\\s+[O0oQ°·.Il|¡]{2,})+[·._\\s]*$|(?:\\s+[O0oQ°·.Il|¡]{2,})+[·._\\s\\S]|[·._\\s]+$|$)"
+    },
+    {
+      "id": "campo_zz9khm",
+      "etiqueta": "Nombre del emisor",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "D.",
+        "rect": {
+          "x": 0.137,
+          "y": 0.2034029389017788,
+          "w": 0.014,
+          "h": 0.014694508894044857
+        }
+      },
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.014,
+        "h": 0.014694508894044857
+      },
+      "extraccion": {
+        "modo": "linea_ancla"
+      },
+      "limpiar_valor": "(?:^|\\s)d[.,]\\s+(.+?)(?:\\s*[,:;]|\\s*$)",
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .\\-]{6,45}$"
+    },
+    {
+      "id": "campo_13yymb",
+      "etiqueta": "Identificación del emisor",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "D.",
+        "rect": {
+          "x": 0.137,
+          "y": 0.2034029389017788,
+          "w": 0.014,
+          "h": 0.014694508894044857
+        }
+      },
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.025,
+        "h": 0.014694508894044857
+      },
+      "extraccion": {
+        "modo": "linea_ancla"
+      },
+      "limpiar_valor": "(?:^|\\s)con\\s+(?:[A-Za-z\\u00C1\\u00C9\\u00CD\\u00D3\\u00DA\\u00DC\\u00D1\\u00E1\\u00E9\\u00ED\\u00F3\\u00FA\\u00FC\\u00F1.\\]\\-]{0,6}\\s*)?(\\d(?:[.,'\\-]?\\d){4,19})",
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^\\d(?:[.,'\\-]?\\d){4,19}$"
+    },
+    {
+      "id": "campo_mxm5pr",
+      "etiqueta": "Cargo del emisor",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "D.",
+        "rect": {
+          "x": 0.137,
+          "y": 0.2034029389017788,
+          "w": 0.014,
+          "h": 0.014694508894044857
+        }
+      },
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.09,
+        "h": 0.014694508894044857
+      },
+      "extraccion": {
+        "modo": "linea_ancla"
+      },
+      "limpiar_valor": "(?:^|\\s)en calidad de\\s+(.+?)(?:\\s*[,:;]|\\s*$)",
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{3,30}$"
+    },
+    {
+      "id": "campo_abukr6",
+      "etiqueta": "Empresa del emisor",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "de la empresa",
+        "rect": {
+          "x": 0.687,
+          "y": 0.2034029389017788,
+          "w": 0.093,
+          "h": 0.014694508894044857
+        }
+      },
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.093,
+        "h": 0.014694508894044857
+      },
+      "extraccion": {
+        "modo": "linea_ancla"
+      },
+      "limpiar_valor": "(?:^|\\s)de la empresa\\s+(.+?)(?:\\s*[,:;]|\\s*$)",
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.,\\- ]{3,45}$"
+    },
+    {
+      "id": "campo_g7zzyc",
+      "etiqueta": "Identificación de la empresa emisora",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "con RUT",
+        "rect": {
+          "x": 0.137,
+          "y": 0.23201856148491878,
+          "w": 0.051,
+          "h": 0.014694508894044857
+        }
+      },
+      "ancla_respaldo": "con CIF",
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.09,
+        "h": 0.014694508894044857
+      },
+      "extraccion": {
+        "modo": "linea_ancla"
+      },
+      "limpiar_valor": "(?:^|\\s)con\\s+(.+?)(?:\\s*[,:;]|\\.?\\s*$)",
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ.]{0,6}\\s*[A-Za-z0-9.\\-]{6,18}$"
+    },
+    {
+      "id": "campo_l5mevu",
+      "etiqueta": "Nombre del receptor",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "Recibí de: D.",
+        "rect": {
+          "x": 0.137,
+          "y": 0.2675947409126063,
+          "w": 0.087,
+          "h": 0.014694508894044857
+        }
+      },
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.087,
+        "h": 0.014694508894044857
+      },
+      "extraccion": {
+        "modo": "linea_ancla"
+      },
+      "limpiar_valor": "(?:^|\\s)d[.,]\\s+(.+?)(?:\\s*[,:;]|\\s*$)",
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .\\-]{6,45}$"
+    },
+    {
+      "id": "campo_l8ezfd",
+      "etiqueta": "Identificación del receptor",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "Recibí de:",
+        "rect": {
+          "x": 0.137,
+          "y": 0.2675947409126063,
+          "w": 0.087,
+          "h": 0.014694508894044857
+        }
+      },
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.022,
+        "h": 0.014694508894044857
+      },
+      "extraccion": {
+        "modo": "linea_ancla"
+      },
+      "limpiar_valor": "(?:^|\\s)con\\s+(?:[A-Za-z\\u00C1\\u00C9\\u00CD\\u00D3\\u00DA\\u00DC\\u00D1\\u00E1\\u00E9\\u00ED\\u00F3\\u00FA\\u00FC\\u00F1.\\]\\-]{0,6}\\s*)?(\\d(?:[.,'\\-]?\\d){4,19})",
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^\\d(?:[.,'\\-]?\\d){4,19}$"
+    },
+    {
+      "id": "campo_c1qs2u",
+      "etiqueta": "Cargo del receptor",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "Recibí de:",
+        "rect": {
+          "x": 0.137,
+          "y": 0.2675947409126063,
+          "w": 0.087,
+          "h": 0.014694508894044857
+        }
+      },
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.087,
+        "h": 0.014694508894044857
+      },
+      "extraccion": {
+        "modo": "linea_ancla"
+      },
+      "limpiar_valor": "(?:en\\s+)?calidad\\s*d?e?\\s+([A-Za-zÁÉÍÓÚÜÑ ]+?)(?:\\s*[,:;]|\\s+de\\s|\\s*$)",
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{3,30}$"
+    },
+    {
+      "id": "campo_ndxqlb",
+      "etiqueta": "Empresa del receptor",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "empresa",
+        "rect": {
+          "x": 0.136,
+          "y": 0.2954369682907966,
+          "w": 0.056,
+          "h": 0.016241299303944315
+        }
+      },
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.056,
+        "h": 0.016241299303944315
+      },
+      "extraccion": {
+        "modo": "linea_ancla"
+      },
+      "limpiar_valor": "(?:^|\\s)empresa\\s+(.+?)(?:\\s*[,:;]|\\s*$)",
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.,\\- ]{3,45}$"
+    },
+    {
+      "id": "campo_pzzwz8",
+      "etiqueta": "Identificación de la empresa receptora",
+      "pagina": 1,
+      "tipo": "texto",
+      "estrategia": "ancla_relativa",
+      "umbral": 0.03,
+      "obligatorio": false,
+      "ancla": {
+        "texto": "con CIF",
+        "rect": {
+          "x": 0.371,
+          "y": 0.29466357308584684,
+          "w": 0.051,
+          "h": 0.016241299303944315
+        }
+      },
+      "ancla_respaldo": "con RUT",
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.09,
+        "h": 0.016241299303944315
+      },
+      "extraccion": {
+        "modo": "linea_ancla"
+      },
+      "limpiar_valor": "(?:^|\\s)con\\s+(.+?)(?:\\s*[,.;:]|\\s*$)",
+      "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ.]{0,6}\\s*[A-Za-z0-9.\\-]{6,18}$"
+    }
+  ],
+  "paginasRef": [
+    {
+      "pagina": 1,
+      "votosRef": [
+        {
+          "texto": "N.º Recibo:",
+          "x": 0.727,
+          "y": 0.1674400618716164,
+          "senalada": true
+        },
+        {
+          "texto": "de la empresa",
+          "x": 0.7335,
+          "y": 0.21075019334880124,
+          "senalada": true
+        },
+        {
+          "texto": "Recibí de: D.",
+          "x": 0.1805,
+          "y": 0.27494199535962877,
+          "senalada": true
+        },
+        {
+          "texto": "La suma de:",
+          "x": 0.176,
+          "y": 0.33874709976798145,
+          "senalada": true
+        },
+        {
+          "texto": "En concepto de:",
+          "x": 0.1905,
+          "y": 0.37470997679814383,
+          "senalada": true
+        },
+        {
+          "texto": "Forma de pago:",
+          "x": 0.2005,
+          "y": 0.765661252900232,
+          "senalada": true
+        },
+        {
+          "texto": "Fecha de pago:",
+          "x": 0.197,
+          "y": 0.794276875483372,
+          "senalada": true
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "resumen": {
+      "campos": [
+        "campo_ux1hxa",
+        "campo_hm5i6k",
+        "campo_t2jsc4",
+        "campo_nrki61",
+        "campo_xa56pg",
+        "campo_jcv5lx",
+        "campo_z4d3sy",
+        "campo_zz9khm",
+        "campo_13yymb",
+        "campo_mxm5pr",
+        "campo_abukr6",
+        "campo_g7zzyc",
+        "campo_l5mevu",
+        "campo_l8ezfd",
+        "campo_c1qs2u",
+        "campo_ndxqlb",
+        "campo_pzzwz8"
+      ],
+      "etiquetas": {
+        "campo_ux1hxa": "Tipo de documento",
+        "campo_zz9khm": "Emisor",
+        "campo_l5mevu": "Receptor",
+        "campo_nrki61": "Importe",
+        "campo_z4d3sy": "Forma de pago:"
+      }
+    }
+  }
+}
