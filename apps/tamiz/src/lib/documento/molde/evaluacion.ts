@@ -31,6 +31,9 @@ import { canvasDesdeDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen
 import { evaluarIdentificacion } from '@molde-suite/scanner-core/molde/identificacion-molde';
 import type { ResumenMoldeDocumento, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import { proveedorOcrTamiz, ocrLines } from './ocr-proveedor';
+import { releerZonasEnAlta } from '../bridge/ocr-zonas';
+import { fusionarPalabras, zonasReescalables } from '@molde-suite/scanner-core/molde/reescala-zonas';
+import { binarizarConMargen } from '@molde-suite/scanner-core/molde/ocr-pagina';
 import { moldeActivo, paginasEsperadasDe } from './registry';
 import {
   candidatosDeSesion,
@@ -122,9 +125,10 @@ function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): Re
       ...(c.rect_muestra ? { rect_muestra: c.rect_muestra } : {}),
       // #74: el RECORTE con la palabra «Firma» dentro, el mismo que muestra la
       // tarjeta roja de Studio. Sale del motor con `previews: true` sobre la
-      // fuente de tinta (el B/W de Tamiz). SOLO campos de tinta: son las cajas
-      // que el operador inspecciona, y el acta se persiste en el teléfono.
-      ...(c.crop && c.tipo !== 'texto'
+      // fuente de tinta (el B/W de Tamiz). Desde 2026-12-07 viaja también en
+      // campos de TEXTO: es la prueba visual que el diagnóstico de corrida
+      // necesita para explicar un fallo («¿qué recortó?»). El motor ya lo genera.
+      ...(c.crop
         ? { crop: c.crop, ...(c.crop_dims ? { crop_dims: c.crop_dims } : {}) }
         : {}),
       ...(c.candidatos && c.candidatos.length ? { candidatos: c.candidatos.length } : {}),
@@ -173,16 +177,13 @@ function volcarTinta(filas: ResumenMoldeCampo[]): void {
  * GEOMETRÍA de la página evaluada (ronda #37). Es la respuesta a la pregunta que
  * el informe de auditoría NO podía responder desde la app —«¿se está corrigiendo la
  * perspectiva?»— y que hasta hoy había que medir por CDP: el motor calcula arnés,
- * encuadre, rotación y recorte por página, y `resumir` los tiraba. Se copian SOLO
+ * encuadre y recorte por página, y `resumir` los tiraba. Se copian SOLO
  * las claves declaradas en el contrato: el acta se persiste, y filtrar aquí es lo
  * que impide que un campo nuevo del motor se cuele en el almacén sin decidirlo.
  */
 function geometriaDe(resultado: ResultadoUniversal): ResumenMoldeDocumento['geometria'] {
   const p = resultado.paginas[0];
   if (!p) return undefined;
-  // F1 (regla 5): el giro que el motor aplicó por página. Con `rotacion` solo de la
-  // página 1 el lote multipágina horneaba una foto y dejaba las demás en otro cuadro.
-  const rotaciones = resultado.paginas.map((x) => x.rotacion ?? 0);
   return {
     pagina: p.pagina,
     ...(p.encuadre
@@ -204,17 +205,28 @@ function geometriaDe(resultado: ResultadoUniversal): ResumenMoldeDocumento['geom
     ...(p.recorte
       ? { recorte: { recortada: p.recorte.recortada, ...(p.recorte.lados ? { lados: [...p.recorte.lados] } : {}) } }
       : {}),
-    ...(p.rotacion ? { rotacion: p.rotacion } : {}),
-    ...(rotaciones.some((g) => g !== 0) ? { rotaciones } : {}),
     ...(resultado.motivo ? { motivo: resultado.motivo } : {}),
   };
 }
 
-/** Resumen LIGERO (sin crops/previews) para el Documento — ahora con filas.
+/** Datos MEDIDOS de la corrida que antes se quedaban en variables locales.
+ *  Aditivos y opcionales: sin ellos el resumen no inventa cifras. */
+export interface ExtrasResumen {
+  ocrLineas?: number;
+  ocrConf?: number | null;
+  dimensiones?: [number, number];
+  ocrMuestra?: string[];
+}
+
+/** Resumen LIGERO (sin previews de página) para el Documento — ahora con filas.
  *  EXPORTADO solo para el test de proyección (`tests/proyeccion-forense.test.ts`):
  *  este es el punto exacto donde el puente decidía qué datos del motor sobrevivían
  *  hasta el acta, y donde la ronda #36 perdió el diagnóstico por tercera vez. */
-export function resumir(molde: MoldeUniversal, resultado: ResultadoUniversal): ResumenMoldeDocumento {
+export function resumir(
+  molde: MoldeUniversal,
+  resultado: ResultadoUniversal,
+  extras?: ExtrasResumen,
+): ResumenMoldeDocumento {
   const banderas = banderasAgregadas(resultado)
     .filter((b) => !b.startsWith('forma_fill_'));
   return {
@@ -226,9 +238,14 @@ export function resumir(molde: MoldeUniversal, resultado: ResultadoUniversal): R
     obligatoriosFaltantes: resultado.obligatorios_faltantes,
     banderas,
     tiempos: resultado.tiempos,
+    ...(extras?.ocrLineas !== undefined ? { ocrLineas: extras.ocrLineas } : {}),
+    ...(extras && 'ocrConf' in extras ? { ocrConf: extras.ocrConf ?? null } : {}),
+    ...(extras?.dimensiones ? { dimensiones: extras.dimensiones } : {}),
+    ...(extras?.ocrMuestra ? { ocrMuestra: extras.ocrMuestra } : {}),
     campos: filasDeCampos(molde, resultado),
     geometria: geometriaDe(resultado),
     enrutado: false,
+    ...(molde.meta?.politica ? { politica: molde.meta.politica } : {}),
   };
 }
 
@@ -430,9 +447,7 @@ export async function evaluarMoldeEnActa(
     previews: true,
     ...(canvasTinta ? { canvasesBw: [canvasTinta] } : {}),
     ...(senalRecorte ? { recortes: [senalRecorte] } : {}),
-    rescatePresupuesto: leerFlags().ocrRescatePresupuesto,
     htrConfDictamen: leerFlags().htrConfDictamen,
-    segundoPaseBanda: leerFlags().segundoPaseBanda,
   };
   logger.info('[molde] condición de análisis (paridad Studio)', {
     analiza: canvasTinta ? 'original' : 'binarizada',
@@ -556,8 +571,162 @@ export async function evaluarMoldeEnActa(
     }
   }
 
+  // SONDEO DE RESOLUCIÓN (2026-12-07): si quedaron obligatorios SIN verificar, la
+  // página se vuelve a leer con un render mayor (2200) sobre la MISMA foto. La
+  // captura real tiene resolución de sobra (lado 3000+) y la fila que Tesseract
+  // pierde a 1600 —pie pegado al borde, contraste bajo— reaparece con glifos más
+  // grandes. Es el mismo patrón que el A/B de arriba: UNA lectura por
+  // configuración y se adopta la que MÁS verificó, nunca «se completa» el mapa de
+  // otra pasada (doctrina de una sola pasada).
+  // Sin faltantes no cuesta nada.
+  let ocrUsado = ocr;
+  if (resultado.obligatorios_faltantes.length > 0) {
+    const LADO_ALTA = 2200;
+    try {
+      const fuenteHi = opciones?.fotoOriginal ?? fotoProcesada;
+      const canvasHi = await canvasDesdeDataUrl(fuenteHi, { maxLado: LADO_ALTA });
+      const tHi = performance.now();
+      const ocrHi = await ocrLines(canvasHi, { lado: LADO_ALTA });
+      const ocrHiMs = Math.round(performance.now() - tHi);
+      // La TINTA de la pasada alta se mide sobre su propio B/W (mismas dims que
+      // canvasHi): reutilizar la binarizada de 1600 haría que el motor la ignore
+      // por dims distintas y las firmas caerían a «sin medición» — medido en la
+      // 03: la pasada alta leía forma_pago pero descalificaba firma_emisor.
+      const tintaHi = binarizarConMargen(canvasHi, 0);
+      const optsHi = { ...optsComunes };
+      if (tintaHi) optsHi.canvasesBw = [tintaHi];
+      else delete (optsHi as { canvasesBw?: HTMLCanvasElement[] }).canvasesBw;
+      const alt = await evaluarDocumentoUniversal(
+        [canvasHi],
+        moldeFinal,
+        moldeFinal.nombre,
+        undefined,
+        renderMs,
+        { ...optsHi, lineas: ocrHi.lines, ocrConf: ocrHi.conf ?? undefined, refPaginas: votosRefPorPaginaDe(moldeFinal) },
+      );
+      alt.tiempos.ocr_ms = Math.round(alt.tiempos.ocr_ms + ocrHiMs);
+      const faltanBase = resultado.obligatorios_faltantes.length;
+      const faltanAlt = alt.obligatorios_faltantes.length;
+      const elegidoHi =
+        faltanAlt < faltanBase || (faltanAlt === faltanBase && alt.ok_count > resultado.ok_count);
+      const noOk = (r: ResultadoUniversal): string =>
+        r.paginas
+          .flatMap((p) => p.campos)
+          .filter((c) => c.estado !== 'ok')
+          .map((c) => `${c.id}=${c.estado}${typeof c.valor === 'string' ? `(${c.valor})` : ''}`)
+          .join(' ; ');
+      logger.info('[molde] sondeo de resolución (1600 → 2200)', {
+        molde: moldeFinal.nombre,
+        base: `faltantes=${faltanBase} ok=${resultado.ok_count} lineas=${ocr.lines.length} · ${noOk(resultado)}`,
+        alta: `faltantes=${faltanAlt} ok=${alt.ok_count} lineas=${ocrHi.lines.length} · ${noOk(alt)}`,
+        elegido: elegidoHi ? 'alta' : 'base',
+      });
+      if (elegidoHi) {
+        resultado = alt;
+        canvasFuente = canvasHi;
+        ocrUsado = ocrHi;
+      }
+    } catch (e) {
+      // Aditivo: su fallo jamás cambia el resultado de la pasada de 1600.
+      logger.warn('[molde] sondeo de resolución falló (se conserva la lectura de 1600)', {
+        mensaje: (e as Error).message,
+      });
+    }
+  }
+
+  // REESCALADO DE ZONAS DE BAJA CONFIANZA (2026-12-08, medido en el A56): el techo
+  // de 1600 deja bandas de texto de 26-160 px de ancho y cuatro campos salían
+  // `no_encontrado` con el rótulo impreso perfectamente visible. El sondeo de
+  // página de arriba es en bloque (gana el veredicto que más verifica), así que
+  // aquí se amplía SOLO la banda dudosa a 1900 px y su lectura reemplaza las
+  // palabras de esa zona en el mapa (conservando el rótulo de la línea): el
+  // motor sigue viendo UN mapa coherente, medido a más píxeles en las partes
+  // que lo pedían. Se adopta solo si no empeora (mismo criterio que el sondeo);
+  // si la releída no trae texto, el mapa queda intacto.
+  if (leerFlags().reescalaZonas) {
+    const sospechosas = zonasReescalables(resultado, moldeFinal, { anchoPaginaPx: canvasFuente.width });
+    if (sospechosas.length > 0) {
+      try {
+        const fuente = opciones?.fotoOriginal ?? fotoProcesada;
+        const base = { faltantes: resultado.obligatorios_faltantes.length, ok: resultado.ok_count };
+        const { relecturas, saltadas, ms } = await releerZonasEnAlta(canvasFuente, fuente, sospechosas, ocrUsado.lines);
+        // Fusión QUIRÚRGICA: la releída de la palabra reemplaza solo las palabras
+        // dentro de su caja y conserva el rótulo de la línea (reemplazar la línea
+        // entera rompería las anclas de los otros campos impresos en ella).
+        const fusion = fusionarPalabras(ocrUsado.lines, relecturas);
+        let reescalado: { faltantes: number; ok: number } | 'sin fusión' = 'sin fusión';
+        let intento: string[] = [];
+        let gana = false;
+        if (fusion !== ocrUsado.lines) {
+          const alt = await evaluarDocumentoUniversal(
+            [canvasFuente],
+            moldeFinal,
+            moldeFinal.nombre,
+            undefined,
+            renderMs,
+            {
+              ...optsComunes,
+              lineas: fusion,
+              ocrConf: ocrUsado.conf ?? undefined,
+              refPaginas: votosRefPorPaginaDe(moldeFinal),
+            },
+          );
+          alt.tiempos.ocr_ms = Math.round(alt.tiempos.ocr_ms + ms);
+          // Cómo quedó CADA zona releída en la re-evaluación: sin esto, un
+          // `adoptado:false` es indistinguible entre «no cambió nada» y «cambió
+          // pero otra cosa empeoró» (regla 4 del diagnóstico).
+          const porId = new Map(alt.paginas.flatMap((p) => p.campos).map((c) => [c.id, c]));
+          intento = sospechosas.map((z) => {
+            const c = porId.get(z.id);
+            return `${z.etiqueta}=${c?.estado ?? '?'}:${c?.conf ?? 'null'}`;
+          });
+          const antesOk = new Map(resultado.paginas.flatMap((p) => p.campos).map((c) => [c.id, c]));
+          for (const c of alt.paginas.flatMap((p) => p.campos)) {
+            if (antesOk.get(c.id)?.estado === 'ok' && c.estado !== 'ok') {
+              intento.push(`cayó ${c.etiqueta}=${c.estado}`);
+            }
+          }
+          reescalado = { faltantes: alt.obligatorios_faltantes.length, ok: alt.ok_count };
+          gana = reescalado.faltantes < base.faltantes || (reescalado.faltantes === base.faltantes && reescalado.ok > base.ok);
+          if (gana) {
+            const ids = new Set(sospechosas.map((z) => z.id));
+            for (const c of alt.paginas.flatMap((p) => p.campos)) {
+              if (ids.has(c.id)) c.banderas.push('zona_reescalada');
+            }
+            resultado = alt;
+            ocrUsado = { ...ocrUsado, lines: fusion };
+          }
+        }
+        // Se cuenta SIEMPRE que hubo sospechosos, también cuando la releída no
+        // alcanzó a cambiar el mapa: sin este log el intento es invisible y la
+        // zona queda dudosa sin explicación (regla 4).
+        logger.info('[molde] reescalado de zonas (1900 px)', {
+          molde: moldeFinal.nombre,
+          sospechosas: sospechosas.map((z) => `${z.etiqueta}=${z.estado}:${Math.round(z.px ?? 0)}px`),
+          relecturas: relecturas.length,
+          saltadas,
+          base,
+          reescalado,
+          intento,
+          adoptado: gana,
+          ms,
+        });
+      } catch (e) {
+        // Aditivo: el reescalado jamás puede tumbar la lectura de la pasada base.
+        logger.warn('[molde] reescalado de zonas no disponible (se conserva la lectura base)', {
+          mensaje: (e as Error).message,
+        });
+      }
+    }
+  }
+
   await segundaOpinionCasillas(canvasFuente, resultado);
-  const resumen = resumir(moldeFinal, resultado);
+  const resumen = resumir(moldeFinal, resultado, {
+    ocrLineas: ocrUsado.lines.length,
+    ocrConf: ocrUsado.conf,
+    dimensiones: [canvasFuente.width, canvasFuente.height],
+    ocrMuestra: ocrUsado.lines.slice(0, 12).map((l) => l.texto),
+  });
   // AUTO: la IDENTIFICACIÓN es un hecho medido, independiente del VEREDICTO.
   // Vive aunque `debeEnrutar` diga false — es lo que autoriza a la
   // VERIFICACIÓN DOCUMENTAL listar los campos del molde y al banner nombrarlo.
@@ -650,7 +819,6 @@ export async function evaluarMoldeMultipagina(
     {
       previews: false,
       htrConfDictamen: leerFlags().htrConfDictamen,
-      segundoPaseBanda: leerFlags().segundoPaseBanda,
       refPaginas: votosRefPorPaginaDe(molde),
     },
   );

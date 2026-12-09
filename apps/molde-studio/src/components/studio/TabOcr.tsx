@@ -6,7 +6,7 @@
 // consume también el lienzo (overlay de líneas y palabras).
 
 import { useState } from 'react';
-import { Crosshair, Link2, Loader2, Magnet, Plus, RotateCw, ScanLine, Trash2 } from 'lucide-react';
+import { Crosshair, Loader2, Magnet, RotateCw, ScanLine, ScanText, Trash2 } from 'lucide-react';
 
 import SearchIcon from '@/components/studio/SearchIcon';
 import { Button } from '@/components/ui/button';
@@ -33,7 +33,8 @@ import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
   onAnalizar: () => void;
   onRestaurar: () => void;
   onQuitarVacias: () => void;
-  onCrearCampo: (l: LineaOcr, modo: 'fija' | 'anclada') => void;
+  /** Marca las palabras de la línea y abre la selección (alta por palabras). */
+  onSeleccionarPalabras: (l: LineaOcr) => void;
   onUsarComoAncla: (l: LineaOcr) => void;
   onAjustarZona: (l: LineaOcr) => void;
 }
@@ -55,7 +56,7 @@ export default function TabOcr({
   onAnalizar,
   onRestaurar,
   onQuitarVacias,
-  onCrearCampo,
+  onSeleccionarPalabras,
   onUsarComoAncla,
   onAjustarZona,
 }: TabOcrProps) {
@@ -213,21 +214,12 @@ export default function TabOcr({
                   <div className="mt-1 flex items-center gap-0.5 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
                     <button
                       type="button"
-                      title="Crear campo (zona fija) con el rect de esta caja"
-                      aria-label="Crear campo zona fija aquí"
+                      title="Marcar todas las palabras de esta línea para crear un campo"
+                      aria-label="Marcar palabras de esta línea"
                       className="rounded p-1 text-slate-400 transition hover:bg-slate-700 hover:text-emerald-300"
-                      onClick={() => onCrearCampo(l, 'fija')}
+                      onClick={() => onSeleccionarPalabras(l)}
                     >
-                      <Plus className="h-3.5 w-3.5" aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      title="Crear campo anclado a esta línea (ancla_relativa)"
-                      aria-label="Crear campo anclado aquí"
-                      className="rounded p-1 text-slate-400 transition hover:bg-slate-700 hover:text-sky-300"
-                      onClick={() => onCrearCampo(l, 'anclada')}
-                    >
-                      <Link2 className="h-3.5 w-3.5" aria-hidden />
+                      <ScanText className="h-3.5 w-3.5" aria-hidden />
                     </button>
                     <button
                       type="button"

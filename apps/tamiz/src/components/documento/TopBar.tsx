@@ -14,9 +14,12 @@
  * hoja. La lógica de datos (palabra real por estado, score real, alternar
  * conexión) queda INTACTA de D1 — solo re-vestida.
  */
+import { useCallback, useState } from "react";
 import { useDocumentoStore } from "@/lib/documento/store";
 import type { Documento, EstadoDocumento } from "@/lib/documento/fachada";
 import { textoDelBanner } from "@/lib/documento/ui/banner";
+import { moldeActivo } from "@/lib/documento/molde/registry";
+import { DiagnosticoCorrida } from "./DiagnosticoCorrida";
 import { StitchArrowLeftIcon, StitchCloudCheckIcon } from "./icons";
 
 /** D1: estilo por estado — SOLO lo que el consumidor lee (`pill`, `dot`,
@@ -68,39 +71,49 @@ function nubeTransmision(status: EstadoDocumento, online: boolean) {
   return "bg-alerta/60 border border-alerta text-alerta shadow-[0_0_12px_color-mix(in srgb, var(--color-alerta) 25%, transparent)]";
 }
 
-function PillEstado({ acta }: { acta: Documento }) {
+function PillEstado({ acta, onAbrir }: { acta: Documento; onAbrir: () => void }) {
   // C-26 — estiloTopBar devuelve undefined para estados no producidos por el
   // móvil (DUPLICADA): sin píldora, sin fabricar estilos muertos.
   const est = estiloTopBar(acta.status);
   if (!est) return null;
   const nombre = textoDelBanner(acta);
   return (
-    <div
-      className={`flex items-center gap-2 min-w-0 max-w-full px-3.5 py-1.5 rounded-full text-s4 transition-all ${est.pill}`}
-      role="status"
-    >
-      {est.ping ? (
-        <span className="relative flex h-2 w-2">
-          <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${est.dot} opacity-75`} />
-          <span className={`relative inline-flex rounded-full h-2 w-2 ${est.dot}`} />
-        </span>
-      ) : (
-        <span className={`w-2 h-2 rounded-full shrink-0 ${est.dot}`} aria-hidden />
-      )}
-      {/* Dueño 2026-12-03: la píldora de arriba muestra el NOMBRE del documento,
-          no el score (el score vive sobre la foto, en la píldora de la tarjeta).
-          El dot y el tono de `est.pill` siguen comunicando el veredicto. El nombre
-          es chrome de la app, no un dato leído del papel → sans (regla tipográfica
-          del dueño). `truncate` recorta en pantalla, así que `title`/`aria-label`
-          llevan el nombre completo para el operador. */}
-      <span
-        title={nombre}
-        aria-label={nombre}
-        className="font-sans font-bold text-s4 uppercase tracking-wider text-white truncate min-w-0"
+    <>
+      <button
+        type="button"
+        onClick={onAbrir}
+        aria-haspopup="dialog"
+        aria-label={`${nombre} — ver diagnóstico de la corrida`}
+        data-testid="abrir-diagnostico"
+        className={`flex items-center gap-2 min-w-0 max-w-full px-3.5 py-1.5 rounded-full text-s4 transition-all tap-action hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca/60 ${est.pill}`}
       >
+        {est.ping ? (
+          <span className="relative flex h-2 w-2">
+            <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${est.dot} opacity-75`} />
+            <span className={`relative inline-flex rounded-full h-2 w-2 ${est.dot}`} />
+          </span>
+        ) : (
+          <span className={`w-2 h-2 rounded-full shrink-0 ${est.dot}`} aria-hidden />
+        )}
+        {/* Dueño 2026-12-03: la píldora de arriba muestra el NOMBRE del documento,
+            no el score (el score vive sobre la foto, en la píldora de la tarjeta).
+            El dot y el tono de `est.pill` siguen comunicando el veredicto. El nombre
+            es chrome de la app, no un dato leído del papel → sans (regla tipográfica
+            del dueño). `truncate` recorta en pantalla, así que `title`/`aria-label`
+            llevan el nombre completo para el operador. */}
+        <span
+          title={nombre}
+          className="font-sans font-bold text-s4 uppercase tracking-wider text-white truncate min-w-0"
+        >
+          {nombre}
+        </span>
+      </button>
+      {/* Un `button` no puede ser `role=status`: el anuncio accesible del
+          veredicto vive en esta región oculta y no pierde el live region. */}
+      <span className="sr-only" role="status" aria-live="polite">
         {nombre}
       </span>
-    </div>
+    </>
   );
 }
 
@@ -109,6 +122,10 @@ export function TopBar() {
   const alternarConexion = useDocumentoStore((s) => s.alternarConexion);
   const navegar = useDocumentoStore((s) => s.navegar);
   const acta = useDocumentoStore((s) => s.documentoActual);
+  const [diagAbierto, setDiagAbierto] = useState(false);
+  // Estable: `useDialogFocus` depende de `cerrar`; una flecha nueva por render
+  // re-ejecutaría el trap y rompería el retorno del foco al cerrar.
+  const cerrarDiag = useCallback(() => setDiagAbierto(false), []);
 
   const nube = acta ? nubeTransmision(acta.status, online) : null;
 
@@ -125,7 +142,7 @@ export function TopBar() {
         </button>
         <div className="relative min-w-0">
           {acta ? (
-            <PillEstado acta={acta} />
+            <PillEstado acta={acta} onAbrir={() => setDiagAbierto(true)} />
           ) : (
             <h1 className="font-bold text-s3 uppercase tracking-wider text-marca text-center">
               REVISIÓN DE DOCUMENTO
@@ -155,6 +172,14 @@ export function TopBar() {
           <div className="w-10 h-10" aria-hidden />
         )}
       </div>
+      {acta ? (
+        <DiagnosticoCorrida
+          acta={acta}
+          abierto={diagAbierto}
+          onCerrar={cerrarDiag}
+          versionMolde={moldeActivo()?.version ?? null}
+        />
+      ) : null}
     </header>
   );
 }

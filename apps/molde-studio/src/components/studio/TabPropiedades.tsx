@@ -6,6 +6,8 @@
 // editor y lo comparte el lienzo), así que entran por props. `herencia` sí viene
 // del store: solo la necesita este label de umbral efectivo.
 
+import { useEffect, useRef, useState } from 'react';
+
 import { Copy, GripVertical, ScanSearch, Trash2 } from 'lucide-react';
 
 import {
@@ -30,6 +32,13 @@ import { useToast } from '@/hooks/use-toast';
 import { umbralEfectivo } from '@/lib/molde/universal-engine';
 import { NOMBRE_TIPO, TIPOS } from '@/lib/molde/tipos-campo';
 import { faroDesdeRect } from '@/lib/molde/geometria-editor';
+import { problemasEstructurales } from '@/lib/molde/gate-lectura';
+import {
+  compilarRecorte,
+  leerDelimitadores,
+  vistaRecorte,
+  type Delimitadores,
+} from '@/lib/molde/recorte-delimitadores';
 import type { PruebaRelacional } from '@/components/studio/hooks/useRectRelacional';
 import type {
   CampoUniversal,
@@ -49,6 +58,8 @@ import { useStudio } from '@/lib/studio-store';
   hayCapaOcr: boolean;
   pruebaRelacional: PruebaRelacional | null;
   sugerenciasAncla: { i: number; l: LineaOcr; score: number }[];
+  /** Capa OCR vigente de la página (para la vista previa del recorte). */
+  lineasOcr: LineaOcr[];
   onUpdate: (id: string, cambios: Partial<CampoUniversal>) => void;
   onEliminar: (id: string) => void;
   onAplicarSugerencia: (s: { l: LineaOcr }) => void;
@@ -65,6 +76,7 @@ export default function TabPropiedades({
   hayCapaOcr,
   pruebaRelacional,
   sugerenciasAncla,
+  lineasOcr,
   onUpdate,
   onEliminar,
   onAplicarSugerencia,
@@ -74,6 +86,30 @@ export default function TabPropiedades({
   const { molde } = useStudio();
   const { toast } = useToast();
 
+  // Avisos de colisión de ESTE campo (mismo criterio que el gate de lectura y
+  // que el motor: rótulo igual + cajas solapadas ⇒ ancla_colision).
+  const avisosFirma =
+    molde && campoSel
+      ? problemasEstructurales(molde).filter(
+          (b) => b.campoId === campoSel.id && b.motivo === 'ancla_compartida',
+        )
+      : [];
+
+  // Recorte por delimitadores (2026-12-08): los dos inputs se compilan a
+  // `limpiar_valor` y se releen de él, que es la fuente de verdad del molde.
+  // `ultimoCompilado` corta el ciclo: lo que acabamos de escribir no debe
+  // re-sembrar el estado (borraría el espacio que el usuario está escribiendo).
+  const [delim, setDelim] = useState<Delimitadores>(() =>
+    leerDelimitadores(campoSel?.limpiar_valor),
+  );
+  const ultimoCompilado = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const actual = campoSel?.limpiar_valor;
+    if (actual === ultimoCompilado.current) return;
+    ultimoCompilado.current = actual;
+    setDelim(leerDelimitadores(actual));
+  }, [campoSel?.id, campoSel?.limpiar_valor]);
+
   if (!campoSel) {
     return (
       <div className="m-3 rounded-lg border border-dashed border-slate-700 p-6 text-center text-xs text-slate-500">
@@ -81,6 +117,17 @@ export default function TabPropiedades({
         forense.
       </div>
     );
+  }
+
+  const vista = vistaRecorte(campoSel.limpiar_valor, lineasOcr);
+
+  /** Escribe el par de delimitadores en el molde como `limpiar_valor`. */
+  function aplicarDelimitadores(parcial: Partial<Pick<Delimitadores, 'desde' | 'hasta'>>) {
+    const siguiente = { ...delim, ...parcial, personal: false };
+    const re = compilarRecorte(siguiente.desde, siguiente.hasta);
+    ultimoCompilado.current = re;
+    setDelim(siguiente);
+    onUpdate(campoSel!.id, { limpiar_valor: re });
   }
 
   return (
@@ -213,6 +260,111 @@ export default function TabPropiedades({
                 </Select>
               </div>
             </div>
+            {/* Modo de lectura (plan 2026-12-07): el texto IMPRESO se lee de la
+                pasada OCR completa; el recorte solo certifica tinta/firma. El
+                modo se deriva del tipo — no es una clave nueva del contrato. */}
+            <div className="rounded-lg border border-slate-700/70 bg-slate-900/60 px-2 py-1.5">
+              <div className="flex items-center justify-between">
+                <Label className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                  Modo de lectura
+                </Label>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                    campoSel.tipo === 'texto'
+                      ? 'bg-sky-950 text-sky-300'
+                      : campoSel.tipo === 'firma'
+                        ? 'bg-violet-950 text-violet-300'
+                        : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {campoSel.tipo === 'texto'
+                    ? 'texto impreso · OCR'
+                    : campoSel.tipo === 'firma'
+                      ? 'firma/tinta · recorte CV'
+                      : campoSel.tipo === 'checkbox'
+                        ? 'OMR · marca'
+                        : 'presencia · tinta'}
+                </span>
+              </div>
+              {campoSel.tipo === 'texto' ? (
+                <>
+                  <p className="mt-1 font-mono text-[9px] leading-3 text-slate-500">
+                    El valor sale del mapa OCR de la página (una pasada). El recorte de arriba es
+                    solo vista forense: no se re-OCRa.
+                  </p>
+                  <div className="mt-1.5 space-y-0.5">
+                    <span className="font-mono text-[9px] uppercase text-slate-500">
+                      extraccion (cómo se toma el texto)
+                    </span>
+                    <Select
+                      value={campoSel.extraccion?.modo ?? 'rect'}
+                      onValueChange={(v) => {
+                        if (v === 'rect') {
+                          onUpdate(campoSel.id, { extraccion: undefined });
+                          return;
+                        }
+                        const modo = v as NonNullable<CampoUniversal['extraccion']>['modo'];
+                        onUpdate(campoSel.id, {
+                          extraccion: {
+                            modo,
+                            ...(modo === 'siguiente_linea' ? { radio: campoSel.extraccion?.radio ?? 0.05 } : {}),
+                          },
+                        });
+                      }}
+                    >
+                      <SelectTrigger className="h-7 border-slate-700 bg-slate-900 font-mono text-[10px] text-slate-100">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="rect">rect (la caja del ancla)</SelectItem>
+                        <SelectItem value="resto_linea">resto_linea (a la derecha del rótulo)</SelectItem>
+                        <SelectItem value="linea_ancla">linea_ancla (la línea exacta)</SelectItem>
+                        <SelectItem value="siguiente_linea">siguiente_linea (valor debajo)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {campoSel.extraccion?.modo === 'siguiente_linea' ? (
+                    <div className="mt-1 space-y-0.5">
+                      <span className="font-mono text-[9px] uppercase text-slate-500">radio (0–0.5)</span>
+                      <Input
+                        type="number"
+                        step={0.005}
+                        min={0.001}
+                        max={0.5}
+                        aria-label="Radio de la siguiente línea"
+                        value={campoSel.extraccion.radio ?? 0.05}
+                        onChange={(e) =>
+                          onUpdate(campoSel.id, {
+                            extraccion: {
+                              modo: 'siguiente_linea',
+                              radio: Math.min(0.5, Math.max(0.001, parseFloat(e.target.value) || 0.05)),
+                            },
+                          })
+                        }
+                        className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[11px] text-slate-100"
+                      />
+                    </div>
+                  ) : null}
+                  {campoSel.estrategia === 'zona_fija' ? (
+                    <p className="mt-1 rounded border border-amber-600/50 bg-amber-950/20 px-2 py-1 font-mono text-[9px] leading-3 text-amber-300">
+                      zona_fija no tiene ancla: el texto se toma del rect y el motor marca
+                      valor_cortado si la banda corta la línea. Mejor ancla_relativa/relacional.
+                    </p>
+                  ) : null}
+                  {!campoSel.patron ? (
+                    <p className="mt-1 rounded border border-slate-600/60 bg-slate-950 px-2 py-1 font-mono text-[9px] leading-3 text-slate-400">
+                      Sin regex de validación: un valor truncado solo se detecta por geometría
+                      (valor_cortado). Declara un patrón o una longitud mínima.
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <p className="mt-1 font-mono text-[9px] leading-3 text-slate-500">
+                  La lectura es evidencia de tinta sobre el recorte (binarizado, bordes impresos
+                  descontados). El OCR de recorte no existe: el texto impreso sale del mapa.
+                </p>
+              )}
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label htmlFor="insp-pagina" className="text-[11px] text-slate-400">Página</Label>
@@ -336,6 +488,21 @@ export default function TabPropiedades({
                 Usa «Reconocer texto» en la barra del lienzo, abre el modo Mapear y elige
                 «Ancla del campo activo» sobre la línea reconocida.
               </p>
+              {/* Firma sin ancla o con ancla compartida: el motor separa las
+                  ocurrencias SOLO si cada firma fija su propio rect. Un clic en
+                  la sugerencia correcta fija texto+rect de ESA línea. */}
+              {campoSel.tipo === 'firma' ? (
+                !campoSel.ancla?.rect ? (
+                  <p className="rounded border border-rose-600/60 bg-rose-950/20 px-2 py-1 font-mono text-[9px] leading-3 text-rose-300">
+                    Firma sin rect de ancla: no se puede distinguir de otra firma con el mismo
+                    rótulo. Elige su ocurrencia en las sugerencias (fija texto + rect).
+                  </p>
+                ) : avisosFirma.length > 0 ? (
+                  <p className="rounded border border-rose-600/60 bg-rose-950/20 px-2 py-1 font-mono text-[9px] leading-3 text-rose-300">
+                    {avisosFirma.map((b) => b.mensaje).join(' ')}
+                  </p>
+                ) : null
+              ) : null}
             </AccordionContent>
           </AccordionItem>
         ) : null}
@@ -636,6 +803,130 @@ export default function TabPropiedades({
                 value={campoSel.patron ?? ''}
                 onChange={(e) => onUpdate(campoSel.id, { patron: e.target.value || undefined })}
               />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="insp-limpiar" className="text-[11px] text-slate-400">
+                Recorte del valor (tipo texto)
+              </Label>
+              <Input
+                id="insp-limpiar"
+                className="h-8 border-slate-700 bg-slate-900 font-mono text-xs text-slate-100"
+                placeholder={'Ej: (\\d{2}/\\d{2}/\\d{4})'}
+                value={campoSel.limpiar_valor ?? ''}
+                onChange={(e) => onUpdate(campoSel.id, { limpiar_valor: e.target.value || undefined })}
+              />
+              <p className="text-[10px] leading-snug text-slate-500">
+                Extrae el primer grupo de captura del texto leído ANTES de validar: si la línea
+                sigue con texto de más, el valor queda solo con lo capturado.
+              </p>
+              {/* Delimitadores (2026-12-08): «empieza tras … / termina en …» se
+                  compila a la regex de arriba. Si el recorte guardado está escrito
+                  a mano NO se toca: sustituirlo tiene que ser un gesto explícito. */}
+              {delim.personal ? (
+                <div className="mt-1.5 rounded-lg border border-amber-600/50 bg-amber-950/20 px-2 py-1.5">
+                  <p className="font-mono text-[9px] leading-3 text-amber-300">
+                    Recorte escrito a mano: los delimitadores lo reemplazarían. Úsalos solo si
+                    quieres pasar este campo a la forma «empieza tras / termina en».
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      ultimoCompilado.current = undefined;
+                      setDelim({ desde: '', hasta: '', personal: false });
+                      onUpdate(campoSel.id, { limpiar_valor: undefined });
+                      toast({
+                        title: 'Recorte a mano retirado',
+                        description: 'Escribe los dos delimitadores para reconstruirlo.',
+                      });
+                    }}
+                    className="mt-1 rounded border border-amber-600/60 bg-amber-900/40 px-1.5 py-0.5 font-mono text-[9px] text-amber-200 hover:bg-amber-900/70"
+                  >
+                    Pasar a delimitadores
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-1.5 space-y-1.5 rounded-lg border border-slate-700/70 bg-slate-900/60 px-2 py-1.5">
+                  <span className="font-mono text-[9px] uppercase text-slate-500">
+                    recorte por delimitadores
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div className="space-y-0.5">
+                      <Label htmlFor="insp-desde" className="font-mono text-[9px] text-slate-400">
+                        Empieza tras
+                      </Label>
+                      <Input
+                        id="insp-desde"
+                        placeholder="Ej: Fecha:"
+                        value={delim.desde}
+                        onChange={(e) => aplicarDelimitadores({ desde: e.target.value })}
+                        className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[11px] text-slate-100"
+                      />
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label htmlFor="insp-hasta" className="font-mono text-[9px] text-slate-400">
+                        Termina en
+                      </Label>
+                      <Input
+                        id="insp-hasta"
+                        placeholder="Ej: ,"
+                        value={delim.hasta}
+                        onChange={(e) => aplicarDelimitadores({ hasta: e.target.value })}
+                        className="h-7 border-slate-700 bg-slate-900 px-1 font-mono text-[11px] text-slate-100"
+                      />
+                    </div>
+                  </div>
+                  {lineasOcr.length ? (
+                    <div className="space-y-0.5">
+                      <p
+                        className={`font-mono text-[9px] leading-3 ${
+                          !campoSel.limpiar_valor
+                            ? 'text-slate-500'
+                            : vista.invalida || vista.casadas === 0
+                              ? 'text-amber-300'
+                              : 'text-emerald-400'
+                        }`}
+                      >
+                        {!campoSel.limpiar_valor
+                          ? 'sin recorte: el valor es la línea tal como la da la lectura'
+                          : vista.invalida
+                            ? 'regex de recorte inválida: el motor marcará limpiar_invalido'
+                            : vista.casadas === 0
+                              ? 'no casa en NINGUNA línea: el motor devuelve el texto CRUDO'
+                              : `recorta ${vista.casadas} de ${vista.totales} líneas de la capa OCR`}
+                      </p>
+                      {campoSel.limpiar_valor
+                        ? vista.vistas.map((v) => (
+                            <p
+                              key={v.i}
+                              className="break-all font-mono text-[9px] leading-3 text-slate-400"
+                              title={`línea OCR ${v.i}`}
+                            >
+                              <span className={v.casa && !v.sinEfecto ? 'text-emerald-400' : 'text-amber-400'}>
+                                {v.casa ? (v.sinEfecto ? '~' : '✓') : '⚠'}
+                              </span>{' '}
+                              #{v.i} {v.formaLinea.slice(0, 30)}
+                              {v.casa && !v.sinEfecto
+                                ? ` → ${v.formaValor.slice(0, 24)} (${v.largo})`
+                                : v.sinEfecto
+                                  ? ' → sin efecto'
+                                  : ' → crudo'}
+                            </p>
+                          ))
+                        : null}
+                    </div>
+                  ) : (
+                    <p className="font-mono text-[9px] leading-3 text-slate-500">
+                      Pulsa «Reconocer texto» en la barra del lienzo para ver dónde cae el corte
+                      sobre esta hoja.
+                    </p>
+                  )}
+                  <p className="text-[9px] leading-snug text-slate-500">
+                    Se guarda como <span className="font-mono">limpiar_valor</span>: el molde sigue
+                    siendo normal para Tamiz. V6 — la vista muestra FORMAS (x/9), nunca lo que dice
+                    el papel.
+                  </p>
+                </div>
+              )}
             </div>
           </AccordionContent>
         </AccordionItem>

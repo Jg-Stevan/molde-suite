@@ -17,6 +17,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { RUBRICA_FIRMA_MIN_TRAZOS, buscarRubrica } from './rubrica';
 import { aplicarEscalonTinta } from './universal-engine';
+import { lecturaVerificada } from './veredicto-campo';
 import type { CampoUniversal, RectNorm, ResultadoCampoUniversal } from './universal-types';
 import { comoCanvas, lienzo, montarDomFalso, pincel, regla, trazo } from './canvas-falso';
 
@@ -122,6 +123,29 @@ describe('buscarRubrica — el trazo manuscrito como canal de evidencia', () => 
     const conRotulo = buscarRubrica(comoCanvas(c), banda, { rotulo });
     expect(conRotulo.candidatos.length).toBe(0);
   });
+
+  test('la RAYA impresa que atraviesa la rúbrica no secuestra la caja (supresión H)', () => {
+    // 1) Sobre una pareja LIMPIA la supresión es transparente: misma caja.
+    const limpio = lienzo(W, H, 255);
+    pareja(limpio, 580, 1010);
+    const a = buscarRubrica(comoCanvas(limpio), banda);
+    const b = buscarRubrica(comoCanvas(limpio), banda, { quitarRayaHorizPx: 100 });
+    expect(b.mejorEnBanda).not.toBeNull();
+    expect(b.mejor!.rect).toEqual(a.mejor!.rect);
+
+    // 2) Con la regla impresa CRUZANDO la tinta, sin supresión el componente
+    //    fusionado se publica con el ancho de la VENTANA (la firma «mide» la
+    //    raya); con supresión ninguna caja puede volver a ser una raya.
+    const c = lienzo(W, H, 255);
+    regla(c, 1035);
+    trazo(c, 560, 1030, 150, 60, 8);
+    trazo(c, 760, 1050, 150, 60, 8);
+    const sin = buscarRubrica(comoCanvas(c), banda);
+    expect(sin.candidatos.length).toBeGreaterThan(0);
+    expect(sin.candidatos[0]!.rect.w).toBeGreaterThan(0.8);
+    const con = buscarRubrica(comoCanvas(c), banda, { quitarRayaHorizPx: 100 });
+    for (const x of con.candidatos) expect(x.rect.w).toBeLessThan(0.5);
+  });
 });
 
 // ---------------- el escalón dentro del motor ----------------
@@ -168,6 +192,11 @@ describe('aplicarEscalonTinta — la rúbrica cierra o señala, nunca calla', ()
     expect(r.valor).toBe(true);
     expect(r.banderas).toContain('rubrica_detectada');
     expect(r.banderas).not.toContain('fallback_no_verificado');
+    // El trazo es la evidencia de ubicación: la bandera de ancla ausente queda
+    // superada, o `nuncaOk` degradaría este cierre (lista «NO VERIFICADA» contra
+    // diagnóstico «ok», regla 5).
+    expect(r.banderas).not.toContain('ancla_no_encontrada');
+    expect(lecturaVerificada(r)).toBe(true);
     expect(r.candidatos!.length).toBeGreaterThan(0);
     expect(r.firma!.trazos).toBeGreaterThanOrEqual(RUBRICA_FIRMA_MIN_TRAZOS);
     // La caja pintada es el trazo medido, no la plantilla.

@@ -27,7 +27,7 @@
  * estados por documento viven en REVISIÓN). Nada de cifras decorativas.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Documento } from "@/lib/documento/fachada";
 import { useDocumentoStore } from "@/lib/documento/store";
 import { downloadBlob, nombrePdf, pdfConsolidadoDeActas, type DocPdf } from "@/lib/documento/core/pdf-export";
@@ -45,7 +45,16 @@ import {
 import { DocLineIcon, StitchDocIcon } from "../icons";
 import { importarMoldeDesdeTexto } from "@/lib/documento/molde/importar";
 import { activarMolde, desactivarMolde, moldeActivo } from "@/lib/documento/molde/registry";
-import { guardarMolde } from "@/lib/documento/molde/almacen";
+import {
+  borrarMolde,
+  guardarMolde,
+  listarMoldes,
+  mismoPapel,
+  type GuardadoMolde,
+} from "@/lib/documento/molde/almacen";
+import { resumenBiblioteca, type FilaBiblioteca } from "@/lib/documento/molde/biblioteca";
+import { BibliotecaMoldes } from "./BibliotecaMoldes";
+import type { MoldeUniversal } from "@molde-suite/scanner-core/molde/universal-types";
 import { rutaPublica } from "@/lib/rutas";
 
 /** Registro LOCAL del molde personalizado (localStorage del dispositivo). */
@@ -95,6 +104,24 @@ export function ResumenView() {
   const [feedbackMolde, setFeedbackMolde] = useState<string | null>(null);
   const [textoPegadoMold, setTextoPegadoMold] = useState("");
   const inputArchivo = useRef<HTMLInputElement>(null);
+  // BIBLIOTECA del dispositivo (IndexedDB): filas crudas + aviso/error de las
+  // acciones. `activoVivo` es el snapshot del registry (no es reactivo): se
+  // re-lee tras guardar/activar/eliminar.
+  const [crudas, setCrudas] = useState<GuardadoMolde[]>([]);
+  const [bibliotecaCargando, setBibliotecaCargando] = useState(true);
+  const [bibliotecaAviso, setBibliotecaAviso] = useState<string | null>(null);
+  const [bibliotecaError, setBibliotecaError] = useState<string | null>(null);
+  const [activoVivo, setActivoVivo] = useState<MoldeUniversal | null>(null);
+
+  const refrescarBiblioteca = useCallback(async (): Promise<void> => {
+    setBibliotecaCargando(true);
+    setCrudas(await listarMoldes());
+    setBibliotecaCargando(false);
+  }, []);
+
+  useEffect(() => {
+    void refrescarBiblioteca();
+  }, [refrescarBiblioteca]);
 
   // AJUSTES DE SISTEMA (colapsado al pie del mock).
   const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
@@ -113,6 +140,7 @@ export function ResumenView() {
   useEffect(() => {
     try {
       setMoldeLocal(leerMoldeLocal());
+      setActivoVivo(moldeActivo());
       setEnRedLocal(esOrigenLocal());
       setHubUsado(hubEnUso());
       setPuenteEstado(estadoPuente());
@@ -165,7 +193,7 @@ export function ResumenView() {
   // siempre a construirChecklist({} as Documento) y el panel mentía con un molde
   // importado activo.
   const previewMolde = useMemo(() => {
-    const activo = moldeActivo();
+    const activo = activoVivo;
     if (activo) {
       const porGrupo = new Map<string, number>();
       for (const c of activo.campos) {
@@ -175,6 +203,7 @@ export function ResumenView() {
       return {
         custom: true,
         nombre: activo.nombre,
+        version: activo.version,
         grupos: Array.from(porGrupo, ([titulo, total]) => ({ titulo, total })),
         obligatorios: activo.campos.filter((c) => c.obligatorio).length,
         opcionales: activo.campos.filter((c) => !c.obligatorio).length,
@@ -189,14 +218,25 @@ export function ResumenView() {
     return {
       custom: false,
       nombre: null as string | null,
+      version: null as string | null,
       grupos,
       obligatorios,
       opcionales: totalVerificaciones - obligatorios,
     };
-  }, [moldeLocal]);
+  }, [activoVivo]);
   const previewPlantilla = previewMolde.grupos;
   const obligatorios = previewMolde.obligatorios;
   const opcionales = previewMolde.opcionales;
+
+  const resumen = useMemo(() => resumenBiblioteca(crudas, activoVivo), [crudas, activoVivo]);
+  const activos = resumen.filter((f) => f.activo).length;
+  const filaActiva = resumen.find((f) => f.activo) ?? null;
+  // Fallback honesto al registro legacy si la fila de IndexedDB no existe.
+  const nombreActivo =
+    filaActiva?.nombre ??
+    (moldeLocal ? moldeLocal.nombre.replace(/\.json$/i, "") : previewMolde.nombre);
+  const kbActivo = filaActiva?.tamanoKb ?? moldeLocal?.tamanoKb ?? null;
+  const fechaActiva = filaActiva?.fechaCorta ?? moldeLocal?.fecha ?? null;
 
   // ── Carga del molde personalizado: la misma puerta que tenía PanelMoldes
   // (retirado, inventario P1) — registrarMolde abajo.
@@ -232,6 +272,8 @@ export function ResumenView() {
       };
       window.localStorage.setItem(CLAVE_MOLDE, JSON.stringify(registro));
       setMoldeLocal(registro);
+      setActivoVivo(moldeActivo());
+      void refrescarBiblioteca();
       const avisos = r.avisos.length > 0 ? ` Avisos: ${r.avisos.join(" · ")}` : "";
       setFeedbackMolde(`MOLDE ACTIVO: ${act.nombre} (${registro.tamanoKb} KB).${avisos}`);
       return true;
@@ -257,7 +299,22 @@ export function ResumenView() {
     if (ok) setTextoPegadoMold("");
   };
 
-  const eliminarMolde = (): void => {
+  // ELIMINAR real: borra del dispositivo todas las filas del mismo PAPEL que el
+  // activo (la biblioteca absorbe duplicados, pero el borrado se defiende) y
+  // desactiva el registry.
+  const eliminarMolde = async (): Promise<void> => {
+    const activo = moldeActivo();
+    if (activo) {
+      for (const g of crudas) {
+        if (mismoPapel(g.json, activo)) {
+          try {
+            await borrarMolde(g.id);
+          } catch {
+            /* fila ya ausente: el resultado visible es el mismo */
+          }
+        }
+      }
+    }
     desactivarMolde();
     try {
       window.localStorage.removeItem(CLAVE_MOLDE);
@@ -265,7 +322,54 @@ export function ResumenView() {
       /* sin almacenamiento no hay molde que quitar */
     }
     setMoldeLocal(null);
-    setFeedbackMolde("Molde personalizado eliminado. Activo: plantilla base integrada.");
+    setActivoVivo(null);
+    setBibliotecaAviso(null);
+    setFeedbackMolde("Molde eliminado del dispositivo. Activo: plantilla base integrada.");
+    await refrescarBiblioteca();
+  };
+
+  const activarDesdeBiblioteca = (fila: FilaBiblioteca): void => {
+    const molde = crudas.find((g) => g.id === fila.id)?.json;
+    if (!molde) {
+      setBibliotecaError("Ese molde ya no está en el dispositivo: recarga la lista.");
+      return;
+    }
+    const r = activarMolde(molde);
+    if (!r.ok) {
+      setBibliotecaError(`Molde inválido: ${r.errores.join(" · ")}`);
+      return;
+    }
+    setBibliotecaError(null);
+    setBibliotecaAviso(`ACTIVO: ${molde.nombre} v${molde.version}.`);
+    setActivoVivo(moldeActivo());
+    void refrescarBiblioteca();
+  };
+
+  const eliminarDeBiblioteca = async (fila: FilaBiblioteca): Promise<void> => {
+    const cruda = crudas.find((g) => g.id === fila.id);
+    const activo = moldeActivo();
+    const eraActivo = !!cruda && activo !== null && mismoPapel(cruda.json, activo);
+    try {
+      await borrarMolde(fila.id);
+    } catch (err) {
+      setBibliotecaError(`No se pudo borrar: ${(err as Error).message}`);
+      return;
+    }
+    setBibliotecaError(null);
+    if (eraActivo) {
+      desactivarMolde();
+      try {
+        window.localStorage.removeItem(CLAVE_MOLDE);
+      } catch {
+        /* sin almacenamiento no hay molde que quitar */
+      }
+      setMoldeLocal(null);
+      setActivoVivo(null);
+      setBibliotecaAviso(`ELIMINADO: ${fila.nombre}. Activo: plantilla base integrada.`);
+    } else {
+      setBibliotecaAviso(`ELIMINADO: ${fila.nombre} (${fila.version}).`);
+    }
+    await refrescarBiblioteca();
   };
 
   return (
@@ -389,7 +493,7 @@ export function ResumenView() {
           </span>
           <span className="shrink-0 inline-flex items-center gap-1 text-s2 font-bold text-marca uppercase tracking-wider">
             <span className="w-1.5 h-1.5 rounded-full bg-marca" aria-hidden />
-            1 ACTIVO
+            {activos} {activos === 1 ? "ACTIVO" : "ACTIVOS"}
           </span>
         </div>
 
@@ -401,7 +505,7 @@ export function ResumenView() {
               {previewMolde.custom ? "Molde personalizado" : "Activo en dispositivo"}
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-linea-dim bg-ink-1 text-s1 font-bold text-tinta-1 uppercase tracking-wider">
-              Esquema base v1
+              {previewMolde.version ? `Molde v${previewMolde.version}` : "Esquema base v1"}
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-linea-dim bg-ink-1 text-s1 font-bold text-tinta-1 uppercase tracking-wider">
               ✓ Compatible motor OCR
@@ -412,12 +516,14 @@ export function ResumenView() {
           <div>
             <h2 className="text-s5 lg:text-s6 font-bold text-marca leading-snug">
               {previewMolde.custom
-                ? moldeLocal?.nombre.replace(/\.json$/i, "") ?? previewMolde.nombre
+                ? nombreActivo ?? previewMolde.nombre
                 : "Documento · Plantilla base integrada"}
             </h2>
-            <p className="font-mono text-s2 text-tinta-3 mt-0.5">
+            <p className="font-mono text-s2 text-tinta-3 mt-0.5 break-all">
               {previewMolde.custom
-                ? moldeLocal?.nombre ?? "molde activo · importado en este dispositivo"
+                ? filaActiva
+                  ? `${filaActiva.documento} · guardado en este dispositivo`
+                  : moldeLocal?.nombre ?? "molde activo · importado en este dispositivo"
                 : "plantilla base · integrada en la app"}
             </p>
           </div>
@@ -428,12 +534,12 @@ export function ResumenView() {
               Tamaño en caché:
             </span>
             <span className="font-mono text-s3 font-bold text-white">
-              {moldeLocal ? `${moldeLocal.tamanoKb} KB` : previewMolde.custom ? "JSON ACTIVO" : "INTEGRADA"}
+              {kbActivo !== null ? `${kbActivo} KB` : previewMolde.custom ? "JSON ACTIVO" : "INTEGRADA"}
             </span>
           </div>
-          {moldeLocal?.fecha && (
+          {fechaActiva && (
             <p className="font-mono text-s1 text-tinta-3 -mt-1.5">
-              Registrado: {moldeLocal.fecha}
+              {filaActiva ? "Guardado" : "Registrado"}: {fechaActiva}
             </p>
           )}
 
@@ -474,7 +580,7 @@ export function ResumenView() {
             </button>
             <button
               type="button"
-              onClick={eliminarMolde}
+              onClick={() => void eliminarMolde()}
               disabled={!previewMolde.custom}
               aria-disabled={!previewMolde.custom}
               className="px-2 py-2.5 rounded-lg border border-rechazo/40 bg-ink-1 text-s2 font-bold text-rechazo hover:border-rechazo hover:bg-rechazo/10 uppercase tracking-wider transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed min-h-[40px]"
@@ -490,6 +596,17 @@ export function ResumenView() {
             </button>
           </div>
         </section>
+
+        {/* ── BIBLIOTECA: todos los moldes guardados en el dispositivo (una
+            tarjeta por PAPEL, con la versión real del molde). */}
+        <BibliotecaMoldes
+          filas={resumen}
+          cargando={bibliotecaCargando}
+          aviso={bibliotecaAviso}
+          error={bibliotecaError}
+          onActivar={activarDesdeBiblioteca}
+          onEliminar={(fila) => void eliminarDeBiblioteca(fila)}
+        />
 
         {/* ── AJUSTES DE SISTEMA (colapsado al pie — operativa del
             mantenedor: puente a supervisión + reiniciar jornada). */}

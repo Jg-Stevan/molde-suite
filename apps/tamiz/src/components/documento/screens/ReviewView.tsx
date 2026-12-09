@@ -171,6 +171,9 @@ type CajaCampo = {
   esManuscrito: boolean;
   /** Tinta medida en la zona (ratio del motor ≥ 0.001). */
   tinta: boolean;
+  /** Rótulo explícito del borde: REVISAR/SIN VERIFICAR tienen causas distintas
+   *  de un FALTA medido; null = el rótulo por defecto de tinta. */
+  rotulo?: string | null;
   /** Rect que el motor REALMENTE midió (`rect`), cuando el recorte visible se movió
    *  por el encuadre de la hoja (`rect_muestra`). Se dibuja PUNTEADO debajo de la
    *  caja sólida: la diferencia entre las dos es exactamente lo que el encuadre
@@ -179,6 +182,10 @@ type CajaCampo = {
   /** Insignia de la UBICACIÓN compartida con Studio: «RÚBRICA MEDIDA» cuando la caja
    *  salió del trazo y no del rótulo (era invisible hasta medir por CDP). */
   insignia?: string | null;
+  /** Firma obligatoria sin validar cuya zona NO se localizó: el rect es el de la
+   *  PLANTILLA. Se pinta PUNTEADA (nunca sólida) — señala dónde va la firma sin
+   *  fingir una medición que el motor no hizo (regla de 2026-11-30). */
+  aproximada?: boolean;
 };
 
 /** ¿El recorte visible se movió respecto de lo medido? Comparación por claves: los
@@ -202,7 +209,11 @@ function CajasCampos({ cajas }: { cajas: CajaCampo[] }) {
       // Rótulo SOLO cuando falta tinta, montado sobre el borde superior de la
       // caja (mock rechazada). Si la caja toca el filo superior, va dentro.
       const etiquetaDentro = c.y < 0.04;
-      const rotulo = c.tinta ? c.insignia : `FALTA ${c.etiqueta}`;
+      const rotulo =
+        c.rotulo ??
+        (c.tinta
+          ? c.insignia
+          : `FALTA ${c.etiqueta}${c.aproximada ? ' · APROX.' : ''}`);
       return (
         <Fragment key={`campo-${i}`}>
           {c.medida && (
@@ -228,9 +239,13 @@ function CajasCampos({ cajas }: { cajas: CajaCampo[] }) {
               top: `${c.y * 100}%`,
               width: `${c.w * 100}%`,
               height: `${c.h * 100}%`,
-              border: `2px solid ${tono}`,
-              backgroundColor: `color-mix(in srgb, ${tono} 15%, transparent)`,
-              boxShadow: `0 0 8px color-mix(in srgb, ${tono} 45%, transparent)`,
+              border: `2px ${c.aproximada ? 'dashed' : 'solid'} ${tono}`,
+              backgroundColor: c.aproximada
+                ? 'transparent'
+                : `color-mix(in srgb, ${tono} 15%, transparent)`,
+              boxShadow: c.aproximada
+                ? 'none'
+                : `0 0 8px color-mix(in srgb, ${tono} 45%, transparent)`,
             }}
           >
             {rotulo && (
@@ -474,24 +489,60 @@ export function ReviewView() {
       // ancho, tragándose la columna vecina) sobre posiciones que el motor no verificó.
       // El campo NO desaparece: sigue en la lista con su estado y su insignia.
       const caja = cajaPintada(c);
-      if (!caja) continue;
       const esFirma = c.tipo === "firma";
+      if (!caja) {
+        // Dueño 2026-12-07: una FIRMA obligatoria sin validar tiene que señalar
+        // su espacio aunque el ancla no se haya localizado — sin esto la hoja
+        // sin firmar salía sin ninguna marca sobre los recuadros «Firma». El
+        // rect es el de la PLANTILLA, así que va PUNTEADO y con «APROX.»: la
+        // caja sólida sigue reservada a ubicaciones verificadas.
+        if (esFirma && c.obligatorio === true && c.estado !== "ok") {
+          const zona = c.rect ?? c.ancla_rect ?? null;
+          if (zona) {
+            out.push({
+              ...zona,
+              clase: "faltante",
+              etiqueta: c.etiqueta,
+              palabra: "",
+              esManuscrito: true,
+              tinta: false,
+              rotulo: `SIN VERIFICAR ${c.etiqueta} · APROX.`,
+              medida: null,
+              insignia: null,
+              aproximada: true,
+            });
+          }
+        }
+        continue;
+      }
       const esHtr = !esFirma && c.htr === true;
       // Huella/sello/manuscrito declarados por ETIQUETA también son manuscritos
       // (el contrato no tiene tipo 'huella' — presencia con rótulo de sello).
       const esManuscrito =
         esFirma || esHtr || /huella|sello|manuscrito/i.test(c.etiqueta);
-      // Manuscrito DETECTADO = la zona tiene algo medido. No se exige que el
-      // OCR haya acertado el patrón: un trazo a mano ilegible sigue siendo
-      // trazo. El veredicto del motor no cambia (sigue pidiendo humano).
-      // v1.5.1: manda la TINTA medida (`c.tinta`, ratio del motor ≥ 0.001);
-      // el heurístico por estado queda solo para resúmenes sin ratio.
-      const tinta =
-        typeof c.tinta === "boolean"
-          ? c.tinta
-          : c.estado !== "no_encontrado" &&
-            !(c.banderas ?? []).includes("firma_ausente") &&
-            !(c.banderas ?? []).includes("zona_vacia");
+      // Dueño 2026-12-07: en un MANUSCRITO manda el ESTADO del campo, no solo
+      // la tinta. `requiere_revision` sin ancla podía medir «tinta» en una
+      // banda que atrapó texto impreso y la caja salía VERDE mientras la lista
+      // decía «sin verificar» (regla 5: los dos cuadros se contradecían). Sin
+      // validación no hay verde; y si la ubicación es dudosa el rótulo dice
+      // por qué (SIN VERIFICAR) en vez de afirmar «FALTA» que no se midió.
+      const banderas = c.banderas ?? [];
+      const ubicacionDudosa = banderas.some(
+        (b) =>
+          b === "ancla_no_encontrada" ||
+          b === "ancla_solo_textual" ||
+          b === "ancla_rescatada_fuera_de_faro" ||
+          b === "fallback_no_verificado" ||
+          b === "firma_ausente" ||
+          b === "zona_vacia" ||
+          b === "rubrica_fuera_de_banda",
+      );
+      const claseManuscrito: CajaCampo["clase"] =
+        c.estado === "ok"
+          ? "ok"
+          : c.estado === "firma_pendiente" || c.estado === "no_encontrado" || ubicacionDudosa
+            ? "faltante"
+            : "revision";
       const texto =
         typeof c.valor === "string" && c.valor.trim() && !esManuscrito && c.tipo !== "checkbox"
           ? c.valor.trim()
@@ -499,9 +550,7 @@ export function ReviewView() {
       out.push({
         ...caja,
         clase: esManuscrito
-          ? tinta
-            ? "ok"
-            : "faltante"
+          ? claseManuscrito
           : c.estado === "ok"
             ? "ok"
             : c.estado === "requiere_revision"
@@ -510,7 +559,16 @@ export function ReviewView() {
         etiqueta: c.etiqueta,
         palabra: recorte(texto),
         esManuscrito,
-        tinta,
+        tinta: esManuscrito ? claseManuscrito === "ok" : c.estado === "ok",
+        rotulo: esManuscrito
+          ? claseManuscrito === "revision"
+            ? `REVISAR ${c.etiqueta}`
+            : claseManuscrito === "faltante" &&
+                ubicacionDudosa &&
+                c.estado === "requiere_revision"
+              ? `SIN VERIFICAR ${c.etiqueta}`
+              : null
+          : null,
         medida: c.rect && !mismoRect(caja, c.rect) ? c.rect : null,
         insignia: insigniaUbicacion(c),
       });
@@ -800,9 +858,26 @@ export function ReviewView() {
   // sobre el CTA sólido, fundiéndose.
   const avisoAmbar =
     status === "DATOS_FALTANTES"
-      ? pillEnZonaFija?.tono === "warn"
-        ? { titulo: pillEnZonaFija.texto, nota: null as string | null }
-        : { titulo: tituloDelAviso(acta), nota: notaBanner }
+      ? {
+          // Dueño 2026-12-07: el faltante del MOLDE manda sobre la señal de
+          // calidad. Antes «CONTRASTE BAJO · 35/100» ocupaba el cuadro y la
+          // nota con «FIRMAS PENDIENTES…» se perdía — el operador no veía qué
+          // campo resolver. La calidad queda como sufijo de la nota; el papel
+          // recortado sigue siendo el título (defecto físico urgente).
+          titulo:
+            acta.recortada && pillEnZonaFija
+              ? pillEnZonaFija.texto
+              : tituloDelAviso(acta),
+          nota:
+            [
+              notaBanner,
+              !acta.recortada && pillEnZonaFija?.tono === "warn"
+                ? pillEnZonaFija.texto
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || null,
+        }
       : null;
 
   // KIT visor-accion-score-v1 (FASE A+B) — fila de acciones calculada FUERA

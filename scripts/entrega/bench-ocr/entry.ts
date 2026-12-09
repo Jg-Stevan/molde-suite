@@ -1427,7 +1427,9 @@ async function ejecutarMoldeAsync(molde: Molde, tokens: Token[], canvas: HTMLCan
       continue;
     }
     pasoActual = "crop_texto";
-    const multilinea = ["datos_emisor", "datos_pagador", "concepto", "importe_texto", "descripcion", "direccion", "titulo", "declaratoria", "resumen_votacion", "pagina", "copia_destino", "divipol_consulado", "divipol_pais"].includes(campo.id) || (base.h > 0.03 && campo.id !== "umbral" && campo.id !== "cifra");
+    // Los ids atómicos de emisor/pagador (v2.7) recortan el párrafo completo: su
+    // caja es ancha y el valor fluye en varias líneas, igual que los agrupados.
+    const multilinea = ["datos_emisor", "datos_pagador", "concepto", "importe_texto", "descripcion", "direccion", "titulo", "declaratoria", "resumen_votacion", "pagina", "copia_destino", "divipol_consulado", "divipol_pais", "emisor_nombre", "emisor_dni", "emisor_cargo", "emisor_empresa", "emisor_cif", "pagador_nombre", "pagador_dni", "pagador_cargo", "pagador_empresa", "pagador_cif"].includes(campo.id) || (base.h > 0.03 && campo.id !== "umbral" && campo.id !== "cifra");
     const psm = multilinea ? "6" : "7";
     const escala = campo.realce ? 4 : 2;
     let crop = cropRect(canvas, base, escala);

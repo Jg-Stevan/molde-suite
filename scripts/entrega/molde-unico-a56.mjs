@@ -305,8 +305,10 @@ async function guardarPorElPanel(cdp, texto, options = {}) {
       const ver = [];
       const aplicarDe = (ta) => {
         const raiz = ta.closest('div') ?? document;
-        return [...raiz.querySelectorAll('button')]
-          .find((b) => /APLICAR JSON/i.test(b.textContent || '')) ?? null;
+        const enRaiz = [...raiz.querySelectorAll('button')]
+          .find((b) => /APLICAR JSON|USAR JSON PEGADO/i.test(b.textContent || ''));
+        return enRaiz ?? [...document.querySelectorAll('button')]
+          .find((b) => /APLICAR JSON|USAR JSON PEGADO/i.test(b.textContent || '')) ?? null;
       };
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
       for (let i = 0; i < tas.length; i++) {
@@ -337,12 +339,18 @@ async function guardarPorElPanel(cdp, texto, options = {}) {
           .map((p) => p.textContent || '').filter((t) => /MOLDE ACTIVO|Guardado|conserv|absorbido|RECHAZADO/i.test(t)).slice(0, 2).join(' | ') || 'sin mensaje';
       }
       const guardar = [...(raiz ?? document).querySelectorAll('button')]
-        .find((b) => /GUARDAR EN EL DISPOSITIVO/i.test(b.textContent || ''));
-      if (!guardar) return 'SIN GUARDAR · ' + (document.querySelector('[role=alert]')?.innerText ?? 'sin previa').slice(0, 200);
-      guardar.click();
-      await new Promise((r) => setTimeout(r, 2000));
+        .find((b) => /GUARDAR EN EL DISPOSITIVO/i.test(b.textContent || ''))
+        ?? [...document.querySelectorAll('button')]
+          .find((b) => /GUARDAR EN EL DISPOSITIVO/i.test(b.textContent || ''));
+      // Flujo 2026-12: «Usar JSON pegado» ya importa y guarda en un solo gesto;
+      // sin botón GUARDAR se acepta el resultado del propio registrarPegado.
+      if (guardar) {
+        guardar.click();
+        await new Promise((r) => setTimeout(r, 2000));
+      }
       return [...document.querySelectorAll('[role=status], p')]
-        .map((p) => p.textContent || '').filter((t) => /Guardado|conserv|absorbido|RECHAZADO/i.test(t)).slice(0, 2).join(' | ') || 'sin mensaje';
+        .map((p) => p.textContent || '').filter((t) => /MOLDE ACTIVO|Guardado|conserv|absorbido|RECHAZADO|error|inválid/i.test(t)).slice(0, 2).join(' | ')
+        || (guardar ? 'sin mensaje' : 'SIN BOTÓN GUARDAR NI MENSAJE');
     })()`,
   );
   return si;

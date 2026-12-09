@@ -23,19 +23,13 @@ export interface LineaOcr {
 export interface ProveedorOcr {
   /** OCR de línea/página completa con palabras y bboxes en px del canvas. */
   ocrLines: (canvas: HTMLCanvasElement) => Promise<{ lines: LineaOcr[]; conf: number | null }>;
-  /** OCR de una línea única (recorte de campo). psm: 6/7/8/13 de Tesseract. */
+  /** OCR de una línea única (recorte de campo). psm: 6/7/8/13 de Tesseract.
+   *  Solo se usa para EVIDENCIA de recortes (manuscrito/firma); el texto
+   *  impreso se lee únicamente del mapa de la pasada completa. */
   ocrTextoUnico: (
     canvas: HTMLCanvasElement,
     opts?: { whitelist?: string; psm?: '6' | '7' | '8' | '13' },
   ) => Promise<{ texto: string; conf: number | null }>;
-  /** v3.4.0 (plan §O fase 5): OCR de un RECORTE con PSM explícito, con
-   *  palabras/bboxes (el segundo pase de banda fina necesita líneas, no solo
-   *  texto). OPCIONAL: sin implementación el segundo pase se omite y el motor
-   *  se comporta como siempre (ningún host se rompe). */
-  ocrLinesPsm?: (
-    canvas: HTMLCanvasElement,
-    opts: { psm: '6' | '7' | '8' | '13' },
-  ) => Promise<{ lines: LineaOcr[]; conf: number | null }>;
 }
 
 let proveedor: ProveedorOcr | null = null;

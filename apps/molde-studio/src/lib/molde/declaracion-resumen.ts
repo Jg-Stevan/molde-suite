@@ -12,6 +12,7 @@ import type { ConfigResumen, RectNorm } from '@/lib/molde/universal-types';
 import { nuevoIdCampo, type CampoUniversal } from '@/lib/molde/universal-types';
 import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { faroDesdeRect } from '@/lib/molde/geometria-editor';
+import { bboxUnion, palabrasConBbox } from '@/lib/molde/campo-desde-palabras';
 
 /** Cómo se lee el valor respecto del rótulo marcado. */
 export type ModoLectura = 'mismo_renglon' | 'abajo' | 'arriba';
@@ -73,28 +74,18 @@ export function campoDeclaradoDesdePalabras(
   const { lineas, palabras, dims, pagina, modo } = args;
   if (!(dims.w > 0) || !(dims.h > 0) || palabras.length === 0) return null;
 
-  const conBbox = palabras
-    .map((p) => {
-      const [i, j] = p.id.split(':').map(Number);
-      const w = lineas[i]?.palabras[j];
-      return w ? { i, j, texto: w.texto.trim(), bbox: w.bbox } : null;
-    })
-    .filter((x): x is { i: number; j: number; texto: string; bbox: [number, number, number, number] } => Boolean(x))
-    .sort((a, b) => a.i - b.i || a.j - b.j);
+  const conBbox = palabrasConBbox(lineas, palabras);
   if (conBbox.length === 0) return null;
 
   const textoAncla = conBbox.map((p) => p.texto).filter(Boolean).join(' ').trim();
   if (!textoAncla) return null;
 
-  const x0 = Math.min(...conBbox.map((p) => p.bbox[0]));
-  const y0 = Math.min(...conBbox.map((p) => p.bbox[1]));
-  const x1 = Math.max(...conBbox.map((p) => p.bbox[2]));
-  const y1 = Math.max(...conBbox.map((p) => p.bbox[3]));
+  const u = bboxUnion(conBbox)!;
   const rect: RectNorm = {
-    x: clamp01(x0 / dims.w),
-    y: clamp01(y0 / dims.h),
-    w: clamp01((x1 - x0) / dims.w),
-    h: clamp01((y1 - y0) / dims.h),
+    x: clamp01(u[0] / dims.w),
+    y: clamp01(u[1] / dims.h),
+    w: clamp01((u[2] - u[0]) / dims.w),
+    h: clamp01((u[3] - u[1]) / dims.h),
   };
 
   const rotulo = args.rotulo.trim() || textoAncla;

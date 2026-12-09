@@ -43,7 +43,7 @@ function corrida(
     score: 0,
     requiere_revision: false,
     obligatorios_faltantes: [],
-    tiempos: { render_ms: 10, ocr_ms: 20, motor_ms: 30, sondeo_ms: 4 },
+    tiempos: { render_ms: 10, ocr_ms: 20, motor_ms: 30 },
     paginas: [{ pagina: 1, ocr_conf: 0.8, campos, ...pagina }],
     ...extra,
   } as unknown as ResultadoUniversal;
@@ -118,7 +118,7 @@ describe('proyección del puente: las cifras del motor sobreviven', () => {
     expect(fila(res, 'firma_izq')?.candidatos).toBe(1);
   });
 
-  test('#74: el recorte con la palabra «Firma» dentro viaja al acta (solo en tinta)', () => {
+  test('#74 / diagnóstico 2026-12-07: el recorte viaja en tinta Y en texto', () => {
     const res2 = resumir(
       MOLDE,
       corrida([
@@ -128,9 +128,11 @@ describe('proyección del puente: las cifras del motor sobreviven', () => {
     );
     expect(fila(res2, 'firma_izq')?.crop).toBe('data:image/jpeg;base64,AAAA');
     expect(fila(res2, 'firma_izq')?.crop_dims).toEqual([467, 147]);
-    // Los campos de texto no llevan recorte en el acta: son 9-12 JPEG más por
-    // captura y el teléfono persiste el acta. Lo que se inspecciona es la tinta.
-    expect(fila(res2, 'concepto')?.crop).toBeUndefined();
+    // El diagnóstico de corrida necesita ver QUÉ recortó el motor para explicar
+    // un fallo de texto («¿leyó la línea del emisor?»): el crop de texto ya no
+    // se descarta, viaja con sus dimensiones reales.
+    expect(fila(res2, 'concepto')?.crop).toBe('data:image/jpeg;base64,BBBB');
+    expect(fila(res2, 'concepto')?.crop_dims).toEqual([600, 30]);
   });
 
   test('sin ratio no se inventan cifras: las claves ausentes quedan ausentes', () => {
@@ -154,6 +156,38 @@ describe('proyección del puente: las cifras del motor sobreviven', () => {
   });
 });
 
+// Diagnóstico de corrida (2026-12-07): el puente medía las cifras del OCR y las
+// dimensiones del lienzo y las tiraba. Sin ellas la pantalla no puede decir
+// «leyó N líneas con confianza C» ni dibujar el mapa de cajas a escala.
+describe('proyección del puente: extras del OCR y del lienzo', () => {
+  test('ocrLineas/ocrConf/dimensiones/ocrMuestra llegan tal cual cuando hay medición', () => {
+    const res = resumir(MOLDE, corrida([]), {
+      ocrLineas: 22,
+      ocrConf: 0.83,
+      dimensiones: [1227, 1600],
+      ocrMuestra: ['RECIBO DE PAGO', 'N.º REC-2026-0157'],
+    });
+    expect(res.ocrLineas).toBe(22);
+    expect(res.ocrConf).toBe(0.83);
+    expect(res.dimensiones).toEqual([1227, 1600]);
+    expect(res.ocrMuestra).toEqual(['RECIBO DE PAGO', 'N.º REC-2026-0157']);
+  });
+
+  test('sin extras las claves se OMITEN: una acta vieja no se rellena con ceros', () => {
+    const res = resumir(MOLDE, corrida([]));
+    expect(res.ocrLineas).toBeUndefined();
+    expect(res.ocrConf).toBeUndefined();
+    expect(res.dimensiones).toBeUndefined();
+    expect(res.ocrMuestra).toBeUndefined();
+  });
+
+  test('`ocrConf: null` es una MEDICIÓN del OCR (no reportó confianza), no ausencia', () => {
+    const res = resumir(MOLDE, corrida([]), { ocrConf: null });
+    expect('ocrConf' in res).toBe(true);
+    expect(res.ocrConf).toBeNull();
+  });
+});
+
 describe('proyección del puente: geometría de página', () => {
   const res = resumir(
     MOLDE,
@@ -171,18 +205,16 @@ describe('proyección del puente: geometría de página', () => {
         escala: { ex: 0.9, ey: 0.88 },
       },
       recorte: { recortada: true, lados: ['cuadro-inferior', 'inf-der'] },
-      rotacion: 90,
     }, {
       motivo: {
         paginas: [1],
         buscadas: ['Firma', 'Recibo'],
-        rotaciones_probadas: [0, 90],
         anclas_lectoras: { declaradas: 2, encontradas: 0 },
       },
     }),
   );
 
-  test('encuadre, arnés, recorte y rotación llegan al acta', () => {
+  test('encuadre, arnés y recorte llegan al acta', () => {
     expect(res.geometria?.encuadre).toEqual({ ex: 0.9, ey: 0.88, anclas: 4, origen: 'ratios' });
     expect(res.geometria?.arnes).toEqual({
       anclas: 5,
@@ -192,7 +224,6 @@ describe('proyección del puente: geometría de página', () => {
       votosRef: 9,
     });
     expect(res.geometria?.recorte).toEqual({ recortada: true, lados: ['cuadro-inferior', 'inf-der'] });
-    expect(res.geometria?.rotacion).toBe(90);
     expect(res.geometria?.pagina).toBe(1);
   });
 
@@ -204,10 +235,6 @@ describe('proyección del puente: geometría de página', () => {
   test('el motivo de «documento no identificado» viaja para poder nombrarlo en pantalla', () => {
     expect(res.geometria?.motivo?.buscadas).toEqual(['Firma', 'Recibo']);
     expect(res.geometria?.motivo?.anclas_lectoras).toEqual({ declaradas: 2, encontradas: 0 });
-  });
-
-  test('`tiempos.sondeo_ms` del motor llega al acta', () => {
-    expect(res.tiempos.sondeo_ms).toBe(4);
   });
 
   test('corrida sin geometría de página: geometria queda ausente, no vacía con ceros', () => {

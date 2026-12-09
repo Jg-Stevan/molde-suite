@@ -27,6 +27,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
   ANCLA_COLUMNA_DX_MAX,
+  ANCLA_FILA_DY_MAX,
   ANCLA_SCORE_MIN,
   BANDERA_RESCATE_ANCLA,
   BANDERA_RESCATE_FUERA_DE_FILA,
@@ -728,5 +729,64 @@ describe('motor completo — el rescate levanta su bandera y su revisión', () =
       (c) => c.estado === 'ok' && c.banderas.includes(BANDERA_RESCATE_ANCLA),
     );
     expect(falsos.map((c) => c.id)).toEqual([]);
+  });
+});
+
+// ── 4. Bypass por FILA (2026-12-08): el wrap mueve la x, no la fila ────────
+//
+// Medido en el recibo recalibrado: «empresa» se imprime dos veces (emisor y
+// receptor) y su x cambia con la variante — 0.16 cuando el rótulo abre línea,
+// 0.78 cuando la misma fila va en una sola línea OCR —. La columna no puede
+// desempatar; la FILA del formulario sí. Valores SINTÉTICOS (regla 6).
+
+describe('buscarAncla — desempate por FILA cuando la columna no distingue', () => {
+  const ANCLA_EMPRESA: RectNorm = {
+    x: 0.136,
+    y: 0.2954369682907966,
+    w: 0.056,
+    h: 0.016241299303944315,
+  };
+
+  test('rótulo al final de la fila (variante recortada): acepta el único perfecto de su fila', () => {
+    // Emisor en SU fila (y 0.221) y receptor en la suya (y 0.301); ambas x lejos.
+    const emisor = valor('EMPRESA', 0.74, 0.221);
+    const receptor = valor('EMPRESA', 0.778, 0.301);
+    const hit = buscarAncla('empresa', [emisor, receptor], W, H, ANCLA_EMPRESA);
+    expect(hit).not.toBeNull();
+    expect(hit!.solo_textual).toBe(true);
+    expect(hit!.score).toBe(1);
+    // El hit es la aparición del RECEPTOR (su fila), no la del emisor.
+    expect(hit!.rect.y + hit!.rect.h / 2).toBeCloseTo(0.301, 6);
+    expect(hit!.rect.x + hit!.rect.w / 2).toBeCloseTo(0.778, 6);
+  });
+
+  test('rótulo abriendo línea (variante impresa): el de su fila y columna gana por score', () => {
+    const emisor = valor('EMPRESA', 0.734, 0.23);
+    const receptor = valor('EMPRESA', 0.161, 0.312);
+    const hit = buscarAncla('empresa', [emisor, receptor], W, H, ANCLA_EMPRESA);
+    expect(hit).not.toBeNull();
+    // dx/dy mínimos: alcanza el corte del llamador sin necesidad de bypass.
+    expect(hit!.rect.x + hit!.rect.w / 2).toBeCloseTo(0.161, 6);
+    expect(hit!.score).toBeGreaterThanOrEqual(ANCLA_SCORE_MIN);
+  });
+
+  test('DOS perfectos en la MISMA fila: sigue ambiguo (jamás pick silencioso)', () => {
+    const a = valor('EMPRESA', 0.3, 0.301);
+    const b = valor('EMPRESA', 0.778, 0.301);
+    const hit = buscarAncla('empresa', [a, b], W, H, ANCLA_EMPRESA);
+    // Devuelve el mejor por score como siempre, pero SIN conceder el bypass…
+    expect(hit).not.toBeNull();
+    expect(hit!.solo_textual).toBeUndefined();
+    // …y su score no alcanza el corte del llamador: cae a referencia.
+    expect(hit!.score).toBeLessThan(ANCLA_SCORE_MIN);
+  });
+
+  test('un único perfecto fuera de la banda de fila no gana el bypass', () => {
+    const emisor = valor('EMPRESA', 0.74, 0.221); // |dy| ≈ 0.082 > banda
+    expect(Math.abs(0.221 - (ANCLA_EMPRESA.y + ANCLA_EMPRESA.h / 2))).toBeGreaterThan(ANCLA_FILA_DY_MAX);
+    const hit = buscarAncla('empresa', [emisor], W, H, ANCLA_EMPRESA);
+    expect(hit).not.toBeNull();
+    expect(hit!.solo_textual).toBeUndefined();
+    expect(hit!.score).toBeLessThan(ANCLA_SCORE_MIN);
   });
 });

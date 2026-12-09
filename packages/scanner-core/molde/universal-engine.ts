@@ -9,11 +9,12 @@
 //      - Recortar y binarizar sin líneas impresas -> densidad de tinta.
 //      - tipo presencia/firma/checkbox: diligenciado si ratio >= umbral, con
 //        banda de indeterminación (0.6x–1.4x del umbral) en requiere_revision.
-//      - tipo texto (FASE 1 del plan extracción relacional): lectura desde el
-//        MAPA OCR GLOBAL (textoEnRect); el re-OCR del recorte queda SOLO como
-//        rescate puntual (realce) y rescate anti-tachón (FASE 4) para
-//        obligatorios. Regex anclado + limpieza intactos.
-//      - Generar la captura JPEG de la zona (crop) para la verificación.
+//      - tipo texto impreso: lectura ÚNICA desde el MAPA OCR GLOBAL
+//        (textoEnRect / extraccion / relacion). Cero re-OCR de recortes: una
+//        página = una pasada. Sin ancla o sin lectura ⇒ revisión honesta.
+//        Regex anclado + limpieza intactos.
+//      - Generar la captura JPEG de la zona (crop) como EVIDENCIA (nunca se
+//        re-OCRa; en firmas/manuscrito es además la fuente de la medición).
 //   3. Validaciones aritméticas de cierre entre campos (Fase 2.2).
 //   4. (FASE 1b) ningún obligatorio termina 'ok' con posición no verificada:
 //      fuente 'referencia' + ancla_no_encontrada → requiere_revision.
@@ -25,21 +26,26 @@
 import {
   binarizeNoLines,
   canvasGrayscale,
-  canvasOtsu,
-  canvasRealce,
   fraccionNegro,
   inkRatio,
   PISO_NO_PAPEL,
-  type BinImage,
 } from './imageproc';
 import { canvasJpeg, proveedorOcr, type LineaOcr } from './ocr-tipos';
 import { votosIdentificacion } from './identificacion-molde';
 import { ocrTextIsValid } from '../core/ocr';
 import { clasificarMarcaSobreCrop, diferencialSiNo, detectarCajasHuecas, metricasFirma } from './marca';
 import { anclaLocal, RECORTE_INCOHERENCIA } from './ancla-local';
-import { esFragmentoDeRotulo, lineaDelAncla, valorRelacionalDe } from './valor-relacional';
+import {
+  esFragmentoDeRotulo,
+  lineaDelAncla,
+  valorRelacionalDe,
+  type ValorRelacional,
+} from './valor-relacional';
 import { aplicarRespaldos } from './respaldos';
-import { bboxDeBanda, decidirBandaFina, fusionarLineas, planDeBanda } from './banda-fina';
+import {
+  evaluarValidacionIban,
+  evaluarValidacionIdentidad,
+} from './validaciones-especiales';
 import { ajustarAfin, aplicarAfin, type Afin6 } from './homografia';
 import { RUBRICA_FIRMA_MIN_TRAZOS, buscarRubrica } from './rubrica';
 import { bandasDeTinta } from './perfil';
@@ -90,6 +96,7 @@ import {
   type IdentificacionMolde,
   type MoldeUniversal,
   type MotivoDocumento,
+  type PalabraResultado,
   type RectNorm,
   type RelacionAncla,
   type ResultadoCampoUniversal,
@@ -441,6 +448,19 @@ export function buscarAncla(
         if (enColumna.length === 1 && enColumna[0].dy <= ANCLA_TEXUAL_DESPLAZAMIENTO_MAX) {
           return { ...enColumna[0].hit, score: enColumna[0].scoreTextual, solo_textual: true };
         }
+        // Ambigüedad textual resuelta por FILA (2026-12-08, recibo recalibrado):
+        // el rótulo puede repetirse (emisor y receptor comparten «empresa») y su
+        // x moverse con el recorte/wrap de la línea —medido: el mismo texto en
+        // x 0.16 o 0.78 según variante—, así que la columna no siempre desempata.
+        // La FILA sí conserva el orden del formulario: si la posición no alcanzó
+        // el corte y EXACTAMENTE UNO de los perfectos cae en la banda vertical
+        // declarada, ese es el hit. Dos en la MISMA fila siguen ambiguos (p. ej.
+        // dos columnas con la misma etiqueta) y jamás ganan este bypass. Queda
+        // `solo_textual`: un campo de tinta no cierra por aquí.
+        const enFila = perfectos.filter((c) => c.dy <= ANCLA_FILA_DY_MAX);
+        if (enFila.length === 1) {
+          return { ...enFila[0].hit, score: enFila[0].scoreTextual, solo_textual: true };
+        }
       }
     }
   }
@@ -572,6 +592,17 @@ export const ANCLA_TEXUAL_DESPLAZAMIENTO_MAX = 0.3;
  * separación). Medido: recorte-66pct dx 0.02/0.07, etiquetas a 0.38.
  */
 export const ANCLA_COLUMNA_DX_MAX = 0.1;
+
+/**
+ * Banda vertical (normalizada) del bypass por FILA: un match textual perfecto
+ * cuenta como «en la fila declarada» si |dy| ≤ 0.05 respecto del centro del
+ * ancla — media fila de un formulario impreso (medido 2026-12-08 en el recibo
+ * recalibrado: filas del bloque receptor a ~0.08 de paso, rótulo leído a
+ * dy 0.003). Es la dimensión que MANTIENE el formulario cuando la x del
+ * rótulo se mueve con el recorte o el wrap de la línea (el mismo «empresa»
+ * cae en x 0.16 o 0.78 según la variante).
+ */
+export const ANCLA_FILA_DY_MAX = 0.05;
 
 /** Radio normalizado (0-1) en el que debe aparecer cada texto de un
  * `desambiguador` respecto al centro del ancla encontrada (opción 1.2).
@@ -1237,7 +1268,18 @@ export function resolverRectRelacional(
     const l = idx >= 0 && idx < lineas.length ? lineas[idx] : null;
     const x0px = (rectAncla.x + rectAncla.w) * canvasW;
     const finPx = l ? finBandaLineaDelRotulo(l, x0px, rotulos ?? [], ancla.texto) : x0px;
-    if (!l || finPx - x0px <= 1) {
+    // La banda está vacía si NINGUNA palabra tiene su centro dentro: es la MISMA
+    // regla con la que `textoEnRect` decide qué se lee. Medido en Recibo julian.jpg
+    // (2026-12-07): «Fecha de pago:» y «01/12/2026» llegan como dos líneas OCR de
+    // la misma fila; la cola de los dos puntos daba 2 px de banda y el motor
+    // intentaba leerla (ocr_vacio) en vez de caer a la banda de respaldo del molde.
+    const hayPalabraEnBanda =
+      l !== null &&
+      l.palabras.some((p) => {
+        const centro = (p.bbox[0] + p.bbox[2]) / 2;
+        return centro > x0px && centro < finPx;
+      });
+    if (!l || finPx - x0px <= 1 || !hayPalabraEnBanda) {
       // Diagnóstico y regla 7 a la vez: si la línea del rótulo está vacía a la derecha,
       // el valor NO es de esta banda (va manuscrito debajo, o no está). No se inventa:
       // se cae a la referencia, que por contrato nunca cierra un obligatorio.
@@ -1837,97 +1879,6 @@ function confPresencia(ratio: number, umbral: number): number {
   return Math.min(0.97, 0.55 + 0.42 * Math.min(1, margen));
 }
 
-// ---- FASE 4 (plan extracción relacional): rescate anti-tachón ----
-
-/**
- * Fracción del ANCHO DEL RECORT que fija el kernel de apertura del rescate
- * anti-tachón (`k = max(20, ancho × frac)`): la apertura elimina trazos
- * horizontales/verticales de extensión ≥ k. El valor es el MISMO que usa el
- * motor para medir tinta sin líneas impresas (0.083 — probado en producción):
- * en un recorte de ~500 px elimina trazos ≥ 41 px (tachones de 50-200 px) y
- * conserva trazos de letra (~2-5 px). Si una corrida real exige otro valor,
- * se calibra AQUÍ (cambio interno, sin impacto en contrato).
- */
-const FRACCION_KERNEL_RESCATE_TACHON = 0.083;
-
-/** BinImage (1 = tinta) → canvas blanco con tinta negra, listo para OCR. */
-function binACanvas(bin: BinImage, w: number, h: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  const img = ctx.createImageData(w, h);
-  for (let i = 0, p = 0; i < bin.data.length; i++, p += 4) {
-    const v = bin.data[i] ? 0 : 255;
-    img.data[p] = v;
-    img.data[p + 1] = v;
-    img.data[p + 2] = v;
-    img.data[p + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  return c;
-}
-
-/**
- * Rescate anti-tachón (FASE 4): binariza el recorte SIN líneas largas
- * (`binarizeNoLines` — apertura morfológica H/V que elimina tachones y
- * reglas impresas) y re-OCRea el resultado limpio. LOCAL al campo que falló;
- * jamás sobre la página completa. Si la limpieza no produce texto usable el
- * llamador conserva el resultado original y marca `rescate_fallido`.
- */
-async function rescateAntiTachon(
-  crop: HTMLCanvasElement,
-  whitelist?: string,
-  soloPsm7?: boolean,
-): Promise<{ texto: string; conf: number | null } | null> {
-  try {
-    const gray = canvasGrayscale(crop);
-    const gctx = gray.getContext('2d', { willReadFrequently: true })!;
-    const gimg = gctx.getImageData(0, 0, gray.width, gray.height);
-    const g = new Uint8Array(gray.width * gray.height);
-    for (let i = 0, p = 0; i < g.length; i++, p += 4) g[i] = gimg.data[p];
-    const sinLineas = binarizeNoLines(g, gray.width, gray.height, FRACCION_KERNEL_RESCATE_TACHON);
-    const limpio = binACanvas(sinLineas, gray.width, gray.height);
-    const p7 = await proveedorOcr().ocrTextoUnico(limpio, { whitelist, psm: '7' });
-    if (p7.texto.trim()) return p7;
-    if (soloPsm7) return p7;
-    const p6 = await proveedorOcr().ocrTextoUnico(limpio, { whitelist, psm: '6' });
-    return p6;
-  } catch {
-    // La limpieza es un RECURSO de diagnóstico: un fallo inesperado no puede
-    // tumbar la corrida — el campo conserva su resultado original.
-    return null;
-  }
-}
-
-/**
- * CORRECCIÓN post-verificación (P4 del diagnóstico — recibo tachado): MAPA OCR
- * DE RESCATE de la página completa. El tachón/revelado rompe la SEGMENTACIÓN
- * de líneas del OCR global (Tesseract: "Total count=0" — 110 errores reales en
- * la corrida de diagnóstico): líneas enteras dejan de existir en el mapa y
- * TODAS las anclas que dependían de ellas caen a fallback silencioso. La
- * limpieza morfológica (`binarizeNoLines`, misma primitiva del rescate local)
- * elimina los trazos largos ANTES del OCR: en la corrida real recupera el
- * título "RECIBO DE PAGO" (psm 4 no lo segmentaba con el tachón del importe).
- *
- * Es una SEGUNDA pasada OCR de página completa — POR ESO es PEREZOSA: solo se
- * construye si algún campo perdió su ancla en el mapa primario (documento
- * limpio → 1 pasada OCR, costo 0). La calidad del texto binarizado es menor
- * para VALORES (pierde puntuación fina), así que el mapa primario sigue siendo
- * la fuente de lectura preferida y este mapa es anclaje + rescate de valor.
- */
-async function mapaOcrRescate(canvas: HTMLCanvasElement): Promise<LineaOcr[]> {
-  const gray = canvasGrayscale(canvas);
-  const gctx = gray.getContext('2d', { willReadFrequently: true })!;
-  const gimg = gctx.getImageData(0, 0, gray.width, gray.height);
-  const g = new Uint8Array(gray.width * gray.height);
-  for (let i = 0, p = 0; i < g.length; i++, p += 4) g[i] = gimg.data[p];
-  const sinLineas = binarizeNoLines(g, gray.width, gray.height, FRACCION_KERNEL_RESCATE_TACHON);
-  const limpio = binACanvas(sinLineas, gray.width, gray.height);
-  const resc = await proveedorOcr().ocrLines(limpio);
-  return resc.lines;
-}
-
 // ---- FASE 1 (plan extracción relacional): lectura desde el mapa OCR global ----
 
 /**
@@ -1945,26 +1896,30 @@ async function mapaOcrRescate(canvas: HTMLCanvasElement): Promise<LineaOcr[]> {
  * - Confianza: media de las confianzas de las palabras incluidas; si ninguna
  *   palabra reporta confianza → null ("sin señal", N-9/G-3 — jamás inventado).
  *
- * El texto que no quedó en el mapa global (OCR global falló) se recupera por
- * los caminos de RESCATE del motor (realce y anti-tachón), no aquí.
+ * El texto que no quedó en el mapa global (OCR global falló) NO se recupera
+ * con una segunda pasada ni con recortes: el campo queda sin lectura y el
+ * motor lo reporta honestamente (`ocr_vacio` / `ancla_no_encontrada`).
  */
+export interface PiezaTextoEnRect {
+  texto: string;
+  conf: number | null;
+  bbox: [number, number, number, number];
+  cx: number;
+  cy: number;
+  alto: number;
+}
+
 export function textoEnRect(
   lineas: LineaOcr[],
   rect: RectNorm,
   canvasW: number,
   canvasH: number,
-): { texto: string; conf: number | null; palabras: number } {
+): { texto: string; conf: number | null; palabras: number; piezas: PiezaTextoEnRect[] } {
   const x0 = rect.x * canvasW;
   const y0 = rect.y * canvasH;
   const x1 = (rect.x + rect.w) * canvasW;
   const y1 = (rect.y + rect.h) * canvasH;
-  interface Pieza {
-    texto: string;
-    conf: number | null;
-    cx: number;
-    cy: number;
-    alto: number;
-  }
+  type Pieza = PiezaTextoEnRect;
   const piezas: Pieza[] = [];
   for (const l of lineas) {
     const [lx0, ly0, lx1, ly1] = l.bbox;
@@ -1979,10 +1934,17 @@ export function textoEnRect(
       const cy = (p.bbox[1] + p.bbox[3]) / 2;
       if (cx < x0 || cx > x1 || cy < y0 || cy > y1) continue;
       const conf = Number.isFinite(p.conf) ? p.conf : null;
-      piezas.push({ texto: p.texto, conf, cx, cy, alto: Math.max(1, p.bbox[3] - p.bbox[1]) });
+      piezas.push({
+        texto: p.texto,
+        conf,
+        bbox: p.bbox,
+        cx,
+        cy,
+        alto: Math.max(1, p.bbox[3] - p.bbox[1]),
+      });
     }
   }
-  if (!piezas.length) return { texto: '', conf: null, palabras: 0 };
+  if (!piezas.length) return { texto: '', conf: null, palabras: 0, piezas: [] };
   // Agrupación en filas: piezas ordenadas por cy; una pieza entra a la fila
   // actual si su centro vertical está cerca del promedio de la fila (tolerancia
   // = 60% del alto de palabra, piso 6 px). Determinista y estable.
@@ -2007,7 +1969,51 @@ export function textoEnRect(
     .trim();
   const conConf = piezas.filter((p) => p.conf !== null);
   const conf = conConf.length ? conConf.reduce((s, p) => s + (p.conf as number), 0) / conConf.length : null;
-  return { texto, conf, palabras: piezas.length };
+  return { texto, conf, palabras: piezas.length, piezas };
+}
+
+/**
+ * ¿La lectura por `rect` quedó CORTADA? Una línea que intersecta el rect y aporta
+ * palabras DENTRO pero cuyo bbox sobresale por izquierda o derecha más de medio
+ * ancho de palabra significa que la banda parte la línea: el valor leído es un
+ * fragmento del que hay en el papel. Cierra el falso ok del `concepto` del
+ * recibo (banda de 0.64 que certificó «…suministro de . .» mientras el OCR
+ * global tenía la línea entera). No aplica cuando el molde declara `extraccion`
+ * (sufijo intencional de la línea).
+ */
+export function lineasCortadasEnRect(
+  lineas: LineaOcr[],
+  rect: RectNorm,
+  canvasW: number,
+  canvasH: number,
+): boolean {
+  const x0 = rect.x * canvasW;
+  const y0 = rect.y * canvasH;
+  const x1 = (rect.x + rect.w) * canvasW;
+  const y1 = (rect.y + rect.h) * canvasH;
+  for (const l of lineas) {
+    if (!l.palabras.length) continue;
+    const [lx0, ly0, lx1, ly1] = l.bbox;
+    const ix0 = Math.max(lx0, x0);
+    const iy0 = Math.max(ly0, y0);
+    const ix1 = Math.min(lx1, x1);
+    const iy1 = Math.min(ly1, y1);
+    if (ix1 - ix0 <= 0 || iy1 - iy0 <= 0) continue;
+    let dentro = 0;
+    let fuera = 0;
+    let anchoMedio = 0;
+    for (const p of l.palabras) {
+      const cx = (p.bbox[0] + p.bbox[2]) / 2;
+      const cy = (p.bbox[1] + p.bbox[3]) / 2;
+      anchoMedio += p.bbox[2] - p.bbox[0];
+      if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) dentro++;
+      else if (cy >= y0 && cy <= y1) fuera++;
+    }
+    if (dentro === 0 || fuera === 0) continue;
+    const medioAncho = anchoMedio / l.palabras.length / 2;
+    if (x0 - lx0 > medioAncho || lx1 - x1 > medioAncho) return true;
+  }
+  return false;
 }
 
 /** Compila el patrón del campo ANCLADO a la cadena completa (G-8).
@@ -2116,17 +2122,8 @@ async function evaluarCampo(
   canvas: HTMLCanvasElement,
   lineas: LineaOcr[],
   previews: boolean,
-  /**
-   * CORRECCIÓN post-verificación: mapa OCR de RESCATE perezoso (2ª pasada sobre
-   * el canvas con limpieza anti-tachón). Solo se invoca si el ancla del campo
-   * no apareció en el mapa primario o el valor quedó vacío — documento limpio
-   * nunca la paga. Ver `mapaOcrRescate`.
-   */
-  rescateMapa?: { obtenerLineas: () => Promise<LineaOcr[]> },
   /** FASE 9 (herencia): umbral/patrón por tipo cuando el campo no los declara. */
   herencia?: HerenciaMolde,
-  /** F3: tope de variantes de realce por campo (default 6 = histórico). */
-  rescatePresupuesto?: number,
   /**
    * Dictamen HTR por confianza: con umbral >= 0 y conf de lectura >= umbral,
    * un campo `htr && obligatorio` que ya cumple patrón puede ser `ok`
@@ -2170,21 +2167,7 @@ async function evaluarCampo(
   // FASE 9 (herencia): umbral y patrón EFECTIVOS (campo → herencia del tipo).
   const umbralCampo = umbralEfectivo(campo, herencia);
   const patronRe = compilarPatron(patronEfectivo(campo, herencia), base.banderas);
-  let resuelto = resolverRectCampo(campo, lineas, canvas.width, canvas.height, canvas, rotulos);
-  let lineasRescate: LineaOcr[] | null = null;
-  // CORRECCIÓN post-verificación: rescate de ANCLA sobre el mapa limpio. La
-  // segmentación rota por tachones puede haber borrado del mapa primario la
-  // línea del ancla (título "RECIBO DE PAGO" en el recibo tachado). El reintent
-  // usa la MISMA resolución (fuzzy + bypass + desambiguado) sobre el mapa de
-  // rescate; si encuentra, la bandera deja la historia auditable.
-  if (rescateMapa && resuelto && !resuelto.ancla_encontrada && campo.estrategia !== 'zona_fija') {
-    lineasRescate = await rescateMapa.obtenerLineas();
-    const resueltoRescate = resolverRectCampo(campo, lineasRescate, canvas.width, canvas.height, canvas, rotulos);
-    if (resueltoRescate && resueltoRescate.ancla_encontrada) {
-      resuelto = resueltoRescate;
-      base.banderas.push('ancla_rescate_anti_tachon');
-    }
-  }
+  const resuelto = resolverRectCampo(campo, lineas, canvas.width, canvas.height, canvas, rotulos);
   if (!resuelto) {
     base.banderas.push('sin_rect');
     if (campo.estrategia === 'ancla_relativa' || campo.estrategia === 'ancla_relacional') {
@@ -2213,7 +2196,18 @@ async function evaluarCampo(
   if (resuelto.banderasRelacionales?.length) base.banderas.push(...resuelto.banderasRelacionales);
   if (resuelto.ambiguo) base.banderas.push('relacion_ambigua');
 
-  if (campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa' && !resuelto.ancla_encontrada) {
+  // Dueño 2026-12-07: una FIRMA cuyo rect sale de la PLANTILLA (fuente
+  // 'referencia') NO se recorta ni se mide. La guarda histórica solo cubría
+  // `ancla_relativa` sin hit; en `ancla_relacional` el fallback puede llegar
+  // con `ancla_encontrada:true` (rótulo visto, relación sin candidato) y
+  // recortaba la banda de plantilla — allí el impreso/raya se contaba como
+  // tinta y podía cerrar un falso positivo. Sin ubicación anclada no hay
+  // evidencia de trazo: se devuelve sin `crop` ni `ratio`.
+  const firmaSinUbicacionAnclada =
+    campo.tipo === 'firma' &&
+    (resuelto.fuente === 'referencia' ||
+      (campo.estrategia === 'ancla_relativa' && !resuelto.ancla_encontrada));
+  if (firmaSinUbicacionAnclada) {
     base.estado = 'requiere_revision';
     base.banderas.push('fallback_no_verificado');
     return base;
@@ -2269,6 +2263,11 @@ async function evaluarCampo(
     // interior). La forma es SEÑAL, no veredicto: si la forma discrepa de la
     // tinta, el campo va a revisión en vez de inventar un lado.
     const marca = clasificarMarcaSobreCrop(rec.crop);
+    // v2.7.0 (firma con tinta sin caja): la falta de recuadro solo es
+    // no-lectura si NO hay trazo medido. Una rúbrica con tinta sobre el
+    // umbral y componentes conexos es firma aunque el papel no la acote.
+    const esFirma = campo.tipo === 'firma' || campo.firma_esperada === true;
+    const mfFirma = esFirma ? metricasFirma(rec.crop) : null;
     // Métrica estructural para la verificación forense y la calibración
     // (sugerirUmbral / clustering): estado de forma + llenado interior.
     base.marca = {
@@ -2280,7 +2279,9 @@ async function evaluarCampo(
     if (marca.estado === 'marcada') base.banderas.push('marca_forma');
     if (marca.estado === 'borrosa') base.banderas.push('forma_borrosa');
     if (marca.cajaEncontrada === false && marca.estado === 'borrosa') {
-      base.banderas.push('forma_sin_caja');
+      const trazoMedido =
+        mfFirma !== null && mfFirma.trazos > 0 && mfFirma.densidad >= umbralCampo * 0.6;
+      if (!trazoMedido) base.banderas.push('forma_sin_caja');
     }
     // Diferencial SÍ/NO (v2 B3 recuperado en v3): ventanas IGUALES declaradas
     // en el molde — la etiqueta impresa se cancela entre ventanas y el delta
@@ -2317,7 +2318,6 @@ async function evaluarCampo(
     // señal es DIAGNÓSTICO, no veredicto: el estado sigue decidido por tinta
     // + forma; las banderas nuevas solo endurecen (ok → revisión), jamás
     // convierten un no_encontrado en ok.
-    const esFirma = campo.tipo === 'firma' || campo.firma_esperada === true;
     let trazosInsuficientes = false;
     // Corrección de la auditoría con variantes reales (v3.2.0, prueba pag-01..
     // 03 + variantes sintéticas): rúbrica PRESENTE con trazos detectados pero
@@ -2340,8 +2340,13 @@ async function evaluarCampo(
         base.banderas.push('firma_fuera_de_papel');
         fondoNoEsPapel = true;
       }
-      const mf = metricasFirma(rec.crop);
-      base.firma = { trazos: mf.trazos, densidad: mf.densidad, extension: mf.extension };
+      const mf = mfFirma ?? metricasFirma(rec.crop);
+      base.firma = {
+        trazos: mf.trazos,
+        densidad: mf.densidad,
+        extension: mf.extension,
+        bbox: mf.bbox,
+      };
       if (mf.trazos === 0) {
         // Firma esperada sin NINGÚN trazo: la zona se resolvió pero no hay
         // rúbrica (diagnóstico forense; si es obligatoria ya cae en
@@ -2389,10 +2394,9 @@ async function evaluarCampo(
     return base;
   }
 
-  // tipo texto — FASE 1 (plan extracción relacional): la lectura sale del
-  // MAPA OCR GLOBAL de la página (una sola pasada de OCR por página, ya
-  // pagada). El recorte dedicado queda como RESCATE puntual, no como camino
-  // principal: OCRs por página 13+ → 1 (+ rescates).
+  // tipo texto — lectura ÚNICA desde el MAPA OCR GLOBAL de la página (una sola
+  // pasada por página, ya pagada). No hay re-OCR de recortes para texto
+  // impreso: sin ancla o sin lectura el campo se reporta honestamente.
   // El preview usa `tintaFuente`: idéntico a `canvas` para texto IMPRESO; B/W
   // cuando el campo es manuscrito (`htr`) — lo que se ve es lo que se midió.
   const captura = previews ? cropDataUrl(tintaFuente, resuelto.rect) : null;
@@ -2406,6 +2410,22 @@ async function evaluarCampo(
   const global = textoEnRect(lineas, resuelto.rect, canvas.width, canvas.height);
   let valorFinal = global.texto;
   let confFinal = global.conf;
+  let rel: ValorRelacional | null = null;
+  let valorDeRel = false;
+  const norm = (s: string): string =>
+    plegarDiacriticos(s.toLowerCase()).replace(/[^a-z0-9]+/g, ' ').trim();
+  // 2026-12-08 (medido en el recibo): el rect de un campo con extracción
+  // relacional nace pegado al ancla (zona 0,0), así que leerlo es leer la
+  // ETIQUETA. Esa lectura no es un valor y no compite con la relacional:
+  // hacerlo marcaba `relacion_ambigua` (etiqueta y dato cumplen el patrón) o,
+  // peor, certificaba la etiqueta como lectura cuando el dato real no cumplía.
+  if (campo.extraccion && campo.extraccion.modo !== 'rect' && valorFinal) {
+    const etiquetas = [campo.ancla?.texto ?? '', campo.ancla_respaldo ?? ''].filter(Boolean);
+    if (etiquetas.some((t) => norm(valorFinal) === norm(t))) {
+      valorFinal = '';
+      confFinal = null;
+    }
+  }
   // v3.4.0 (plan §O): EXTRACCIÓN RELACIONAL — el valor se lee respecto al
   // ANCLA encontrada (resto de su línea, línea siguiente o línea completa;
   // ver valor-relacional.ts), no de coordenadas memorizadas. Patrón +
@@ -2413,144 +2433,104 @@ async function evaluarCampo(
   // cumple o si el empate es estadístico (bandera relacion_ambigua — nunca un
   // pick silencioso entre dos lecturas válidas que discrepan).
   if (campo.extraccion && campo.extraccion.modo !== 'rect' && resuelto.ancla_rect) {
-    const rel = valorRelacionalDe(
+    rel = valorRelacionalDe(
       campo, lineas, resuelto.ancla_rect, canvas.width, canvas.height,
     );
     if (rel?.texto) {
-      const norm = (s: string): string =>
-        plegarDiacriticos(s.toLowerCase()).replace(/[^a-z0-9]+/g, ' ').trim();
-      const mismaLectura = norm(rel.texto) === norm(valorFinal);
-      const rectCumple = valorFinal ? cumplePatron(valorFinal) : false;
-      const relCumple = cumplePatron(rel.texto);
+      // 2026-12-08 (medido con campos de nombre/rol/empresa del recibo): el
+      // patrón describe el VALOR FINAL, y limpiar_valor se aplica antes de
+      // validarlo (G-8). Desambiguar con el texto crudo impedía elegir la
+      // lectura relacional cuando la línea traía relleno tras el dato
+      // («<dato>, y» no cumplía el patrón estricto aunque su valor limpio sí).
+      // La comparación y el voto de patrón se hacen sobre el valor recortado.
+      const limpioRect = limpiarValor(valorFinal, campo, []);
+      const limpioRel = limpiarValor(rel.texto, campo, []);
+      const normRect = norm(limpioRect);
+      const normRel = norm(limpioRel);
+      const mismaLectura = normRel === normRect;
+      const rectCumple = limpioRect ? cumplePatron(limpioRect) : false;
+      const relCumple = cumplePatron(limpioRel);
       const confRect = confFinal ?? -1;
       const confRel = rel.conf ?? -1;
+      // 2026-12-08 (medido en GEN-REC-A-01): la `zona` de un campo con
+      // extracción relacional es un RECORTE sobre la misma línea — si corta la
+      // fila, su lectura es un prefijo/sufijo de la lectura completa. Eso no es
+      // una segunda lectura que discrepa (no es `relacion_ambigua`): gana la
+      // que trae la línea entera, sea cual sea la confianza. Sin esta regla la
+      // forma de pago quedaba «Tarjeta de» del recorte y en revisión.
+      const relCompletaRect =
+        !mismaLectura &&
+        !!normRect &&
+        (normRel.startsWith(normRect + ' ') || normRel.endsWith(' ' + normRect));
+      const rectCompletaRel =
+        !mismaLectura &&
+        !!normRel &&
+        (normRect.startsWith(normRel + ' ') || normRect.endsWith(' ' + normRel));
       if (
         !valorFinal ||
         (!rectCumple && relCumple) ||
-        (rectCumple === relCumple && !mismaLectura && confRel > confRect + 0.15)
+        relCompletaRect ||
+        (rectCumple === relCumple && !mismaLectura && !relCompletaRect && !rectCompletaRel && confRel > confRect + 0.15)
       ) {
         valorFinal = rel.texto;
         confFinal = rel.conf;
+        valorDeRel = true;
         base.banderas.push('extraccion_relacional');
-      } else if (rectCumple && relCumple && !mismaLectura && Math.abs(confRel - confRect) <= 0.15) {
+      } else if (
+        rectCumple && relCumple && !mismaLectura &&
+        !relCompletaRect && !rectCompletaRel &&
+        Math.abs(confRel - confRect) <= 0.15
+      ) {
         base.banderas.push('relacion_ambigua');
       }
     }
   }
-  // CORRECCIÓN post-verificación: rescate de VALOR desde el mapa limpio. Solo
-  // cuando el mapa primario no produjo texto en el rect Y la zona tiene tinta
-  // real (una zona vacía de verdad — campo opcional en blanco — no paga la
-  // 2ª pasada). El texto binarizado pierde puntuación fina: por eso el
-  // primario siempre gana y este es SOLO un rescate, con bandera auditable.
-  if (!valorFinal && rescateMapa && ratio > 0) {
-    if (!lineasRescate) lineasRescate = await rescateMapa.obtenerLineas();
-    const rescateValor = textoEnRect(lineasRescate, resuelto.rect, canvas.width, canvas.height);
-    if (rescateValor.texto) {
-      valorFinal = rescateValor.texto;
-      confFinal = rescateValor.conf;
-      base.banderas.push('valor_rescate_anti_tachon');
-    }
-  }
+  // Guard de honestidad: si la banda deja palabras de la MISMA línea fuera del
+  // rect, el valor leído es un fragmento. Con `extraccion` declarada el sufijo
+  // de la línea es intencional y el guard no aplica.
+  const valorCortado =
+    !!valorFinal &&
+    (!campo.extraccion || campo.extraccion.modo === 'rect') &&
+    lineasCortadasEnRect(lineas, resuelto.rect, canvas.width, canvas.height);
+  if (valorCortado) base.banderas.push('valor_cortado');
   base.conf = confFinal;
+  // Overlay por palabra (ADITIVO 2026-12-08): publica las palabras OCR reales
+  // del ancla y del valor con bbox normalizado. Solo con un ancla/respaldo
+  // hallado en el OCR real (nunca con proyección/arnés) y solo para texto.
+  // No toca lectura ni dictamen: es evidencia visual para el verificador.
+  if (
+    campo.tipo === 'texto' &&
+    resuelto.ancla_rect &&
+    (resuelto.fuente === 'ancla' || resuelto.fuente === 'respaldo')
+  ) {
+    const aPalabra = (
+      p: { texto: string; conf: number | null; bbox: [number, number, number, number] },
+      rol: 'ancla' | 'valor',
+    ): PalabraResultado => ({
+      texto: p.texto,
+      x: Math.min(Math.max(p.bbox[0] / canvas.width, 0), 1),
+      y: Math.min(Math.max(p.bbox[1] / canvas.height, 0), 1),
+      w: Math.min(Math.max((p.bbox[2] - p.bbox[0]) / canvas.width, 0), 1),
+      h: Math.min(Math.max((p.bbox[3] - p.bbox[1]) / canvas.height, 0), 1),
+      conf: Number.isFinite(p.conf) ? p.conf : null,
+      rol,
+    });
+    const piezasAncla = textoEnRect(
+      lineas, resuelto.ancla_rect, canvas.width, canvas.height,
+    ).piezas;
+    const piezasValor = valorDeRel && rel ? rel.palabras : global.piezas;
+    const palabras = [
+      ...piezasAncla.map((p) => aPalabra(p, 'ancla')),
+      ...piezasValor.map((p) => aPalabra(p, 'valor')),
+    ];
+    if (palabras.length) base.palabras = palabras;
+  }
   // N-9/G-3: el OCR puede no reportar confianza (null). Ese caso es "sin
   // señal", NO un 50-60% inventado: se registra como sin_confianza_ocr.
   if (valorFinal && confFinal === null) base.banderas.push('sin_confianza_ocr');
   if (!valorFinal) {
     base.banderas.push('ocr_vacio');
     if (ratio < umbralCampo * 0.6) base.banderas.push('zona_vacia');
-  }
-  // Rescate 1 (ruta histórica, plan FASE 1): el mapa global no produjo texto
-  // utilizable (vacío, sin confianza, conf < 0.5 o patrón incumplido) y el
-  // molde declara `realce` → recorte dedicado con realce/Otsu y psm 7/8/13,
-  // exactamente como antes. Preserva el camino donde un recorte ampliado lee
-  // lo que el OCR global perdió. EXCEPCIÓN (real-fotos 2026-11-25): si la zona
-  // se midió VACÍA (`zona_vacia` = casi sin tinta), el rescate se omite — en
-  // un formulario en blanco amplificar y binarizar solo inventa glifos
-  // legibles ('de', '2024') y un vacío medido es más honesto que un 74% de
-  // confianza fantasma. Con tinta escasa (sin la bandera) el rescate corre.
-  if (
-    campo.realce &&
-    !base.banderas.includes('zona_vacia') &&
-    (!valorFinal || !cumplePatron(valorFinal) || confFinal === null || confFinal < 0.5)
-  ) {
-    // Reintento con realce (grises + contraste percentil + ampliación 4x) y,
-    // si sigue fallando, con binarización Otsu y psm 8/13 — misma ruta que la
-    // relectura del ID del acta. También se reintenta cuando la primera lectura
-    // tiene confianza muy baja (fotos borrosas: acepta basura que cumpla el
-    // patrón). El primer intento es gris plano amplificado (sin estiramiento:
-    // el estiramiento puede sobre-amplificar la textura del papel y romper el
-    // OCR). Se acepta la primera lectura que cumpla con más confianza.
-    const grayBase = canvasGrayscale(rec.crop);
-    const gray4 = document.createElement('canvas');
-    gray4.width = Math.min(4000, grayBase.width * 4);
-    gray4.height = Math.min(4000, Math.max(1, Math.round((grayBase.height * gray4.width) / grayBase.width)));
-    const g4ctx = gray4.getContext('2d', { willReadFrequently: true })!;
-    g4ctx.imageSmoothingEnabled = true;
-    g4ctx.imageSmoothingQuality = 'high';
-    g4ctx.drawImage(grayBase, 0, 0, gray4.width, gray4.height);
-    const realzado = canvasRealce(rec.crop, 4);
-    const variantesTodas: Array<{ c: HTMLCanvasElement; psm: '6' | '7' | '8' | '13' }> = [
-      { c: gray4, psm: '7' },
-      { c: realzado, psm: '7' },
-      { c: canvasOtsu(realzado), psm: '7' },
-      { c: realzado, psm: '8' },
-      { c: realzado, psm: '13' },
-      { c: canvasOtsu(realzado), psm: '13' },
-    ];
-    // F3: presupuesto acota las variantes (default 6 = histórico completo).
-    const variantes = variantesTodas.slice(0, rescatePresupuesto ?? variantesTodas.length);
-    for (const v of variantes) {
-      const re = await proveedorOcr().ocrTextoUnico(v.c, { whitelist: campo.whitelist, psm: v.psm });
-      const limpioRe = re.texto.replace(/\s+/g, ' ').trim();
-      if (!limpioRe) continue;
-      if (cumplePatron(limpioRe) && (!valorFinal || (re.conf !== null && (confFinal === null || re.conf > confFinal)))) {
-        valorFinal = limpioRe;
-        confFinal = re.conf;
-        base.banderas.push('realce_retry');
-        break;
-      }
-      if (!valorFinal && !cumplePatron(limpioRe)) {
-        // Sin primera lectura: se guarda la lectura dudosa para que el humano
-        // la vea, pero el estado NUNCA es ok (no se inventa un valor).
-        valorFinal = limpioRe;
-        confFinal = re.conf;
-        base.banderas.push('realce_retry', 'patron_no_cumple');
-        break;
-      }
-    }
-  }
-  // Rescate 2 — FASE 4 (plan extracción relacional, anti-tachón): limpieza
-  // morfológica LOCAL del recorte (apertura 1D que elimina trazos largos
-  // horizontales/verticales = tachones) + re-OCR. SOLO campos OBLIGATORIOS
-  // con tinta real en la zona y lectura aún inválida tras el mapa global y
-  // el realce. Nunca global: en un documento limpio las letras finas no se
-  // tocan (el kernel de apertura escala con el ancho del recorte).
-  if (
-    campo.obligatorio &&
-    ratio > 0 &&
-    (!valorFinal || confFinal === null || confFinal < 0.5 || !cumplePatron(valorFinal))
-  ) {
-    const rescate = await rescateAntiTachon(rec.crop, campo.whitelist, (rescatePresupuesto ?? 6) <= 3);
-    if (rescate) {
-      const limpioRescate = rescate.texto.replace(/\s+/g, ' ').trim();
-      const confRescate = rescate.conf;
-      if (
-        limpioRescate &&
-        cumplePatron(limpioRescate) &&
-        confRescate !== null &&
-        confRescate >= 0.5
-      ) {
-        valorFinal = limpioRescate;
-        confFinal = confRescate;
-        base.banderas.push('rescate_anti_tachon');
-      } else {
-        // Se mantiene el resultado original (o vacío) y se deja la bandera
-        // honesta: el rescate no mejoró la lectura.
-        base.banderas.push('rescate_fallido');
-      }
-    } else {
-      base.banderas.push('rescate_fallido');
-    }
   }
   if (!valorFinal) return base;
   // G-8: extraer subvalor y validar el patrón ANCLADO.
@@ -2596,6 +2576,9 @@ async function evaluarCampo(
   );
   if (dictamen.bandera) base.banderas.push(dictamen.bandera);
   base.estado = dictamen.estado;
+  // Un fragmento de línea no se certifica: el patrón puede cumplirse por
+  // casualidad sobre el corte (medido: «…suministro de . .» del concepto).
+  if (valorCortado && base.estado === 'ok') base.estado = 'requiere_revision';
   return base;
 }
 
@@ -2767,7 +2750,11 @@ export function parsearFechaTexto(valor: string): number | null {
     'ene', 'feb', 'mar', 'abr', 'may', 'jun',
     'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
   ];
-  m = /(\d{1,2})\s+(?:de\s+)?([a-záéíóúñ]{3,12})\s+(?:de\s+)?(\d{4})/.exec(s);
+  // «02 de febrero de 2026» / «24 noviembre 2026» / «24 nov 2026» y la variante
+  // medida en la referencia limpia del dueño (2026-12-07): el OCR pega «de» al
+  // año («de2026»). El espacio perdido no cambia la fecha; sin esta tolerancia
+  // el acta quedaba NO EVALUABLE con el dato legible en el papel.
+  m = /(\d{1,2})\s+(?:de\s*)?([a-záéíóúñ]{3,12}?)\s*(?:de\s*)?(\d{4})/.exec(s);
   if (m) {
     const mesTxt = plegarDiacriticos(m[2]).slice(0, 3);
     // Alias del dominio: «setiembre» (variante hispana de septiembre).
@@ -2799,6 +2786,14 @@ export function evaluarValidaciones(
       salidas.push(evaluarValidacionRango(v, porId));
       continue;
     }
+    if (v.regla === 'iban') {
+      salidas.push(evaluarValidacionIban(v, porId));
+      continue;
+    }
+    if (v.regla === 'identidad') {
+      salidas.push(evaluarValidacionIdentidad(v, porId));
+      continue;
+    }
     const parseado = parsearIgualdad(v.expresion);
     const implicados = new Set<string>();
     if (!parseado) {
@@ -2808,6 +2803,7 @@ export function evaluarValidaciones(
         ok: null,
         detalle: 'Expresión inválida (se espera: id == id + id + … + números)',
         campos: [],
+        severidad: v.severidad ?? 'bloqueante',
       });
       continue;
     }
@@ -2844,6 +2840,7 @@ export function evaluarValidaciones(
         ok: null,
         detalle: `No evaluable: sin lectura de ${[...new Set(faltantes)].join(', ')}`,
         campos: [...implicados],
+        severidad: v.severidad ?? 'bloqueante',
       });
       continue;
     }
@@ -2861,6 +2858,7 @@ export function evaluarValidaciones(
         ? `${nIzq} == ${sumaDer}${tolerancia ? ` (tol ±${tolerancia})` : ''}`
         : `${nIzq} ≠ ${sumaDer} — la lectura de cierre no cuadra con los componentes`,
       campos: [...implicados],
+      severidad: v.severidad ?? 'bloqueante',
     });
   }
   return salidas;
@@ -2885,6 +2883,7 @@ function evaluarValidacionRango(
       ok: null,
       detalle: 'Expresión inválida (se espera: fecha_id >= fecha_id | fecha_id <= fecha_id)',
       campos: [],
+      severidad: v.severidad ?? 'bloqueante',
     };
   }
   const rIzq = porId.get(parseado.izq);
@@ -2901,6 +2900,7 @@ function evaluarValidacionRango(
       ok: null,
       detalle: `No evaluable: fecha ilegible en ${ilegibles.join(', ')}`,
       campos,
+      severidad: v.severidad ?? 'bloqueante',
     };
   }
   const cumple = parseado.op === '>=' ? tIzq >= tDer : tIzq <= tDer;
@@ -2914,6 +2914,7 @@ function evaluarValidacionRango(
       ? `${f1} ${parseado.op} ${f2} — coherentes`
       : `${f1} ${parseado.op === '>=' ? '<' : '>'} ${f2} — incoherencia de fechas (revisar el documento)`,
     campos,
+    severidad: v.severidad ?? 'bloqueante',
   };
 }
 
@@ -2926,46 +2927,6 @@ function fechaLegible(t: number): string {
 }
 
 // ---- evaluación de un documento completo ----
-
-/**
- * Rota un canvas 90/180/270° en sentido HORARIO (sondeo de orientación,
- * Fase 3.3 ampliada 2026-11-30). Mapeo de píxeles explícito, no `ctx.rotate`:
- * el transform con ángulo no lo soporta el arnés sin DOM de los tests y el
- * resultado debe ser determinista px a px. 90/270 intercambian dims — la salida
- * está en el MARCO DEL DOCUMENTO, que es el marco en que el molde declaró sus
- * rects, por eso la página se evalúa sobre el canvas rotado y no sobre el original.
- */
-function rotarCanvas(canvas: HTMLCanvasElement, grados: number): HTMLCanvasElement {
-  const g = ((Math.round(grados / 90) * 90) % 360 + 360) % 360;
-  if (g === 0) return canvas;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return canvas;
-  const w = canvas.width;
-  const h = canvas.height;
-  const src = ctx.getImageData(0, 0, w, h);
-  const dw = g === 180 ? w : h;
-  const dh = g === 180 ? h : w;
-  const out = document.createElement('canvas');
-  out.width = dw;
-  out.height = dh;
-  const octx = out.getContext('2d', { willReadFrequently: true })!;
-  const dst = octx.createImageData(dw, dh);
-  for (let y = 0; y < dh; y++) {
-    for (let x = 0; x < dw; x++) {
-      // origen (sx, sy) según el ángulo, con el mismo muestreo vecino más cercano
-      const sx = g === 90 ? y : g === 270 ? w - 1 - y : w - 1 - x;
-      const sy = g === 90 ? h - 1 - x : g === 270 ? x : h - 1 - y;
-      const s = (sy * w + sx) * 4;
-      const d = (y * dw + x) * 4;
-      dst.data[d] = src.data[s];
-      dst.data[d + 1] = src.data[s + 1];
-      dst.data[d + 2] = src.data[s + 2];
-      dst.data[d + 3] = src.data[s + 3];
-    }
-  }
-  octx.putImageData(dst, 0, 0);
-  return out;
-}
 
 /** Intersección-sobre-unión de dos rects normalizados. */
 function iou(a: RectNorm, b: RectNorm): number {
@@ -3114,7 +3075,7 @@ export function endurecerRescateSinCorroborar(
  * dejó pasar — medido con la foto 02 del banco: «Forma de pago» realzaba
  * `Transferencia bancaria — cuenta ES91 2100…` y el OCR devolvió
  * `—ensterencia _Transferen…`, que salía con chip verde a conf 0,58.
- * Corre DESPUÉS de todas las pasadas (ancla → banda fina
+ * Corre DESPUÉS de todas las pasadas (ancla
  * → arnés → tinta → rúbrica → grupos), que es cuando `fuente`/banderas son
  * definitivas. Documento limpio: ningún campo llega aquí con bandera inferida, así
  * que el coste en revisiones es cero — solo revisa lo que el motor no leyó.
@@ -3122,7 +3083,6 @@ export function endurecerRescateSinCorroborar(
 export const BANDERAS_INFERIDAS = [
   'ancla_inferida',
   'lectura_inferida_patron',
-  'ancla_rescate_anti_tachon',
   'rotulo_hermano',
   'valor_de_respaldos',
 ] as const;
@@ -3986,12 +3946,20 @@ export function proyectarPorArnes(
     // toda la hoja no se sostiene (conf 0,50-0,61) y el papel, en cambio, tiene la
     // raya impresa dónde firmar — evidencia LOCAL que no necesita el modelo global.
     const fuenteTinta = opts?.canvas ? fuenteParaTinta(opts.canvas, opts.canvasTinta, campo) : null;
+    const esperadoTinta = geometriaSolida && afinSeguro ? rectTinta ?? ref : ref;
+    // El rótulo se pasa en el MISMO cuadro que `esperadoTinta`: si la caja viene
+    // proyectada, la palabra también. `r.ancla_rect` ya es real (frame de la foto).
+    const anclaDeclarada = campo.tipo === 'firma' ? campo.ancla?.rect : undefined;
+    const rotuloLocal =
+      r.ancla_rect ??
+      (anclaDeclarada && esperadoTinta !== ref ? proyectarRect(anclaDeclarada) ?? anclaDeclarada : anclaDeclarada);
     const local =
       tintaProyectable && fuenteTinta
         ? anclaLocal(
             fuenteTinta,
-            geometriaSolida && afinSeguro ? rectTinta ?? ref : ref,
+            esperadoTinta,
             campo.tipo === 'firma' ? 'firma' : 'celda',
+            rotuloLocal,
           )
         : null;
     if (!geometriaSolida) {
@@ -4083,10 +4051,28 @@ export function proyectarPorArnes(
       // MEDIDO en el A56 con la foto del recibo impreso sin firmar, zona del molde
       // h=0,055 → caja impresa h=0,088 con delta 0,0162. El ancho siempre es el del
       // molde — el ancla reubica y encuadra la franja, nunca la ensancha.
-      proyectado = local.caja;
+      // `confirmada` es el otro extremo del mismo testimonio: las reglas del papel
+      // caen DONDE LA GEOMETRÍA YA PONÍA la caja, así que no se mueve un píxel pero
+      // la franja SÍ se mide. Medido 2026-12-09 en el recorte del dueño, el campo
+      // esperaba 0,8746..0,9742 sobre las reglas impresas 0,8722..0,9689: el `null`
+      // por insignificancia tiraba la evidencia y la firma quedaba sin verificar.
+      proyectado = local.confirmada ? esperadoTinta : local.caja;
       r.recorteDelta = local.delta;
-      const bandera = local.senal === 'regla' ? 'recorte_guiado_por_regla' : 'recorte_guiado_por_caja';
+      const bandera = local.confirmada
+        ? 'recorte_confirmado_por_papel'
+        : local.senal === 'regla'
+          ? 'recorte_guiado_por_regla'
+          : 'recorte_guiado_por_caja';
       if (!r.banderas.includes(bandera)) r.banderas.push(bandera);
+      // El rótulo que sembró la caja vive DENTRO de ella (la palabra «Firma» está
+      // impresa en el recuadro donde se firma): se descuenta al medir como en la vía
+      // de proyección, si no la propia etiqueta del papel contaría como trazo.
+      if (campo.tipo === 'firma' && rotuloLocal) anclaProyectada = rotuloLocal;
+      // 2026-12-09 — la caja la afirmó el PAPEL (sus reglas impresas), no la plantilla:
+      // «no hubo ancla» queda superada, como hace `aplicarEscalonTinta`. Sin esto, un
+      // recorte FIRMADO mediría bien pero `lecturaVerificada` lo contaría como no leído.
+      const iAncla = r.banderas.indexOf('ancla_no_encontrada');
+      if (iAncla >= 0) r.banderas.splice(iAncla, 1);
     } else if (hermana) {
       proyectado = hermana.caja;
       anclaProyectada = hermana.rotulo;
@@ -4116,6 +4102,9 @@ export function proyectarPorArnes(
     if (anclaProyectada) r.ancla_rect = anclaProyectada;
     r.rect = proyectado;
     r.fuente = 'arnes';
+    // La proyección no leyó estas palabras del OCR real: el overlay por
+    // palabra no aplica (fallback al recuadro clásico en el verificador).
+    r.palabras = undefined;
     // La posición ya no es la banda estática: el flag de fallback sin
     // verificar deja de aplicar (la geometría la sustituyó). En texto se
     // conserva `ancla_no_encontrada` y se añade `ancla_inferida`.
@@ -4123,7 +4112,9 @@ export function proyectarPorArnes(
     if (iFb >= 0) r.banderas.splice(iFb, 1);
     if (huerfanoTexto) {
       r.banderas.push('ancla_inferida');
-    } else {
+    } else if (!local?.confirmada) {
+      // Con `confirmada` la caja no viene de la proyección: viene del papel, que
+      // coincide con ella. Decir «proyectada» taparía al testigo real.
       r.banderas.push('zona_proyectada');
     }
     if (escalaPorRecorte(afin) && !r.banderas.includes('arnes_escala_por_recorte')) {
@@ -4223,6 +4214,7 @@ export function proyectarPorArnes(
         r.rect = proyectado;
         anclaProyectada = null;
         r.ancla_rect = null;
+        r.palabras = undefined;
       }
     }
     if (!opts?.canvas) {
@@ -4417,10 +4409,19 @@ export function aplicarEscalonTinta(
     // rect de plantilla del ancla. NUNCA la caja del propio campo: ahí es donde va el
     // trazo, y excluirlo mataría el escalón.
     const rotulo = r.ancla_rect ?? campo.ancla?.rect;
+    // 2026-12-08 — RAYAS IMPRESAS fuera ANTES de los componentes conexos: con la
+    // rúbrica cruzando el rótulo/marco, tinta y raya forman UN componente y el
+    // bbox medido era el marco entero (MEDIDO en la hoja del dueño: 0,82×0,26 de
+    // página; en el A56 la firma del emisor salió «ok» con esa caja que se tragaba
+    // las dos firmas). La supresión parte la fusión y deja los bucles del trazo
+    // como candidatos; el resto de la cadena sigue midiendo sobre el crop con su
+    // propia binarización (sin rayas), como siempre.
+    const quitarRayaHorizPx = Math.max(24, Math.round(fuente.width * 0.1));
     const res = buscarRubrica(fuente, banda, {
       cfg: { minTrazos: 1 },
       altoRenglonPx,
       rotulo: rotulo && rotulo.w > 0 && rotulo.h > 0 ? rotulo : undefined,
+      quitarRayaHorizPx,
     });
     if (!res.candidatos.length) continue;
     tocados++;
@@ -4502,8 +4503,14 @@ export function aplicarEscalonTinta(
       r.crop = cap?.crop ?? null;
       r.crop_dims = cap?.dims ?? null;
     }
-    const iFb = r.banderas.indexOf('fallback_no_verificado');
-    if (iFb >= 0) r.banderas.splice(iFb, 1);
+    // El trazo medido ES la evidencia de ubicación: las banderas que solo decían
+    // «no hubo ancla / el respaldo no se verificó» quedan superadas. Dejarlas puestas
+    // hace que `nuncaOk` degrade un cierre que la tinta sí probó (regla 5: los dos
+    // cuadros —lista y diagnóstico— no pueden contradecirse).
+    for (const superada of ['fallback_no_verificado', 'ancla_no_encontrada']) {
+      const iB = r.banderas.indexOf(superada);
+      if (iB >= 0) r.banderas.splice(iB, 1);
+    }
     if (!r.banderas.includes('rubrica_detectada')) r.banderas.push('rubrica_detectada');
     r.estado = 'ok';
   }
@@ -4558,26 +4565,54 @@ export function marcarAproximadoTinta(
  * la IA del engaño desaparece (el falso positivo electoral ya no se reporta
  * como firma válida).
  */
-function marcarColisiones(resultados: ResultadoCampoUniversal[]): void {
+function normalizarValorTexto(valor: string): string {
+  return valor.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+export function marcarColisiones(resultados: ResultadoCampoUniversal[]): void {
   const conRect = resultados.filter((r) => r.rect);
   for (let i = 0; i < conRect.length; i++) {
     for (let j = i + 1; j < conRect.length; j++) {
       const a = conRect[i];
       const b = conRect[j];
-      const mismaFirma = a.tipo === 'firma' && b.tipo === 'firma' && a.ancla_rect && b.ancla_rect &&
+      const rectsSePisan = iou(a.rect!, b.rect!) > IOU_COLISION;
+      // Campos de TEXTO atómicos que comparten bloque (misma zona impresa) pero
+      // extraen piezas distintas con patrones distintos NO son una colisión de
+      // ancla: cada uno leyó su propio token del mismo párrafo. Si ambos
+      // devolvieran el mismo texto, sí lo serían (dos anclas en una etiqueta).
+      const textosDistintos =
+        a.tipo === 'texto' &&
+        b.tipo === 'texto' &&
+        typeof a.valor === 'string' &&
+        typeof b.valor === 'string' &&
+        a.valor.trim() !== '' &&
+        b.valor.trim() !== '' &&
+        normalizarValorTexto(a.valor) !== normalizarValorTexto(b.valor);
+      if (textosDistintos) continue;
+      // Dos firmas con la MISMA etiqueta («Firma» izquierda y derecha) comparten
+      // ancla_rect por calibración, pero si sus rects de medición no se pisan
+      // son zonas distintas: no es colisión, es una etiqueta repetida.
+      const mismaEtiqueta = a.tipo === 'firma' && b.tipo === 'firma' && a.ancla_rect && b.ancla_rect &&
         iou(a.ancla_rect, b.ancla_rect) > IOU_COLISION;
-      if (!mismaFirma && iou(a.rect!, b.rect!) <= IOU_COLISION) continue;
+      if (mismaEtiqueta && !rectsSePisan) {
+        for (const r of [a, b]) {
+          if (!r.banderas.includes('etiqueta_compartida')) r.banderas.push('etiqueta_compartida');
+        }
+        continue;
+      }
+      if (!rectsSePisan && !mismaEtiqueta) continue;
+      const colisionFirma = a.tipo === 'firma' && b.tipo === 'firma';
       for (const r of [a, b]) {
         if (!r.banderas.includes('ancla_colision')) r.banderas.push('ancla_colision');
-        if (mismaFirma) {
+        if (colisionFirma) {
           r.estado = 'requiere_revision';
           r.valor = null;
           r.conf = null;
           r.ratio = null;
           r.firma = null;
           r.marca = null;
-          r.crop = null;
-          r.crop_dims = null;
+          // La evidencia (crop) se conserva SIEMPRE: sin recorte no hay prueba
+          // visual — el nulling de `crop` fue lo que dejó ciego al diagnóstico.
           r.banderas = r.banderas.filter((flag) => !['firma_ausente', 'firma_dudosa', 'trazos_insuficientes'].includes(flag));
         } else if (r.estado === 'ok') {
           r.estado = 'requiere_revision';
@@ -4726,7 +4761,7 @@ export async function evaluarDocumentoUniversal(
     /** Plan primera ola (Fase 4): líneas OCR YA calculadas por el router
      *  sobre la MISMA imagen de la página 1 — se reutilizan en vez de lanzar
      *  un segundo Tesseract de página completa (una sola pasada, menos
-     *  latencia). Páginas N>1 y el flip 180° siguen haciendo su propio OCR. */
+     *  latencia). Las páginas N>1 siguen haciendo su propio OCR. */
     lineas?: LineaOcr[];
     /** Confianza media del OCR reutilizado (la del proveedor del router). */
     ocrConf?: number;
@@ -4736,16 +4771,9 @@ export async function evaluarDocumentoUniversal(
     cajasLayout?: CajaLayout[];
     /** FASE 5: desactiva el arnés (comportamiento idéntico a FASE 1b). */
     arnes?: boolean;
-    /** F3: tope de variantes de realce por campo (default 6 = histórico). */
-    rescatePresupuesto?: number;
     /** Dictamen HTR por confianza (null = regla histórica: htr obligatorio
      *  siempre a revisión). Ver `evaluarCampo`. */
     htrConfDictamen?: number | null;
-    /** v3.4.0 (plan §O fase 5): segundo pase de BANDA FINA — si tras la
-     *  primera pasada quedan ≥2 obligatorios sin ancla o ≥1 con conf < 0.7, se
-     *  recorta esa banda, se relée con PSM 6 (×3) y se fusionan las líneas
-     *  (IoU > 0.6). Requiere `ocrLinesPsm` en el proveedor. Default ON. */
-    segundoPaseBanda?: boolean;
     /**
      * RECORTE DE TINTA EN B/W (petición del dueño, 2026-11-30): canvas del
      * filtro de Tamiz (unsharp + sombras + Bradley-Roth + despeckle) por
@@ -4778,10 +4806,6 @@ export async function evaluarDocumentoUniversal(
      * ⇒ topes históricos idénticos.
      */
     recortes?: (SenalRecortePagina | null | undefined)[];
-    /** Apaga el sondeo de orientación de 4 vientos (default ON). Con `false` el
-     *  motor se comporta exactamente como antes de 2026-11-30 (solo flip 180 en
-     *  páginas ≥ 2), útil para medir el coste del sondeo. */
-    sondeoOrientacion?: boolean;
     /** Apaga el escalón de RÚBRICA por tinta (default ON). `false` ⇒ ninguna
      *  firma se reubica por trazo: comportamiento idéntico al de la ronda #31. */
     rubrica?: boolean;
@@ -4803,23 +4827,17 @@ export async function evaluarDocumentoUniversal(
   const medicionBruta = opts?.medicionBruta !== false;
   const paginas: ResultadoPaginaUniversal[] = [];
   let ocrMs = 0;
-  /** ms de OCR GASTADOS EN EL SONDEO de orientación (sub-métrica de `ocr_ms`:
-   *  documento sano ⇒ 0, y así se puede auditar el coste del sondeo). */
-  let sondeoMs = 0;
   const motorT0 = performance.now();
-  const rotaciones: { pagina: number; grados: number }[] = [];
   const paginasEquivocadas: number[] = [];
   // MÉTRICA DE DIAGNÓSTICO (petición del dueño 2026-11-30): cuántas anclas
   // podían leerse y cuántas se leyeron de verdad. Sin este número el «documento no
   // identificado» y el «el OCR no pasó del título» son el mismo síntoma en el
-  // historial. `noIdentificados` guarda los rótulos buscados y las orientaciones
-  // probadas: es lo que hay que ver para distinguir «no es este documento» de
-  // «no se lee».
-  const noIdentificados: { pagina: number; buscadas: string[]; rotaciones: number[] }[] = [];
+  // historial. `noIdentificados` guarda los rótulos buscados: es lo que hay que ver
+  // para distinguir «no es este documento» de «no se lee».
+  const noIdentificados: { pagina: number; buscadas: string[] }[] = [];
   const anclasLectoras = { declaradas: 0, encontradas: 0 };
   const objetivosPorPagina: boolean[] = [];
   const vocabPagina: string[][] = [];
-  const gradosSondeados: number[][] = [];
 
   // Primera pasada por página: OCR + campos.
   const anclasPorPagina: boolean[] = [];
@@ -4827,7 +4845,7 @@ export async function evaluarDocumentoUniversal(
     const canvas = canvases[p];
     // Recorte de tinta: el B/W de ESTA página si la app lo pasó (las dims
     // iguales las exige `fuenteParaTinta`); null = comportamiento histórico.
-    let pageTinta: HTMLCanvasElement | null = opts?.canvasesBw?.[p] ?? null;
+    const pageTinta: HTMLCanvasElement | null = opts?.canvasesBw?.[p] ?? null;
     onProgreso?.(`OCR página ${p + 1}/${canvases.length}...`);
     // Fase 4 (plan primera ola): la página 1 reutiliza las líneas del router
     // (misma imagen, mismo PSM de página completa) — un solo OCR de página.
@@ -4841,25 +4859,16 @@ export async function evaluarDocumentoUniversal(
     }
 
     const camposPagina = molde.campos.filter((c) => c.pagina === p + 1);
-    let pageCanvas = canvas;
 
     const conAnclas = camposPagina.filter(
       (c) =>
         (c.estrategia === 'ancla_relativa' || c.estrategia === 'ancla_relacional') &&
         c.ancla?.texto,
     );
-    // Fase 3.3 ampliada (2026-11-30): SONDEO DE ORIENTACIÓN DE 4 VIENTOS. Si el
-    // vocabulario de anclas del molde no aparece en la orientación recibida se
-    // prueban 90/180/270 —una pasada de OCR extra cada una, SOLO en este caso— y
-    // se evalúa la que más anclas lee. Corre también en la página 1: la foto que
-    // dio score 0 era una hoja tumbada sobre la mesa y el motor no tenía ningún
-    // canal para enderezarla (`normalizar.ts` pasa rotación fija 0).
-    //   * Documento sano: coste 0 de OCR extra, igual que antes.
-    //   * Empate o ninguno: se queda 0° (no rotar si no hace falta) y la página
-    //     sigue su camino a `posible_pagina_equivocada` / `documento_no_identificado`.
-    //   * Molde SIN anclas declaradas (zona_fija pura): el disparador pasa a ser el
-    //     VOCABULARIO de rótulos que el dueño escribió en el editor. Sin esto el
-    //     bucle no entraba nunca y una hoja tumbada volvía a dar score 0.
+    // Recuento de rótulos leídos: alimenta `anclasEnPagina` (evidencia de
+    // identificación) y el `motivo` de «documento no identificado». El molde SIN
+    // anclas declaradas (zona_fija pura) cuenta por el VOCABULARIO de rótulos que el
+    // dueño escribió en el editor, no por texto del papel (regla 6).
     const vocab = conAnclas.length ? [] : vocabDeRotulos(molde, p + 1);
     // Rótulos que se buscaron (para el `motivo` de «documento no identificado»:
     // hay que poder decir QUÉ se buscaba, no solo «0 anclas»).
@@ -4872,41 +4881,12 @@ export async function evaluarDocumentoUniversal(
         : contarRotulos(vocab, lines, w, h);
     const objetivo = conAnclas.length || vocab.length;
     const recortePagina: SenalRecortePagina | null = opts?.recortes?.[p] ?? null;
-    const probados: number[] = [];
     objetivosPorPagina.push(objetivo > 0);
     vocabPagina.push(buscados);
-    gradosSondeados.push(probados);
     anclasLectoras.declaradas += objetivo;
-    let gradosPagina = 0;
-    let hitsPagina = objetivo ? medir(ocr.lines, pageCanvas.width, pageCanvas.height) : 0;
-    if (objetivo > 0 && hitsPagina === 0 && opts?.sondeoOrientacion !== false) {
-      const prov = proveedorOcr();
-      // Referencia SIN rotar del B/W: cada candidato parte de ella (si no, una
-      // segunda aceptación acumularía rotaciones sobre la página ya girada).
-      const tintaBase = pageTinta;
-      for (const g of [90, 180, 270]) {
-        const rot = rotarCanvas(canvas, g);
-        const tRot = performance.now();
-        const ocrRot = await prov.ocrLines(rot);
-        const dt = performance.now() - tRot;
-        ocrMs += dt;
-        sondeoMs += dt;
-        probados.push(g);
-        const hits = medir(ocrRot.lines, rot.width, rot.height);
-        if (hits > hitsPagina) {
-          hitsPagina = hits;
-          gradosPagina = g;
-          pageCanvas = rot;
-          ocr = ocrRot;
-          // El recorte de tinta viaja CON la página (90/270 intercambian dims) o
-          // la medición de rúbrica y los recortes B/W caerían desalineados.
-          if (tintaBase) pageTinta = rotarCanvas(tintaBase, g);
-        }
-        if (hitsPagina >= objetivo) break; // ya lee todo lo que había que leer
-      }
-      if (gradosPagina !== 0) rotaciones.push({ pagina: p + 1, grados: gradosPagina });
-      else if (p >= 1) paginasEquivocadas.push(p + 1);
-    }
+    const hitsPagina = objetivo ? medir(ocr.lines, canvas.width, canvas.height) : 0;
+    // Página ≥ 2 que no lee ni un rótulo: casi seguro es OTRA hoja del documento.
+    if (objetivo > 0 && hitsPagina === 0 && p >= 1) paginasEquivocadas.push(p + 1);
 
     // FASE F3a: el vocabulario va a `evaluarCampo` tal cual lo produce el molde
     // (rótulos ESCRITOS por el dueño, regla 6 — nunca texto del papel). Es la cota
@@ -4914,88 +4894,18 @@ export async function evaluarDocumentoUniversal(
     // pagan en tiempo de Set y nada más.
     const rotulosPagina = vocabDeRotulos(molde, p + 1);
     const resultados: ResultadoCampoUniversal[] = [];
-    // CORRECCIÓN post-verificación: mapa OCR de RESCATE (P4 del diagnóstico),
-    // PEREZOSO y memoizado por página: solo se construye si algún campo pierde
-    // su ancla (o su valor) en el mapa primario — documento limpio: costo 0,
-    // se mantiene la métrica del plan «1 OCR por página».
-    let promesaMapaRescate: Promise<LineaOcr[]> | null = null;
-    const obtenerMapaRescate = (): Promise<LineaOcr[]> => {
-      if (!promesaMapaRescate) {
-        onProgreso?.(`Página ${p + 1}: rescate anti-tachón del mapa OCR (2ª pasada)...`);
-        promesaMapaRescate = mapaOcrRescate(pageCanvas).catch(() => []);
-      }
-      return promesaMapaRescate;
-    };
+    // Una página = una pasada OCR. El mapa `ocr.lines` NO se toca ni se completa
+    // después: sin re-OCR de texto impreso, sin fusión de líneas duplicadas.
     for (let i = 0; i < camposPagina.length; i++) {
       const c = camposPagina[i];
       onProgreso?.(`Página ${p + 1}: campo ${i + 1}/${camposPagina.length} — ${c.etiqueta}`);
-      const r = await evaluarCampo(c, pageCanvas, ocr.lines, previews, {
-        obtenerLineas: obtenerMapaRescate,
-      }, molde.herencia, opts?.rescatePresupuesto, opts?.htrConfDictamen ?? null, pageTinta,
+      const r = await evaluarCampo(c, canvas, ocr.lines, previews,
+        molde.herencia, opts?.htrConfDictamen ?? null, pageTinta,
         medicionBruta, rotulosPagina);
       // FASE 1b (plan extracción relacional): el fallback silencioso ya no
       // produce 'ok' en obligatorios (fin del falso positivo de firmas).
       endurecerFallbackNoVerificado(c, r);
       resultados.push(r);
-    }
-    // v3.4.0 (plan §O fase 5): SEGUNDO PASE DE BANDA FINA — solo con disparador
-    // (≥2 obligatorios sin ancla o ≥1 con conf < 0.7). Recorta la unión de sus
-    // zonas, relée con PSM 6 ampliada ×3 y COMPLETA el mapa OCR de la página
-    // (IoU > 0.6: las líneas primarias nunca se pisan). Re-evalúa los campos
-    // de la página con el mapa ampliado; solo los que MEJORAN a 'ok' llevan la
-    // bandera auditable `segundo_pase_banda`. Documento limpio ⇒ coste 0.
-    if (opts?.segundoPaseBanda !== false) {
-      const prov = proveedorOcr();
-      const trigger = decidirBandaFina(camposPagina, resultados);
-      const plan = trigger ? planDeBanda(trigger.zona, pageCanvas.width, pageCanvas.height) : null;
-      if (prov.ocrLinesPsm && trigger && plan) {
-        onProgreso?.(`Página ${p + 1}: segundo pase de banda fina (${trigger.campos.join(', ')})...`);
-        try {
-          const recorte = document.createElement('canvas');
-          recorte.width = plan.ancho;
-          recorte.height = plan.alto;
-          const ctx = recorte.getContext('2d', { willReadFrequently: true })!;
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(pageCanvas, plan.xPx, plan.yPx, plan.wPx, plan.hPx, 0, 0, plan.ancho, plan.alto);
-          const tBanda = performance.now();
-          const extra = await prov.ocrLinesPsm(recorte, { psm: '6' });
-          ocrMs += performance.now() - tBanda;
-          const remapeadas = extra.lines.map((l) => ({
-            texto: l.texto,
-            bbox: bboxDeBanda(l.bbox, plan),
-            palabras: l.palabras.map((w) => ({ ...w, bbox: bboxDeBanda(w.bbox, plan) })),
-          }));
-          const fusion = fusionarLineas(ocr.lines, remapeadas);
-          if (fusion.agregadas > 0) {
-            ocr = { lines: fusion.lineas, conf: ocr.conf };
-            const previos = new Map(resultados.map((r) => [r.id, r.estado]));
-            const nuevos: ResultadoCampoUniversal[] = [];
-            for (const c of camposPagina) {
-              const r = await evaluarCampo(
-                c,
-                pageCanvas,
-                ocr.lines,
-                previews,
-                { obtenerLineas: obtenerMapaRescate },
-                molde.herencia,
-                opts?.rescatePresupuesto,
-                opts?.htrConfDictamen ?? null,
-                pageTinta,
-                medicionBruta,
-                rotulosPagina,
-              );
-              endurecerFallbackNoVerificado(c, r);
-              if (previos.get(c.id) !== 'ok' && r.estado === 'ok') r.banderas.push('segundo_pase_banda');
-              nuevos.push(r);
-            }
-            resultados.length = 0;
-            resultados.push(...nuevos);
-          }
-        } catch {
-          // El segundo pase es ADITIVO: su fallo jamás cambia el resultado.
-        }
-      }
     }
     // FASE 5 (arnés geométrico): con ≥3 anclas textuales resueltas, los
     // campos que cayeron a referencia se re-ubican por PROYECCIÓN (afín desde
@@ -5006,8 +4916,8 @@ export async function evaluarDocumentoUniversal(
     let arnesPagina: DiagnosticoArnes | undefined;
     if ((opts?.arnes ?? true) && camposPagina.length) {
       arnesPagina =
-        proyectarPorArnes(camposPagina, resultados, ocr.lines, pageCanvas.width, pageCanvas.height, {
-          canvas: pageCanvas,
+        proyectarPorArnes(camposPagina, resultados, ocr.lines, canvas.width, canvas.height, {
+          canvas: canvas,
           canvasTinta: pageTinta,
           cajasLayout: opts?.cajasLayout,
           herencia: molde.herencia,
@@ -5037,17 +4947,16 @@ export async function evaluarDocumentoUniversal(
     // hundía el score a 11.
     const anclasEnPagina = Math.max(anclasLeidas, hitsPagina);
     // «DOCUMENTO NO IDENTIFICADO» (medición del dueño 2026-11-30): ni una sola
-    // ancla del molde apareció en la página, en NINGUNA orientación probada. NO
-    // cambia la geometría de las cajas (la regla «`fuente:'referencia'` no se
-    // pinta» sigue viva para el texto): es la SEÑAL que convierte un «score 0»
-    // mudo en un diagnóstico legible. Se mide aquí, tras el sondeo y el arnés,
-    // que es cuando el recuento de anclas es definitivo.
+    // ancla del molde apareció en la página. NO cambia la geometría de las cajas (la
+    // regla «`fuente:'referencia'` no se pinta» sigue viva para el texto): es la
+    // SEÑAL que convierte un «score 0» mudo en un diagnóstico legible. Se mide aquí,
+    // tras el arnés, que es cuando el recuento de anclas es definitivo.
     const noIdentificado = anclasEnPagina === 0 && objetivosPorPagina[p] === true;
     if ((opts?.rubrica ?? true) && camposPagina.length) {
       // Con arnés activo son su `zona_proyectada` / `rotulo_hermano` los que
       // mandan: el escalón solo entra donde el arnés NO corrigió la posición
       // (`arnes_geometria_insuficiente` o ni siquiera pudo correr por <3 anclas).
-      aplicarEscalonTinta(camposPagina, resultados, pageCanvas, pageTinta, {
+      aplicarEscalonTinta(camposPagina, resultados, canvas, pageTinta, {
         herencia: molde.herencia,
         previews,
         sinAnclas: noIdentificado,
@@ -5069,7 +4978,7 @@ export async function evaluarDocumentoUniversal(
     const encuadre = opts?.encuadre === false
       ? null
       : escalaDeEncuadre(camposPagina, resultados, arnesPagina);
-    aplicarEncuadreVisual(camposPagina, resultados, pageCanvas, pageTinta, previews, encuadre);
+    aplicarEncuadreVisual(camposPagina, resultados, canvas, pageTinta, previews, encuadre);
     // F1 (variante 1.1): detección de colisión de rects — DOS campos que miran
     // el mismo pedazo de papel es la firma del falso positivo de la auditoría.
     marcarColisiones(resultados);
@@ -5087,7 +4996,6 @@ export async function evaluarDocumentoUniversal(
       noIdentificados.push({
         pagina: p + 1,
         buscadas: vocabPagina[p] ?? [],
-        rotaciones: [0, ...(gradosSondeados[p] ?? [])],
       });
       for (const r of resultados) {
         if (!r.banderas.includes('anclas_de_la_pagina_ausentes')) r.banderas.push('anclas_de_la_pagina_ausentes');
@@ -5109,10 +5017,9 @@ export async function evaluarDocumentoUniversal(
     paginas.push({
       pagina: p + 1,
       ocr_conf: ocr.conf,
-      preview: previews ? canvasJpeg(pageCanvas, 900, 0.7) : undefined,
+      preview: previews ? canvasJpeg(canvas, 900, 0.7) : undefined,
       campos: resultados,
       arnes: arnesPagina,
-      rotacion: gradosPagina || undefined,
       documento_no_identificado: noIdentificado || undefined,
       recorte: recorteEcho,
       encuadre: encuadre ?? undefined,
@@ -5129,13 +5036,6 @@ export async function evaluarDocumentoUniversal(
     }
   } else {
     paginasEquivocadas.length = 0;
-  }
-  for (const { pagina, grados } of rotaciones) {
-    const pg = paginas.find((x) => x.pagina === pagina);
-    if (!pg) continue;
-    // El grado REAL, no un «180» fijo: el sondeo ahora prueba 90/180/270 y la UI
-    // necesita decir cuánto giró la página (bandera `rotacion_${grados}_corregida`).
-    for (const c of pg.campos) c.banderas.push(`rotacion_${grados}_corregida`);
   }
 
   // campos de páginas inexistentes
@@ -5176,6 +5076,9 @@ export async function evaluarDocumentoUniversal(
       for (const id of v.campos) corroborados.add(id);
       continue;
     }
+    // v2.7.0: la regla no aplica a ESTE documento (DNI sin letra, sin IBAN
+    // mencionado). Ni fallo ni no-evaluable: no se marca nada.
+    if (v.ok === null && v.aplicable === false) continue;
     for (const id of v.campos) {
       const r = porId.get(id);
       if (!r) continue;
@@ -5187,6 +5090,15 @@ export async function evaluarDocumentoUniversal(
       // validación de rango no pudo evaluarse. Con ok===false (cierre que NO
       // cuadra) la democión se mantiene: esa es la defensa principal.
       if (v.ok === false) {
+        if ((v.severidad ?? 'bloqueante') === 'advertencia') {
+          // v2.7.0: el molde declara que este control no bloquea (p. ej. CIF
+          // sintéticos de un formulario de práctica). Bandera visible, sin
+          // democión: el veredicto no se inventa en ninguna dirección.
+          if (!r.banderas.includes('validacion_advertencia')) {
+            r.banderas.push('validacion_advertencia');
+          }
+          continue;
+        }
         r.banderas.push('validacion_fallida');
         // La defensa principal: una lectura de cierre que no cuadra jamás
         // permanece en "ok" (las "2"≠17 y "9"≠17 de la auditoría mueren aquí).
@@ -5217,7 +5129,13 @@ export async function evaluarDocumentoUniversal(
     .map((c) => c.etiqueta);
   const requiereRevision =
     obligatoriosFaltantes.length > 0 ||
-    validaciones.some((v) => v.ok !== true) ||
+    // v2.7.0: `ok:null` + `aplicable:false` no es un fallo; un `ok:false` de
+    // severidad 'advertencia' tampoco bloquea (queda en banderas).
+    validaciones.some((v) =>
+      v.ok === false
+        ? (v.severidad ?? 'bloqueante') === 'bloqueante'
+        : v.ok === null && v.aplicable !== false,
+    ) ||
     todos.some((r) => r.estado === 'requiere_revision') ||
     todos.some((r) => r.banderas.includes('respaldo_obligatorio_ausente')) ||
     paginasEquivocadas.length > 0;
@@ -5229,16 +5147,13 @@ export async function evaluarDocumentoUniversal(
 
   // MOTIVO (plan §4): si alguna página no leyó ni una ancla, el resultado tiene que
   // PODER DECIR por qué. Se agregan las páginas, la unión de los rótulos buscados y
-  // la orientación sondeada, más el recuento anclas declaradas/encontradas — el
-  // número que separa «esto no es el documento del molde» de «el OCR no pasó del
-  // título». Ausente cuando todo ancló: un resultado sano no gana claves.
+  // el recuento anclas declaradas/encontradas — el número que separa «esto no es el
+  // documento del molde» de «el OCR no pasó del título». Ausente cuando todo ancló:
+  // un resultado sano no gana claves.
   const motivo: MotivoDocumento | undefined = noIdentificados.length
     ? {
         paginas: noIdentificados.map((n) => n.pagina),
         buscadas: [...new Set(noIdentificados.flatMap((n) => n.buscadas))].slice(0, 40),
-        rotaciones_probadas: [...new Set(noIdentificados.flatMap((n) => n.rotaciones))].sort(
-          (a, b) => a - b,
-        ),
         anclas_lectoras: { ...anclasLectoras },
       }
     : undefined;
@@ -5261,18 +5176,17 @@ export async function evaluarDocumentoUniversal(
       render_ms: Math.round(renderMs ?? 0),
       ocr_ms: Math.round(ocrMs),
       motor_ms: Math.round(Math.max(0, motorMs)),
-      sondeo_ms: Math.round(sondeoMs),
     },
   };
 }
 
 /** Recuento de anclas del molde que aparecen en un mapa OCR de página. Devuelve
- * NÚMERO y no booleano porque el sondeo de orientación (Fase 3.3 ampliada) tiene
- * que COMPARAR orientaciones, no solo saber si alguna apareció.
+ * NÚMERO porque `anclasEnPagina` lo suma al de campos resueltos, no porque sea un
+ * sí/no.
  *
- * `conRect=false` puntúa solo el TEXTO: con la página rotada el `rect` de
- * plantilla sigue en el marco original y la penalización de posición
- * (`1/(1+3d)`, Matiz 1 de Fase 2.6) hundiría un rótulo perfectamente leído. */
+ * `conRect=false` puntúa solo el TEXTO: la penalización de posición (`1/(1+3d)`,
+ * Matiz 1 de Fase 2.6) hundiría un rótulo perfectamente leído cuyo `rect` de
+ * plantilla no coincide con esta foto. */
 function contarAnclas(
   lines: LineaOcr[],
   campos: CampoUniversal[],
@@ -5314,9 +5228,9 @@ export function sospechaDeDatoVariable(texto: string): string | null {
 
 /**
  * VOCABULARIO DE RÓTULOS de una página: lo que el dueño ESCRIBIÓ en el editor al
- * delimitar el campo. Un molde de `zona_fija` pura no declara NINGUNA ancla, y el
- * sondeo de orientación necesita al menos una palabra que buscar — sin vocabulario
- * una hoja tumbada vuelve a dar score 0 porque el motor nunca entra al bucle.
+ * delimitar el campo. Un molde de `zona_fija` pura no declara NINGUNA ancla, y sin
+ * vocabulario el recuento de rótulos leídos da 0 siempre: la página se declararía
+ * ajena al molde aunque el OCR viera las etiquetas.
  * Fuentes (todas declaradas por el humano, nunca inventadas):
  *  * `campo.ancla.texto` (+ `desambiguadores`, `anclas[]`, `ancla_respaldo`),
  *  * `campo.etiqueta` — casi siempre es el rótulo impreso del campo,

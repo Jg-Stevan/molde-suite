@@ -112,10 +112,16 @@ describe('anclaLocal — la caja se apoya en el papel, no en la plantilla', () =
     expect(anclaLocal(comoCanvas(p), ESPERADA, 'firma')).toBeNull();
   });
 
-  test('la raya ya está en el canto declarado → NO mueve nada (insignificante)', () => {
+  test('la raya ya está en el canto declarado: el papel CONFIRMA la caja sin moverla', () => {
+    // 2026-12-09: antes esto devolvía `null` y el llamador no podía distinguir
+    // «el papel coincide» de «el papel no dice nada» — el campo se quedaba sin medir.
     const p = lienzo(W, H, 255);
     regla(p, yPx(0.701), 0, xPx(0.1), xPx(0.6));
-    expect(anclaLocal(comoCanvas(p), ESPERADA, 'firma')).toBeNull();
+    const out = anclaLocal(comoCanvas(p), ESPERADA, 'firma')!;
+    expect(out.confirmada).toBe(true);
+    expect(out.delta).toBeLessThan(ANCLA_INSIGNIA);
+    // La caja sigue siendo la del canto sobre la raya: el llamador decide no tocarla.
+    expect(Math.abs(out.caja.y + out.caja.h - 0.701)).toBeLessThan(0.006);
   });
 
   test('la raya fuera de la ventana de búsqueda no se usa (no es SU franja)', () => {
@@ -150,5 +156,69 @@ describe('anclaLocal — la caja se apoya en el papel, no en la plantilla', () =
     const p = lienzo(W, H, 255);
     regla(p, yPx(0.8), 0, xPx(0.1), xPx(0.6));
     expect(anclaLocal(comoCanvas(p), caja(0.15, 0.63, 0.4, 0), 'firma')).toBeNull();
+  });
+});
+
+describe('anclaLocal — el RÓTULO impreso («Firma») encuadra la caja', () => {
+  // Recorte real del dueño (741×931, medido 2026-12-09): la caja declarada termina en
+  // 0,8958 pero el recuadro impreso quedó en 0,8711..0,9689 — el pie se fue abajo con
+  // el recorte. Sin el rótulo como semilla, el canto elegía la raya de «Forma de pago»
+  // como borde de arriba, el delta salía insignificante y el campo NO se medía.
+  const ESPERADA = caja(0.1238, 0.8087, 0.3762, 0.0871);
+  const ROTULO = caja(0.2923, 0.8745, 0.0398, 0.008);
+  const hojaRecorte = () => {
+    const p = lienzo(W, H, 255);
+    for (const [y, x0, x1] of [
+      [0.8067, 0.0729, 0.5506],
+      [0.8314, 0.1916, 0.5506],
+      [0.8389, 0.0729, 0.5506],
+      [0.8636, 0.1849, 0.5506],
+      [0.8711, 0.0729, 0.5506],
+      [0.9689, 0.0729, 0.5506],
+    ] as [number, number, number][]) {
+      regla(p, yPx(y), 0, xPx(x0), xPx(x1));
+    }
+    return p;
+  };
+
+  test('sin rótulo el canto elige la raya de arriba: solo CONFIRMA, no reubica', () => {
+    // El caso que motivó la semilla: 0,8711 (raya de «Forma de pago») contra el canto
+    // declarado 0,8958 queda a delta < insignia, así que el recorte no se mueve.
+    const out = anclaLocal(comoCanvas(hojaRecorte()), ESPERADA, 'firma')!;
+    expect(out.confirmada).toBe(true);
+    expect(out.delta).toBeLessThan(ANCLA_INSIGNIA);
+  });
+
+  test('con rótulo: la caja es el par de reglas que lo ENCUADRA, no la raya de arriba', () => {
+    const out = anclaLocal(comoCanvas(hojaRecorte()), ESPERADA, 'firma', ROTULO)!;
+    expect(out.senal).toBe('caja');
+    expect(Math.abs(out.caja.y - 0.8722)).toBeLessThan(0.006);
+    expect(Math.abs(out.caja.y + out.caja.h - 0.9689)).toBeLessThan(0.006);
+    expect(out.caja.x).toBeCloseTo(0.1238, 6);
+    expect(out.caja.w).toBeCloseTo(0.3762, 6);
+    expect(out.delta).toBeGreaterThan(ANCLA_INSIGNIA);
+    expect(out.delta).toBeLessThan(0.12);
+  });
+
+  test('rótulo por debajo de la última raya: no hay par y manda el canto de siempre', () => {
+    const p = lienzo(W, H, 255);
+    regla(p, yPx(0.6), 0, xPx(0.1), xPx(0.6));
+    regla(p, yPx(0.8), 0, xPx(0.1), xPx(0.6));
+    const out = anclaLocal(comoCanvas(p), caja(0.15, 0.63, 0.4, 0.08), 'firma', caja(0.15, 0.85, 0.04, 0.008))!;
+    expect(out.senal).toBe('caja');
+    expect(Math.abs(out.caja.y - 0.606)).toBeLessThan(0.006);
+    expect(Math.abs(out.caja.y + out.caja.h - 0.8)).toBeLessThan(0.006);
+  });
+
+  test('un encuadre desproporcionado (3,5× la caja declarada) no se acepta', () => {
+    const p = lienzo(W, H, 255);
+    regla(p, yPx(0.6), 0, xPx(0.1), xPx(0.6));
+    regla(p, yPx(0.9), 0, xPx(0.1), xPx(0.6));
+    const out = anclaLocal(comoCanvas(p), ESPERADA, 'firma', caja(0.15, 0.7, 0.04, 0.008))!;
+    // No se acepta la franja de 0,294 que encierra el par: cede al canto de siempre,
+    // que aquí cae sobre la raya y por eso CONFIRMA la caja del molde sin moverla.
+    expect(out.senal).toBe('regla');
+    expect(out.caja.h).toBeCloseTo(0.0871, 6);
+    expect(out.confirmada).toBe(true);
   });
 });

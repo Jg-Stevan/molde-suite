@@ -60,9 +60,9 @@ import {
 import { configuracionLista, configurarModelo, crearDetectorLayout, type Deteccion } from '@jg-stevan/dla-onnx';
 // Fase E-2: el canvas de layout se construye con la primitiva y el techo compartidos.
 import { canvasDesdeDataUrl, LADO_LAYOUT } from '@molde-suite/scanner-core/core/canvas-imagen';
-// Fase F-2: la unión de rects normalizados ya vivía en el paquete con cuerpo
-// idéntico; se consume de allí en vez de mantener la copia local.
-import { unirRect } from '@molde-suite/scanner-core/molde/banda-fina';
+// Fase F-2: la unión de rects normalizados vive en el paquete; se consume de
+// allí en vez de mantener la copia local.
+import { unirRect } from '@molde-suite/scanner-core/molde/rect-norm';
 import {
   nuevoIdCampo,
   type CampoUniversal,

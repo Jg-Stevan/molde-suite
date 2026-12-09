@@ -11,7 +11,7 @@ import { redActual } from "../obs/sensores";
 import { sha256HexDeDataUrl } from "../hash";
 import type { HistorialRow } from "@molde-suite/scanner-core/dominio/types";
 import { loadImageMemo } from "@molde-suite/scanner-core/dominio/image-utils";
-import { guardarCrudaEnIdb } from "../jornada";
+import { guardarCrudaEnIdb, guardarDocumentoEnIdb } from "../jornada";
 import type { DocumentoGet, DocumentoSet, DocumentoStore } from "./tipos";
 
 /** FIX (auditoría 2-a #10): contador de ids de historial — dos filas creadas
@@ -62,6 +62,22 @@ export async function registrarEnvio(
     : actaFuente?.fotoOriginal
       ? await fotoParaLibro(actaFuente.fotoOriginal)
       : null;
+  // v2.7.0 — evidencia DURABLE: el documento aceptado (acta sin fotos +
+  // JPEG del libro) queda en IDB y sobrevive a recargar. Best-effort: un
+  // fallo de cuota/callback NO rompe el envío (el estado ya está en RAM).
+  if (actaFuente) {
+    fila.documentoId = fila.id;
+    void guardarDocumentoEnIdb({
+      id: fila.id,
+      titulo: fila.titulo,
+      estado: fila.estado,
+      veredicto: actaFuente.status ?? null,
+      score: actaFuente.score ?? null,
+      hora,
+      acta: actaFuente,
+      imagenDataUrl: fotoLibro,
+    });
+  }
   const pdfLibro = [
     {
       id: fila.id,

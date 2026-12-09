@@ -307,6 +307,8 @@ export interface MetricasFirma {
   trazos: number;
   /** Fracción del área del crop ocupada por el bbox de los trazos (0-1). */
   extension: number;
+  /** v2.7.0 — bbox de los trazos normalizado al crop; null sin trazos. */
+  bbox: { x: number; y: number; w: number; h: number } | null;
 }
 
 /**
@@ -318,7 +320,7 @@ export interface MetricasFirma {
 export function metricasFirma(crop: HTMLCanvasElement): MetricasFirma {
   const w = crop.width;
   const h = crop.height;
-  if (w < 4 || h < 4) return { densidad: 0, trazos: 0, extension: 0 };
+  if (w < 4 || h < 4) return { densidad: 0, trazos: 0, extension: 0, bbox: null };
   const ctx = crop.getContext('2d', { willReadFrequently: true })!;
   const img = ctx.getImageData(0, 0, w, h);
   const gray = grayFromImageData(img);
@@ -327,13 +329,14 @@ export function metricasFirma(crop: HTMLCanvasElement): MetricasFirma {
   const { stats } = connectedComponents(bin.data, bin.w, bin.h);
   const pisoArea = Math.max(8, Math.round(w * h * 0.0002));
   const trazos = stats.filter((s) => s.area >= pisoArea);
-  if (!trazos.length) return { densidad, trazos: 0, extension: 0 };
+  if (!trazos.length) return { densidad, trazos: 0, extension: 0, bbox: null };
   const x0 = Math.min(...trazos.map((s) => s.x));
   const y0 = Math.min(...trazos.map((s) => s.y));
   const x1 = Math.max(...trazos.map((s) => s.x + s.w));
   const y1 = Math.max(...trazos.map((s) => s.y + s.h));
   const extension = ((x1 - x0) * (y1 - y0)) / (w * h);
-  return { densidad, trazos: trazos.length, extension };
+  const bbox = { x: x0 / w, y: y0 / h, w: (x1 - x0) / w, h: (y1 - y0) / h };
+  return { densidad, trazos: trazos.length, extension, bbox };
 }
 
 

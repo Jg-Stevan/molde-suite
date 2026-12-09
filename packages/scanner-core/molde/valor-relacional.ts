@@ -24,6 +24,8 @@ export interface ValorRelacional {
   modo: 'linea_ancla' | 'resto_linea' | 'siguiente_linea';
   /** BBox en px del canvas de las palabras usadas (para overlay/diagnóstico). */
   bbox: [number, number, number, number];
+  /** Palabras reales que formaron el valor (overlay por palabra, 2026-12-08). */
+  palabras: PalabraOcr[];
 }
 
 function solape(a0: number, a1: number, b0: number, b1: number): number {
@@ -93,6 +95,43 @@ export function lineaDelAncla(
   return mejor;
 }
 
+/** El resto del renglón cuando el OCR PARTIÓ la línea en varios bloques
+ *  (medido 2026-12-08: «Forma de pago:» y el método quedaron como dos líneas
+ *  OCR a la misma altura por el hueco grande entre rótulo y valor). Devuelve
+ *  la línea OCR más cercana a la DERECHA del ancla con solape vertical; null
+ *  si no hay. Solo debe consultarse cuando el resto de la propia línea está
+ *  vacío. */
+export function lineaRestoRenglon(
+  lineas: LineaOcr[],
+  propia: LineaOcr,
+  ancla: RectNorm,
+  canvasW: number,
+  canvasH: number,
+): LineaOcr | null {
+  const ax1 = (ancla.x + ancla.w) * canvasW;
+  const ay0 = ancla.y * canvasH;
+  const ay1 = (ancla.y + ancla.h) * canvasH;
+  const altoAncla = Math.max(1, ay1 - ay0);
+  const tol = Math.max(2, ancla.w * canvasW * 0.05);
+  let mejor: LineaOcr | null = null;
+  let mejorDx = Infinity;
+  for (const otra of lineas) {
+    if (otra === propia) continue;
+    const [ox0, oy0, ox1, oy1] = otra.bbox;
+    const sv = solape(oy0, oy1, ay0, ay1);
+    // Mismo renglón: solape vertical de al menos la mitad del alto menor.
+    if (sv < Math.min(oy1 - oy0, altoAncla) * 0.5) continue;
+    // Tiene que empezar a la derecha del ancla (nunca otra columna a la izq.).
+    if (ox0 < ax1 - tol) continue;
+    const dx = ox0 - ax1;
+    if (dx < mejorDx) {
+      mejorDx = dx;
+      mejor = otra;
+    }
+  }
+  return mejor;
+}
+
 /** Palabras del RESTO de la línea respecto al ancla: primero a la derecha
  *  (borde derecho del ancla); si no hay, a la izquierda. */
 export function palabrasResto(linea: LineaOcr, ancla: RectNorm, canvasW: number): PalabraOcr[] {
@@ -138,6 +177,71 @@ export function lineaSiguiente(
     }
   }
   return mejor;
+}
+
+/** La línea OCR inmediatamente debajo de `l` con solape horizontal. No se apoya
+ *  en el ancla: la continuación pertenece a la MISMA frase de `l`, que puede
+ *  empezar en cualquier x (un salto de línea normal de impresión). */
+function lineaDebajo(lineas: LineaOcr[], l: LineaOcr): LineaOcr | null {
+  const [x0, y0, x1, y1] = l.bbox;
+  const alto = Math.max(1, y1 - y0);
+  const cy = (y0 + y1) / 2;
+  let mejor: LineaOcr | null = null;
+  let mejorDy = Infinity;
+  for (const otra of lineas) {
+    if (otra === l) continue;
+    const [ox0, oy0, ox1, oy1] = otra.bbox;
+    if ((oy0 + oy1) / 2 <= cy) continue;
+    if (solape(ox0, ox1, x0, x1) <= 0) continue;
+    const dy = Math.max(0, oy0 - y1);
+    if (dy > alto * 1.5) continue;
+    if (dy < mejorDy) {
+      mejorDy = dy;
+      mejor = otra;
+    }
+  }
+  return mejor;
+}
+
+/** ¿El texto termina en un conector de línea («… de la», «… de el», «… del»)?
+ *  Medido 2026-12-08 en el recibo real del dueño: «…, de la» / «empresa …»
+ *  partía la empresa del receptor en dos líneas OCR. El demo de referencia
+ *  corta además tras «empresa» («…, de la empresa» / «PincelTeck…»). */
+function terminaEnConector(texto: string): boolean {
+  const t = texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+  return (
+    /(?:^| )de la$/.test(t) ||
+    /(?:^| )de el$/.test(t) ||
+    /(?:^| )del$/.test(t) ||
+    /(?:^| )empresa$/.test(t)
+  );
+}
+
+/** La frase termina en UNA palabra con mayúscula y sin puntuación justo tras
+ *  «de la (empresa)»/«del»: la empresa siguió en la línea siguiente. Medido
+ *  2026-12-08 en el demo de referencia: «…de la empresa Suministros» /
+ *  «Textiles S.L., con CIF…». Exige que tras el conector haya un solo token,
+ *  así «…de la factura principal» no dispara. */
+function terminaEnFraseCortada(texto: string): boolean {
+  const t = texto.trim();
+  const ultima = /([^\s]+)$/.exec(t);
+  if (!ultima) return false;
+  const palabra = ultima[1];
+  if (!/^[A-ZÁÉÍÓÚÜÑ]/.test(palabra)) return false;
+  if (!/[a-záéíóúüñ]$/.test(palabra)) return false;
+  return /(?:^|\s)(?:de la(?:\s+empresa)?|de el|del)\s+[^\s]+$/.test(t);
+}
+
+function fusionarBbox(
+  a: [number, number, number, number],
+  b: [number, number, number, number],
+): [number, number, number, number] {
+  return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
 }
 
 /** Palabras de la línea siguiente dentro de la banda horizontal del ancla
@@ -191,22 +295,56 @@ export function valorRelacionalDe(
   if (ext.modo === 'linea_ancla') {
     const l = lineaDelAncla(lineas, anclaRect, canvasW, canvasH, ext.radio ?? 0.02);
     if (!l) return null;
-    const texto = l.texto.replace(/\s+/g, ' ').trim();
+    let texto = l.texto.replace(/\s+/g, ' ').trim();
     if (!texto) return null;
-    return { texto, conf: confMedia(l.palabras), modo: 'linea_ancla', bbox: l.bbox };
+    let palabras = l.palabras;
+    let bbox = l.bbox;
+    if (terminaEnConector(texto) || terminaEnFraseCortada(texto)) {
+      const sig = lineaDebajo(lineas, l);
+      if (sig) {
+        const sigTexto = sig.texto.replace(/\s+/g, ' ').trim();
+        palabras = [...palabras, ...sig.palabras];
+        bbox = fusionarBbox(bbox, sig.bbox);
+        texto = `${texto} ${sigTexto}`.trim();
+      }
+    }
+    return {
+      texto,
+      conf: confMedia(palabras),
+      modo: 'linea_ancla',
+      bbox,
+      palabras,
+    };
   }
 
   if (ext.modo === 'resto_linea') {
     const l = lineaDelAncla(lineas, anclaRect, canvasW, canvasH, ext.radio ?? 0.02);
     if (!l) return null;
-    const ps = palabrasResto(l, anclaRect, canvasW);
-    const texto = textoDe(ps);
+    let ps = palabrasResto(l, anclaRect, canvasW);
+    let texto = textoDe(ps);
+    if (!texto) {
+      // El OCR partió el renglón (hueco grande entre rótulo y valor): el
+      // resto vive en otra línea OCR a la derecha, a la misma altura.
+      const otra = lineaRestoRenglon(lineas, l, anclaRect, canvasW, canvasH);
+      if (otra) {
+        ps = otra.palabras;
+        texto = textoDe(ps);
+      }
+    }
     if (!texto) return null;
+    if (terminaEnConector(texto) || terminaEnFraseCortada(texto)) {
+      const sig = lineaDebajo(lineas, l);
+      if (sig) {
+        ps = [...ps, ...sig.palabras];
+        texto = textoDe(ps);
+      }
+    }
     return {
       texto,
       conf: confMedia(ps),
       modo: 'resto_linea',
       bbox: bboxDe(ps) ?? l.bbox,
+      palabras: ps,
     };
   }
 
@@ -222,5 +360,6 @@ export function valorRelacionalDe(
     conf: confMedia(usar),
     modo: 'siguiente_linea',
     bbox: bboxDe(usar) ?? l.bbox,
+    palabras: usar,
   };
 }

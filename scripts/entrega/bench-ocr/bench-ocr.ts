@@ -755,6 +755,18 @@ function extraccionM2(): Record<string, (texto: string) => Record<string, string
       const telefono = t.match(/(?:\+34\s?)?[89 6]\d{2}[\s.\-]?\d{3}[\s.\-]?\d{3}/)?.[0] ?? "";
       const dnix = [...t.matchAll(/\b(\d{2}\.?\d{3}\.?\d{3}|\d{8})\s*[- ]?\s*([A-Z])\b/g)].map((m) => `${m[1]}${m[2]}`);
       const cifx = [...t.matchAll(/\b([A-Z])[-\s]?(\d{8})\b/g)].map((m) => `${m[1]}-${m[2]}`);
+      // Verdad atómica v2.7: el molde declara emisor/pagador por piezas, así que el
+      // extractor también las mide por separado sobre el párrafo de cada parte.
+      const lineas = t.split(/\n+/);
+      const lineaPagador = lineas.find((l) => /recib[ií]\s+de/i.test(l)) ?? despuesDe(t, "Recibí de", 0);
+      const lineaEmisor = lineas.find((l) => /en calidad de/i.test(l) && !/recib[ií]\s+de/i.test(l)) ?? "";
+      const tras = (re: RegExp, s: string) => s.match(re)?.[1]?.trim() ?? "";
+      const dniAtomo = (s: string) =>
+        tras(/\bDN[I1J]\s*[:.]?\s*((?:\d[.,:]?){7}\d)/i, s) || (s.match(/\b(\d{2}\.?\d{3}\.?\d{3}|\d{8})\b/)?.[1] ?? "");
+      const nombreAtomo = (s: string) => tras(/(?:D[.,]|Dña\.|Don|Doña)\s*([^,;]{3,60}?),\s*(?:con\s+)?(?:DNI|NIF|NIE)/i, s);
+      const cargoAtomo = (s: string) => tras(/en calidad de[-\s]{0,3}([^,;]{3,60})/i, s);
+      const empresaAtomo = (s: string) => tras(/empresa\s+([^,;]{3,60}?)\s*(?:,\s*con|,|\.|$)/i, s);
+      const cifAtomo = (s: string) => tras(/(?:C[IJ]F|NIF|RUT)\s*[:.]?\s*([A-Za-z]-?\d{7,9})/i, s);
       return {
         titulo: /recibo de pago/i.test(t) ? "RECIBO DE PAGO" : "",
         fecha_emision: fs[0] ?? "",
@@ -766,6 +778,16 @@ function extraccionM2(): Record<string, (texto: string) => Record<string, string
         forma_pago: despuesDe(t, "Forma de pago", 1),
         datos_emisor: despuesDe(t, "Recibí de", 0) || (dnix[0] ? `DNI ${dnix[0]}` : ""),
         datos_pagador: dnix[1] ? `DNI ${dnix[1]}` : "",
+        emisor_nombre: nombreAtomo(lineaEmisor),
+        emisor_dni: dniAtomo(lineaEmisor),
+        emisor_cargo: cargoAtomo(lineaEmisor),
+        emisor_empresa: empresaAtomo(lineaEmisor),
+        emisor_cif: cifAtomo(lineaEmisor),
+        pagador_nombre: nombreAtomo(lineaPagador),
+        pagador_dni: dniAtomo(lineaPagador),
+        pagador_cargo: cargoAtomo(lineaPagador),
+        pagador_empresa: empresaAtomo(lineaPagador),
+        pagador_cif: cifAtomo(lineaPagador),
         iban_respaldo: iban,
         telefono: telefono,
         cif_detectados: cifx.join(", "),

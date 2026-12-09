@@ -4,8 +4,9 @@
 // universal v3 de Molde Studio.
 
 import type { Quad } from '../core/types';
+import type { PoliticaMolde } from '../molde/universal-types';
 
-export type { Quad };
+export type { Quad, PoliticaMolde };
 
 export type EstadoDocumento =
   | "DATOS_FALTANTES"
@@ -65,12 +66,26 @@ export interface ResumenMoldeDocumento {
   obligatoriosFaltantes: string[];
   /** Banderas agregadas del motor (sin duplicar): forma_discrepa, umbral_al_borde, … */
   banderas: string[];
-  tiempos: { render_ms: number; ocr_ms: number; motor_ms: number; sondeo_ms?: number };
+  tiempos: { render_ms: number; ocr_ms: number; motor_ms: number };
+  /**
+   * OCR que ALIMENTÓ la corrida (aditivo 2026-12-07). El puente medía estas
+   * cifras y las tiraba: sin ellas el diagnóstico de pantalla no puede decir
+   * «leyó N líneas con confianza C». `null/undefined` = corrida anterior o sin
+   * medición; nunca se rellena con 0.
+   */
+  ocrLineas?: number;
+  ocrConf?: number | null;
+  /** Píxeles de la imagen realmente evaluada (tras el A/B original/binarizada). */
+  dimensiones?: [number, number];
+  /** Primeras líneas del OCR (muestra para el informe; no el papel entero). */
+  ocrMuestra?: string[];
   /**
    * ETAPA B (enrutamiento universal): filas por campo para la VERIFICACIÓN
    * DOCUMENTAL — opcional y aditivo (hosts viejos no lo consumen).
    */
   campos?: ResumenMoldeCampo[];
+  /** v2.7.0 — estándares declarados por el molde (`meta.politica`). */
+  politica?: PoliticaMolde;
   /**
    * ETAPA B — true cuando este resultado MOLDE es el veredicto del acta
    * (documento NO identificado como documento que la biblioteca reconoció): el
@@ -133,16 +148,10 @@ export interface ResumenMoldeDocumento {
     };
     /** Recorte medido por el host sobre esta página (tinta tocando el filo). */
     recorte?: { recortada: boolean; lados?: string[] };
-    /** Grados que hubo que ROTAR la página para leerla (sondeo de orientación). */
-    rotacion?: number;
-    /** Grados por página (índice 0 = página 1): lo que el host tiene que hornear
-     *  en cada foto para que el cuadro mostrado sea el cuadro leído (regla 5). */
-    rotaciones?: number[];
     /** Frase de «documento no identificado»: cuántas anclas se buscaron y cuántas se leyeron. */
     motivo?: {
       paginas: number[];
       buscadas: string[];
-      rotaciones_probadas: number[];
       anclas_lectoras: { declaradas: number; encontradas: number };
     };
   };
@@ -255,9 +264,9 @@ export interface ResumenMoldeCampo {
    * RECORTE que el motor muestra (JPEG dataURL), el mismo de la tarjeta de
    * Molde Studio (#74). RONDA #37: `resumir` lo tiraba y el acta jamás tuvo
    * prueba visual — sin esto la pregunta «¿el recorte incluye la palabra
-   * «Firma»?» no la respondía la app, sino el motor por CDP. Viaja SOLO en los
-   * campos de TINTA (firma / presencia / checkbox): son la evidencia que se
-   * inspecciona, y el acta se persiste en el teléfono.
+   * «Firma»?» no la respondía la app, sino el motor por CDP. Desde 2026-12-07
+   * viaja también en los campos de TEXTO: el diagnóstico de corrida necesita
+   * ver qué recortó para explicar un fallo. (El motor ya lo generaba.)
    */
   crop?: string | null;
   /** Dimensiones reales en px del `crop` (nunca hardcodear DPI). */
@@ -394,6 +403,9 @@ export interface HistorialRow {
     | (string & {});
   hora: string | null;
   nota?: string | null;
+  /** v2.7.0 — id del documento durable (store IDB «documentos») que respalda
+   *  esta fila; permite releer la imagen/PDF tras recargar. */
+  documentoId?: string;
 }
 
 /** PLAN-AGENTE-LAYOUT F4: etapa LAYOUT (gate estructural) entre CALIDAD y OCR. */

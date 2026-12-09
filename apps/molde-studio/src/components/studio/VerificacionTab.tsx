@@ -22,7 +22,6 @@ import { renderArchivos, renderDocumento } from '@/lib/ocr/pdf-client';
 import { LADO_OCR_MOTOR } from '@molde-suite/scanner-core/molde/escala-ocr';
 import { evaluarDocumentoUniversal } from '@/lib/molde/universal-engine';
 import type { OrigenQuad } from '@molde-suite/scanner-core/core/image-processor';
-import { canvasDesdeDataUrl, rotarCanvas90 } from '@molde-suite/scanner-core/core/canvas-imagen';
 // Normalización (plan warp+OCR 2026-11-30): detector OpenCV → warp + deskew +
 // filtro de Tamiz en UNA pasada; el motor/OCR leen el original warpeado.
 import { normalizarPagina, type SenalRecorte } from '@/lib/molde/normalizar';
@@ -72,8 +71,9 @@ interface ForenseQuad {
    * normaliza el quad a 0-1 y un pie cortado comprime todas las `y` sin rastro.
    */
   recorteLados: string[] | null;
-  /** Grados que el PERFIL DE PROYECCIÓN enderezó antes del warp (0 o 90). El
-   *  SENTIDO (180) lo sondea el motor: ver `pagina.rotacion` del resultado. */
+  /** Grados que el PERFIL DE PROYECCIÓN enderezó antes del warp (0 o 90). Es el
+   *  único giro: el motor no sondea el SENTIDO de la hoja, las fotos llegan
+   *  derechas y lo que se muestra es lo que se leyó (regla 5). */
   ejesGrados: number | null;
 }
 
@@ -137,10 +137,61 @@ const ESTADO_LISTA: Record<NonNullable<FilaResumenCorrida['estado']>, string> = 
  *  SÓLIDA es `rect_muestra` (lo que se recorta y se ve en la tarjeta) y la
  *  PUNTEADA es `rect` (lo que se midió). `rect_muestra` solo existe si la
  *  diferencia pasa del 8 %, así que el doble rectángulo nunca es ruido. */
-function OverlayCampos({ campos }: { campos: ResultadoCampoUniversal[] }) {
+function OverlayCampos({
+  campos,
+  resaltarPalabras,
+}: {
+  campos: ResultadoCampoUniversal[];
+  /** Pintar ancla/valor palabra a palabra cuando la corrida las trae (2026-12-08). */
+  resaltarPalabras: boolean;
+}) {
   return (
     <>
       {campos.map((c) => {
+        // Palabras declaradas (aditivo 2026-12-08): el motor ya no guarda solo
+        // la caja del campo, también las palabras exactas que sostienen la
+        // lectura. Se pintan por palabra —ancla azul sin relleno, valor en el
+        // color del veredicto— y la caja del campo deja de dibujarse.
+        const palabras = resaltarPalabras ? c.palabras ?? [] : [];
+        if (palabras.length > 0) {
+          const colorCampo = COLOR_VEREDICTO[veredictoDe(c)];
+          const primeraValor = palabras.find((p) => p.rol === 'valor') ?? palabras[0];
+          return (
+            <div key={c.id}>
+              {palabras.map((p, i) => {
+                const esValor = p.rol === 'valor';
+                const color = esValor ? colorCampo : '#3b82f6';
+                return (
+                  <div
+                    key={`${c.id}-p${i}`}
+                    className="absolute"
+                    style={{
+                      left: `${p.x * 100}%`,
+                      top: `${p.y * 100}%`,
+                      width: `${p.w * 100}%`,
+                      height: `${p.h * 100}%`,
+                      border: `${esValor ? 1.6 : 1.2}px solid ${color}`,
+                      backgroundColor: esValor ? color + '26' : 'transparent',
+                      borderRadius: 2,
+                    }}
+                    title={`${c.etiqueta} · ${esValor ? 'valor' : 'ancla'}: «${p.texto}»${
+                      p.conf !== null ? ` · ${Math.round(p.conf * 100)}%` : ''
+                    }`}
+                  >
+                    {p === primeraValor ? (
+                      <span
+                        className="absolute -top-4 left-0 max-w-full truncate rounded-sm px-1 font-mono text-[8px] font-bold text-white"
+                        style={{ backgroundColor: colorCampo }}
+                      >
+                        {c.etiqueta}
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        }
         const pinta = cajaPintada(c);
         if (!pinta) return null;
         const color = COLOR_VEREDICTO[veredictoDe(c)];
@@ -289,6 +340,10 @@ export default function VerificacionTab() {
   /** Preview B/W por página (filtro de Tamiz) — NUNCA se evalúa, solo se ve. */
   const [bwPorPagina, setBwPorPagina] = useState<(string | null)[] | null>(null);
   const [verBw, setVerBw] = useState(false);
+  /** Resaltado por palabras declaradas (2026-12-08): si la corrida trae
+   *  `palabras`, pinta el ancla y el valor palabra a palabra en lugar de la
+   *  caja del campo. ON por defecto; sin palabras se cae a la caja clásica. */
+  const [resaltarPalabras, setResaltarPalabras] = useState(true);
   /** Hoja completa en diálogo (petición del dueño 2026-11-30): el visor forense
    *  topa a 460 px, y a ese tamaño la fila de «Firma» del pie queda ilegible. */
   const [hojaAmpliada, setHojaAmpliada] = useState(false);
@@ -496,34 +551,7 @@ export default function VerificacionTab() {
    *  `pagina` se declara más abajo, después del retorno por `!moldeId`, y un hook no
    *  puede vivir ahí). */
   const idxVisto = Math.min(paginaIdx, Math.max(0, paginasVisibles.length - 1));
-  const rotVista = paginasVisibles[idxVisto]?.rotacion ?? 0;
-  const bwCruda = bwPorPagina?.[idxVisto] ?? null;
-  /** Preview B/W del visor COHERENTE con la orientación que eligió el motor (§1 del
-   *  plan). `bwPorPagina` se produce ANTES de la corrida, así que si el sondeo de 4
-   *  vientos giró la hoja, el toggle «tinta bw» mostraría el papel de lado mientras
-   *  el overlay cae derecho. Sin `rotacion` declarada es la imagen de siempre. */
-  const [bwGirada, setBwGirada] = useState<{ clave: string; url: string | null } | null>(null);
-  const claveBw = `${idxVisto}|${rotVista}`;
-  useEffect(() => {
-    if (!bwCruda || !rotVista) return;
-    let vivo = true;
-    void (async () => {
-      try {
-        let c = await canvasDesdeDataUrl(bwCruda);
-        for (let i = (rotVista % 360) / 90; i > 0; i--) c = rotarCanvas90(c);
-        if (vivo) setBwGirada({ clave: claveBw, url: c.toDataURL('image/jpeg', 0.72) });
-      } catch {
-        // Sin decode posible NO se pinta la cruda: una tinta de lado con el overlay
-        // derecho es la verificación falsa que el plan quiere evitar — el visor
-        // vuelve al preview normal y el toggle queda vacío.
-        if (vivo) setBwGirada({ clave: claveBw, url: null });
-      }
-    })();
-    return () => {
-      vivo = false;
-    };
-  }, [bwCruda, rotVista, claveBw]);
-  const bwVista = rotVista ? (bwGirada?.clave === claveBw ? bwGirada.url : null) : bwCruda;
+  const bwVista = bwPorPagina?.[idxVisto] ?? null;
 
   const campos = useMemo(() => (res ? res.paginas.flatMap((p) => p.campos) : []), [res]);
   /** Resumen del documento: proyecta SOLO lo declarado en el molde (anclas +
@@ -1559,7 +1587,7 @@ export default function VerificacionTab() {
                   alt={`Página ${pagina.pagina} procesada${verBw ? ' (B/W solo visor)' : ''}`}
                   className="block w-full"
                 />
-                <OverlayCampos campos={pagina.campos} />
+                <OverlayCampos campos={pagina.campos} resaltarPalabras={resaltarPalabras} />
                 <button
                   type="button"
                   onClick={() => setHojaAmpliada(true)}
@@ -1585,6 +1613,25 @@ export default function VerificacionTab() {
                   >
                     <span className="h-2.5 w-2.5 rounded-[2px] bg-teal-500" aria-hidden /> OCR tesseract fast · psm3
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => setResaltarPalabras((v) => !v)}
+                    aria-pressed={resaltarPalabras}
+                    title="Resalta las palabras declaradas del campo (ancla en azul, valor en el color del veredicto) en lugar de su caja. Sin palabras en la corrida se mantiene la caja."
+                    className={`inline-flex items-center gap-1.5 rounded px-1 py-0.5 transition ${
+                      resaltarPalabras
+                        ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                        : 'text-on-surface-variant hover:bg-surface-container'
+                    }`}
+                  >
+                    <span
+                      className={`h-2.5 w-2.5 rounded-[2px] border border-blue-500 ${
+                        resaltarPalabras ? 'bg-blue-500/30' : 'bg-transparent'
+                      }`}
+                      aria-hidden
+                    />
+                    Palabras
+                  </button>
                 </div>
               </div>
             )}
@@ -1844,22 +1891,6 @@ export default function VerificacionTab() {
                     </p>
                   </div>
                 ) : null}
-                {/* Sondeo de 4 vientos (§1): el motor giró la hoja porque en su
-                    orientación original no leía nada. Se dice con los GRADOS que
-                    salió de `pagina.rotacion`, no con un rótulo fijo de 180°. */}
-                {paginasVisibles.some((p) => p.rotacion) ? (
-                  <div className="flex items-center gap-2 rounded-lg border border-brand/40 bg-brand-surface/60 px-3 py-2 dark:border-brand/40 dark:bg-slate-800/60">
-                    <RefreshCw className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden />
-                    <p className="text-xs text-on-surface">
-                      {paginasVisibles
-                        .filter((p) => p.rotacion)
-                        .map((p) => `pág. ${p.pagina}: ${p.rotacion}°`)
-                        .join(' · ')}{' — '}
-                      — la hoja venía <span className="font-semibold">girada</span> y se evaluó enderezada
-                      (sondeo 0/90/180/270).
-                    </p>
-                  </div>
-                ) : null}
               </>
             ) : (
               <p className="py-3 text-center text-xs text-on-surface-variant">
@@ -2023,7 +2054,7 @@ export default function VerificacionTab() {
                   className="block"
                   style={TOPE_HOJA_AMPLIADA}
                 />
-                <OverlayCampos campos={pagina.campos} />
+                <OverlayCampos campos={pagina.campos} resaltarPalabras={resaltarPalabras} />
               </div>
             </div>
           </div>

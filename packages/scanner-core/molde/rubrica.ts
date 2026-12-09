@@ -31,6 +31,7 @@ import {
   adaptiveThresholdInv,
   connectedComponents,
   grayFromImageData,
+  opening1D,
   type CompStats,
 } from './imageproc';
 import type { RectNorm } from './universal-types';
@@ -191,6 +192,14 @@ export function buscarRubrica(
     cfg?: Partial<RubricaCfg>;
     altoRenglonPx?: number;
     rotulo?: RectNorm;
+    /** 2026-12-08 — suprimir RAYAS IMPRESAS horizontales antes de los componentes
+     *  conexos: extensión mínima (px) por la que una corrida horizontal se considera
+     *  raya y se borra. Con la rúbrica CRUZANDO el rótulo/marco impreso, la tinta y
+     *  la raya forman UN solo componente y el bbox medido es el marco entero (falso
+     *  OK medido en la hoja del dueño: 0,82×0,26 de página). Solo horizontal: las
+     *  verticales del marco son delgadas y ya las descarta el filtro de trazo.
+     *  Si el valor viene en `0`/ausente, la corrida es idéntica a la de siempre. */
+    quitarRayaHorizPx?: number;
   } = {},
 ): RubricaResultado {
   const cfg = { ...RUBRICA_DEFECTO, ...(opts.cfg ?? {}) };
@@ -216,7 +225,14 @@ export function buscarRubrica(
     31,
     12,
   );
-  const { data, w: bw, h: bh } = bin;
+  let data: Uint8Array = bin.data;
+  const rayaK = opts.quitarRayaHorizPx ?? 0;
+  if (rayaK >= 3) {
+    const hor = opening1D(bin, rayaK | 1, 'h');
+    data = new Uint8Array(bin.data.length);
+    for (let i = 0; i < data.length; i++) data[i] = bin.data[i] && !hor[i] ? 1 : 0;
+  }
+  const { w: bw, h: bh } = bin;
   const { stats } = connectedComponents(data, bw, bh);
 
   const piso = Math.max(cfg.areaPiso, Math.round(vw * vh * cfg.areaMinFrac));

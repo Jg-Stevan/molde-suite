@@ -43,6 +43,9 @@ export interface ResumenCorrida {
   filas: FilaResumenCorrida[];
   otros: FilaResumenCorrida[];
   totalCampos: number;
+  /** Resultados crudos (estado, banderas, valor) — los consume el gate de
+   *  lectura del Editor; no se pintan en las filas. */
+  campos?: ResultadoCampoUniversal[];
 }
 
 /** Quita los restos de línea/trazo que el OCR arrastra en los bordes
@@ -225,7 +228,7 @@ export function resumenDeCorrida(r: ResultadoUniversal | null | undefined): Resu
   }
 
   const otros = campos.filter((c) => !usados.has(c.id)).map(filaDeCampo);
-  return { filas, otros, totalCampos: campos.length };
+  return { filas, otros, totalCampos: campos.length, campos };
 }
 
 /** Aplica la config del molde (`meta.resumen`) al resumen: DECLARACIÓN de

@@ -25,7 +25,7 @@
  * `conf >= 0.5` (el inverso exacto del segundo). El valor sigue donde está —
  * unificar los tratamientos cambia salidas y va en la fase de motor, con conteo
  * delante — pero el NÚMERO ya tiene nombre. Precedente: `CONF_MIN_BANDA`
- * (banda-fina.ts).
+ * (el módulo de bandas por OCR que se borró con la lectura de una sola pasada).
  */
 export const CONF_MIN = 0.5;
 
@@ -77,11 +77,7 @@ export const BANDERAS_DE_VALOR: readonly string[] = [
   'patron_invalido',
   'valor_es_rotulo',
   'valor_limpiado',
-  'valor_rescate_anti_tachon',
-  'rescate_anti_tachon',
-  'rescate_fallido',
-  'realce_retry',
-  'segundo_pase_banda',
+  'valor_cortado',
   'auto_reparado_numero',
   'limpiar_invalido',
   'si_no_ambiguo',
@@ -94,12 +90,12 @@ export const BANDERAS_DE_VALOR: readonly string[] = [
   'relacion_sin_candidato',
   'validacion_fallida',
   'validacion_no_evaluable',
+  'validacion_advertencia',
   'respaldo_sustituye',
   'respaldo_corroborado',
   'respaldo_discrepa',
   'respaldo_obligatorio_ausente',
   'ancla_respaldo',
-  'ancla_rescate_anti_tachon',
 ];
 
 /**
@@ -119,6 +115,7 @@ export const BANDERAS_DE_EVIDENCIA: readonly string[] = [
   'ancla_consensuada',
   'ancla_fuera_de_zona',
   'anclas_discrepantes',
+  'etiqueta_compartida',
   'zona_vacia',
   'zona_invalida',
   'sin_rect',
@@ -138,7 +135,6 @@ export const BANDERAS_DE_EVIDENCIA: readonly string[] = [
   'recorte_declarado_incoherente',
   'pagina_faltante',
   'posible_pagina_equivocada',
-  'rotacion_180_corregida',
 ];
 
 /** Banderas de PROCEDENCIA: dicen de dónde salió la lectura (proyectada, respaldada,
@@ -179,6 +175,16 @@ export const BANDERAS_DE_PROCEDENCIA: readonly string[] = [
   'rubrica_fuera_de_banda',
   'rubrica_poco_aislada',
   'firma_fuera_de_papel',
+  // Ancla local de tinta (plan `stoic-lake-swan`): la caja la afirmó la impresión del
+  // propio papel. `confirmado` = el papel COINCIDE con la caja del molde (no se movió
+  // nada, pero ya no es plantilla y se puede medir).
+  'recorte_confirmado_por_papel',
+  'recorte_guiado_por_regla',
+  'recorte_guiado_por_caja',
+  // Reescalado de zonas (2026-12-08): la lectura salió del recorte de ESTA zona
+  // amplificado a 1900 px, no del mapa de la página. Es procedencia, no duda:
+  // informa de dónde salió el valor y no anula un `ok`.
+  'zona_reescalada',
 ];
 
 /** Lo mínimo que necesita el predicado. Estructural a propósito: `ResultadoCampoUniversal`

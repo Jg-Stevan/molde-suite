@@ -160,12 +160,13 @@ async function reconocerBloques(
 /** OCR de página (PSM 3) para el motor: binariza + margen blanco + DPI fijo,
  *  escala a 1600 y devuelve las bboxes en las dims del canvas recibido.
  *
- *  SIN sondeo de orientación AQUÍ a propósito: las líneas que devuelve este
+ *  SIN rotación AQUÍ a propósito: las líneas que devuelve este
  *  proveedor van en el marco del canvas que le pasó el motor, y enderezar dentro
  *  del OCR dejaría el mapa en otro marco (recortes y preview desalineados). El
  *  eje 90/270 lo decide `normalizarPagina` sobre la IMAGEN (perfil de proyección,
- *  `molde/perfil.ts`) y el sentido 180 lo sondea el motor con OCR sobre su propio
- *  canvas rotado (`universal-engine.ts`, Fase 3.3 ampliada). */
+ *  `molde/perfil.ts`); el sentido lo gira el operador desde el acta (`rotarFoto`,
+ *  que arrastra los rects). El sondeo de orientación del motor se retiró el
+ *  2026-12-09 por orden del dueño (fotos derechas), ver `docs/CAMBIOS.md` #76. */
 export function ocrLinesTesseract(
   canvas: HTMLCanvasElement,
 ): Promise<{ lines: LineaOcr[]; conf: number | null }> {
@@ -218,24 +219,6 @@ export function ocrCrudoPaginaTesseract(
   });
 }
 
-/** OCR de un RECORTE con PSM explícito (segundo pase de banda fina del motor).
- *  El recorte ya viene ampliado por el motor: NO se reescala a 1600 (mismo
- *  comportamiento que el proveedor de Tamiz). */
-export function ocrLinesPsmTesseract(
-  canvas: HTMLCanvasElement,
-  opts: { psm: PsmRecorte },
-): Promise<{ lines: LineaOcr[]; conf: number | null }> {
-  return enCola(() =>
-    conRecuperacion((w) =>
-      conParametrosRecorte(
-        w,
-        { tessedit_pageseg_mode: opts.psm, tessedit_char_whitelist: '' },
-        () => reconocerBloques(w, canvas),
-      ),
-    ),
-  );
-}
-
 /** OCR de un recorte de campo (PSM 7 por defecto, whitelist opcional). */
 export function ocrTextoUnicoTesseract(
   canvas: HTMLCanvasElement,
@@ -264,5 +247,4 @@ export function ocrTextoUnicoTesseract(
 export const proveedorOcrVerificador: ProveedorOcr = {
   ocrLines: ocrLinesTesseract,
   ocrTextoUnico: ocrTextoUnicoTesseract,
-  ocrLinesPsm: ocrLinesPsmTesseract,
 };

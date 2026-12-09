@@ -18,11 +18,13 @@ import type { ResumenMoldeDocumento } from '@molde-suite/scanner-core/dominio/ty
 import type { DocumentoEnCurso } from './tipos';
 import {
   borrarCrudasDeIdb,
+  borrarDocumentosDeIdb,
   cargarJornada,
   enFalloEscrituraJornada,
   guardarActaEnRevision,
   guardarJornada,
   leerActaEnRevision,
+  leerDocumentosGuardados,
   TOPE_HISTORIAL,
 } from '../jornada';
 import { ErrorRescateHeic } from '@molde-suite/scanner-core/core/image-processor';
@@ -395,28 +397,6 @@ function crearCaptura(
         }
         let actaFinal = documentoActual;
         if (resumen) {
-          // F1 (regla 5 de AGENTS.md): el motor gira la página que no lee en 0° y
-          // entrega los rects en ESE cuadro. Sin hornear el mismo giro en cada foto,
-          // la caja de un campo cae en espejo de su rótulo. Se hornea por página y se
-          // reescribe el lote — las páginas archivadas/entregadas son las leídas.
-          const giros = resumen.geometria?.rotaciones ?? [];
-          if (giros.some((g) => g !== 0)) {
-            const { rotarDataUrl } = await import('@molde-suite/scanner-core/core/canvas-imagen');
-            for (let i = 0; i < paginas.length; i++) {
-              const g = giros[i] ?? 0;
-              if (!g) continue;
-              try {
-                paginas[i] = { ...paginas[i], fotoProcesada: await rotarDataUrl(paginas[i].fotoProcesada, g) };
-              } catch (e) {
-                logger.warn('[store] no se pudo hornear la rotación de la página', {
-                  pagina: i + 1,
-                  mensaje: (e as Error).message,
-                });
-              }
-            }
-            const ultima = paginas[paginas.length - 1];
-            if (ultima) actaFinal = { ...actaFinal, fotoProcesada: ultima.fotoProcesada };
-          }
           const veredicto = veredictoDeResumen(resumen);
           actaFinal = {
             ...documentoActual,
@@ -890,6 +870,44 @@ function crearJornada(
       } catch {
         logger.warn('[store] slot en-revisión ilegible: revisión arranca vacía');
       }
+      // v2.7.0 — LIBRO DE PDF DURABLE: el pdfLibro en RAM es FIFO 30 y muere
+      // con la pestaña; los documentos aceptados (store «documentos», imagen
+      // como Blob) se rehidratan aquí para que la evidencia siga exportable
+      // tras recargar. Orden: más nuevo primero. Sin documentos → vacío.
+      const documentos = await leerDocumentosGuardados(30);
+      if (documentos.length > 0) {
+        set((s) => {
+          // v2.7.0 — el HISTORIAL también es durable: cada documento aceptado
+          // respalda una fila GUARDADO_LOCAL con su MISMO id. Sin esta
+          // rehidratación el Historial decía «TODOS (0)» tras recargar aunque
+          // el PDF siguiera exportable. Idempotente por id (si la jornada ya
+          // trae la fila, no se duplica); los recuperados son más antiguos
+          // que la sesión en RAM, así que van al final del arreglo.
+          const yaEnHistorial = new Set(s.historial.map((h) => h.id));
+          const filas = documentos
+            .filter((d) => !yaEnHistorial.has(d.id))
+            .map((d) => ({
+              id: d.id,
+              titulo: d.titulo,
+              estado: d.estado,
+              hora: d.hora,
+              documentoId: d.id,
+            }));
+          return {
+            pdfLibro: documentos.map((d) => ({
+              id: d.id,
+              titulo: d.titulo,
+              estado: d.estado,
+              score: d.score,
+              hora: d.hora,
+              foto: d.foto,
+            })),
+            ...(filas.length > 0
+              ? { historial: [...s.historial, ...filas].slice(0, TOPE_HISTORIAL) }
+              : {}),
+          };
+        });
+      }
     },
     reiniciarJornada: async () => {
       set({
@@ -912,6 +930,9 @@ function crearJornada(
       // «crudas» — las fotos originales archivadas sin verificación ya no
       // quedan huérfanas para siempre (derecho al olvido local completo).
       await borrarCrudasDeIdb();
+      // v2.7.0 — el derecho al olvido local vacía también los documentos
+      // durables (actas aceptadas + JPEG por id).
+      await borrarDocumentosDeIdb();
     },
   };
 }

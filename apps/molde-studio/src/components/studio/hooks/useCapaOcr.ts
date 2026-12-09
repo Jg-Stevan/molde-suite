@@ -115,14 +115,15 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
       // por /api/ocr y ligado a ESTA imagen), se usa sin re-ejecutar el motor.
       const guardado = await cargarOcr(imagenRef, motorOcr);
       if (guardado) {
-        setOcrCapa({
+        const capa: OcrCapa = {
           key: clave,
           lines: guardado.lineas,
           dims: guardado.dims,
           conf: guardado.conf,
           ms: Math.round(performance.now() - t0),
           motor: guardado.motor ?? null,
-        });
+        };
+        setOcrCapa(capa);
         // Anotaciones del mapeo: solo se recuperan las que siguen apuntando a la
         // MISMA palabra (si el OCR cambió, los índices ya no significan lo mismo).
         const ids = (guardado.señaladas ?? [])
@@ -156,7 +157,7 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
             `Guardada con el escaneo (${guardado.motor}) — sin re-ejecutar OCR.` +
             (extras ? ` Restauradas ${extras}.` : ''),
         });
-        return;
+        return capa;
       }
       // Mismo canvas para los dos motores: el ORIGINAL escalado a lado mayor
       // EXACTAMENTE 1600 (no el render de 1000 px del editor, que sigue siendo
@@ -168,14 +169,15 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
       const { lines, conf } = tesseract
         ? await ocrLinesTesseract(canvas)
         : await ocrLines(canvas);
-      setOcrCapa({
+      const capa: OcrCapa = {
         key: clave,
         lines,
         dims: { w: canvas.width, h: canvas.height },
         conf,
         ms: Math.round(performance.now() - t0),
         motor: motorOcr,
-      });
+      };
+      setOcrCapa(capa);
       // Nueva lectura → índices nuevos: las líneas eliminadas y las palabras
       // señaladas apuntaban al resultado anterior.
       setOcrExcluidas(null);
@@ -212,6 +214,7 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
             ? `Confianza media ${(conf * 100).toFixed(0)}% · ${Math.round(performance.now() - t0)} ms · ${motorCorto} a ${lado} px. El resaltado es lo que el OCR ve en esta página.`
             : `Confianza no reportada por el motor · ${Math.round(performance.now() - t0)} ms · ${motorCorto} a ${lado} px.`,
       });
+      return capa;
     } catch (e) {
       setOcrEstado('error');
       setOcrError((e as Error).message);
@@ -224,6 +227,17 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
       setOcrProgress(null);
     }
   }, [imagenRef, pagina, moldeId, toast, anotarOcrEnMolde, motorOcr]);
+
+  /** Corre el motor sobre la hoja para una prueba puntual: no instala la capa,
+   *  no escribe el sidecar y no toca exclusiones ni marcas. Lo usa el diálogo de
+   *  alta para enseñar qué leería el recorte sobre el papel de verdad. */
+  const motorEnPrueba = useCallback(async () => {
+    if (!imagenRef) return null;
+    const canvas = await canvasMotorDe(imagenRef);
+    const { lines, conf } =
+      motorOcr === MOTOR_TESSERACT ? await ocrLinesTesseract(canvas) : await ocrLines(canvas);
+    return { lines, dims: { w: canvas.width, h: canvas.height }, conf };
+  }, [imagenRef, motorOcr]);
 
   // Guarda de re-ejecución vía ref: solo corre el OCR cuando la clave
   // imagen@página NO tiene resultado cacheado (activar toggle, cambiar de
@@ -367,7 +381,7 @@ export function useCapaOcr(imagenRef: string | null, pagina: number, moldeId: st
     verOcr, setVerOcr,
     motorOcr, setMotorOcr, motores: MOTORES_EDITOR,
     ocrEstado, ocrProgreso, ocrError,
-    ocrCapa, ocrCapaKey, ocrCapaVigente, ocrExcluidasVigentes, ejecutarOcrCapa,
+    ocrCapa, ocrCapaKey, ocrCapaVigente, ocrExcluidasVigentes, ejecutarOcrCapa, motorEnPrueba,
     setOcrExcluidas, setPalabrasMarcadas,
     senalarTexto, setSenalarTexto,
     mapearOcr, setMapearOcr,

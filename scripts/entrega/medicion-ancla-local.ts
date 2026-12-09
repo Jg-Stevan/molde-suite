@@ -74,6 +74,10 @@ console.log(
 );
 
 let moved = 0;
+// 2026-12-09: `confirmada` no mueve nada (la raya cae donde ya estaba el canto), pero
+// tampoco es un campo inerte — es el papel dando testigo. Contarla como «movido» o como
+// «sin ancla» mentía en las dos direcciones.
+let confirmado = 0;
 let inert = 0;
 for (const nombre of FIXTURES) {
   const ruta = resolve(RAIZ, DIR_FIX, nombre);
@@ -128,12 +132,21 @@ for (const nombre of FIXTURES) {
       console.log('      ancla: NINGUNA — el recorte queda como lo declaró el molde');
       continue;
     }
-    moved++;
+    if (out.confirmada) confirmado++;
+    else moved++;
     console.log(
-      `      ancla: ${out.senal} · caja y=${out.caja.y.toFixed(3)} h=${out.caja.h.toFixed(3)} · ` +
+      `      ancla: ${out.senal}${out.confirmada ? ' CONFIRMA la caja declarada' : ''} · ` +
+        `caja y=${out.caja.y.toFixed(3)} h=${out.caja.h.toFixed(3)} · ` +
         `delta ${out.delta.toFixed(4)} · ` +
-        (out.delta > RECORTE_INCOHERENCIA ? 'INCOHERENTE → revisión' : 'mueve sin avisar'),
+        (out.delta > RECORTE_INCOHERENCIA
+          ? 'INCOHERENTE → revisión'
+          : out.confirmada
+            ? 'queda la caja del molde'
+            : 'mueve sin avisar'),
     );
   }
 }
-console.log(`\nTOTAL: ${moved} recortes movidos por ancla local · ${inert} sin ancla (queda la zona declarada)`);
+console.log(
+  `\nTOTAL: ${moved} recortes movidos por ancla local · ${confirmado} confirmados por el papel · ` +
+    `${inert} sin ancla (queda la zona declarada)`,
+);

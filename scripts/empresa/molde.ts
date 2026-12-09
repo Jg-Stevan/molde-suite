@@ -82,7 +82,7 @@ export function leerMolde(archivo: string): MoldeInfo {
 export const MOLDE_POR_TIPO: Record<string, { archivo: string; porQue: string }> = {
   recibo_pago: {
     archivo: 'recibo_pago.molde.json',
-    porQue: 'único molde de recibo de pago del repo; sus 12 ids son los que devuelve el motor',
+    porQue: 'único molde de recibo de pago del repo; sus 20 ids atómicos (v2.7) son los que devuelve el motor',
   },
   comprobante_entrega: {
     archivo: 'comprobante_entrega_v2.molde.json',

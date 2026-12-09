@@ -204,8 +204,8 @@ function langVendor(): string {
 
 type Caja = [number, number, number, number];
 
-/** Mismo convenio que `rotarCanvas` del motor (universal-engine.ts:2451): el número de
- *  grados coincide con `motivo.rotaciones_probadas` que reporta el campo. */
+/** Mismo convenio horario que `rotarCanvas90`: girar la caja y girar la foto dan
+ *  el MISMO cuadro, que es lo que la receta le entrega al motor. */
 function girarCaja(c: Caja, w: number, h: number, g: number): Caja {
   if (g === 90) return [h - c[3], c[0], h - c[1], c[2]];
   if (g === 180) return [w - c[2], h - c[3], w - c[0], h - c[1]];

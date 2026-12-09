@@ -109,6 +109,26 @@ describe("banner con identificación automática", () => {
     expect(faltantesDelMolde(a.evaluacionMolde, 3)).toEqual([]);
   });
 
+  test("regla bloqueante no tapa las firmas obligatorias sin verificar", () => {
+    const conRegla = {
+      ...EVALUACION,
+      campos: EVALUACION.campos.map((c) =>
+        c.id === "concepto"
+          ? { ...c, banderas: ["validacion_fallida"] }
+          : c,
+      ),
+    };
+    const a = acta({
+      status: "DATOS_FALTANTES",
+      evaluacionMolde: conRegla as unknown as Documento["evaluacionMolde"],
+    });
+    const nota = notaDelBanner(a)!;
+    expect(nota).toContain("REGLA DEL MOLDE INCUMPLIDA");
+    expect(nota).toContain("CONCEPTO");
+    expect(nota).toContain("FIRMAS");
+    expect(nota).toContain("FIRMA DEL EMISOR");
+  });
+
   test("hoja sin lectura utilizable → «NO SE PUDO VERIFICAR»", () => {
     const a = acta({
       status: "DOCUMENTO_NO_RECONOCIDO",

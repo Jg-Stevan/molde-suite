@@ -11,7 +11,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
-import { detalleForense, lineasGeometria } from '@/lib/documento/ui/forense';
+import { detalleForense, lineasGeometria, banderasLegibles } from '@/lib/documento/ui/forense';
 
 const fila = (p: Partial<ResumenMoldeCampo> & { id: string }): ResumenMoldeCampo =>
   ({
@@ -140,35 +140,58 @@ describe('línea forense de la fila', () => {
 });
 
 describe('franja de geometría de la página', () => {
-  test('origen del cuadro, encuadre, arnés, recorte y rotación, una línea por señal', () => {
+  test('origen del cuadro, encuadre, arnés y recorte, una línea por señal', () => {
     const lineas = lineasGeometria({
       pagina: 1,
       origenQuad: 'identidad',
       encuadre: { ex: 0.9, ey: 0.88, anclas: 4, origen: 'ratios' },
       arnes: { anclas: 5, confProyeccion: 0.72, rescatados: 2, residuo: 0.011, votosRef: 9 },
       recorte: { recortada: true, lados: ['cuadro-inferior', 'inf-der'] },
-      rotacion: 90,
     });
     // «identidad» es la respuesta a «¿se corrigió la perspectiva?»: tiene que decirlo.
     expect(lineas[0]).toBe('cuadro SIN rectificar (la foto entera)');
     expect(lineas.join(' | ')).toContain('la hoja ocupa 89 % del encuadre');
     expect(lineas.join(' | ')).toContain('arnés: 5 anclas · conf 0.72 · rescatados 2');
     expect(lineas.join(' | ')).toContain('pie · esquina inferior derecha fuera de encuadre');
-    expect(lineas.join(' | ')).toContain('hoja rotada 90°');
   });
 
   test('sin señales medidas la franja se calla (no imprime ceros)', () => {
     expect(lineasGeometria({ pagina: 1 })).toEqual([]);
     // Recorte sin lados listados: no hay qué nombrar.
     expect(lineasGeometria({ pagina: 1, recorte: { recortada: true } })).toEqual([]);
-    // Rotación 0 no es un hecho que haya que anunciar.
-    expect(lineasGeometria({ pagina: 1, rotacion: 0 })).toEqual([]);
   });
 
   test('un origenQuad desconocido se muestra tal cual, no se traduce a nada', () => {
     expect(lineasGeometria({ pagina: 1, origenQuad: 'warp-vendor' })).toEqual([
       'cuadro: warp-vendor',
     ]);
+  });
+});
+
+describe('banderas → palabras (diagnóstico de corrida)', () => {
+  test('traduce en el MISMO orden y conserva las desconocidas crudas', () => {
+    const out = banderasLegibles([
+      'ancla_no_encontrada',
+      'bandera_de_un_motor_futuro',
+      'forma_borrosa',
+    ]);
+    expect(out).toEqual([
+      'ancla no encontrada',
+      'bandera_de_un_motor_futuro',
+      'trazo borroso, no decide firma',
+    ]);
+  });
+
+  test('las banderas con dato inserto llevan el valor en la frase', () => {
+    expect(banderasLegibles(['si_no_diferencial_no'])).toEqual([
+      'sí/no por delta de tinta: ganó NO',
+    ]);
+  });
+
+  test('sin banderas no inventa nada (null/undefined ⇒ lista vacía)', () => {
+    expect(banderasLegibles(null)).toEqual([]);
+    expect(banderasLegibles(undefined)).toEqual([]);
+    expect(banderasLegibles([])).toEqual([]);
   });
 });
 
@@ -185,12 +208,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 const SRC_MOTOR = new URL('../../../packages/scanner-core/', import.meta.url);
 
 /** Valores que el motor puede insertar en una bandera PLANTILLA. Una variable sin
- *  muestra aquí hace que el test falle: obliga a quien añade un grado o un lado
- *  nuevo a nombrarlo también en `forense.ts`. */
+ *  muestra aquí hace que el test falle: obliga a quien añade un valor nuevo a
+ *  nombrarlo también en `forense.ts`. */
 const MUESTRAS: Record<string, string[]> = {
-  // `universal-engine.ts:4506` — el sondeo de orientación prueba estos tres.
-  grados: ['90', '180', '270'],
-  // `diferencialSiNo()` (:1814) devuelve 'si' | 'no' | null.
+  // `diferencialSiNo()` devuelve 'si' | 'no' | null.
   lado: ['si', 'no'],
 };
 
@@ -235,7 +256,6 @@ describe('banderas del motor → palabra en español', () => {
     expect(banderas.length).toBeGreaterThan(30);
     // Si la expansión de plantillas se rompiera, la puerta anti-snake_case se
     // quedaría mirando solo la mitad de las banderas.
-    expect(banderas).toContain('rotacion_180_corregida');
     expect(banderas).toContain('si_no_diferencial_si');
   });
 

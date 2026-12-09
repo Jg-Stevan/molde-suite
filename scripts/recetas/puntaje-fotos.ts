@@ -9,7 +9,7 @@
  * NO reimplementa el scoring: el score, los estados y las banderas los devuelve el
  * motor. Lo único que este script hace por su cuenta es
  *   (a) leer el sidecar y ponerlo en el marco de píxeles que espera el motor,
- *   (b) elegir la orientación igual que el sondeo de campo (`buscarAncla` +
+ *   (b) elegir la orientación por su cuenta (`buscarAncla` +
  *       `ANCLA_SCORE_MIN`, la MISMA pareja que usa `contarAnclas`), y
  *   (c) formatear la tabla.
  *
@@ -27,9 +27,10 @@
  * cajas, no píxeles. Todo lo que en campo depende de mirar la imagen queda apagado
  * o degradado a «sin lectura», y el runner lo anuncia en la cabecera:
  *   · campos de TINTA (firma/presencia/checkbox): ratio 0 ⇒ nunca `ok`.
- *   · `ocrTextoUnico` (variantes de realce, rescate de valor): devuelve ''.
- *   · segundo pase de banda fina (`ocrLinesPsm`): apagado (el motor lo omite solo).
- *   · sondeo de orientación interno: apagado, lo hace este script sobre las cajas.
+ *   · `ocrTextoUnico` (evidencia de recortes de manuscrito/firma): devuelve ''.
+ *   · orientación: el motor no la sondea (se retiró 2026-12-09), la elige este
+ *     script por `--giro`. Con `--giro auto` los números son OPTIMISTAS frente a
+ *     una foto al revés en campo — ahí el humano gira la foto.
  * Para comparar contra un baseline de campo hay que usar el MISMO molde y saber que
  * los campos de tinta cuentan como no-leídos en las dos mitades de la comparación.
  *
@@ -253,10 +254,9 @@ function buscarBaseline(nombre: string, archivo: string, base: Map<string, numbe
 
 // ─────────────────────── geometría del sidecar ───────────────────────
 
-/** Giro de cajas siguiendo la convención EXACTA de `rotarCanvas` del motor
- *  (universal-engine.ts:2451): `90` toma dst(x,y)=src(y, h-1-x), `270` toma
- *  dst(x,y)=src(w-1-y, x). Así el número de `--giro` es el mismo que reporta el
- *  sondeo de campo en `motivo.rotaciones_probadas`. */
+/** Giro de cajas siguiendo la convención de `rotarCanvas90` (horario): `90` toma
+ *  dst(x,y)=src(y, h-1-x), `270` toma dst(x,y)=src(w-1-y, x). Es el MISMO giro que
+ *  la receta aplica a la foto, así el número de `--giro` describe el cuadro. */
 function girarCaja(caja: Caja, w: number, h: number, g: number): Caja {
   const [x0, y0, x1, y1] = caja;
   if (g === 90) return [h - y1, x0, h - y0, x1];
@@ -564,10 +564,8 @@ async function evaluarFoto(
   const { lineas, dims } = girarSidecar(s, mejor);
   const canvas = comoCanvas(lienzo(dims.w, dims.h, 255));
   // Proveedor: sin píxeles no hay re-lectura posible. `ocrLines` devuelve el MISMO
-  // mapa global (el rescate anti-tachón queda en no-op honesto, nunca en invención);
-  // `ocrTextoUnico` entrega vacío ⇒ jamás `ok` por esa vía (regla 7 del criterio).
-  // `ocrLinesPsm` se omite ⇒ el segundo pase de banda fina no dispara (el motor lo
-  // comprueba con `prov.ocrLinesPsm &&`).
+  // mapa global (única fuente del texto impreso); `ocrTextoUnico` entrega vacío ⇒
+  // ninguna evidencia de recorte se cuela como lectura (regla 7 del criterio).
   configurarProveedorOcr({
     ocrLines: async () => ({ lines: lineas as unknown as LineaOcr[], conf: s.conf ?? null }),
     ocrTextoUnico: async () => ({ texto: '', conf: null }),
@@ -580,7 +578,6 @@ async function evaluarFoto(
     ocrConf: s.conf ?? undefined,
     previews: op.previews,
     arnes: op.arnes,
-    sondeoOrientacion: false,
   });
 
   const campos = res.paginas.flatMap((p) => p.campos);

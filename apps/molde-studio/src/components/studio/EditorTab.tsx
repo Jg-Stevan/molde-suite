@@ -47,6 +47,7 @@ import {
 
 import ResumenCorridaPanel from '@/components/studio/ResumenCorridaPanel';
 import OcrCrudoDialog from '@/components/studio/OcrCrudoDialog';
+import CrearCampoDesdeSeleccion from '@/components/studio/CrearCampoDesdeSeleccion';
 import DeclararDatoResumen from '@/components/studio/DeclararDatoResumen';
 import SearchIcon from '@/components/studio/SearchIcon';
 import TabDiag from '@/components/studio/TabDiag';
@@ -71,6 +72,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -101,6 +103,12 @@ import {
   campoDeclaradoDesdePalabras,
   type ModoLectura,
 } from '@/lib/molde/declaracion-resumen';
+import {
+  propuestaCampoDesdeSeleccion,
+  type ModoLecturaCampo,
+  type PropuestaCampo,
+  type RecorteDelimitadores,
+} from '@/lib/molde/campo-desde-palabras';
 import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { detectarTablaCompleta, type TablaDetectada } from '@/lib/molde/tabla-detect';
 import { canvasMotorDe } from '@/lib/molde/canvas-url';
@@ -116,6 +124,11 @@ import {
 } from '@/lib/molde/universal-types';
 import { resumirImagenEditor } from '@/lib/molde/resumen-editor';
 import type { ResumenCorrida } from '@/lib/molde/resumen-corrida';
+import {
+  gateLectura,
+  problemasEstructurales,
+  type BloqueoLectura,
+} from '@/lib/molde/gate-lectura';
 import { useStudio } from '@/lib/studio-store';
 
 
@@ -155,6 +168,8 @@ export default function EditorTab() {
   const [resumenEstado, setResumenEstado] = useState<string | null>(null);
   // §8: declarar un dato del resumen marcando su rótulo en la capa OCR.
   const [dialogoDeclarar, setDialogoDeclarar] = useState(false);
+  // 2026-12-08: alta de campos de texto desde palabras marcadas del OCR.
+  const [propuesta, setPropuesta] = useState<PropuestaCampo | null>(null);
   const [resumenEditor, setResumenEditor] = useState<{
     moldeId: string;
     /** JSON de `molde.campos` al leer: si cambia, la vista quedó vieja. */
@@ -301,7 +316,7 @@ export default function EditorTab() {
   const {
     verOcr, setVerOcr, motorOcr, setMotorOcr, motores,
     ocrEstado, ocrProgreso, ocrError, ocrCapaKey, ocrCapa, ocrCapaVigente,
-    ocrExcluidasVigentes, setOcrExcluidas, setPalabrasMarcadas, ejecutarOcrCapa,
+    ocrExcluidasVigentes, setOcrExcluidas, setPalabrasMarcadas, ejecutarOcrCapa, motorEnPrueba,
     senalarTexto, setSenalarTexto, mapearOcr, setMapearOcr,
     palabrasMarcadasLista, palabrasMarcadasVigentes, confMarcadas, nVaciasPendientes,
     textoMarcado, alternarPalabra, reconocerTexto,
@@ -546,33 +561,109 @@ export default function EditorTab() {
     });
   }
 
-  /** Crea un campo desde una caja OCR: zona fija (rect de la caja) o anclada (ancla = la línea). */
-  function crearCampoDesdeOcr(l: LineaOcr, modo: 'fija' | 'anclada') {
-    if (!molde || !ocrCapaVigente) return;
-    const rect = rectDeLineaOcr(l, ocrCapaVigente.dims);
-    const etiqueta = l.texto.trim().slice(0, ETIQUETA_OCR_MAX) || `Campo OCR ${molde.campos.length + 1}`;
-    const c: CampoUniversal = {
-      id: nuevoIdCampo(),
-      etiqueta,
-      pagina,
-      tipo: 'presencia',
-      estrategia: modo === 'fija' ? 'zona_fija' : 'ancla_relativa',
-      zona: modo === 'fija' ? rect : { x: 0.008, y: rect.h + 0.004, w: rect.w, h: rect.h },
-      ancla: modo === 'anclada' ? { texto: l.texto, rect } : undefined,
-      umbral: 0.03,
-      obligatorio: false,
-      nota: 'Creado desde la capa OCR — ajusta tipo, tamaño y estrategia.',
-    };
-    setMoldeActual({ ...molde, campos: [...molde.campos, c] });
-    setCampoSeleccionado(c.id);
-    setPestanaDerecha('propiedades');
-    cerrarMenuOcr();
+  /** Activa el modo de selección de palabras para crear un campo de texto. */
+  function iniciarAltaPorPalabras() {
+    setVerOcr(true);
+    setSenalarTexto(true);
+    setMapearOcr(false);
+    if (!ocrCapaVigente && ocrEstado !== 'cargando') reconocerTexto();
     toast({
-      title: modo === 'fija' ? 'Campo creado sobre la línea OCR' : 'Campo anclado a la línea OCR',
+      title: 'Marca las palabras del dato',
       description:
-        modo === 'fija'
-          ? 'Zona fija = rect de la línea reconocida. Ajusta tipo y tamaño en Propiedades.'
-          : `Ancla «${l.texto.slice(0, 32)}» + offset bajo la línea. Revisa el enlace ancla→zona.`,
+        'Haz clic en las palabras del texto reconocido (el rótulo o el valor); después pulsa «Crear campo».',
+    });
+  }
+
+  /** Abre el diálogo de alta con la propuesta derivada de la selección. */
+  function abrirDialogoCampoSeleccion() {
+    if (!ocrCapaVigente) {
+      toast({
+        title: 'Reconocimiento pendiente',
+        description: 'Pulsa «Reconocer texto» para que la app detecte las palabras del documento.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    if (!palabrasMarcadasLista.length) {
+      toast({
+        title: 'Marca palabras primero',
+        description: 'Haz clic sobre las palabras que forman el dato (rótulo o valor) en el lienzo.',
+      });
+      return;
+    }
+    const p = propuestaCampoDesdeSeleccion({
+      lineas: ocrCapaVigente.lines,
+      palabras: palabrasMarcadasLista,
+      dims: ocrCapaVigente.dims,
+      pagina,
+    });
+    if (!p) {
+      toast({
+        title: 'No se pudo derivar el campo',
+        description: 'Las palabras marcadas no pertenecen a la capa OCR vigente. Vuelve a marcarlas.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setPropuesta(p);
+  }
+
+  /** Confirma el alta: la app vuelve a derivar ancla/zona con los ajustes del diálogo. */
+  function confirmarCampoDesdeSeleccion(
+    etiqueta: string,
+    modo: ModoLecturaCampo,
+    obligatorio: boolean,
+    recorte: RecorteDelimitadores,
+  ) {
+    if (!molde || !ocrCapaVigente) return;
+    const r = propuestaCampoDesdeSeleccion({
+      lineas: ocrCapaVigente.lines,
+      palabras: palabrasMarcadasLista,
+      dims: ocrCapaVigente.dims,
+      pagina,
+      etiqueta,
+      modo,
+      obligatorio,
+      recorte,
+    });
+    if (!r) {
+      toast({
+        title: 'No se pudo crear el campo',
+        description: 'La selección dejó de coincidir con el OCR. Vuelve a marcarla.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setMoldeActual({ ...molde, campos: [...molde.campos, r.campo] });
+    setCampoSeleccionado(r.campo.id);
+    setPalabrasMarcadas(null);
+    setPestanaDerecha('propiedades');
+    setPropuesta(null);
+    toast({
+      title: `Campo creado: ${r.campo.etiqueta}`,
+      description: r.campo.limpiar_valor
+        ? `El valor se recorta por delimitadores antes de validar (${r.modoLectura === 'resto_linea' ? 'resto de la línea del ancla' : 'línea completa del ancla'}).`
+        : r.modoLectura === 'resto_linea'
+          ? `Ancla «${r.anclaTexto}»: el valor se lee del resto de esa línea del documento.`
+          : `El valor se lee de la línea completa donde caiga «${r.anclaTexto}».`,
+    });
+  }
+
+  /** Atajo de la pestaña OCR: marca/desmarca todas las palabras de una línea. */
+  function seleccionarPalabrasDeLinea(l: LineaOcr) {
+    if (!ocrCapaVigente || !ocrCapaKey) return;
+    const idx = ocrCapaVigente.lines.indexOf(l);
+    if (idx < 0) return;
+    setSenalarTexto(true);
+    setPalabrasMarcadas((prev) => {
+      const base = prev && prev.key === ocrCapaKey ? new Set(prev.set) : new Set<string>();
+      const ids = l.palabras.map((_, j) => `${idx}:${j}`);
+      const todas = ids.length > 0 && ids.every((id) => base.has(id));
+      for (const id of ids) {
+        if (todas) base.delete(id);
+        else base.add(id);
+      }
+      return { key: ocrCapaKey, set: base };
     });
   }
 
@@ -842,7 +933,7 @@ export default function EditorTab() {
           ...(anclada ? { ancla: { texto: anclaTexto, rect: anclaRect! }, x_absoluto: true } : {}),
           umbral: 0.03,
           obligatorio: false,
-          ...(esTexto && tablaOpts.digitos ? { whitelist: '0123456789', patron: '\\d+', realce: true } : {}),
+          ...(esTexto && tablaOpts.digitos ? { patron: '\\d+' } : {}),
           nota: 'Celda generada por «Detectar tabla» — ajusta tipo, tamaño o ancla si hace falta.',
         });
       }
@@ -877,9 +968,23 @@ export default function EditorTab() {
     // G-10 se cumple en UNA sola capa: `guardarMoldeActual` (studio-store)
     // valida con `erroresMolde` y avisa con el mismo toast — validar aquí
     // también duplicaba el cálculo y el aviso (N2: una sola ruta de guardado).
+    const estructura = molde ? problemasEstructurales(molde).filter((b) => b.bloqueante) : [];
     setGuardando(true);
     try {
-      await guardarMoldeActual();
+      const ok = await guardarMoldeActual();
+      // El borrador SE GUARDA (el dueño está a mitad de mapeo), pero un molde
+      // con firmas que comparten ancla o texto obligatorio sin rótulo no puede
+      // salir de aquí en silencio: «Probar Plantilla» lo bloqueará igual.
+      if (ok && estructura.length) {
+        toast({
+          title: `Guardado, pero hay ${estructura.length} problema(s) bloqueante(s)`,
+          description: estructura
+            .slice(0, 3)
+            .map((b) => `${b.etiqueta}: ${b.mensaje}`)
+            .join('\n'),
+          variant: 'destructive',
+        });
+      }
     } finally {
       setGuardando(false);
     }
@@ -923,6 +1028,45 @@ export default function EditorTab() {
         resumenEditor.imagen !== imagenRef ||
         resumenEditor.huella !== JSON.stringify(molde?.campos ?? [])),
   );
+
+  /** Gate de lectura (plan 2026-12-07 §4): estructura del molde + dry-run
+   *  contra el OCR de la referencia. Usa el resumen vigente o lo calcula; si
+   *  no hay OCR de referencia, solo quedan los problemas estructurales. */
+  async function comprobarLecturaReferencia(): Promise<BloqueoLectura[]> {
+    if (!molde) return [];
+    const estructurales = problemasEstructurales(molde);
+    if (!moldeId || !imagenRef) return estructurales;
+    const vigente =
+      resumenEditor?.moldeId === moldeId &&
+      resumenEditor.imagen === imagenRef &&
+      resumenEditor.huella === JSON.stringify(molde.campos);
+    let data: ResumenCorrida | null = vigente ? resumenEditor!.data : null;
+    if (!data) {
+      setResumenLeyendo(true);
+      setResumenEstado('Comprobando la lectura de la imagen de referencia…');
+      try {
+        data = await resumirImagenEditor(molde, imagenRef, { onEstado: setResumenEstado });
+        setResumenEditor({
+          moldeId,
+          huella: JSON.stringify(molde.campos),
+          imagen: imagenRef,
+          fecha: new Date().toISOString(),
+          data,
+        });
+        setResumenError(null);
+      } catch (e) {
+        // Sin OCR de referencia el molde no se puede juzgar por lectura; el
+        // gate estructural sigue valiendo y la corrida real dirá el resto.
+        setResumenError((e as Error)?.message ?? String(e));
+      } finally {
+        setResumenLeyendo(false);
+        setResumenEstado(null);
+      }
+    }
+    const corrida = data?.campos ? gateLectura(molde, data.campos) : [];
+    return [...estructurales, ...corrida];
+  }
+
   const campoSelOtraPagina = Boolean(campoSel && campoSel.pagina !== pagina);
   const textoAnclaDeclaracion = palabrasMarcadasLista.map((p) => p.texto).join(' ');
 
@@ -964,6 +1108,27 @@ export default function EditorTab() {
   async function probarPlantilla() {
     setProbando(true);
     try {
+      // GATE DE LECTURA (plan 2026-12-07 §4): probar un molde que no lee ni la
+      // propia referencia es engañoso. Se bloquea nombrando campo, valor leído
+      // y banderas; el panel del resumen queda abierto para ver el detalle.
+      const bloqueos = (await comprobarLecturaReferencia()).filter((b) => b.bloqueante);
+      if (bloqueos.length) {
+        if (moldeId) setResumenAbiertoPara(moldeId);
+        toast({
+          title: `Sin probar: ${bloqueos.length} campo(s) obligatorio(s) no cierran en la referencia`,
+          description: bloqueos
+            .slice(0, 4)
+            .map(
+              (b) =>
+                `${b.etiqueta}: ${b.mensaje}${
+                  b.valor ? ` — leído «${b.valor}»` : ''
+                }${b.banderas?.length ? ` (${b.banderas.join(', ')})` : ''}`,
+            )
+            .join('\n'),
+          variant: 'destructive',
+        });
+        return;
+      }
       // N2 (conversación de mejora): si el guardado implícito FALLA
       // (ahora valida con erroresMolde), no se prueba nada — correr
       // contra la versión vieja del molde sería engañoso.
@@ -1126,6 +1291,17 @@ export default function EditorTab() {
           textoAncla={textoAnclaDeclaracion}
           onCerrar={() => setDialogoDeclarar(false)}
           onConfirmar={declararDatoDelResumen}
+        />
+      )}
+
+      {propuesta && (
+        <CrearCampoDesdeSeleccion
+          abierto
+          propuesta={propuesta}
+          lineas={ocrCapaVigente?.lines ?? []}
+          onCorrerOcr={motorEnPrueba}
+          onCerrar={() => setPropuesta(null)}
+          onConfirmar={confirmarCampoDesdeSeleccion}
         />
       )}
 
@@ -1307,12 +1483,16 @@ export default function EditorTab() {
                   <Plus className="h-4 w-4" aria-hidden /> Añadir campo
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-48">
+              <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuItem onClick={iniciarAltaPorPalabras}>
+                  <ScanText className="mr-2 h-3.5 w-3.5 text-emerald-400" /> Texto: desde palabras del OCR
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => nuevoCampo('zona_fija')}>
-                  <Plus className="mr-2 h-3.5 w-3.5 text-slate-400" /> Zona fija
+                  <SquareDashedMousePointer className="mr-2 h-3.5 w-3.5 text-slate-400" /> Firma/marca: zona fija
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => nuevoCampo('ancla_relativa')}>
-                  <Crosshair className="mr-2 h-3.5 w-3.5 text-amber-400" /> Con ancla OCR
+                  <Crosshair className="mr-2 h-3.5 w-3.5 text-amber-400" /> Firma/marca: anclada
                 </DropdownMenuItem>
                 {/* FASE 2 (v3.2.0): ancla relacional — el molde es el faro. */}
                 <DropdownMenuItem onClick={() => nuevoCampo('ancla_relacional')}>
@@ -1736,17 +1916,9 @@ export default function EditorTab() {
                             type="button"
                             role="menuitem"
                             className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11px] text-slate-200 transition hover:bg-slate-800"
-                            onClick={() => crearCampoDesdeOcr(l, 'fija')}
+                            onClick={() => seleccionarPalabrasDeLinea(l)}
                           >
-                            <Plus className="h-3.5 w-3.5 text-emerald-400" aria-hidden /> Crear campo (zona fija)
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11px] text-slate-200 transition hover:bg-slate-800"
-                            onClick={() => crearCampoDesdeOcr(l, 'anclada')}
-                          >
-                            <Link2 className="h-3.5 w-3.5 text-sky-400" aria-hidden /> Crear campo anclado aquí
+                            <ScanText className="h-3.5 w-3.5 text-emerald-400" aria-hidden /> Seleccionar palabras de la línea
                           </button>
                           <button
                             type="button"
@@ -2025,6 +2197,14 @@ export default function EditorTab() {
                   </button>
                   <button
                     type="button"
+                    onClick={abrirDialogoCampoSeleccion}
+                    title="Crea un campo de texto con estas palabras: la app deriva el ancla y la lectura"
+                    className="inline-flex items-center gap-1 rounded border border-emerald-500/60 bg-emerald-500/15 px-2 py-0.5 font-bold uppercase tracking-wide text-emerald-200 transition hover:bg-emerald-500/25"
+                  >
+                    <Plus className="h-3 w-3" aria-hidden /> Crear campo
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setDialogoDeclarar(true)}
                     title="Declarar estas palabras como dato del resumen (marca el rótulo, no el valor)"
                     className="inline-flex items-center gap-1 rounded border border-indigo-500/50 bg-indigo-500/10 px-2 py-0.5 font-bold uppercase tracking-wide text-indigo-200 transition hover:bg-indigo-500/20"
@@ -2158,6 +2338,7 @@ export default function EditorTab() {
                 hayCapaOcr={Boolean(ocrCapaVigente)}
                 pruebaRelacional={pruebaRelacional}
                 sugerenciasAncla={sugerenciasAncla}
+                lineasOcr={ocrCapaVigente?.lines ?? []}
                 onUpdate={actualizarCampo}
                 onEliminar={eliminarCampo}
                 onAplicarSugerencia={aplicarSugerenciaAncla}
@@ -2180,6 +2361,7 @@ export default function EditorTab() {
                 }}
                 onFortalecerTodo={fortalecerTodo}
                 onFortalecerRespaldo={fortalecerCampo}
+                bloqueos={molde ? problemasEstructurales(molde) : []}
               />
             </TabsContent>
 
@@ -2208,7 +2390,7 @@ export default function EditorTab() {
                 }}
                 onRestaurar={restaurarLineasOcr}
                 onQuitarVacias={eliminarVaciasOcr}
-                onCrearCampo={crearCampoDesdeOcr}
+                onSeleccionarPalabras={seleccionarPalabrasDeLinea}
                 onUsarComoAncla={usarLineaComoAncla}
                 onAjustarZona={ajustarZonaActivaAOcr}
               />

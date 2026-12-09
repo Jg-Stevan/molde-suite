@@ -527,7 +527,7 @@ describe('firma anclada al rótulo «Firma» (recorte efectivo)', () => {
     expect(firma.firma!.trazos).toBeGreaterThanOrEqual(1);
   }, 30_000);
 
-  test('dos cajas que coinciden con el mismo rótulo quedan en revisión', async () => {
+  test('dos cajas con la misma etiqueta pero zonas distintas NO son colisión', async () => {
     const original = moldeAnclado.campos[0];
     const molde = {
       ...moldeAnclado,
@@ -537,11 +537,33 @@ describe('firma anclada al rótulo «Firma» (recorte efectivo)', () => {
       [comoCanvas(paginaAnclada(false))], molde, 'firmas.png', undefined, 0, { previews: true },
     );
     for (const firma of res.paginas[0].campos) {
+      expect(firma.banderas).toContain('etiqueta_compartida');
+      expect(firma.banderas).not.toContain('ancla_colision');
+      expect(firma.ratio).not.toBeNull();
+      expect(firma.crop).not.toBeNull();
+      expect(firma.crop_dims).not.toBeNull();
+    }
+    // La evidencia de cada caja es distinta: dos zonas, no una repetida.
+    const [a, b] = res.paginas[0].campos;
+    expect(a.crop).not.toBe(b.crop);
+  }, 30_000);
+
+  test('dos firmas que miden la MISMA zona: colisión real, revisión y recorte conservado', async () => {
+    const original = moldeAnclado.campos[0];
+    const molde = {
+      ...moldeAnclado,
+      campos: [original, { ...original, id: 'firma2' }],
+    };
+    const res = await evaluarDocumentoUniversal(
+      [comoCanvas(paginaAnclada(true))], molde, 'firmas.png', undefined, 0, { previews: true },
+    );
+    for (const firma of res.paginas[0].campos) {
       expect(firma.estado).toBe('requiere_revision');
       expect(firma.banderas).toContain('ancla_colision');
       expect(firma.valor).toBeNull();
       expect(firma.ratio).toBeNull();
-      expect(firma.banderas).not.toContain('firma_ausente');
+      expect(firma.crop).not.toBeNull();
+      expect(firma.crop_dims).not.toBeNull();
     }
   }, 30_000);
 
@@ -576,5 +598,61 @@ describe('firma anclada al rótulo «Firma» (recorte efectivo)', () => {
       expect(firma.firma == null).toBe(true);
       expect(firma.banderas).toContain('fallback_no_verificado');
     }
+  }, 30_000);
+});
+
+// ---------------- firma ancla_relacional caída a la banda de plantilla ----------------
+
+// Dueño 2026-12-07: la guarda de no-recorte cubría `ancla_relativa`; en
+// `ancla_relacional` el fallback puede llegar con `ancla_encontrada:true`
+// (rótulo visto, relación sin candidato) y recortaba la banda de PLANTILLA.
+// Ese crop es el que produce falsos positivos (impreso/raya contados como
+// tinta): sin ubicación anclada no debe haber ni `crop` ni `ratio`.
+const moldeRelacionalFirma = {
+  version: '3.7.1',
+  tipo_documento: 'recibo',
+  campos: [
+    {
+      id: 'firma', etiqueta: 'Firma relacional', pagina: 1, tipo: 'firma',
+      estrategia: 'ancla_relacional',
+      ancla: { texto: 'Firma', rect: ROTULO },
+      zona: { x: 0, y: 0, w: 0, h: 0 },
+      zona_busqueda: { x: 0.2, y: 0.75, w: 0.6, h: 0.2 },
+      relacion: { direccion: 'derecha', que: 'linea', orden: 'mas_cercano' },
+      umbral: 0.01, obligatorio: true,
+    },
+  ],
+} as unknown as MoldeUniversal;
+
+describe('firma ancla_relacional sin relación: la plantilla NO se recorta', () => {
+  beforeAll(() => {
+    configurarProveedorOcr({
+      ocrLines: async () => ({ lines: [lineaRotulo], conf: 0.95 }),
+      ocrTextoUnico: async () => ({ texto: 'Firma', conf: 0.95 }),
+    });
+  });
+
+  test('rótulo hallado pero relación sin candidato → sin crop ni medición', async () => {
+    const res = await evaluarDocumentoUniversal(
+      [comoCanvas(paginaAnclada(false))],
+      moldeRelacionalFirma,
+      'firma-relacional.png',
+      undefined,
+      0,
+      { previews: true },
+    );
+    const firma = res.paginas[0].campos[0];
+    // Caso latente: el rótulo SÍ se halló en la página (ancla_encontrada
+    // puede ser true) y aun así la banda es de plantilla.
+    expect(firma.fuente).toBe('referencia');
+    expect(firma.banderas).toContain('relacion_sin_candidato');
+    expect(firma.banderas).not.toContain('ancla_no_encontrada');
+    // La guarda corta ANTES de recortar: no hay evidencia que pueda mentir.
+    expect(firma.estado).toBe('requiere_revision');
+    expect(firma.banderas).toContain('fallback_no_verificado');
+    expect(firma.ratio == null).toBe(true);
+    expect(firma.firma == null).toBe(true);
+    expect(firma.crop).toBeNull();
+    expect(firma.crop_dims).toBeNull();
   }, 30_000);
 });

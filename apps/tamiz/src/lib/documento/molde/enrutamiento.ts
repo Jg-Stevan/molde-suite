@@ -91,7 +91,6 @@ export const MOLDE_DEMO_RECIBO: MoldeUniversal = {
       ancla: { texto: 'SUSCRIPTOR No', rect: { x: 0.17, y: 0.23, w: 0.19, h: 0.03 } },
       patron: '\\d{5,8}',
       limpiar_valor: '(\\d{5,8})',
-      realce: true,
       umbral: 0.1,
       obligatorio: true,
       nota: 'Identidad del cliente en el recibo.',
@@ -105,7 +104,6 @@ export const MOLDE_DEMO_RECIBO: MoldeUniversal = {
       zona: { x: 0.12, y: -0.002, w: 0.115, h: 0.03 },
       ancla: { texto: 'PERIODO', rect: { x: 0.17, y: 0.262, w: 0.1, h: 0.03 } },
       patron: '\\d{4}-\\d{2}',
-      realce: true,
       umbral: 0.1,
       obligatorio: true,
       nota: 'Mes facturado (AAAA-MM).',
@@ -133,7 +131,6 @@ export const MOLDE_DEMO_RECIBO: MoldeUniversal = {
       ancla: { texto: 'VALOR A PAGAR', rect: { x: 0.17, y: 0.353, w: 0.24, h: 0.038 } },
       patron: '\\d{4,8}',
       limpiar_valor: '(\\d{4,8})',
-      realce: true,
       umbral: 0.1,
       obligatorio: true,
       destacado: true,
@@ -289,6 +286,10 @@ export interface VeredictoMolde {
  *  → DATOS_FALTANTES. Jamás inventa: usa SOLO lo medido. */
 export function veredictoDeResumen(r: ResumenMoldeDocumento): VeredictoMolde {
   const scoreActa = Math.round((r.score / 10) * 10) / 10;
+  // v2.7.0 — el estándar lo declara el MOLDE (`meta.politica.scoreMinimo`,
+  // 0..100); sin política se conserva el umbral global de siempre.
+  const scoreMinimo = r.politica?.scoreMinimo ?? UMBRAL_ADMISIBLE_SCORE * 10;
+  const umbralAdmisible = scoreMinimo / 10;
   const faltantes = (motivo: string): VeredictoMolde => ({
     status: 'DATOS_FALTANTES',
     score: scoreActa,
@@ -353,7 +354,7 @@ export function veredictoDeResumen(r: ResumenMoldeDocumento): VeredictoMolde {
       // entrega para firmar); jamás un verde automático.
       return revisar();
     }
-    if (r.requiereRevision || scoreActa < UMBRAL_ADMISIBLE_SCORE) {
+    if (r.requiereRevision || scoreActa < umbralAdmisible) {
       return revisar();
     }
     return enviada();
@@ -362,8 +363,8 @@ export function veredictoDeResumen(r: ResumenMoldeDocumento): VeredictoMolde {
   if (r.obligatoriosFaltantes.length > 0) {
     return faltantes(`CAMPOS OBLIGATORIOS FALTANTES: ${r.obligatoriosFaltantes.join(', ')}`);
   }
-  if (scoreActa < UMBRAL_ADMISIBLE_SCORE) {
-    return faltantes(`SCORE ${r.score}% BAJO EL UMBRAL DE CONFIANZA`);
+  if (scoreActa < umbralAdmisible) {
+    return faltantes(`SCORE ${r.score}% BAJO EL UMBRAL DECLARADO (${scoreMinimo}%)`);
   }
   if (r.requiereRevision) {
     return revisar();

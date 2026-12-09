@@ -86,7 +86,14 @@ export function ubicacionVerificada(c: CampoPintable): boolean {
   const banderas = c.banderas ?? sinBanderas;
   return (
     c.fuente === 'arnes' &&
-    (banderas.includes('zona_proyectada') || banderas.includes('rotulo_hermanado'))
+    (banderas.includes('zona_proyectada') ||
+      banderas.includes('rotulo_hermanado') ||
+      // 2026-12-09: el recuadro impreso del papel CAE sobre la caja resuelta por el
+      // arnés. La posición tiene testigo de ESTA foto, así que se pinta — y es lo que
+      // permite sentenciar «falta la firma» en vez de dejar el campo sin medir.
+      banderas.includes('recorte_confirmado_por_papel') ||
+      banderas.includes('recorte_guiado_por_regla') ||
+      banderas.includes('recorte_guiado_por_caja'))
   );
 }
 
@@ -144,19 +151,16 @@ export function rotuloDesdeMotivo(m: MotivoDocumento | null | undefined): string
   if (!m || !m.paginas.length) return null;
   const buscadas = m.buscadas.slice(0, 6).join(' · ') || 'ningún rótulo declarado';
   const mas = m.buscadas.length > 6 ? ` (+${m.buscadas.length - 6})` : '';
-  const giradas = m.rotaciones_probadas.filter((g) => g !== 0);
   return (
     `DOCUMENTO NO RECONOCIDO — ninguna ancla del molde apareció en la ` +
     `página ${m.paginas.join(', ')} · buscaba: ${buscadas}${mas} · ` +
-    `orientación probada: ${m.rotaciones_probadas.join('/')}°` +
-    (giradas.length ? ' (el verificador intentó enderezar)' : '') +
-    ` · anclas leídas: ${m.anclas_lectoras.encontradas}/${m.anclas_lectoras.declaradas}`
+    `anclas leídas: ${m.anclas_lectoras.encontradas}/${m.anclas_lectoras.declaradas}`
   );
 }
 
 /** Frande de Verificación (plan §4): convierte un «score 0 · 9 campos sin lectura»
- *  mudo en la frase que el dueño quiere leer, con QUÉ se buscaba y en QUÉ
- *  orientaciones. `null` = el documento sí se identificó (no hay que decir nada). */
+ *  mudo en la frase que el dueño quiere leer, con QUÉ se buscaba y cuántas anclas
+ *  se leyeron. `null` = el documento sí se identificó (no hay que decir nada). */
 export function rotuloDocumentoNoIdentificado(res: ResultadoUniversal): string | null {
   return rotuloDesdeMotivo(res.motivo);
 }

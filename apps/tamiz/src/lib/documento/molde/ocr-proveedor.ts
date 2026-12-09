@@ -27,13 +27,16 @@ import { getWorker, marcarReconocimientoTesseract } from '../bridge/ocr-worker';
  *  `psm` de RECORTE van intactos (el recorte ya lo amplía el motor). */
 export async function ocrLines(
   canvas: HTMLCanvasElement,
-  opts?: { psm?: '6' | '7' | '8' | '13' },
+  opts?: { psm?: '6' | '7' | '8' | '13'; lado?: number },
 ): Promise<{
   lines: LineaOcr[];
   conf: number | null;
 }> {
   const pagina = !opts?.psm;
-  const prep = pagina ? prepararPaginaOcr(canvas) : null;
+  // `lado` (sondeo de resolución, 2026-12-07): el pase de página puede pedirse
+  // a un render mayor que el histórico 1600 — mismo preprocesado (B/W + marco
+  // + DPI), glifos más grandes. Las bboxes vuelven al canvas recibido igual.
+  const prep = pagina ? prepararPaginaOcr(canvas, opts?.lado) : null;
   // Vuelo marcado ANTES de getWorker(): el reciclado F4 no puede ver 0 y
   // terminar el worker entre la obtención y el recognize (carrera cerrada).
   marcarReconocimientoTesseract(1);
@@ -106,7 +109,4 @@ async function ocrTextoUnico(
 export const proveedorOcrTamiz: ProveedorOcr = {
   ocrLines,
   ocrTextoUnico,
-  // Plan §O fase 5: el segundo pase de banda fina necesita líneas con cajas
-  // del RECORTE (PSM 6), no texto suelto — mismo worker caliente.
-  ocrLinesPsm: (canvas, opts) => ocrLines(canvas, { psm: opts.psm }),
 };

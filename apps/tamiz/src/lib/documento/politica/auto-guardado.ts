@@ -38,7 +38,10 @@ type MotivoNoAutoGuardado =
   | 'OBLIGATORIO_FALTANTE'
   | 'RELACION_AMBIGUA'
   | 'SIN_TINTA'
-  | 'SIN_EVIDENCIA_DE_CAMPOS';
+  | 'SIN_EVIDENCIA_DE_CAMPOS'
+  // v2.7.0 — estándares declarados por el molde (`meta.politica`).
+  | 'AUTO_GUARDADO_DESHABILITADO'
+  | 'SCORE_BAJO';
 
 /** Los DATOS que deciden el auto-guardado (el productor los calcula y luego
  *  proyecta el estado — `real-core-bridge.ts` → `construirActa`). */
@@ -139,6 +142,14 @@ export function decidirAutoGuardado(
   }
 
   // Veredicto del MOLDE: los campos del resumen son la autoridad.
+  // v2.7.0 — la política del molde manda dentro de su propio veredicto.
+  if (resumen.politica?.autoGuardado === false)
+    return { autoEnviar: false, motivo: 'AUTO_GUARDADO_DESHABILITADO' };
+  if (
+    typeof resumen.politica?.scoreMinimo === 'number' &&
+    resumen.score < resumen.politica.scoreMinimo
+  )
+    return { autoEnviar: false, motivo: 'SCORE_BAJO' };
   const campos = resumen.campos ?? [];
   for (const c of campos) {
     if (!c.obligatorio) continue;

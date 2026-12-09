@@ -11,6 +11,7 @@ import { AlertTriangle, ChevronRight, Loader2, ShieldAlert, ShieldCheck, Wand2 }
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { InformePagina } from '@/lib/molde/auditoria';
+import type { BloqueoLectura } from '@/lib/molde/gate-lectura';
 
  interface TabDiagProps {
   pagina: number;
@@ -24,6 +25,8 @@ import type { InformePagina } from '@/lib/molde/auditoria';
   onAnalizar: () => void;
   onFortalecerTodo: () => void;
   onFortalecerRespaldo: (id: string, respaldo: string) => void;
+  /** Gate de lectura estructural (sin OCR): lo que impedirá «Probar Plantilla». */
+  bloqueos: BloqueoLectura[];
 }
 
 export default function TabDiag({
@@ -36,10 +39,28 @@ export default function TabDiag({
   onAnalizar,
   onFortalecerTodo,
   onFortalecerRespaldo,
+  bloqueos,
 }: TabDiagProps) {
+  const duros = bloqueos.filter((b) => b.bloqueante);
+  // El gate ESTRUCTURAL no depende del OCR de la página: se muestra aunque la
+  // capa no exista todavía (es justo cuando el autor está mapeando).
+  const avisoGate = duros.length ? (
+    <div className="space-y-1.5 rounded-lg border border-rose-600/60 bg-rose-950/20 p-3">
+      <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-rose-300">
+        <ShieldAlert className="h-3.5 w-3.5" aria-hidden />
+        Gate de lectura ({duros.length}) — bloquea «Probar Plantilla»
+      </span>
+      {duros.map((b) => (
+        <p key={`${b.campoId}-${b.motivo}`} className="font-mono text-[10px] leading-4 text-rose-200/90">
+          <span className="text-rose-300">{b.etiqueta}</span>: {b.mensaje}
+        </p>
+      ))}
+    </div>
+  ) : null;
   if (!hayCapaOcr) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
+        {avisoGate}
         <ShieldCheck className="h-8 w-8 text-emerald-400" aria-hidden />
         <p className="max-w-[250px] text-xs leading-5 text-slate-400">
           Ejecuta la capa OCR de la página {pagina} para auditar la robustez del molde: qué pasa si mañana el
@@ -59,14 +80,18 @@ export default function TabDiag({
 
   if (!informe) {
     return (
-      <div className="rounded-lg border border-dashed border-slate-700 p-6 text-center text-xs text-slate-500">
-        Esta página no tiene campos que auditar. Mapea campos o cambia a una página con zonas.
+      <div className="space-y-3">
+        {avisoGate}
+        <div className="rounded-lg border border-dashed border-slate-700 p-6 text-center text-xs text-slate-500">
+          Esta página no tiene campos que auditar. Mapea campos o cambia a una página con zonas.
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-3">
+      {avisoGate}
       {/* Resumen de robustez de la página */}
       <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
         <div className="flex items-center justify-between">

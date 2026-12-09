@@ -79,7 +79,7 @@ interface ReporteUniversal {
   campos?: CampoReporte[];
   molde?: string;
   fecha?: string;
-  validaciones?: { id: string; ok: boolean | null; detalle: string }[];
+  validaciones?: { id: string; ok: boolean | null; aplicable?: boolean; severidad?: string; detalle: string }[];
   obligatorios_faltantes?: string[];
 }
 
@@ -397,7 +397,14 @@ Pasos que automatiza (referencia manual):
     console.log(`fuente referencia:  ${fallback.length}/${campos.length}`);
     console.log(`anclas solo-texto:  ${soloTexto.length}/${campos.length}  (bypass posicional)`);
     if (reporte.validaciones?.length) {
-      for (const v of reporte.validaciones) console.log(`validación ${v.id}: ok=${v.ok} (${v.detalle})`);
+      for (const v of reporte.validaciones) {
+        // Tres desenlaces distintos: pasa, falla o no evaluable. `aplicable:false`
+        // es «esta regla no rige para este papel» (p. ej. no hay IBAN que comprobar),
+        // y no debe leerse igual que «hay dato y no se pudo verificar».
+        const desenlace = v.ok === true ? 'ok' : v.ok === false ? 'FALLA' : v.aplicable === false ? 'no aplica' : 'no evaluable';
+        const marca = v.severidad === 'advertencia' ? ' · advertencia' : '';
+        console.log(`validación ${v.id}: ${desenlace}${marca} (${v.detalle})`);
+      }
     }
     console.log('\n--- campos ---');
     for (const c of campos) {

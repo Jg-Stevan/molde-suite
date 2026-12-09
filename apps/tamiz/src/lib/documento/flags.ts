@@ -35,19 +35,10 @@ export interface Flags {
   /** F1 — warp compartido: un solo warp (original) y bw derivado.
    *  Default-off hasta pasar fixture de equivalencia pixel-a-pixel. */
   warpCompartido: boolean;
-  /** F3 — tope de variantes de realce por campo en el motor universal
-   *  (histórico: 6). Menos variantes = menos latencia en fotos difíciles. */
-  ocrRescatePresupuesto: number;
   /** Dictamen HTR por confianza: umbral mínimo (0-1) para que un campo
    *  `htr && obligatorio` con patrón cumplido pueda ser ok. null = regla
    *  histórica (manuscritos siempre a revisión). */
   htrConfDictamen: number | null;
-  /** v3.4.0 (plan §O fase 5): segundo pase de BANDA FINA con Tesseract PSM 6
-   *  cuando ≥2 obligatorios quedan sin ancla o ≥1 con conf < 0.7 (medido:
-   *  cierra cabecera del recibo; 1,86-2,92× más rápido que cambiar de motor).
-   *  Default ON; kill-switch {"segundoPaseBanda": false}. Es el MISMO motor
-   *  del escaneo (Tesseract fast), solo condicionado. */
-  segundoPaseBanda: boolean;
   /** §4 (REGLA DE ORO, plan cierre 2 agentes 2026-11-26): documento LEGIBLE
    *  (ÓPTIMA, o ADVERTENCIA con TODOS los obligatorios presentes/válidos y
    *  sin `relacion_ambigua`) SE GUARDA SOLO — registrarEnvio + banner ENVIADA
@@ -57,6 +48,12 @@ export interface Flags {
    *  decidirse a mano (la ÓPTIMA conserva su auto-envío histórico… apagada
    *  también: el flag gobierna TODA la regla — comportamiento pre-kit). */
   autoGuardado: boolean;
+  /** Reescalado de zonas (2026-12-08): los campos de texto con lectura dudosa o
+   *  sin lectura se re-OCR-ean recorte a recorte a 1900 px de lado mayor y la
+   *  releída REPLAZA sus líneas en el mapa. Cuesta un vuelo de Tesseract por
+   *  zona (tope 6), así que tiene kill-switch sin redeploy:
+   *  localStorage `tamiz.flags.v1` = {"reescalaZonas": false}. */
+  reescalaZonas: boolean;
 }
 
 const CLAVE = 'tamiz.flags.v1';
@@ -89,18 +86,16 @@ const DEFAULTS: Flags = {
   ocrReciclarPostEscaneo: true,
   // F1: warp compartido — OFF hasta pasar fixture de equivalencia bw.
   warpCompartido: false,
-  ocrRescatePresupuesto: 3,
   // Dictamen HTR por confianza: OFF (null) hasta validarlo con el banco.
   htrConfDictamen: null,
-  // Plan §O fase 5: banda fina ON por defecto (medición §N.10: 9/9 campos con
-  // la dependencia ya instalada; el disparador evita coste en documentos
-  // limpios). Kill-switch: {"segundoPaseBanda": false}.
-  segundoPaseBanda: true,
   // §4 REGLA DE ORO (recalzada por el dueño 2026-11-26): default ON — el
   // plan exige que un documento legible con obligatorios completos SE
   // GUARDE SOLO y lo demuestre en navegador (§7). Kill-switch del operador
   // disponible sin redeploy: localStorage tamiz.flags.v1 = {"autoGuardado": false}.
   autoGuardado: true,
+  // Reescalado de zonas: ON — es la corrección medida en el A56 (bandas de 26-160
+  // px que el techo de 1600 no deja leer). Apagable sin redeploy.
+  reescalaZonas: true,
 };
 
 let cache: Flags | null = null;
@@ -112,7 +107,6 @@ function sanearFlags(f: Flags): Flags {
     typeof v === 'number' && Number.isFinite(v)
       ? Math.max(min, Math.min(max, Math.round(v / paso) * paso))
       : def;
-  f.ocrRescatePresupuesto = num(f.ocrRescatePresupuesto, DEFAULTS.ocrRescatePresupuesto, 1, 6);
   // Dictamen HTR: null = OFF. Un override corrupto apaga (nunca enciende solo).
   f.htrConfDictamen =
     typeof f.htrConfDictamen === 'number' && Number.isFinite(f.htrConfDictamen)
@@ -121,8 +115,8 @@ function sanearFlags(f: Flags): Flags {
   // §4 REGLA DE ORO: un override corrupto APAGA (conservador — jamás
   // auto-guarda por accidente de parseo).
   f.autoGuardado = f.autoGuardado === true;
-  // Banda fina: corrupto → OFF (conservador; el default ON vive en DEFAULTS).
-  f.segundoPaseBanda = f.segundoPaseBanda === true;
+  // Reescalado de zonas: default ON, solo se apaga con un `false` explícito.
+  f.reescalaZonas = f.reescalaZonas !== false;
   return f;
 }
 

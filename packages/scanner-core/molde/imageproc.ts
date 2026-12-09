@@ -259,7 +259,16 @@ function cropConFiltro(
     const { labels, stats } = connectedComponents(crop, zw, zh);
     for (let i = 0; i < stats.length; i++) {
       const s = stats[i];
-      if (s.w >= filtro.fraccion_ancho * zw && s.area <= filtro.grosor_max * s.w) {
+      // 2026-12-09 — el filtro se aplica solo a componentes DELGADOS TAMBIÉN EN ALTO.
+      // `area <= grosor_max·w` era un sustituto de «grosor ≤ 6 px» que solo vale en
+      // horizontal: una rúbrica de 265×26 (MEDIDO en GEN-REC-F-01) lo cumplía y se
+      // borraba entera, así que la caja firmada leía 0,0041 — el mismo valor que la
+      // caja vacía. Sin el tope de alto, la caja vacía no cambia (nada la cumple).
+      if (
+        s.w >= filtro.fraccion_ancho * zw &&
+        s.h <= filtro.grosor_max &&
+        s.area <= filtro.grosor_max * s.w
+      ) {
         // apagar el componente (borde impreso combado)
         for (let y = s.y; y < s.y + s.h; y++) {
           for (let x = s.x; x < s.x + s.w; x++) {

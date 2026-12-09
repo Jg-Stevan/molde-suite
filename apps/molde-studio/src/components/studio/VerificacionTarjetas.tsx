@@ -184,6 +184,21 @@ export function TarjetaRecorte({
         </div>
       ) : null}
 
+      {/* Palabras declaradas (aditivo 2026-12-08): qué texto sostiene el ancla
+          y cuál fue el valor leído, tal como lo resalta el overlay. */}
+      {campo.palabras?.length ? (
+        <p className="-mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-on-surface-variant">
+          <span className="min-w-0 truncate">
+            Ancla: «{campo.palabras.filter((p) => p.rol === 'ancla').map((p) => p.texto).join(' ')}»
+          </span>
+          {typeof campo.valor === 'string' && campo.valor ? (
+            <span className="min-w-0 truncate font-bold text-on-surface">
+              Leído: «{campo.valor}»
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+
       {/* Lectura + barra de presencia con umbral */}
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">

@@ -81,12 +81,12 @@ describe('endurecerLecturaInferida — lo inferido no se afirma', () => {
     expect(alta.estado).toBe('ok');
   });
 
-  test('rescate anti-tachón y rótulo hermano: también son inferencia', () => {
-    const tachon = res('voto', { banderas: ['ancla_rescate_anti_tachon'] });
+  test('rótulo hermano y valor de respaldos: también son inferencia', () => {
     const hermano = res('mesa', { banderas: ['rotulo_hermano'] });
-    expect(endurecerLecturaInferida([tachon, hermano])).toBe(2);
-    expect(tachon.estado).toBe('requiere_revision');
+    const respaldos = res('voto', { banderas: ['valor_de_respaldos'] });
+    expect(endurecerLecturaInferida([hermano, respaldos])).toBe(2);
     expect(hermano.estado).toBe('requiere_revision');
+    expect(respaldos.estado).toBe('requiere_revision');
   });
 
   test('un campo ya en revisión o sin lectura no se re-etiqueta', () => {
@@ -233,7 +233,7 @@ describe('regla 7 dentro del motor — la proyección no cierra ok', () => {
         (c) =>
           c.estado === 'ok' &&
           (c.fuente === 'arnes' ||
-            ['ancla_inferida', 'lectura_inferida_patron', 'ancla_rescate_anti_tachon', 'lectura_inferida'].some((b) =>
+            ['ancla_inferida', 'lectura_inferida_patron', 'lectura_inferida'].some((b) =>
               c.banderas.includes(b),
             )),
       );

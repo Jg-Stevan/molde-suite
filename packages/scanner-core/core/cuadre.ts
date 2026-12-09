@@ -1,7 +1,8 @@
 // UN SOLO CUADRO (regla 5 de AGENTS.md).
 //
 // El motor de moldes resuelve los campos sobre el lienzo que ÉL decidió usar
-// (el sondeo de orientación gira la página cuando en 0° no lee ninguna ancla).
+// (el perfil de eje puede declarar la hoja acostada, y el operador la gira desde
+// el acta con «girar foto»).
 // Esos `rect` están normalizados contra ese lienzo girado, no contra la foto que
 // el acta guarda. Si el host pinta los rects sobre la foto sin girar, cada caja
 // cae donde no hay texto — el defecto medido el 2026-12-02: un acta al revés con

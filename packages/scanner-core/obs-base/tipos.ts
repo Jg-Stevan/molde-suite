@@ -60,13 +60,12 @@ export interface PerfActa {
 
 /** KIT remediacion-movil-v1 (B3 — P1 #9): tramos del OCR SIN atribuir.
  *  `msCrops` (recortes por caja) · `msSegundaPasada` (re-OCR/ROI del
- *  escalonado — antes fuera de intentos/msPorMotor) · `msProbe` (sondeo de
- *  orientación consolidado) · `msBanda` (2.ª pasada del sello — antes suma
- *  ciega a ocrMs). Todos opcionales: absent = no medido en esa corrida. */
+ *  escalonado — antes fuera de intentos/msPorMotor) · `msBanda` (2.ª pasada del
+ *  sello — antes suma ciega a ocrMs). Todos opcionales: absent = no medido en esa
+ *  corrida. */
 export interface TramosOcr {
   msCrops?: number | null;
   msSegundaPasada?: number | null;
-  msProbe?: number | null;
   msBanda?: number | null;
 }
 

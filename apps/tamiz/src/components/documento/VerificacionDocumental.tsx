@@ -145,8 +145,15 @@ function itemDeFilaMolde(c: ResumenMoldeCampo): ItemChecklist {
   // completo (regla 5b). Tras una edición del operador la fila vuelve a verde:
   // `nuncaOk` la perdona porque la verificación la hizo un humano.
   const noVerificada = c.obligatorio === true && nuncaOk(c);
-  const estado: EstadoChecklist =
-    c.estado === 'ok' && !noVerificada
+  // Dueño 2026-12-07: una FIRMA obligatoria sin validar se marca en ROJO — es
+  // el hueco que el operador tiene que ver de un golpe (el espacio de firma
+  // vacío). Antes una `firma_pendiente` salía ámbar «PENDIENTE DE FIRMA» y una
+  // firma sin ancla localizada, ámbar «CONFIRMAR»: el faltante no se distinguía
+  // de un dato por confirmar.
+  const firmaSinValidar = c.tipo === 'firma' && c.obligatorio === true && c.estado !== 'ok';
+  const estado: EstadoChecklist = firmaSinValidar
+    ? 'fallo'
+    : c.estado === 'ok' && !noVerificada
       ? 'ok'
       : c.estado === 'requiere_revision' || c.estado === 'firma_pendiente' || noVerificada
         ? 'alerta'
@@ -154,7 +161,12 @@ function itemDeFilaMolde(c: ResumenMoldeCampo): ItemChecklist {
           ? 'fallo'
           : 'alerta';
   let detalle: string;
-  if (noVerificada && c.estado === 'ok') {
+  if (firmaSinValidar) {
+    detalle =
+      c.estado === 'firma_pendiente' || c.estado === 'no_encontrado'
+        ? 'FALTA FIRMA'
+        : 'FIRMA SIN VERIFICAR';
+  } else if (noVerificada && c.estado === 'ok') {
     detalle = `NO VERIFICADA (${motivosContraOk(c).join(' + ')})`;
   } else if (c.estado === 'requiere_revision') {
     detalle = 'CONFIRMAR';

@@ -25,7 +25,7 @@
  * Errores de IDB NUNCA tumban la app: la jornada vive mejor en RAM que
  * romper el escaneo (mismo criterio del kit carga-masiva §3).
  */
-import type { Documento } from "@molde-suite/scanner-core/dominio/types";
+import type { Documento, EstadoDocumento } from "@molde-suite/scanner-core/dominio/types";
 import type { HistorialRow } from "@molde-suite/scanner-core/dominio/types";
 // Pedidos IDB promisifyados — helper compartido con molde/almacen.ts (gemelo
 // fundido; cada callsite conserva su texto de contexto, ver ./idb.ts).
@@ -40,10 +40,11 @@ import { logger } from "../logger";
  *  limpia (arranque fresco honesto, jamás tumba el escaneo). */
 const DB_NOMBRE = "tamiz-jornada-v1";
 const DB_NOMBRE_LEGADO = "e14-jornada-v1";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_ESTADO = "estado";
 const STORE_ACTA = "acta";
 const STORE_CRUDAS = "crudas";
+const STORE_DOCUMENTOS = "documentos";
 const KEY_ESTADO = "jornada";
 const KEY_ACTA = "en-revision";
 
@@ -137,7 +138,15 @@ function abrirJornada(): Promise<IDBDatabase> {
           db.createObjectStore(STORE_CRUDAS, { keyPath: "id", autoIncrement: true });
         }
       }
-      // if (vieja < 3) { /* futuro: nueva store/índice — nunca tocar v1 aquí */ }
+      if (vieja < 3) {
+        // v3 (v2.7.0) — documentos ACEPTADOS durables: acta sin fotos + JPEG
+        // del libro de PDF como Blob, para que el guardado automático
+        // sobreviva a recargar. Índice `ts` para podar los más viejos.
+        if (!db.objectStoreNames.contains(STORE_DOCUMENTOS)) {
+          const store = db.createObjectStore(STORE_DOCUMENTOS, { keyPath: "id" });
+          store.createIndex("ts", "ts");
+        }
+      }
     };
     req.onsuccess = () => {
       dbSingleton = req.result;
@@ -582,6 +591,179 @@ export async function borrarCrudasDeIdb(): Promise<number> {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error("IDB_CRUDAS_BORRAR"));
       tx.onabort = () => reject(tx.error ?? new Error("IDB_CRUDAS_BORRAR_ABORTADA"));
+    });
+    return total;
+  } catch (err) {
+    notificarFallo("acta", err);
+    return 0;
+  }
+}
+
+// ---------- DOCUMENTOS ACEPTADOS (v3 — store «documentos») ----------
+/**
+ * v2.7.0 — registro DURABLE de un documento ACEPTADO (guardado automático o
+ * «aceptar y guardar»): el acta sin dataURLs de fotos completas + el JPEG del
+ * libro de PDF como Blob. Es lo que permite que la evidencia sobreviva a
+ * recargar (el pdfLibro en RAM es FIFO 30 y muere con la pestaña). Los crops
+ * del molde SÍ viajan dentro del acta: son la prueba documental del veredicto.
+ */
+export interface DocumentoGuardado {
+  id: string;
+  /** ms epoch — orden de retención (índice «ts»). */
+  ts: number;
+  titulo: string;
+  /** Estado de la fila de historial (GUARDADO_LOCAL / REVISION_HUMANA / …). */
+  estado: string;
+  /** Veredicto del acta al guardarse (ENVIADA / DATOS_FALTANTES / …). */
+  veredicto: EstadoDocumento | null;
+  score: number | null;
+  hora: string | null;
+  acta: Omit<Documento, "fotoOriginal" | "fotoProcesada">;
+  /** JPEG del libro de PDF (Blob nativo — structured clone barato). */
+  imagen?: Blob;
+}
+
+/** Techo de documentos durables (mismo orden que TOPE_HISTORIAL: los más
+ *  viejos por `ts` salen primero; el historial visible no se toca). */
+export const TOPE_DOCUMENTOS = 200;
+
+/**
+ * Escribe (o reemplaza por id) un documento durable y poda los más viejos
+ * por encima de TOPE_DOCUMENTOS. Devuelve false si no se pudo (IDB caída /
+ * cuota — ya notificado por el callback §6.10): el llamador NO debe romper
+ * el flujo de envío por esto. `imagenDataUrl` se convierte a Blob en ESTA
+ * frontera; si no parsea, el registro se escribe sin imagen (el acta sigue).
+ */
+export async function guardarDocumentoEnIdb(entrada: {
+  id: string;
+  titulo: string;
+  estado: string;
+  veredicto: EstadoDocumento | null;
+  score: number | null;
+  hora: string | null;
+  acta: Documento;
+  imagenDataUrl?: string | null;
+}): Promise<boolean> {
+  try {
+    const { fotoOriginal: _o, fotoProcesada: _p, ...actaSinFotos } = entrada.acta;
+    const imagen = entrada.imagenDataUrl ? dataUrlABlob(entrada.imagenDataUrl) : null;
+    const registro: DocumentoGuardado = {
+      id: entrada.id,
+      ts: Date.now(),
+      titulo: entrada.titulo,
+      estado: entrada.estado,
+      veredicto: entrada.veredicto,
+      score: entrada.score,
+      hora: entrada.hora,
+      acta: actaSinFotos,
+      ...(imagen ? { imagen } : {}),
+    };
+    const db = await abrirJornada();
+    const tx = db.transaction(STORE_DOCUMENTOS, "readwrite");
+    tx.objectStore(STORE_DOCUMENTOS).put(registro);
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("IDB_DOCUMENTO_GUARDAR"));
+      tx.onabort = () => reject(tx.error ?? new Error("IDB_DOCUMENTO_GUARDAR_ABORTADA"));
+    });
+    await podarDocumentos(db);
+    return true;
+  } catch (err) {
+    notificarFallo("acta", err);
+    return false;
+  }
+}
+
+/** Retención: borra los registros más viejos por índice `ts` cuando el store
+ *  excede TOPE_DOCUMENTOS. Best-effort: un fallo aquí no invalida el write. */
+async function podarDocumentos(db: IDBDatabase): Promise<void> {
+  try {
+    const total = await pedir<number>(
+      db.transaction(STORE_DOCUMENTOS, "readonly").objectStore(STORE_DOCUMENTOS).count(),
+      "IDB_DOCUMENTOS_CONTAR",
+    );
+    let sobran = total - TOPE_DOCUMENTOS;
+    if (sobran <= 0) return;
+    const tx = db.transaction(STORE_DOCUMENTOS, "readwrite");
+    const indice = tx.objectStore(STORE_DOCUMENTOS).index("ts");
+    await new Promise<void>((resolve, reject) => {
+      const cursor = indice.openCursor();
+      cursor.onsuccess = () => {
+        const c = cursor.result;
+        if (!c || sobran <= 0) {
+          resolve();
+          return;
+        }
+        c.delete();
+        sobran -= 1;
+        c.continue();
+      };
+      cursor.onerror = () => reject(cursor.error ?? new Error("IDB_DOCUMENTOS_PODAR"));
+      tx.onerror = () => reject(tx.error ?? new Error("IDB_DOCUMENTOS_PODAR"));
+      tx.onabort = () => reject(tx.error ?? new Error("IDB_DOCUMENTOS_PODAR_ABORTADA"));
+    });
+  } catch (err) {
+    notificarFallo("acta", err);
+  }
+}
+
+export interface DocumentoGuardadoLeido extends DocumentoGuardado {
+  /** JPEG materializado a dataURL (null = sin imagen o FileReader caído). */
+  foto: string | null;
+}
+
+/**
+ * Lee los documentos durables más RECIENTES (índice `ts`, dirección prev) y
+ * materializa su imagen a dataURL para rehidratar el libro de PDF al
+ * arrancar. Orden: más nuevo primero (el mismo que pinta el libro).
+ */
+export async function leerDocumentosGuardados(
+  limite = 30,
+): Promise<DocumentoGuardadoLeido[]> {
+  try {
+    const db = await abrirJornada();
+    const registros = await new Promise<DocumentoGuardado[]>((resolve, reject) => {
+      const leidos: DocumentoGuardado[] = [];
+      const tx = db.transaction(STORE_DOCUMENTOS, "readonly");
+      const cursor = tx.objectStore(STORE_DOCUMENTOS).index("ts").openCursor(null, "prev");
+      cursor.onsuccess = () => {
+        const c = cursor.result;
+        if (!c || leidos.length >= limite) {
+          resolve(leidos);
+          return;
+        }
+        leidos.push(c.value as DocumentoGuardado);
+        c.continue();
+      };
+      cursor.onerror = () => reject(cursor.error ?? new Error("IDB_DOCUMENTOS_LEER"));
+    });
+    return await Promise.all(
+      registros.map(async (r) => ({
+        ...r,
+        foto: r.imagen ? await blobADataUrl(r.imagen) : null,
+      })),
+    );
+  } catch {
+    return []; // sin documentos durables legibles: el libro arranca vacío
+  }
+}
+
+/** Derecho al olvido local: vacía «documentos» (lo llama reiniciarJornada).
+ *  Devuelve cuántos había; fallo → 0 sin tumbar el reinicio. */
+export async function borrarDocumentosDeIdb(): Promise<number> {
+  try {
+    const db = await abrirJornada();
+    const total = await pedir<number>(
+      db.transaction(STORE_DOCUMENTOS, "readonly").objectStore(STORE_DOCUMENTOS).count(),
+      "IDB_DOCUMENTOS_CONTAR",
+    );
+    if (total === 0) return 0;
+    const tx = db.transaction(STORE_DOCUMENTOS, "readwrite");
+    tx.objectStore(STORE_DOCUMENTOS).clear();
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("IDB_DOCUMENTOS_BORRAR"));
+      tx.onabort = () => reject(tx.error ?? new Error("IDB_DOCUMENTOS_BORRAR_ABORTADA"));
     });
     return total;
   } catch (err) {

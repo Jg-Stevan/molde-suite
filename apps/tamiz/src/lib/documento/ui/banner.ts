@@ -78,7 +78,18 @@ export function notaDelBanner(acta: Documento): string | null {
     const desenlace = clasificarDesenlace(ev);
     if (desenlace && desenlace.regla.length > 0) {
       const nombres = [...new Set(desenlace.regla)].slice(0, 3).map((n) => n.toUpperCase());
-      return `REGLA DEL MOLDE INCUMPLIDA · ${nombres.join(' · ')}`;
+      // Dueño 2026-12-07: la regla bloqueante NO puede tapar las firmas sin
+      // verificar — el operador veía «REGLA … FORMA DE PAGO» y creía que era
+      // el único faltante aunque las dos zonas de firma estuvieran vacías.
+      const firmas = [
+        ...new Set(
+          (ev!.campos ?? [])
+            .filter((c) => c.tipo === 'firma' && c.obligatorio === true && c.estado !== 'ok')
+            .map((c) => c.etiqueta.toUpperCase()),
+        ),
+      ].slice(0, 3);
+      const lineaFirmas = firmas.length > 0 ? ` · FIRMAS · ${firmas.join(' · ')}` : '';
+      return `REGLA DEL MOLDE INCUMPLIDA · ${nombres.join(' · ')}${lineaFirmas}`;
     }
     if (desenlace && desenlace.firmasPendientes.length > 0) {
       const nombres = [...new Set(desenlace.firmasPendientes.map((c) => c.etiqueta))]

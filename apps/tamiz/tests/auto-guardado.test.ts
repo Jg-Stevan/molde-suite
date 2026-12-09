@@ -321,3 +321,38 @@ describe('T3 — archivado automático de todo lo que no salió', () => {
     }
   });
 });
+
+describe('v2.7.0 — estándares declarados por el molde (meta.politica)', () => {
+  const okDos = () => [
+    campo({ id: 'a', etiqueta: 'A', obligatorio: true, estado: 'ok', valor: '1' }),
+    campo({ id: 'b', etiqueta: 'B', obligatorio: true, estado: 'ok', valor: '2' }),
+  ];
+
+  test('autoGuardado:false del molde → no guarda aunque todo esté ok', () => {
+    const r = resumen(okDos(), { politica: { autoGuardado: false } });
+    const d = decidirAutoGuardado(entrada({ evaluacionMolde: r }), true);
+    expect(d.autoEnviar).toBe(false);
+    expect(d.motivo).toBe('AUTO_GUARDADO_DESHABILITADO');
+  });
+
+  test('score < scoreMinimo del molde → SCORE_BAJO', () => {
+    const r = resumen(okDos(), { score: 90, politica: { scoreMinimo: 95 } });
+    const d = decidirAutoGuardado(entrada({ evaluacionMolde: r }), true);
+    expect(d.autoEnviar).toBe(false);
+    expect(d.motivo).toBe('SCORE_BAJO');
+  });
+
+  test('score == scoreMinimo → guarda (el mínimo se cumple)', () => {
+    const r = resumen(okDos(), { score: 85, politica: { scoreMinimo: 85 } });
+    const d = decidirAutoGuardado(entrada({ evaluacionMolde: r }), true);
+    expect(d.autoEnviar).toBe(true);
+    expect(d.motivo).toBeNull();
+  });
+
+  test('el kill-switch global manda por encima de la política del molde', () => {
+    const r = resumen(okDos(), { politica: { autoGuardado: true } });
+    const d = decidirAutoGuardado(entrada({ evaluacionMolde: r }), false);
+    expect(d.autoEnviar).toBe(false);
+    expect(d.motivo).toBe('FLAG_APAGADA');
+  });
+});

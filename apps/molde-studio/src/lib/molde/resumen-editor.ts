@@ -7,10 +7,11 @@
 // ahora con el MISMO motor del editor (LiteRT) si aún no existe.
 //
 // Extracción PURA: se inyectan las líneas OCR ya calculadas (`opts.lineas`,
-// página 1) y se desactivan rescates y segundo pase. La corrida de Verificación
-// (Tesseract fast PSM 3 sobre la imagen warpeada) sigue siendo la autoritativa:
-// aquí solo se proyecta el molde contra el texto que ya hay, sin lanzar el
-// motor de la corrida dentro del Editor.
+// página 1). El motor ya no hace rescates ni re-OCR de texto impreso (una
+// página = una pasada), así que este resumen y la corrida leen el MISMO mapa.
+// La corrida de Verificación sigue siendo la autoritativa: aquí solo se
+// proyecta el molde contra el texto que ya hay, sin lanzar el motor dentro del
+// Editor.
 //
 // El canvas se crea con las dims EXACTAS del OCR persistido: las bboxes de las
 // líneas viven en ese espacio de píxeles (las zonas del molde son relativas
@@ -38,18 +39,14 @@ const MOTOR_OCR = MOTOR_LITERT;
 const IDIOMA_OCR = 'es';
 
 /**
- * Proveedor «sin rescates»: el motor lo invoca sólo si un campo pierde ancla o
- * valor y, en la corrida, eso dispara una 2.ª pasada OCR de página completa
- * (Tesseract en el Studio). En el preview eso es exactamente lo que NO debe
- * pasar — el motor ya captura estos rechazos y sigue sin rescate
- * (`mapaOcrRescate().catch(() => [])` y el try/catch de `rescateAntiTachon`).
+ * Proveedor bloqueado como cinturón de seguridad: el resumen corre SOBRE las
+ * líneas ya reconocidas y no debe lanzar OCR. Si un camino nuevo intentara
+ * re-OCRar un recorte desde aquí, falla en vez de duplicar trabajo.
  */
 const PROVEEDOR_BLOQUEADO: ProveedorOcr = {
   ocrLines: () =>
     Promise.reject(new Error('resumen del editor: rescates OCR desactivados (vista previa)')),
   ocrTextoUnico: () =>
-    Promise.reject(new Error('resumen del editor: rescates OCR desactivados (vista previa)')),
-  ocrLinesPsm: () =>
     Promise.reject(new Error('resumen del editor: rescates OCR desactivados (vista previa)')),
 };
 
@@ -127,8 +124,6 @@ export async function resumirImagenEditor(
       lineas,
       ocrConf: conf ?? undefined,
       previews: false,
-      segundoPaseBanda: false,
-      rescatePresupuesto: 0,
     });
     return resumenDeCorrida(res);
   } finally {

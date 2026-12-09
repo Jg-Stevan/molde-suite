@@ -108,9 +108,10 @@ export function gradosDeEje(canvas: HTMLCanvasElement): 0 | 90 {
 // un documento que no es del molde se señale por geometría, no por OCR.
 //
 // Nota honesta de reutilización: el plan decía «usar la extracción de franjas que
-// ya existe en `banda-fina.ts`». NO existe: ese módulo decide CUÁNDO reléer una
-// banda con OCR y cómo fusionar líneas, no perfila tinta. Aquí se escribe el
-// perfil, sobre la misma maquinaria de `perfilesDeTinta` (Otsu + muestreo PASO).
+// ya existía en `banda-fina.ts`». Ese módulo se borró con la lectura impresa de
+// una sola pasada (decidía CUÁNDO reléer una banda con OCR) y nunca perfiló
+// tinta. Aquí se escribe el perfil, sobre la misma maquinaria de
+// `perfilesDeTinta` (Otsu + muestreo PASO).
 
 /** Fila considerada «dentro de una franja» si su tinta supera esta fracción del
  *  ancho. Una línea de texto impreso a 1000 px de ancho ronda el 4-12 %. */

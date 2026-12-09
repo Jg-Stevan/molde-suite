@@ -16,8 +16,12 @@
 // papel, se publica el `delta` y el desacuerdo grande se paga con revisión.
 //
 // Conservadurismo deliberado: cuando la raya cae donde el molde ya ponía la
-// caja (`delta < ANCLA_INSIGNIA`) se devuelve `null` — el recorte NO se toca.
-// Un molde bien calibrado sale exactamente con los mismos píxeles de siempre.
+// caja (`delta < ANCLA_INSIGNIA`) el recorte NO se mueve: un molde bien calibrado
+// sale exactamente con los mismos píxeles de siempre. PERO desde 2026-12-09 ese
+// caso se informa como `confirmada` en vez de borrarse con `null`: el papel dio un
+// testigo, y confundir «el papel coincide» con «el papel no dice nada» dejaba al
+// campo SIN medir (medido en el recorte del dueño: caja esperada 0,8746..0,9742
+// contra reglas impresas 0,8722..0,9689 — `firma_emisor` nunca se midió).
 
 import { reglasHorizontales } from './tabla-imagen';
 import type { RectNorm } from './universal-types';
@@ -30,6 +34,9 @@ export interface AnclaLocal {
   senal: 'regla' | 'caja';
   /** Distancia entre el centro de la caja esperada y el de `caja` (0-1 de página). */
   delta: number;
+  /** El papel CONFIRMA la caja esperada (`delta < ANCLA_INSIGNIA`): no hay nada que
+   *  reubicar, pero la caja ya no es plantilla y por eso se puede medir. */
+  confirmada: boolean;
 }
 
 /** Margen de búsqueda alrededor de la caja esperada. Una franja de firma mide
@@ -66,6 +73,9 @@ export function anclaLocal(
   canvas: HTMLCanvasElement,
   esperado: RectNorm,
   modo: 'firma' | 'celda' = 'firma',
+  /** Rótulo impreso declarado por el molde («Firma»). Cuando existe, la caja es el
+   *  par de reglas que lo ENCUADRA: la palabra va dentro del recuadro donde se firma. */
+  rotulo?: RectNorm,
 ): AnclaLocal | null {
   if (esperado.w <= 0 || esperado.h <= 0) return null;
   const v: RectNorm = {
@@ -89,35 +99,59 @@ export function anclaLocal(
     .filter((r) => r.y >= esperado.y - ANCLA_VENTANA_Y && r.y <= esperado.y + esperado.h + ANCLA_VENTANA_Y);
   if (!reglas.length) return null;
 
-  const canto = esperado.y + esperado.h;
-  const masCercanaAlCanto = (a: RectNorm, b: RectNorm) =>
-    Math.abs(a.y - canto) - Math.abs(b.y - canto);
-  const inferior = [...reglas].sort(masCercanaAlCanto)[0];
+  // 2026-12-09 — SEMILLA POR RÓTULO. Medido en el recorte del dueño (741×931): el
+  // canto declarado elegía 0,8711 (borde superior del recuadro) con superior 0,8067
+  // (la raya de «Forma de pago») → delta 0,0128 < insignia → null, y el campo de
+  // firma se quedaba SIN MEDIR. El par que encuadra «Firma» es 0,8722..0,9689.
+  const cy = rotulo && rotulo.w > 0 && rotulo.h > 0 ? centroY(rotulo) : NaN;
+  const bajoRotulo = Number.isFinite(cy)
+    ? reglas.filter((r) => r.y >= cy).sort((a, b) => a.y - b.y)[0]
+    : undefined;
+  const sobreRotulo = Number.isFinite(cy)
+    ? reglas.filter((r) => r.y + r.h <= cy).sort((a, b) => b.y - a.y)[0]
+    : undefined;
 
-  // ¿Hay una segunda raya encuadrando la franja por arriba? Entonces el papel
-  // imprimió un recuadro (o una celda de tabla) y el contenido va ENTRE las dos.
-  const candidatasArriba = reglas
-    .filter((r) => inferior.y - (r.y + r.h) >= CAJA_ALTO_MIN)
-    .filter((r) => Math.abs(r.y + r.h - esperado.y) <= ANCLA_VENTANA_Y)
-    .sort((a, b) => Math.abs(a.y + a.h - esperado.y) - Math.abs(b.y + b.h - esperado.y));
-  const superior = candidatasArriba[0];
+  let caja: RectNorm | null = null;
+  let senal: AnclaLocal['senal'] = 'regla';
+  if (bajoRotulo && sobreRotulo) {
+    const y = sobreRotulo.y + sobreRotulo.h;
+    const h = bajoRotulo.y - y;
+    // El encuadre solo vale si es un recuadro de verdad: ni una raya doble, ni una
+    // franja del tamaño de media página agarrada por un rótulo desfasado.
+    if (h >= CAJA_ALTO_MIN && h <= Math.max(0.15, 2.5 * esperado.h)) {
+      caja = { x: esperado.x, w: esperado.w, y, h };
+      senal = 'caja';
+    }
+  }
 
-  let caja: RectNorm;
-  let senal: AnclaLocal['senal'];
-  if (superior) {
-    const y = superior.y + superior.h;
-    const h = inferior.y - y;
-    if (h < CAJA_ALTO_MIN) return null;
-    caja = { x: esperado.x, w: esperado.w, y, h };
-    senal = 'caja';
-  } else {
-    if (modo === 'celda') return null; // un separador de fila no ubica una casilla
-    caja = { x: esperado.x, w: esperado.w, y: inferior.y - esperado.h, h: esperado.h };
-    senal = 'regla';
+  if (!caja) {
+    const canto = esperado.y + esperado.h;
+    const masCercanaAlCanto = (a: RectNorm, b: RectNorm) =>
+      Math.abs(a.y - canto) - Math.abs(b.y - canto);
+    const inferior = [...reglas].sort(masCercanaAlCanto)[0];
+
+    // ¿Hay una segunda raya encuadrando la franja por arriba? Entonces el papel
+    // imprimió un recuadro (o una celda de tabla) y el contenido va ENTRE las dos.
+    const candidatasArriba = reglas
+      .filter((r) => inferior.y - (r.y + r.h) >= CAJA_ALTO_MIN)
+      .filter((r) => Math.abs(r.y + r.h - esperado.y) <= ANCLA_VENTANA_Y)
+      .sort((a, b) => Math.abs(a.y + a.h - esperado.y) - Math.abs(b.y + b.h - esperado.y));
+    const superior = candidatasArriba[0];
+
+    if (superior) {
+      const y = superior.y + superior.h;
+      const h = inferior.y - y;
+      if (h < CAJA_ALTO_MIN) return null;
+      caja = { x: esperado.x, w: esperado.w, y, h };
+      senal = 'caja';
+    } else {
+      if (modo === 'celda') return null; // un separador de fila no ubica una casilla
+      caja = { x: esperado.x, w: esperado.w, y: inferior.y - esperado.h, h: esperado.h };
+      senal = 'regla';
+    }
   }
   if (caja.y < 0 || caja.y + caja.h > 1) return null;
 
   const delta = distCentros(esperado, caja);
-  if (delta < ANCLA_INSIGNIA) return null;
-  return { caja, senal, delta };
+  return { caja, senal, delta, confirmada: delta < ANCLA_INSIGNIA };
 }

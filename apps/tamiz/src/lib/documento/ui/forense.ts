@@ -32,6 +32,12 @@ const FUENTE_LEIBLE: Record<NonNullable<ResumenMoldeCampo['fuente']>, string> = 
   referencia: 'posición de plantilla',
 };
 
+/** Fuente del rect en palabras del dueño; `null` si el campo no la declara.
+ *  Expuesto para el diagnóstico de corrida (2026-12-07). */
+export function fuenteLegible(fuente: ResumenMoldeCampo['fuente']): string | null {
+  return fuente ? FUENTE_LEIBLE[fuente] : null;
+}
+
 /** Banderas del motor que explican un veredicto. Solo se escriben las que el
  *  motor EMITIÓ (nunca se inventa una); las no listadas salen tal cual. */
 const BANDERA_LEIBLE: Record<string, string> = {
@@ -52,6 +58,9 @@ const BANDERA_LEIBLE: Record<string, string> = {
   // Es la evidencia más fuerte que hay y por eso manda sobre la proyección global.
   recorte_guiado_por_regla: 'recorte apoyado en la raya impresa del papel',
   recorte_guiado_por_caja: 'recorte encuadrado por el recuadro impreso',
+  // El recuadro impreso cae donde el molde ya ponía la caja: no se movió nada, pero la
+  // franja tiene testigo del papel y por eso se midió (2026-12-09).
+  recorte_confirmado_por_papel: 'el recorte declarado lo confirma el papel',
   // El papel y el molde no describen la misma franja (|delta| > 0,12): se sigue el
   // papel, pero el mapa está mal puesto y hay que mirarlo. Nunca se certifica solo.
   recorte_declarado_incoherente: 'el recorte declarado no coincide con el papel',
@@ -64,12 +73,10 @@ const BANDERA_LEIBLE: Record<string, string> = {
   // que decir POR QUÉ, no solo que falta.
   ancla_inferida: 'posición inferida (arnés) — no se leyó el rótulo',
   lectura_inferida_patron: 'lectura rescatada por patrón — no es lectura directa',
-  // El motor tiene DOS banderas anti-tachón distintas (:1709 y :1964). La de la
-  // ancla dice que solo se encontró el RÓTULO en el mapa limpio; llamarla
-  // «lectura rescatada» pintaba de tachón una fila cuyo valor no se tocó.
-  ancla_rescate_anti_tachon: 'el rótulo solo apareció bajo el tachón (mapa limpio)',
-  valor_rescate_anti_tachon: 'lectura rescatada bajo el tachón',
-  rescate_anti_tachon: 'lectura tomada del mapa sin tachones',
+  // El motor lee texto impreso con UNA sola pasada de OCR: si la banda cortó la
+  // línea, el valor es un fragmento y no se certifica.
+  valor_cortado: 'la banda cortó la línea: el valor puede estar incompleto',
+  etiqueta_compartida: 'etiqueta repetida en el papel: cada campo midió su propia zona',
   lectura_repetida: 'el OCR repitió el mismo trozo — el valor no es limpio',
   lectura_inferida: 'NO LEÍDO: el motor lo infirió, hay que confirmarlo',
   // ---- El resto de señales que el motor EMITE y que llegaban en crudo (:snake)
@@ -111,9 +118,6 @@ const BANDERA_LEIBLE: Record<string, string> = {
   relacion_ambigua: 'la relación entre anclas es ambigua',
   relacion_sin_candidato: 'ningún candidato para la relación',
   extraccion_relacional: 'valor tomado por relación con otra ancla',
-  segundo_pase_banda: 'cerró en el segundo pase de la banda',
-  realce_retry: 'valor del releído tras realce',
-  rescate_fallido: 'el rescate no encontró nada',
   desambiguacion_fallida: 'no se pudo desambiguar el ancla',
   // Ronda #44 (banda de la fila) y F2d (v3.5.0): las cuatro se emitían desde el
   // 2026-12-03 y salían crudas a la pantalla. El escáner de `forense-fila.test.ts`
@@ -146,15 +150,14 @@ const BANDERA_LEIBLE: Record<string, string> = {
   htr_manual: 'manuscrito: siempre va a humano',
   validacion_fallida: 'la validación aritmética no cuadra',
   validacion_no_evaluable: 'no se puede validar (faltan piezas)',
+  validacion_advertencia: 'la validación adicional no cuadra (advertencia, no bloqueante)',
   posible_pagina_equivocada: 'quizá pertenece a otra página',
   ubicacion_aproximada: 'ubicación aproximada',
 };
 
-/** Banderas con un DATO INSERTO en el nombre (`rotacion_${grados}_corregida` en
- *  `universal-engine.ts:4508`, `si_no_diferencial_${lado}` en :1818): no se
- *  enumeran, se nombran por patrón — el valor es parte del mensaje. */
+/** Banderas con un DATO INSERTO en el nombre (`si_no_diferencial_${lado}` del motor):
+ *  no se enumeran, se nombran por patrón — el valor es parte del mensaje. */
 const BANDERA_PATRON: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
-  [/^rotacion_(\d+)_corregida$/, (m) => `la página se leyó girada ${m[1]}° (así se hornó la foto)`],
   [/^si_no_diferencial_(si|no)$/, (m) => `sí/no por delta de tinta: ganó ${m[1] === 'si' ? 'SÍ' : 'NO'}`],
 ];
 
@@ -165,6 +168,13 @@ function nombreBandera(b: string): string {
     if (m) return f(m);
   }
   return b;
+}
+
+/** Banderas → palabras, en el MISMO orden recibido y sin inventar las ausentes
+ *  (una desconocida sale cruda). Expuesto para el diagnóstico de corrida
+ *  (2026-12-07). */
+export function banderasLegibles(banderas: readonly string[] | null | undefined): string[] {
+  return (banderas ?? []).map(nombreBandera);
 }
 
 /** ORIGEN del quad de recorte (ronda #37, defecto 1 del informe): «identidad» es
@@ -235,6 +245,5 @@ export function lineasGeometria(
     const rec = rotuloRecorte(g.recorte.lados);
     if (rec) out.push(rec);
   }
-  if (typeof g.rotacion === 'number' && g.rotacion !== 0) out.push(`hoja rotada ${g.rotacion}°`);
   return out;
 }

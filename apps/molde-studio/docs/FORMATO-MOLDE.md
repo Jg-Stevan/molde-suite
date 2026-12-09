@@ -28,14 +28,16 @@ semántica exacta y siguen validando sin cambios.
     // datos no pueden conducir la geometría de todos los papeles del formato.
   ],
   "campos": [ /* CampoUniversal[] */ ],
-  "validaciones": [ /* ValidacionMolde[] — opcional, cierre aritmético */ ],
+  "validaciones": [ /* ValidacionMolde[] — opcional, cierre aritmético y reglas iban/identidad */ ],
   "meta": {                           // SOLO presentación de la tarjeta
     "precision_declarada": 82,        // informativa: NUNCA sustituye el score real (G-1)
     "docs": 3, "unidadDocs": "actas de prueba",
     "estado": "validando",
     "etiquetas": { "texto": "…", "firma": "…" },
     "etiquetaCampos": "Campos Mapeados",
-    "orden": 0
+    "orden": 0,
+    // Estándares del molde: Tamiz decide APTO/REVISAR y el guardado automático con ellos.
+    "politica": { "scoreMinimo": 85, "autoGuardado": true }
   }
 }
 ```
@@ -110,7 +112,7 @@ Reglas de la casa:
 | `destacado` | bool? | resalta el valor en Datos Variables (G-7; sustituye la heurística de facturas) |
 | `obligatorio` | bool | falta → `requiere_revision` de la corrida |
 
-## Validaciones de cierre (Fase 2.2)
+## Validaciones de cierre (Fase 2.2 · ampliadas en v2.7)
 
 ```jsonc
 "validaciones": [
@@ -120,13 +122,28 @@ Reglas de la casa:
     "expresion": "suma_total == votos_candidato_1 + votos_candidato_2 + votos_en_blanco + votos_nulos + votos_no_marcados",
     "tolerancia": 0,
     "descripcion": "La suma total debe cuadrar con sus componentes"
+  },
+  {
+    "id": "forma_pago_iban",
+    "regla": "iban",                     // mod-97 sobre el texto del campo citado
+    "expresion": "forma_pago",
+    "descripcion": "El IBAN leído debe pasar mod-97"
+  },
+  {
+    "id": "emisor_cif_valido",
+    "regla": "identidad",                // checksum DNI/NIE (mod 23) y CIF (control)
+    "expresion": "emisor_cif",
+    "severidad": "advertencia",          // no bloquea; queda como aviso explicable
+    "descripcion": "El CIF del emisor debe pasar el dígito de control"
   }
 ]
 ```
 
+- Reglas: `igualdad` (sumas), `rango` (fechas) y las especiales `iban` / `identidad`. En las especiales `expresion` es el **id del campo** que se valida, no una fórmula.
+- `severidad` ∈ `bloqueante` (default) \| `advertencia`: un fallo bloqueante demota a `requiere_revision` con `validacion_fallida`; uno de advertencia marca `validacion_advertencia` y el campo conserva su lectura (se explica sin bloquear).
+- `aplicable`: `ok: null` + `aplicable: false` significa «la regla no rige para este papel» (no hay IBAN que comprobar) y **no** pide revisión; `ok: null` con `aplicable: true` es «no evaluable» y sí pide revisión.
 - Parser **seguro**: solo IDs (`[a-z_][a-z0-9_]*`), números, `+` y `==`. No evalúa JS.
 - Conversión a número: texto → se normalizan espacios/separadores de miles ("17 000", "1.234"); presencia/firma/checkbox → 1 con trazo, 0 sin trazo (útil para cierres por conteo de casillas).
-- Si un operando no tiene lectura → validación `ok: null` ("no evaluable") y la corrida requiere revisión.
 - Si la igualdad falla → bandera `validacion_fallida` en los campos implicados, estado `requiere_revision`, y la corrida NO puede ser «Aprobada». Es la defensa principal contra lecturas inventadas (las "2"≠17 de la auditoría mueren aquí).
 
 ## Estados de un campo
@@ -137,7 +154,7 @@ Reglas de la casa:
 | `no_encontrado` | sin lectura válida |
 | `requiere_revision` | lectura dudosa: umbral al borde (banda 0.6×–1.4×), confianza baja/ausente en obligatorio, manuscrito (`htr`) obligatorio, o validación de cierre fallida |
 
-Banderas: `ancla_no_encontrada`, `ancla_respaldo`, `sin_rect`, `zona_invalida` (molde malformado — la corrida sobrevive, N-4), `umbral_al_borde`, `ocr_vacio`, `zona_vacia`, `realce_retry`, `patron_no_cumple`, `patron_invalido`, `valor_limpiado`, `conf_baja`, `sin_confianza_ocr`, `htr_manual`, `validacion_fallida`, `pagina_faltante`, `posible_pagina_equivocada` (3.3), `rotacion_180_corregida` (3.3).
+Banderas: `ancla_no_encontrada`, `ancla_respaldo`, `sin_rect`, `zona_invalida` (molde malformado — la corrida sobrevive, N-4), `umbral_al_borde`, `ocr_vacio`, `zona_vacia`, `realce_retry`, `patron_no_cumple`, `patron_invalido`, `valor_limpiado`, `conf_baja`, `sin_confianza_ocr`, `htr_manual`, `validacion_fallida`, `pagina_faltante`, `posible_pagina_equivocada` (3.3).
 
 Banderas **v3.2.0 (modo relacional)**: `ancla_fuera_de_zona` (el texto del ancla existe PERO fuera del faro — el mapa está mal puesto o el documento es otra variante; el campo cae al rect de referencia, la búsqueda global NO resuelve), `relacion_sin_candidato` (nada en la dirección pedida dentro del faro → fallback de referencia), `relacion_ambigua` (2 candidatos a <10% de distancia — **jamás pick silencioso**: el campo termina en `requiere_revision`).
 
@@ -147,9 +164,12 @@ Banderas **FASE 2 (ancla local, 2026-12-05)**: `recorte_guiado_por_regla` y
 `recorte_guiado_por_caja` — la caja de tinta se apoyó en la impresión del PROPIO papel
 (la raya `______` sobre la que se firma, o el recuadro entre dos rayas), con su número en
 `recorteDelta`; `recorte_declarado_incoherente` cuando ese desplazamiento pasa de 0,12
-(manda el papel, pero el campo no se certifica). Ninguna es editable desde Studio: es
-lectura de píxeles en tiempo de evaluación, así que **no hay nada que calibrar** — aplica
-por igual a los moldes existentes y a los que se creen mañana. El Editor dibuja la zona
+(manda el papel, pero el campo no se certifica). Y **`recorte_confirmado_por_papel`**
+(2026-12-09): la raya cae donde el molde ya declaraba la caja (`|delta| < 0,015`) — no se
+mueve nada, pero la franja deja de ser plantilla y **se mide**, así que una hoja sin firmar
+puede sentenciarse «FALTA FIRMA» en vez de quedarse sin evaluar. Ninguna es editable desde
+Studio: es lectura de píxeles en tiempo de evaluación, así que **no hay nada que calibrar** —
+aplica por igual a los moldes existentes y a los que se creen mañana. El Editor dibuja la zona
 como siempre; el motor la corrige contra el papel y lo dice.
 
 ## Importación desde Chandra (datalab-convert) — flujo v3.2.0

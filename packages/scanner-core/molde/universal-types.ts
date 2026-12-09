@@ -313,12 +313,6 @@ export interface CampoUniversal {
   /** Whitelist de caracteres para el OCR del recorte (solo tipo texto). Ej: '0123456789'. */
   whitelist?: string;
   /**
-   * Solo tipo texto: si la primera lectura falla (vacía o patron_no_cumple),
-   * reintenta con realce (escala de grises + estiramiento de contraste + ampliación 3x).
-   * Recomendado en manuscritos y fotos de baja calidad.
-   */
-  realce?: boolean;
-  /**
    * Campo MANUSCRITO (HTR): Tesseract no es motor de escritura a mano, así que
    * la lectura nunca se considera definitiva — si el campo es obligatorio
    * SIEMPRE queda en revisión humana (opción C de la Fase 2.5: honestidad por
@@ -407,6 +401,18 @@ export interface CampoUniversal {
 
 /** Validación de cierre entre campos (Fase 2.2 igualdad; FASE 3 del plan
  * extracción relacional añade `rango`, ADITIVO). */
+/**
+ * v2.7.0 — POLÍTICA del molde: los estándares que el dueño define para dar un
+ * documento por válido. Tamiz la aplica al veredicto y al auto-guardado; el
+ * kill-switch global de la app sigue mandando por encima.
+ */
+export interface PoliticaMolde {
+  /** Score mínimo 0..100 (misma escala del motor). Default de Tamiz: 85. */
+  scoreMinimo?: number;
+  /** false = este molde no se auto-guarda aunque cumpla todo lo demás. */
+  autoGuardado?: boolean;
+}
+
 export interface ValidacionMolde {
   id: string;
   /**
@@ -416,8 +422,20 @@ export interface ValidacionMolde {
    * parsean en los formatos del contrato español (dd/mm/aaaa, dd-mm-aaaa,
    * «12 de noviembre de 2026», ISO aaaa-mm-dd); un operando sin fecha legible
    * deja la validación "no evaluable" (ok: null) — nunca inventa.
+   * iban (v2.7.0): la expresión es el ID del campo que debe contener un IBAN
+   * que supere mod-97. Sin mención de cuenta/IBAN → no aplicable.
+   * identidad (v2.7.0): la expresión es el ID del campo con DNI/NIE/CIF
+   * etiquetados; checksum mod-23 (DNI/NIE) y control CIF. Sin letra de
+   * control → no verificable (no aplicable), jamás un veredicto inventado.
    */
-  regla: 'igualdad' | 'rango';
+  regla: 'igualdad' | 'rango' | 'iban' | 'identidad';
+  /**
+   * Severidad de un fallo (ok: false). `bloqueante` (por defecto) demueve los
+   * campos implicados a revisión; `advertencia` deja bandera
+   * `validacion_advertencia` sin demover (checks de datos que la muestra
+   * puede no cumplir, p. ej. CIF sintéticos de un formulario de práctica).
+   */
+  severidad?: 'bloqueante' | 'advertencia';
   /**
    * Igualdad de sumas entre IDs de campos y números, p. ej.:
    *   "suma_total == votos_candidato_1 + votos_candidato_2 + votos_blanco + 1"
@@ -767,6 +785,8 @@ export interface MoldeUniversal {
     docs?: number;
     unidadDocs?: string;
     estado?: 'activo' | 'validando' | 'ninguno';
+    /** v2.7.0 — estándares de aceptación del documento por molde. */
+    politica?: PoliticaMolde;
     validacion?: string;
     etiquetas?: Partial<Record<TipoCampo, string>>;
     /** Etiqueta del conteo de campos: 'Campos Mapeados', 'Zonas Auditables'... */
@@ -821,6 +841,22 @@ export function hexTipo(tipo: string): string {
 }
 
 // ---- Resultados ----
+
+/**
+ * Palabra del OCR usada por un campo (overlay por palabra del verificador,
+ * ADITIVO 2026-12-08). El bbox va normalizado 0-1 respecto del canvas
+ * procesado — el mismo del `preview` de la página. `rol` distingue las
+ * palabras del ancla de las del valor leído.
+ */
+export interface PalabraResultado {
+  texto: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  conf: number | null;
+  rol: 'ancla' | 'valor';
+}
 
 export interface ResultadoCampoUniversal {
   id: string;
@@ -885,6 +921,12 @@ export interface ResultadoCampoUniversal {
    * null cuando no hubo hit real (zona_fija, referencia, arnés). Aditivo.
    */
   ancla_rect?: RectNorm | null;
+  /**
+   * Palabras OCR reales del campo (ancla + valor), aditivo 2026-12-08. Ausente
+   * cuando la posición no salió de OCR (proyección/arnés) o no es texto: el
+   * verificador cae al recuadro clásico.
+   */
+  palabras?: PalabraResultado[];
   /** Captura JPEG (dataURL) de la zona resuelta. */
   crop?: string | null;
   /** Dimensiones reales en px del crop generado (G-6: nunca hardcodear DPI). */
@@ -924,6 +966,8 @@ export interface ResultadoCampoUniversal {
     trazos: number;
     densidad: number;
     extension: number;
+    /** v2.7.0 — bbox normalizado de los trazos dentro del crop (null sin trazos). */
+    bbox?: { x: number; y: number; w: number; h: number } | null;
   } | null;
   /**
    * CANDIDATOS de rúbrica (detector de tinta, 2026-11-30): clústeres de trazo
@@ -1025,15 +1069,9 @@ export interface ResultadoPaginaUniversal {
   /** Vista previa JPEG (dataURL) de la página para el overlay de verificación. */
   preview?: string;
   /**
-   * Grados que hubo que ROTAR esta página para leerla (sondeo de orientación del
-   * motor, 2026-11-30). Ausente = 0. El overlay y el visor B/W de Studio se
-   * pintan sobre `preview`, que ya está en ese marco.
-   */
-  rotacion?: number;
-  /**
-   * Ninguna ancla del molde apareció en esta página ni en ninguna orientación
-   * probada ⇒ el papel NO es (o no se reconoce como) el documento del molde.
-   * Distingue «no es este documento» de «no se lee»: ver `motivo` del total.
+   * Ninguna ancla del molde apareció en esta página ⇒ el papel NO es (o no se
+   * reconoce como) el documento del molde. Distingue «no es este documento» de
+   * «no se lee»: ver `motivo` del total.
    */
   documento_no_identificado?: boolean;
   /** Recorte medido por el host sobre ESTA página (ver `SenalRecortePagina`). */
@@ -1052,8 +1090,6 @@ export interface MotivoDocumento {
   paginas: number[];
   /** Rótulos que se buscaron: los que el dueño escribió en el editor. */
   buscadas: string[];
-  /** Orientaciones probadas (0 = la recibida; 90/180/270 el sondeo). */
-  rotaciones_probadas: number[];
   /** Anclas que el molde declara legibles vs las que se leyeron. Con
    *  `encontradas: 0` y `declaradas > 0` el papel no es el documento del molde. */
   anclas_lectoras: { declaradas: number; encontradas: number };
@@ -1067,6 +1103,14 @@ export interface ResultadoValidacion {
   detalle: string;
   /** Campos implicados en la expresión. */
   campos: string[];
+  /**
+   * v2.7.0 — false = la regla no se puede aplicar a ESTE documento (valor
+   * ausente, DNI sin letra, campo sin mención de IBAN). No cuenta como fallo
+   * ni como no-evaluable en `requiere_revision`.
+   */
+  aplicable?: boolean;
+  /** Severidad del fallo declarada por el molde (default 'bloqueante'). */
+  severidad?: 'bloqueante' | 'advertencia';
 }
 
 export interface ResultadoUniversal {
@@ -1099,9 +1143,6 @@ export interface ResultadoUniversal {
     render_ms: number;
     ocr_ms: number;
     motor_ms: number;
-    /** ms de OCR GASTADOS EN EL SONDEO de orientación (sub-métrica de `ocr_ms`):
-     *  documento sano ⇒ 0, y así se puede auditar que el sondeo no dispara de más. */
-    sondeo_ms?: number;
   };
 }
 
@@ -1526,6 +1567,45 @@ export function avisosGeometricosDe(molde: {
  * Motivos legibles por los que un molde NO pasa `esMoldeUniversal` (para el
  * toast/400 con detalle, G-9: aplicarJson y la API los muestran al usuario).
  */
+/** Guardas del contrato para `validaciones` (v2.7.0: iban/identidad). */
+function erroresValidaciones(validaciones: unknown, ids: Set<string>): string[] {
+  const errores: string[] = [];
+  if (!Array.isArray(validaciones)) return ['validaciones debe ser un arreglo'];
+  validaciones.forEach((v, i) => {
+    const cual = `validación #${i + 1}`;
+    if (typeof v !== 'object' || v === null) {
+      errores.push(`${cual}: debe ser un objeto`);
+      return;
+    }
+    const x = v as Record<string, unknown>;
+    if (typeof x.id !== 'string' || !x.id.trim()) errores.push(`${cual}: falta id`);
+    if (typeof x.expresion !== 'string' || !x.expresion.trim()) {
+      errores.push(`${cual}: falta expresion`);
+    }
+    if (
+      x.regla !== 'igualdad' &&
+      x.regla !== 'rango' &&
+      x.regla !== 'iban' &&
+      x.regla !== 'identidad'
+    ) {
+      errores.push(`${cual}: regla debe ser igualdad | rango | iban | identidad`);
+    }
+    if (x.severidad !== undefined && x.severidad !== 'bloqueante' && x.severidad !== 'advertencia') {
+      errores.push(`${cual}: severidad debe ser bloqueante | advertencia`);
+    }
+    if (x.tolerancia !== undefined && (typeof x.tolerancia !== 'number' || !Number.isFinite(x.tolerancia) || x.tolerancia < 0)) {
+      errores.push(`${cual}: tolerancia debe ser un número >= 0`);
+    }
+    if (x.regla === 'iban' || x.regla === 'identidad') {
+      const expresion = typeof x.expresion === 'string' ? x.expresion.trim() : '';
+      if (expresion && !ids.has(expresion)) {
+        errores.push(`${cual}: expresion "${expresion}" no corresponde a ningún campo (regla ${x.regla})`);
+      }
+    }
+  });
+  return errores;
+}
+
 export function erroresMolde(obj: unknown): string[] {
   const errores: string[] = [];
   if (typeof obj !== 'object' || obj === null) return ['El JSON no es un objeto'];
@@ -1555,6 +1635,24 @@ export function erroresMolde(obj: unknown): string[] {
   if (m.layout !== undefined) errores.push(...erroresLayout(m.layout, ids));
   if (m.identificacion !== undefined) errores.push(...erroresIdentificacion(m.identificacion));
   if (m.respaldos !== undefined) errores.push(...erroresRespaldos(m.respaldos, ids));
+  if (m.validaciones !== undefined) errores.push(...erroresValidaciones(m.validaciones, ids));
+  const meta = m.meta as Record<string, unknown> | undefined;
+  if (meta?.politica !== undefined) {
+    const p = meta.politica as Record<string, unknown>;
+    if (typeof p !== 'object' || p === null) {
+      errores.push('meta.politica debe ser un objeto { scoreMinimo?, autoGuardado? }');
+    } else {
+      if (
+        p.scoreMinimo !== undefined &&
+        (typeof p.scoreMinimo !== 'number' || !Number.isFinite(p.scoreMinimo) || p.scoreMinimo < 0 || p.scoreMinimo > 100)
+      ) {
+        errores.push('meta.politica.scoreMinimo debe ser un número en [0,100] (misma escala del motor)');
+      }
+      if (p.autoGuardado !== undefined && typeof p.autoGuardado !== 'boolean') {
+        errores.push('meta.politica.autoGuardado debe ser booleano');
+      }
+    }
+  }
   m.campos.forEach((c, i) => {
     const f = c as Record<string, unknown>;
     const donde = `campo #${i + 1}${typeof f.id === 'string' ? ` (${f.id})` : ''}`;

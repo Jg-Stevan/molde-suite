@@ -171,17 +171,26 @@ export function reevaluarResumenConEdiciones(
   const porIdFila = new Map(campos.map((f) => [f.id, f]));
   for (const v of validaciones) {
     if (v.ok === true) continue;
+    // v2.7.0: no aplicable (DNI sin letra, sin IBAN) no marca la fila.
+    if (v.ok === null && v.aplicable === false) continue;
     for (const id of v.campos) {
       const fila = porIdFila.get(id);
       if (!fila) continue;
       const limpias = (fila.banderas ?? []).filter(
-        (b) => b !== 'validacion_fallida' && b !== 'validacion_no_evaluable',
+        (b) =>
+          b !== 'validacion_fallida' &&
+          b !== 'validacion_no_evaluable' &&
+          b !== 'validacion_advertencia',
       );
       if (v.ok === false) {
-        limpias.push('validacion_fallida');
-        // Defensa principal del motor: un cierre que NO cuadra jamás queda
-        // 'ok' (las "2"≠17 de la auditoría mueren aquí — mismo criterio).
-        if (fila.estado === 'ok') fila.estado = 'requiere_revision';
+        if ((v.severidad ?? 'bloqueante') === 'advertencia') {
+          limpias.push('validacion_advertencia');
+        } else {
+          limpias.push('validacion_fallida');
+          // Defensa principal del motor: un cierre que NO cuadra jamás queda
+          // 'ok' (las "2"≠17 de la auditoría mueren aquí — mismo criterio).
+          if (fila.estado === 'ok') fila.estado = 'requiere_revision';
+        }
       } else {
         limpias.push('validacion_no_evaluable');
       }

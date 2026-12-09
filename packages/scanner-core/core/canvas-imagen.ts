@@ -114,8 +114,8 @@ export async function rotarDataUrl90(dataUrl: string): Promise<string> {
 }
 
 /** Rota 90°/180°/270° en sentido horario (múltiplos de 90; lo demás se redondea).
- *  El host la necesita cuando el MOTOR ya giró la página para leerla: la foto
- *  canónica tiene que quedar en el cuadro del que salieron los rects (regla 5). */
+ *  La consume el HORNEADO MANUAL del editor: la foto canónica tiene que quedar en
+ *  el cuadro del que salieron los rects (regla 5), no en el de la foto original. */
 export async function rotarDataUrl(dataUrl: string, grados: number): Promise<string> {
   const veces = ((Math.round(grados / 90) % 4) + 4) % 4;
   if (veces === 0) return dataUrl;
