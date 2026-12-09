@@ -100,6 +100,7 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `lessons/recibo_pago/2026-12-09-patron-suelo-corta-leader.md` | `leccion` | vivo (arreglado en el molde, medido en el A56) | Agente (medición por CDP en dispositivo) |
 | `lessons/recibo_pago/2026-12-09-papel-confirma-la-caja-y-el-campo-se-mide.md` | `leccion` | vivo (remedio en el motor, medido en hoja impresa del dueño) | Agente (arnés `_banco/` + CDP en el A56) |
 | `lessons/recibo_pago/2026-12-09-catalogo-iba-por-delante-de-studio.md` | `leccion` | vivo (proceso corregido: fusión + `geometriaRef` + catálogo 9) | Agente (diff Studio↔empaquetado antes de publicar) |
+| `lessons/recibo_pago/2026-12-09-dos-firmas-en-una-sola-raya.md` | `leccion` | vivo (`firma_receptor` declarada y medida con el motor de campo, catálogo 10; falta reencuadrar la hoja sin firmas del dueño) | Agente (`buscarRubrica` + `anclaLocal` + runner con geometría) |
 | `docs/adr/0003-clasificador-titulos-tarjeta.md` | `decisión` | cerrado (decisión de no implementar) | Agente A con autorización del cierre §9 |
 | `docs/adr/0001-reglas-layout-aditivas.md` | `decisión` | aceptado (pendiente revisión del dueño) | Decisión de agente sobre PLAN-AGENTE-LAYOUT |
 | `docs/adr/0002-fase7-alineacion-visual.md` | `decisión` | cerrado (decisión de no implementar) | Decisión de agente bajo restricciones del dueño |
