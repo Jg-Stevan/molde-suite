@@ -238,6 +238,19 @@ Snippets opcionales (van dentro del objeto raíz):
     "regla": "rango",
     "expresion": "fecha_pago >= fecha_emision",
     "descripcion": "La fecha de pago no puede ser anterior a la de emisión"
+  },
+  {
+    "id": "forma_pago_iban",
+    "regla": "iban",
+    "expresion": "forma_pago",
+    "descripcion": "El IBAN leído debe pasar mod-97"
+  },
+  {
+    "id": "emisor_cif_valido",
+    "regla": "identidad",
+    "expresion": "emisor_cif",
+    "severidad": "advertencia",
+    "descripcion": "El CIF del emisor debe pasar el dígito de control"
   }
 ]
 ```
@@ -258,9 +271,9 @@ Snippets opcionales (van dentro del objeto raíz):
 | `identificacion` | objeto | recomendada | `{ anclas: [{texto, variantes?}, …≥2], minimo?, pagina? }`. `minimo` por defecto 2. |
 | `herencia` | objeto | no | `{ texto|presencia|firma|checkbox: { umbral?, patron? } }`. Sustituye al `umbral` por campo. |
 | `respaldos` | array | no | Cruces entre campos. Cada entrada: `id` único, `origen` **arreglo** de ids existentes (≥1), `destino` (id existente, distinto de los de `origen`), `transformacion` ∈ `iban`, `importe_letras`, `fecha_mes_anio`, `nro_desde_calle`, `identidad_alterna`, `documento_desde_texto`; `modo` ∈ `sustituir_si_falta`, `corroborar`. |
-| `validaciones` | array | no | `regla` ∈ `igualdad` (sumas: `"a == b + c"`) o `rango` (fechas: `"fecha_pago >= fecha_emision"`). Parser seguro: IDs y números, no código. |
+| `validaciones` | array | no | `regla` ∈ `igualdad` (sumas: `"a == b + c"`), `rango` (fechas: `"fecha_pago >= fecha_emision"`) y las especiales `iban` (mod-97 sobre el campo citado en `expresion`) e `identidad` (checksum DNI/NIE/CIF). Parser seguro: IDs y números, no código. `severidad` ∈ `bloqueante` (default) \| `advertencia`: un `ok:false` advertencia marca `validacion_advertencia` sin democión. `ok:null` con `aplicable:false` («el papel no trae ese dato», p. ej. ni mención de IBAN) no bloquea; `ok:null` con `aplicable:true` es «no evaluable» y pide revisión. |
 | `huella` | objeto | no | `frasesClave` **3 a 5** frases de cabecera + `paginas?`, `franja?`, `minFrases?`. Identificación barata (1-2 s). |
-| `meta` | objeto | recomendada | `{ origen: "operador", orden?, etiquetas?, etiquetaCampos? }`. `origen: "operador"` evita que el catálogo pise el molde. |
+| `meta` | objeto | recomendada | `{ origen: "operador", orden?, etiquetas?, etiquetaCampos?, politica?: { scoreMinimo?, autoGuardado? }, resumen? }`. `politica.scoreMinimo` (0–100, default 85) y `politica.autoGuardado` (bool, default true) son los estándares del molde con los que Tamiz decide APTO/REVISAR y el guardado automático; `resumen` fija los ids y sus etiquetas. `origen: "operador"` evita que el catálogo pise el molde. |
 | `paginasRef` | array | no | Solo en su forma portable `{pagina, votosRef}`: `votosRef[]` (`{texto,x,y,senalada?}`) alimenta el arnés geométrico y `texto` es un **rótulo declarado** por el molde, nunca una palabra leída del papel (§6). `imagen`/`imagenHash`/`ocrRef` no viajan — son autoría de Studio y Tamiz los rechaza al importar. El archivo completo ≤ 2 MB. |
 | `grupos`, `layout`, `fixtures`, `schemaVersion` | — | no | Avanzados (voto, layout estructural, verdad de terreno). `schemaVersion` ≤ 1. Se documentan en `apps/molde-studio/docs/FORMATO-MOLDE.md`. |
 | `geometriaRef` | array | no | **2026-12-05.** `[{ pagina, votos: [{texto, x, y, senalada?}] }]`: los rótulos de la PLANTILLA que Studio derivó de su hoja de referencia, ya sin punteros. Son el tercer aporte de votos del arnés — sin ellos, un pie de página sin rótulos a la derecha no reubica nunca su tinta. Ilegible ⇒ se ignora con aviso (`votosRefPorPaginaDe`). |
@@ -332,7 +345,7 @@ visor, porque taparía datos erróneos.
 | `ancla` | El rótulo apareció en el OCR de ESTA imagen y el valor se leyó de ahí. | **sí** |
 | `respaldo` | Idem con `ancla_respaldo`. | **sí** |
 | `fija` | `zona_fija`: el dueño dibujó la caja a propósito. | **sí** |
-| `arnes` | Reubicada por el arnés: proyección afín desde anclas hermanas (requiere soporte ≥ 3/4 anclas; bandera `zona_proyectada` o `rotulo_hermanado`) **o apoyada en la impresión del propio papel** (FASE 2, 2026-12-05 — banderas `recorte_guiado_por_regla` / `recorte_guiado_por_caja`). | **sí** |
+| `arnes` | Reubicada por el arnés: proyección afín desde anclas hermanas (requiere soporte ≥ 3/4 anclas; bandera `zona_proyectada` o `rotulo_hermanado`) **o apoyada en la impresión del propio papel** (FASE 2, 2026-12-05 — banderas `recorte_guiado_por_regla` / `recorte_guiado_por_caja` / `recorte_confirmado_por_papel`). | **sí** |
 | `tinta` | **Nuevo (2026-11-30).** Rect MEDIDO del clúster de trazo (`packages/scanner-core/molde/rubrica.ts`) sobre el B/W de ESTA página. Insignia «UBICACIÓN: RÚBRICA MEDIDA». | **sí** |
 | `referencia` / ausente | Posición de plantilla, sin evidencia de esta imagen. | **nunca** |
 
@@ -346,12 +359,12 @@ Banderas de campo que pueden aparecer en `banderas[]`:
 | `trazos_insuficientes` | Clúster con menos trazos que `min_trazos`. |
 | `rubrica_poco_aislada` | Blanco insuficiente alrededor del clúster (`aislamiento < 0,55`): está pegado a texto o líneas impresas ⇒ no cierra OK. |
 | `umbral_al_borde` | Densidad de tinta al borde del `umbral` ⇒ ámbar «REVISAR». |
-| `rotacion_90_corregida` / `_180_` / `_270_` | La página se enderezó tras el sondeo (solo se dispara con **0 rótulos leídos**; el orden probado es 0→90→180→270 con empate a favor de 0). |
 | `arnes_escala_por_recorte` | El arnés relajó la banda de escala Y (0,5–1,8 en vez de 0,7–1,3) **porque la página venía marcada como recortada**. Sin señal de recorte los topes viejos siguen intactos. |
 | `ubicacion_aproximada` | Campo con `aproximada:true`: rect de plantilla **etiquetado**, no dibujado ⇒ insignia «UBICACIÓN APROXIMADA». |
-| `arnes_geometria_insuficiente` | El arnés no pudo reubicar (soporte o afín insuficientes): queda en plantilla, no se pinta. **No aparece** si la caja la puso la impresión del papel (`recorte_guiado_por_*`): esa ubicación no depende del modelo global. |
+| `arnes_geometria_insuficiente` | El arnés no pudo reubicar (soporte o afín insuficientes): queda en plantilla, no se pinta. **No aparece** si la caja la puso la impresión del papel (`recorte_guiado_por_*` / `recorte_confirmado_por_papel`): esa ubicación no depende del modelo global. |
 | `recorte_guiado_por_regla` | **Nuevo (FASE 2, plan `stoic-lake-swan`).** El canto inferior del recorte de tinta se apoyó en la RAYA IMPRESA que el propio documento lleva en su franja (`reglasHorizontales`). Se conserva el `w`/`h`/`x` del molde: la caja se reubica, no se redibuja. Prioridad sobre la proyección afín y sobre el sello de layout. |
 | `recorte_guiado_por_caja` | **Nuevo (FASE 2).** Dos rayas impresas encuadran la franja (recuadro o celda de tabla): el contenido queda ENTRE ellas. Es también la única lectura de reglas válida para `presencia`/`checkbox`, donde una sola raya es el separador de la fila y no ubica nada. |
+| `recorte_confirmado_por_papel` | **Nuevo (2026-12-09).** La raya o el recuadro impreso caen donde el molde YA declaraba la caja (`|delta| < 0,015`): no se movió nada, pero la franja dejó de ser plantilla y **sí se mide**. Antes este caso devolvía `null` — confundir «el papel coincide» con «el papel no dice nada» dejaba al campo sin medir y sin caja pintada (medido en el recorte del dueño: `firma_emisor` nunca se evaluaba). |
 | `recorte_declarado_incoherente` | **Nuevo (FASE 2).** La ancla local y la caja declarada difieren en `recorteDelta > 0,12`: se sigue el papel (decisión del dueño) pero el campo NO se certifica — queda en `requiere_revision` porque el mapa del molde y el documento no describen la misma franja. |
 | `encuadre_ajustado` | **Nuevo (ronda #33).** El RECORTE de este campo se reescaló porque la hoja ocupa otra fracción del encuadre (`|k−1| > 0,08`). Solo en campos de tinta con ancla medida; **visual**: no cambió `rect`, ni `ratio`, ni el veredicto. |
 
@@ -359,9 +372,8 @@ Claves nuevas de `paginas[]` (aditivas):
 
 | Clave | Tipo | Notas |
 | --- | --- | --- |
-| `rotacion` | `0\|90\|180\|270` | Grados que el motor enderezó la página. El visor rota su B/W con este valor; persiste con la corrida. |
 | `recorte` | `{recortada, lados[]}` | Señal de `esquinasDeActa` (tinta en la esquina) + `papelPorLado` (papel hasta el filo). `lados` ∈ `cuadro-superior`/`cuadro-inferior`/`cuadro-izquierdo`/`cuadro-derecho`/`sup-izq`/`sup-der`/`inf-izq`/`inf-der`; el visor lo traduce («pie fuera de encuadre · esquina inferior derecha fuera de encuadre»). |
-| `documento_no_identificado` | boolean | **0 rótulos del molde leídos** en la página tras el sondeo de orientación. Sustituye el «score 0» mudo. |
+| `documento_no_identificado` | boolean | **0 rótulos del molde leídos** en la página tal como llegó. Sustituye el «score 0» mudo. |
 | `encuadre` | `{ex, ey, anclas, origen}` | **Nuevo (ronda #33).** CUÁNTO ocupa la hoja el encuadre respecto a la hoja donde se calibró el molde: mediana de `ancla_rect` medido / `ancla.rect` declarado (`origen:'ratios'`, exige ≥ 3 anclas y cae a `null` fuera de [0,5, 1,8]) o diagonales del afín del arnés cuando corrió (`origen:'afin'`). Se persiste también con `k ≈ 1` — es la evidencia de «hoja entera» — y **solo mueve el recorte que se enseña**: `umbral`, `ratio`, `estado` y score intactos. Requiere `ancla.rect` declarado en el molde; sin él no hay cociente y el comportamiento es idéntico al de #32. |
 
 En el campo, la compañera de `rect` es **`rect_muestra`** (ronda #33, aditiva): el rect del
@@ -441,8 +453,8 @@ guarda NEGATIVA: niega `ok` y dicta `requiere_revision`, jamás convierte un vac
 del contrato: `MOLDE_UNIVERSAL_VERSION 3.6.0` (aditiva; `SCHEMA_VERSION_MOLDE` no cambia).
 
 El detalle del «no identificado» vive en el total, no en la página: `res.motivo` =
-`{paginas, buscadas[], rotaciones_probadas[], anclas_lectoras:{declaradas,encontradas}}`
-— qué se buscaba, en qué orientación y cuántas anclas lectoras aparecieron, para
+`{paginas, buscadas[], anclas_lectoras:{declaradas,encontradas}}`
+— qué se buscaba y cuántas anclas lectoras aparecieron, para
 distinguir «no es este documento» de «no se lee».
 
 Veredictos del visor (`apps/molde-studio/src/components/studio/verificacion-veredictos.ts`):

@@ -124,9 +124,10 @@ Reglas de obligado cumplimiento para cualquier cambio en motor, molde o UI:
    comparten SIEMPRE el mismo sistema de coordenadas. Si el motor gira o rectifica
    la hoja para leerla, la imagen que ve el operador es ESA. Prohibido dibujar
    overlays con rects de un cuadro sobre una imagen de otro, y prohibido que un
-   control de edición gire la foto sin re-evaluar (`rotarFoto` en
-   `apps/tamiz/src/lib/documento/store/index.ts` — hoy hornea la rotación «sin
-   re-ejecutar el pipeline», así que los chips quedan en la orientación vieja).
+   control de edición gire la foto sin llevarse las cajas (`rotarFoto` en
+   `apps/tamiz/src/lib/documento/store/index.ts` gira `rect`/`ancla_rect`/
+   `rect_muestra` y las `cajas` del gate con `rotarRect` — desde 2026-12-09; el
+   pipeline no se re-ejecuta, la rotación 0-1 es aritmética exacta).
    *(Medido 2026-12-02 por CDP sobre el A56: una hoja importada boca abajo dio
    lecturas correctas con los `rect` en el marco rotado 180° — los caían donde no
    hay texto: `forma_pago` `y=0.724` contra el rótulo real en `y≈0.25`.)*
@@ -165,6 +166,18 @@ Reglas de obligado cumplimiento para cualquier cambio en motor, molde o UI:
    (b) 0 revisiones sobre documentos completos y legibles del banco de imágenes;
    (c) los números del banco se reproducen, no se transcriben; (d) **0 bytes de
    documento persistidos** al cerrar la app.
+9. **Todo valor leído por relación declara su FORMATO en el molde** (medido
+   2026-12-08). Un campo de texto con `extraccion` relacional (`resto_linea`,
+   `linea_ancla`, `siguiente_linea`) lee la línea del rótulo completa: si el
+   papel trae texto de relleno tras el dato, ese relleno entra al valor. La
+   autoría declara, desde la creación del campo, `patron` (regex anclada del
+   formato del dato) y — cuando el dato es una pieza de la línea —
+   `limpiar_valor` con **grupo de captura**: el motor extrae el grupo 1 ANTES
+   de validar (`limpiarValor`, bandera `valor_limpiado`). Sin contrato el gate
+   solo avisa (`sin_contrato`) y el valor publicado puede llevar cola sucia:
+   medido en campo, «Fecha de pago» leyó `<valor>, y`. Un valor con conectores
+   o puntuación de la línea **no es dato leído**: se declara recorte o no se
+   publica el molde.
 
 El estado actual y las desviaciones conocidas se registran en `lessons/`
 y `docs/INDICE.md`; no se reescriben aquí. El README del banco local

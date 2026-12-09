@@ -12,6 +12,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MoldeUniversal } from "@molde-suite/scanner-core/molde/universal-types";
+import { votosRefPorPaginaDe } from "@molde-suite/scanner-core/molde/universal-types";
 
 import {
   CATALOGO_NOMBRES,
@@ -43,6 +44,12 @@ describe("catálogo de moldes empaquetados", () => {
     for (const ref of m.paginasRef ?? []) {
       expect(CLAVES_AUTORIA.some((k) => k in ref)).toBe(false);
     }
+    // 2026-12-09: la autoría sale del archivo y entra la capa derivada (`geometriaRef`).
+    // Sin esa clave `votosRefPorPaginaDe` devuelve undefined y el arnés del teléfono no
+    // tiene con qué votar — medirlo aquí, no solo en el dispositivo.
+    expect(m.paginasRef).toBeUndefined();
+    expect(votosRefPorPaginaDe(m)?.[0]?.length).toBeGreaterThan(0);
+    expect((m.campos ?? []).some((c: any) => c.tipo === "firma" && c.obligatorio)).toBe(true);
   });
 
   test("toda entrada del catálogo tiene su .molde.json empaquetado", () => {

@@ -68,6 +68,37 @@ Estado del motor, decisiones tomadas y pendientes abiertos: `lessons/`
 recupera del historial de git. `scripts/resultados/` es local y regenerable:
 salió del repo el 2026-11-30.)*
 
+## Diagnóstico de auto-aceptación (dónde mirar)
+
+Cuando un acta legible NO se guarda sola (`status` `DATOS_FALTANTES`/`RECHAZADA`),
+el motivo medido **ya aparece en el diálogo «Diagnóstico de corrida»**
+(`components/documento/DiagnosticoCorrida.tsx`; botón `data-testid="abrir-diagnostico"`
+en `TopBar.tsx`). Lo construye `construirInforme()`
+(`lib/documento/diagnostico/corrida.ts`): el bloque **ACEPTACIÓN** (APTO/REVISAR)
+lista las `razones` — `estado del acta: <status>`, `obligatorios sin verificar:
+<campos>`, `validación bloqueante no cuadra: <campos>`, `score X% < mínimo
+declarado`, `el motor pide revisión` — y cada campo culpable con sus banderas
+(`patron_no_cumple`, `no_encontrado`, `requiere_revision`…). Ese texto es el mismo
+que `textoParaAgente` formatea (`formato=tamiz.diagnostico.v1`) para copiar.
+
+La decisión de guardar sola la toma `decidirAutoGuardado()`
+(`lib/documento/politica/auto-guardado.ts`) desde `analisisCompletado`
+(`store/index.ts`); sus motivos (`OBLIGATORIO_FALTANTE`, `SCORE_BAJO`,
+`RELACION_AMBIGUA`, `REQUIERE_REVISION`, …) son la causa de que no se acepte.
+
+Caveat (2026-12-08): ese informe se calcula **en memoria** desde `documentoActual`
+y NO se persiste — no hay productor de `acta.diagnostico` (`DiagnosticoActa` solo
+existe como tipo en `scanner-core/dominio/types.ts`) y `archivarCaptura`
+(`store/envio.ts`) NO escribe el acta en el store `documentos` (solo
+`registrarEnvio` lo hace). Por eso hay que abrir el Diagnóstico **con el acta aún
+en pantalla**; al cambiar de documento o recargar se pierde.
+
+OJO con el score: el bloque ACEPTACIÓN del panel usa `politica.scoreMinimo ?? 85`,
+pero `decidirAutoGuardado` solo aplica `SCORE_BAJO` si el molde **declara**
+`politica.scoreMinimo`. Sin `meta.politica`, un score < 85 se muestra como razón
+del informe pero **NO bloquea** el auto-guardado; el bloqueo real suele ser un
+obligatorio en `requiere_revision`/`no_encontrado` (`OBLIGATORIO_FALTANTE`).
+
 ## Restricciones duras
 
 - **Funciona sin red**: los datos (moldes, actas, historial) viven en el

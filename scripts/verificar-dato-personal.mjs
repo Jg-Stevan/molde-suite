@@ -281,7 +281,15 @@ for (const ruta of tracked) {
 // con su causa escrita al lado.
 const CLAVE_GEOMETRIA_REF = /"geometriaRef"\s*:/;
 const GEOMETRIA_REF_PERMITIDA = new Set([
-  // vacío a 2026-12-05: ningún `.molde.json` del índice trae geometría de referencia.
+  // Plantilla del contrato autorada sobre la hoja de firmas VACÍAS (-03): sus 9 votos son
+  // rótulos DECLARADOS del formato (título, etiquetas, firmas), sin lectura de dato
+  // personal. El arnés del A56 la necesita para no extrapolar (plan v2.7, Fase C).
+  'packages/scanner-core/src/contract/__fixtures__/recibo_pago.molde.json',
+  // Catálogo empaquetado (2026-12-09): sus 7 votos son rótulos impresos del recibo
+  // («N.º Recibo:», «Forma de pago:», «La suma de:»…), leídos de la hoja de referencia con
+  // las firmas vacías. Viajan porque `votosRefPorPaginaDe` solo mira `geometriaRef`: sin la
+  // clave, el arnés del teléfono queda ciego de votos y no reubica el pie de página.
+  'apps/tamiz/public/moldes/recibo_pago_copia.molde.json',
 ]);
 for (const ruta of tracked) {
   if (!/\.molde\.json$/.test(ruta)) continue;

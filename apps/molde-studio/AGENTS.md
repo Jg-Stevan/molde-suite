@@ -50,6 +50,24 @@ problema en forma de props. Dos reglas para no romperlo:
 2. `URL.createObjectURL` necesita su `revokeObjectURL` **después** de que el
    navegador consuma la URL, no justo tras `a.click()`.
 
+## Formato del valor en campos de texto (regla del dueño, 2026-12-08)
+
+Un campo de texto con `extraccion` relacional (`resto_linea`, `linea_ancla`,
+`siguiente_linea`) lee la línea del rótulo completa, así que cualquier relleno
+posterior al dato entra al valor (caso medido en campo: «Fecha de pago» leyó
+`<valor>, y`). Al crear o calibrar el campo, declarar SU formato:
+
+1. `patron` — regex del formato esperado; el motor la evalúa anclada.
+2. `limpiar_valor` — si el dato es una pieza de la línea, regex con **grupo de
+   captura** (p. ej. `(\d{1,2}/\d{1,2}/\d{4})`). El motor se queda con el grupo
+   1 antes de validar contra `patron` y deja bandera `valor_limpiado`.
+
+Ambos viven en Propiedades → «Umbral & Reglas CV» («Regex de validación» y
+«Recorte del valor»). Antes de exportar: «Probar Plantilla» debe cerrar ok y el
+valor mostrado tiene que ser EXCLUSIVAMENTE el dato — sin conectores ni
+puntuación arrastrada de la línea. `gate-lectura.ts` ya trata la ausencia de
+ambos como aviso `sin_contrato`; no lo degrades a silencio.
+
 ## Verificación (comandos exactos)
 
 ```bash

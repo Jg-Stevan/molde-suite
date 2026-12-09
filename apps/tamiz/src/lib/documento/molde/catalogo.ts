@@ -49,8 +49,12 @@ import { borrarMolde, guardarMolde, listarMoldes, mismoPapel } from './almacen';
  * y el tramo de puntos corta también con cola detrás. En el teléfono el `ok` se
  * publicaba con el leader («Tarjeta de crédito OO», 6/13 hojas) y en A-07 con el
  * fragmento «de» — dos falsos `ok` que el patrón de letras de 2 permitía.
+ * v9 (2026-12-09): el recibo empaquetado trae `firma_emisor` (obligatorio, `min_trazos` 1)
+ * y `geometriaRef`. La firma la ubica el motor contra la raya impresa del papel; sin `geometriaRef`
+ * el arnés del teléfono votaba con cero rótulos (medido: 7 en Studio / 0 aquí) y el pie de página
+ * no se reubicaba.
  */
-export const CATALOGO_VERSION = 8;
+export const CATALOGO_VERSION = 9;
 
 const CLAVE_MARCA = 'tamiz.catalogoMoldes.v1';
 

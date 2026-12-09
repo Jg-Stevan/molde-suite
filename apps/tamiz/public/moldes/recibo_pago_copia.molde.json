@@ -1,6 +1,6 @@
 {
   "tipo": "universal",
-  "version": "3.8.4-linea",
+  "version": "3.9.0-firma-izq",
   "nombre": "RECIBO DE PAGO (copia)",
   "idioma": "spa",
   "campos": [
@@ -347,7 +347,6 @@
           "h": 0.014694508894044857
         }
       },
-      "ancla_respaldo": "con CIF",
       "zona": {
         "x": 0,
         "y": 0,
@@ -359,7 +358,8 @@
       },
       "limpiar_valor": "(?:^|\\s)con\\s+(.+?)(?:\\s*[,:;]|\\.?\\s*$)",
       "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
-      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ.]{0,6}\\s*[A-Za-z0-9.\\-]{6,18}$"
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ.]{0,6}\\s*[A-Za-z0-9.\\-]{6,18}$",
+      "ancla_respaldo": "con CIF"
     },
     {
       "id": "campo_l5mevu",
@@ -498,7 +498,6 @@
           "h": 0.016241299303944315
         }
       },
-      "ancla_respaldo": "con RUT",
       "zona": {
         "x": 0,
         "y": 0,
@@ -510,13 +509,72 @@
       },
       "limpiar_valor": "(?:^|\\s)con\\s+(.+?)(?:\\s*[,.;:]|\\s*$)",
       "nota": "Campo creado desde el texto reconocido; el valor se lee del OCR de la página.",
-      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ.]{0,6}\\s*[A-Za-z0-9.\\-]{6,18}$"
+      "patron": "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ.]{0,6}\\s*[A-Za-z0-9.\\-]{6,18}$",
+      "ancla_respaldo": "con RUT"
+    },
+    {
+      "id": "firma_emisor",
+      "etiqueta": "Firma emisor",
+      "pagina": 1,
+      "tipo": "firma",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.1685,
+        "y": -0.0658,
+        "w": 0.3762,
+        "h": 0.0871
+      },
+      "ancla": {
+        "texto": "Firma",
+        "rect": {
+          "x": 0.2923,
+          "y": 0.8745,
+          "w": 0.0398,
+          "h": 0.008
+        }
+      },
+      "umbral": 0.01,
+      "min_trazos": 1,
+      "obligatorio": true,
+      "nota": "[autonomía medida 2026-12-09] ancla «Firma» + caja 0,376x0,087: el papel confirma la caja (delta 0,0015 < ANCLA_INSIGNIA 0,015) y el campo se MIDE, no se copia de plantilla. Hoja sin firmar -> firma_pendiente con recorte visible y caja roja; hoja firmada -> ok con fuente ancla. min_trazos 1 separa la rúbrica del rayón; umbral 0,01 sobre la binaria."
     }
   ],
-  "paginasRef": [
+  "meta": {
+    "resumen": {
+      "campos": [
+        "campo_ux1hxa",
+        "campo_hm5i6k",
+        "campo_t2jsc4",
+        "campo_nrki61",
+        "campo_xa56pg",
+        "campo_jcv5lx",
+        "campo_z4d3sy",
+        "campo_zz9khm",
+        "campo_13yymb",
+        "campo_mxm5pr",
+        "campo_abukr6",
+        "campo_g7zzyc",
+        "campo_l5mevu",
+        "campo_l8ezfd",
+        "campo_c1qs2u",
+        "campo_ndxqlb",
+        "campo_pzzwz8",
+        "firma_emisor"
+      ],
+      "etiquetas": {
+        "campo_ux1hxa": "Tipo de documento",
+        "campo_zz9khm": "Emisor",
+        "campo_l5mevu": "Receptor",
+        "campo_nrki61": "Importe",
+        "campo_z4d3sy": "Forma de pago:"
+      }
+    }
+  },
+  "descripcion": "Recibo de pago (1 página): 17 campos de texto leídos por ancla/relación y la FIRMA IZQUIERDA (emisor) ubicada SOLA por el motor. La caja de la firma no la fija una plantilla: la confirma la raya impresa del papel (bandera recorte_confirmado_por_papel) y después se mide la tinta. Sin trazo el campo dice FALTA FIRMA (firma_ausente + trazos_insuficientes, obligatorio); con trazo, ok. La firma derecha todavía no está declarada.",
+  "geometriaRef": [
     {
       "pagina": 1,
-      "votosRef": [
+      "votos": [
         {
           "texto": "N.º Recibo:",
           "x": 0.727,
@@ -561,35 +619,5 @@
         }
       ]
     }
-  ],
-  "meta": {
-    "resumen": {
-      "campos": [
-        "campo_ux1hxa",
-        "campo_hm5i6k",
-        "campo_t2jsc4",
-        "campo_nrki61",
-        "campo_xa56pg",
-        "campo_jcv5lx",
-        "campo_z4d3sy",
-        "campo_zz9khm",
-        "campo_13yymb",
-        "campo_mxm5pr",
-        "campo_abukr6",
-        "campo_g7zzyc",
-        "campo_l5mevu",
-        "campo_l8ezfd",
-        "campo_c1qs2u",
-        "campo_ndxqlb",
-        "campo_pzzwz8"
-      ],
-      "etiquetas": {
-        "campo_ux1hxa": "Tipo de documento",
-        "campo_zz9khm": "Emisor",
-        "campo_l5mevu": "Receptor",
-        "campo_nrki61": "Importe",
-        "campo_z4d3sy": "Forma de pago:"
-      }
-    }
-  }
+  ]
 }

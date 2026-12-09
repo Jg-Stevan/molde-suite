@@ -277,10 +277,13 @@ que Tamiz va a correr sobre papel fotografiado: Tesseract `4.0.0_fast` idioma `s
 PSM 3 (`apps/molde-studio/src/lib/ocr/ocr-tesseract.ts:4,56,66,134`), con el
 preprocesado de página (`packages/scanner-core/molde/ocr-pagina.ts`):
 `LADO_MOTOR = 1600` (`:18`), `MARGEN_FRAC = 0,03` (`:24`), `DPI_PAGINA = '300'`
-(`:28`), y el sondeo de orientación del propio motor
-(`universal-engine.ts:4420-4478`): solo dispara si a 0° no salió **ningún** ancla,
-prueba `[90, 180, 270]` y se queda con la pasada que leyó MÁS anclas, cortando cuando
-llega al objetivo. La entrada lista para correr eso en browser es
+(`:28`), y el eje que decide `normalizarPagina` sobre la IMAGEN (perfil de
+proyección, `packages/scanner-core/molde/perfil.ts`, `gradosDeEje`): el motor **ya no
+sondea orientación** — el sondeo de 4 vientos se retiró el 2026-12-09 por orden del
+dueño (`docs/CAMBIOS.md` #76), la hoja entra derecha y el sentido lo gira el operador
+desde el acta (`rotarFoto`). Lo que `--giro auto` elige en
+`scripts/recetas/puntaje-fotos.ts` es una hipótesis de encuadre del propio script, no
+la conducta del campo: con una foto al revés, sus números son optimistas. La entrada lista para correr eso en browser es
 `scripts/recetas/entrada-referencia.ts` (exporta `normalizarPagina` + esas constantes
 + `lineasDesdeBlocksTesseract`); para puntuar un molde sobre sidecars ya medidos,
 `scripts/recetas/puntaje-fotos.ts`. Por qué no el motor de autoría: LiteRT
