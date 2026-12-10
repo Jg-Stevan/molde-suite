@@ -41,6 +41,12 @@
 //   bun scripts/verificar-impresos.ts --imagenes "<dir con .jpg o .png>" \
 //        --molde "<ruta del .molde.json>" [--control "<otro molde>"] [--sin-control] \
 //        [--salida <md>] [--json <json>] [--texto]
+//   r16 (guía de renglón, apagada por defecto):
+//        [--guia-renglon on|off] [--forma <forma.json>]
+//   `--guia-renglon on` enciende la guía (zona de grupo con `zonasDeGrupo`, la MISMA
+//   función del motor) y no puede promover `ok`: la geometría guía la caja, no el dato.
+//   `--forma` escribe el diff on/off SOLO FORMA (estados, banderas y `recorteDelta`;
+//   jamás valores leídos) y corre la variante off sobre las MISMAS líneas OCR.
 
 import { createRequire } from 'node:module';
 import * as fs from 'node:fs';
@@ -72,6 +78,7 @@ import { binarizeNoLines, fraccionNegro, inkRatio, otsuThreshold, PISO_NO_PAPEL 
 import { aplicarRespaldos } from '@molde-suite/scanner-core/molde/respaldos';
 import {
   dictaminarCampo,
+  endurecerFallbackNoVerificado,
   evaluarValidaciones,
   limpiarValor,
   patronEfectivo,
@@ -81,6 +88,10 @@ import {
   vocabDeRotulos,
   type RectResuelto,
 } from '@molde-suite/scanner-core/molde/universal-engine';
+// r16 (K3): la MISMA `zonasDeGrupo` del motor y de `puntaje-fotos.ts`. El paquete no
+// exporta `./molde/guia-renglon` en su mapa (no se toca el paquete por un arnés):
+// import relativo, como ya hace este archivo con la política de Tamiz.
+import { guiaRenglon, zonasDeGrupo } from '../packages/scanner-core/molde/guia-renglon';
 import type { ResumenMoldeActa, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 
 import { veredictoDeResumen, type VeredictoMolde } from '../apps/tamiz/src/lib/documento/molde/enrutamiento';
@@ -224,6 +235,8 @@ interface SalidaImagen {
   /** SONDA de calibración de tinta (#20): por cada campo `firma`, dónde cayó su caja y
    *  qué fondo tenía. Solo números — ningún píxel sale hacia el informe (regla V6). */
   firmas?: SondaFirma[];
+  /** r16: diff on/off SOLO FORMA de la guía de renglón (`--forma`). Nunca lleva valores. */
+  forma?: FormaImagen;
   error?: string;
 }
 
@@ -574,12 +587,54 @@ function esLecturaPorAncla(rr: RectResuelto | null): rr is RectResuelto & { ancl
   return rr != null && (rr.fuente === 'ancla' || rr.fuente === 'respaldo') && rr.ancla_rect != null;
 }
 
-function evaluarCampoTexto(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA, rotulos?: string[]): ResultadoCampoUniversal {
+export function evaluarCampoTexto(
+  campo: CampoUniversal,
+  lineas: LineaOcr[],
+  img: RGBA,
+  rotulos?: string[],
+  /** r16 (D3): zona de RENGLÓN del grupo de este campo en ESTA página
+   *  (`zonasDeGrupo`). `null`/`undefined` = sin guía y la salida es la del baseline. */
+  zonaRenglon?: RectNorm | null,
+  /** r16 (I5): testigo del estado que devolvió `guiaRenglon` para este campo (medición
+   *  del arnés, no bandera del motor). Sin callback no cambia nada. */
+  alGuiar?: (estado: 'confirmado' | 'guiado' | 'incoherente' | 'sin_renglon') => void,
+): ResultadoCampoUniversal {
   const W = img.w;
   const H = img.h;
   const banderas: string[] = [];
   const rr = resolverRectCampo(campo, lineas, W, H, undefined, rotulos);
-  if (!esLecturaPorAncla(rr)) {
+  // r16 (D3): GUÍA DE RENGLÓN — el MISMO bloque que `universal-engine.evaluarCampo`,
+  // en el mismo punto (tras resolver y antes de leer). Solo texto impreso del grupo que
+  // cayó a plantilla. `guiado` mueve la `y` de la caja y la lectura sale de ahí;
+  // `confirmado` no mueve (solo deja procedencia); `incoherente`/`sin_renglon` no tocan
+  // nada — esa salida es la del baseline.
+  let recorteDelta: number | undefined;
+  let guiado = false;
+  if (
+    rr &&
+    zonaRenglon &&
+    campo.grupo &&
+    campo.tipo === 'texto' &&
+    !campo.htr &&
+    rr.fuente === 'referencia'
+  ) {
+    const guia = guiaRenglon({
+      lineas,
+      zona: zonaRenglon,
+      dims: { w: W, h: H },
+      rect: rr.rect,
+    });
+    alGuiar?.(guia.estado);
+    if (guia.estado === 'guiado') {
+      rr.rect = { ...rr.rect, y: guia.rect.y };
+      recorteDelta = guia.delta;
+      banderas.push('recorte_guiado_por_renglon');
+      guiado = true;
+    } else if (guia.estado === 'confirmado') {
+      banderas.push('recorte_confirmado_por_renglon');
+    }
+  }
+  if (!esLecturaPorAncla(rr) && !guiado) {
     // Sin hit REAL del ancla: no se lee por la zona memorizada (regla del dueño).
     banderas.push('ancla_no_encontrada');
     return {
@@ -596,26 +651,27 @@ function evaluarCampoTexto(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA,
       banderas,
     };
   }
-  const anclaRect = rr.ancla_rect;
+  // En el camino guiado `rr` viene de una PLANTILLA: puede no traer `ancla_rect`.
+  const anclaRect = rr?.ancla_rect ?? null;
   let texto: string | null = null;
   let conf: number | null = null;
   let extraccion: 'relacional' | 'zona' = 'relacional';
-  if (campo.extraccion && campo.extraccion.modo !== 'rect') {
-    const rel = valorRelacionalDe(campo, lineas, anclaRect, W, H);
+  if (anclaRect && campo.extraccion && campo.extraccion.modo !== 'rect') {
+    const rel = valorRelacionalDe(campo, lineas, anclaRect, W, H, rr?.rect ?? undefined);
     if (rel) {
       texto = rel.texto;
       conf = rel.conf;
     }
   }
   if (texto === null) {
-    const ps = palabrasEnRect(lineas, rr.rect, W, H);
+    const ps = palabrasEnRect(lineas, rr!.rect, W, H);
     const t = ps.map((p) => p.texto).join(' ').replace(/\s+/g, ' ').trim();
     texto = t || null;
     conf = confMedia(ps);
     extraccion = 'zona';
   }
   if (texto === null) {
-    const ratio = tintaEnZona(img, rr.rect);
+    const ratio = tintaEnZona(img, rr!.rect);
     banderas.push('sin_lectura');
     return {
       id: campo.id,
@@ -626,10 +682,11 @@ function evaluarCampoTexto(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA,
       valor: null,
       conf: null,
       ratio: ratio ?? null,
-      rect: rr.rect,
+      rect: rr!.rect,
       ancla_rect: anclaRect,
-      fuente: rr.fuente ?? null,
+      fuente: rr!.fuente ?? null,
       banderas,
+      ...(recorteDelta !== undefined ? { recorteDelta } : {}),
     };
   }
   texto = limpiarValor(texto, campo, banderas);
@@ -646,15 +703,20 @@ function evaluarCampoTexto(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA,
     campo.tipo === 'texto' &&
     !patron &&
     !campo.limpiar_valor &&
+    anclaRect &&
     esFragmentoDeRotulo(texto, lineaDelAncla(lineas, anclaRect, W, H))
   ) {
     banderas.push('valor_es_rotulo');
   }
+  // El motor empuja `ancla_no_encontrada` cuando el resolver NO encontró la ancla. En
+  // el camino guiado `ancla_encontrada` puede ser true (rótulo visto, relación sin
+  // candidato) y entonces no se empuja — igual que `universal-engine.evaluarCampo`.
+  if (guiado && rr && !rr.ancla_encontrada) banderas.push('ancla_no_encontrada');
   const estado =
     banderas.includes('patron_no_cumple') || banderas.includes('patron_invalido')
       ? 'requiere_revision'
       : dictaminarCampo(false, campo.obligatorio === true, conf, banderas).estado;
-  return {
+  const fila: ResultadoCampoUniversal = {
     id: campo.id,
     etiqueta: campo.etiqueta,
     tipo: campo.tipo,
@@ -662,12 +724,18 @@ function evaluarCampoTexto(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA,
     estado,
     valor: texto,
     conf,
-    rect: rr.rect,
+    rect: rr!.rect,
     ancla_rect: anclaRect,
-    fuente: rr.fuente ?? null,
+    fuente: rr!.fuente ?? null,
     origen: 'lectura',
     banderas: [...banderas, `extraccion_${extraccion}`],
   };
+  if (recorteDelta !== undefined) fila.recorteDelta = recorteDelta;
+  // Regla 7 con la MISMA función del motor: una lectura de plantilla con
+  // `ancla_no_encontrada` no puede cerrar `ok` (la geometría guía la caja, no prueba
+  // el dato). Sin la guía este endurecedor no corre y la salida es la del baseline.
+  if (guiado) endurecerFallbackNoVerificado(campo, fila);
+  return fila;
 }
 
 function evaluarCampoFirma(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA, rotulos?: string[]): ResultadoCampoUniversal {
@@ -883,6 +951,200 @@ function tramosFinales(dir: string): string {
   return dir.split(/[\\/]+/).filter(Boolean).slice(-2).join('/');
 }
 
+interface EvaluacionPagina {
+  filas: ResultadoCampoUniversal[];
+  validaciones: ResultadoValidacion[];
+}
+
+/** Una pasada COMPLETA de la página con el mismo código que el producto: campos (con el
+ *  resolver real), segundo pase PSM 6 para los rótulos perdidos, respaldos y validaciones.
+ *  Existe para el diff on/off de r16: la variante OFF corre sobre las MISMAS líneas OCR
+ *  (el PSM 6 se cachea y no se vuelve a pagar), así que lo único que cambia entre las dos
+ *  variantes es la guía de renglón — no el OCR ni el orden de las pasadas. */
+async function evaluarCamposPagina(
+  molde: MoldeUniversal,
+  lineas: LineaOcr[],
+  psm6: () => Promise<LineaOcr[]>,
+  img: RGBA,
+  /** Zona de renglón por página → grupo. `null` = corrida sin guía (off). */
+  zonas: Map<number, Map<string, RectNorm>> | null,
+  /** Testigo por CAMPO del estado que devolvió `guiaRenglon` en esta pasada (I5: la
+   *  segunda pasada PSM 6 pisa la entrada del campo rescatado, como pisa su fila). */
+  alGuiar?: (id: string, estado: 'confirmado' | 'guiado' | 'incoherente' | 'sin_renglon') => void,
+): Promise<EvaluacionPagina> {
+  const zonaDe = (c: CampoUniversal): RectNorm | null =>
+    zonas?.get(c.pagina ?? 1)?.get(c.grupo ?? '') ?? null;
+  const aviso = (c: CampoUniversal) =>
+    alGuiar ? (e: 'confirmado' | 'guiado' | 'incoherente' | 'sin_renglon') => alGuiar(c.id, e) : undefined;
+  const filas = molde.campos.map((c) =>
+    c.tipo === 'firma'
+      ? evaluarCampoFirma(c, lineas, img, vocabDeRotulos(molde, c.pagina ?? 1))
+      : evaluarCampoTexto(c, lineas, img, vocabDeRotulos(molde, c.pagina ?? 1), zonaDe(c), aviso(c)),
+  );
+  // SEGUNDO PASE PSM6 POR CAMPO (2026-12-07): el PSM 3 pierde rótulos y celdas de la
+  // fila de dirección cuando segmenta la tabla por sus bordes (medido en el corpus
+  // regenerado: GEN-CMP-A-03/04 sin «NRO./PISO/DPTO.» ni sus valores). El pase PSM 6
+  // —el mismo que ya corría como respaldo de IDENTIFICACIÓN— los lee. Regla de fusión:
+  // PSM 3 manda; solo los campos cuyo ANCLA no se encontró se re-evalúan sobre el
+  // pase largo, con bandera propia para auditarlo. No elige valores: recupera lecturas.
+  // Va ANTES de respaldos y validaciones: ambas consumen las filas ya rescatadas.
+  if (filas.some((f) => f.tipo !== 'firma' && f.estado === 'no_encontrado')) {
+    const lineas6 = await psm6();
+    const camposNoEncontrados = new Set(filas.filter((f) => f.tipo !== 'firma' && f.estado === 'no_encontrado').map((f) => f.id));
+    const re6 = molde.campos
+      .filter((c) => camposNoEncontrados.has(c.id) && c.tipo !== 'firma')
+      .map((c) => evaluarCampoTexto(c, lineas6, img, vocabDeRotulos(molde, c.pagina ?? 1), zonaDe(c), aviso(c)));
+    for (const f6 of re6) {
+      const i = filas.findIndex((f) => f.id === f6.id);
+      if (i < 0) continue;
+      if (f6.estado !== 'no_encontrado') {
+        filas[i] = { ...f6, banderas: [...f6.banderas.filter((b) => b !== 'ancla_no_encontrada'), 'segundo_pase_psm6'] };
+      }
+    }
+  }
+  aplicarRespaldos(molde.respaldos, filas);
+  const porId = new Map(filas.map((f) => [f.id, f]));
+  const validaciones = evaluarValidaciones(molde, porId);
+  for (const v of validaciones) {
+    if (v.ok !== false) continue;
+    for (const id of v.campos) {
+      const f = porId.get(id);
+      if (!f) continue;
+      f.banderas.push('validacion_fallida');
+      if (f.estado === 'ok') f.estado = 'requiere_revision';
+    }
+  }
+  return { filas, validaciones };
+}
+
+/** Zona de renglón por página, con la MISMA `zonasDeGrupo` del motor (K3) y el wrapper
+ *  alrededor del `resolverRectCampo` de ESTE arnés (sin canvas, como sus campos). */
+function zonasPorPagina(molde: MoldeUniversal, lineas: LineaOcr[], img: RGBA): Map<number, Map<string, RectNorm>> {
+  const paginas = [...new Set(molde.campos.map((c) => c.pagina ?? 1))];
+  const out = new Map<number, Map<string, RectNorm>>();
+  for (const p of paginas) {
+    const camposPagina = molde.campos.filter((c) => (c.pagina ?? 1) === p);
+    const rotulos = vocabDeRotulos(molde, p);
+    const wrapper = (c: CampoUniversal) => {
+      const r = resolverRectCampo(c, lineas, img.w, img.h, undefined, rotulos);
+      return r ? { rect: r.rect, fuente: r.fuente, ancla_encontrada: r.ancla_encontrada } : null;
+    };
+    out.set(p, zonasDeGrupo(camposPagina, wrapper));
+  }
+  return out;
+}
+
+// ─── forma on/off por campo (r16, I5) ──────────────────────────────────────
+// Regla 6: nada de valores ni texto leído en la salida. El valor solo se usa EN MEMORIA
+// para responder «¿cambió la lectura?» con un booleano; nunca se serializa.
+
+interface FormaCampo {
+  id: string;
+  pagina: number;
+  grupo: string | null;
+  fuente: string | null;
+  /** Estado con la guía (ON). */
+  estado: string;
+  /** Estado del MISMO campo en la corrida off de la misma hoja. */
+  estado_off: string | null;
+  banderas: string[];
+  /** |Δy| que aplicó la guía (`recorteDelta` de la fila), o null si no movió. */
+  recorteDelta: number | null;
+  cambio_valor_vs_off: boolean;
+  /** Objetivo de la guía: texto impreso con `grupo`, sin `htr`, que cayó a plantilla. */
+  objetivo: boolean;
+  /** I5: objetivo con `grupo` pero sin entrada en el `Map` de `zonasDeGrupo`. */
+  sin_zona: boolean;
+  /** Estado que devolvió `guiaRenglon` para ESTE campo (medición del arnés, no bandera). */
+  guia: 'confirmado' | 'guiado' | 'incoherente' | 'sin_renglon' | null;
+}
+
+interface FormaImagen {
+  archivo: string;
+  carpeta: string;
+  orientacion: number | null;
+  guia_renglon: boolean;
+  grupos: Array<{ grupo: string; pagina: number; tiene_zona: boolean; zona: RectNorm | null }>;
+  objetivos: number;
+  estados_guia: { guiado: number; confirmado: number; incoherente: number; sin_renglon: number };
+  sin_zona: number;
+  campos: FormaCampo[];
+}
+
+/** Sello SOLO forma de un valor: booleano de igualdad sin exportar el texto. */
+function selloDeValor(v: unknown): string {
+  if (v === null || v === undefined) return '\u0000null';
+  if (typeof v === 'string') return `s:${v.replace(/\s+/g, ' ').trim()}`;
+  return `v:${String(v)}`;
+}
+
+/** Diff de FORMA entre la corrida ON y la OFF de la misma hoja. El objetivo de cada
+ *  campo se decide con el MISMO criterio del motor (texto impreso con `grupo`, sin
+ *  `htr`, sobre plantilla); el estado de la guía viene del testigo por campo de la
+ *  corrida ON (exacto también tras el rescate PSM 6). */
+function construirForma(op: {
+  molde: MoldeUniversal;
+  lineas: LineaOcr[];
+  img: RGBA;
+  zonas: Map<number, Map<string, RectNorm>> | null;
+  estadosPorId: Map<string, 'confirmado' | 'guiado' | 'incoherente' | 'sin_renglon'>;
+  on: ResultadoCampoUniversal[];
+  off: ResultadoCampoUniversal[];
+  guia: boolean;
+}): FormaImagen {
+  const onPorId = new Map(op.on.map((f) => [f.id, f]));
+  const offPorId = new Map(op.off.map((f) => [f.id, f]));
+  const grupos = new Map<string, { grupo: string; pagina: number; tiene_zona: boolean; zona: RectNorm | null }>();
+  const estados = { guiado: 0, confirmado: 0, incoherente: 0, sin_renglon: 0 };
+  let objetivos = 0;
+  let sinZona = 0;
+  const campos: FormaCampo[] = [];
+  for (const c of op.molde.campos) {
+    const onF = onPorId.get(c.id);
+    if (!onF) continue;
+    const offF = offPorId.get(c.id);
+    const pagina = c.pagina ?? 1;
+    const rr = resolverRectCampo(c, op.lineas, op.img.w, op.img.h, undefined, vocabDeRotulos(op.molde, pagina));
+    const objetivo = !!c.grupo && c.tipo === 'texto' && !c.htr && rr?.fuente === 'referencia';
+    const zona = objetivo ? op.zonas?.get(pagina)?.get(c.grupo as string) ?? null : null;
+    const guia = objetivo ? op.estadosPorId.get(c.id) ?? null : null;
+    if (objetivo) {
+      objetivos++;
+      const clave = `${pagina}:${c.grupo}`;
+      if (!grupos.has(clave)) {
+        grupos.set(clave, { grupo: c.grupo as string, pagina, tiene_zona: !!zona, zona });
+      }
+      if (!zona) sinZona++;
+      else if (guia) estados[guia]++;
+    }
+    campos.push({
+      id: c.id,
+      pagina,
+      grupo: c.grupo ?? null,
+      fuente: onF.fuente ?? null,
+      estado: onF.estado,
+      estado_off: offF?.estado ?? null,
+      banderas: onF.banderas ?? [],
+      recorteDelta: typeof onF.recorteDelta === 'number' ? onF.recorteDelta : null,
+      cambio_valor_vs_off: selloDeValor(onF.valor) !== selloDeValor(offF?.valor),
+      objetivo,
+      sin_zona: objetivo && !zona,
+      guia,
+    });
+  }
+  return {
+    archivo: '',
+    carpeta: '',
+    orientacion: null,
+    guia_renglon: op.guia,
+    grupos: [...grupos.values()],
+    objetivos,
+    estados_guia: estados,
+    sin_zona: sinZona,
+    campos,
+  };
+}
+
 async function verificarImagen(
   carpeta: SalidaImagen['carpeta'],
   archivo: string,
@@ -982,47 +1244,43 @@ async function verificarImagen(
 
     // campos con el MISMO motor (sin canvas): respaldo → validaciones → democión
     const motorT0 = performance.now();
-    const filas = molde.campos.map((c) =>
-      c.tipo === 'firma'
-        ? evaluarCampoFirma(c, elegido.ocr.lineas, elegido.img, vocabDeRotulos(molde, c.pagina ?? 1))
-        : evaluarCampoTexto(c, elegido.ocr.lineas, elegido.img, vocabDeRotulos(molde, c.pagina ?? 1)),
+    // r16: `--guia-renglon on` → zona del grupo por página (`zonasDeGrupo`, K3) y la
+    // guía dentro de `evaluarCampoTexto`. Apagado ⇒ `zonas = null` y la salida es la
+    // del baseline. La variante OFF del diff corre sobre las MISMAS líneas OCR.
+    const conGuia = (argOpt('--guia-renglon') ?? 'off').toLowerCase() === 'on';
+    const conForma = process.argv.includes('--forma');
+    const zonas = conGuia ? zonasPorPagina(molde, elegido.ocr.lineas, elegido.img) : null;
+    const estadosPorId = new Map<string, 'confirmado' | 'guiado' | 'incoherente' | 'sin_renglon'>();
+    let l6: LineaOcr[] | null = null;
+    const psm6 = async (): Promise<LineaOcr[]> => {
+      l6 ??= (await ocr(worker, elegido.img, deps.png, '6')).lineas;
+      return l6;
+    };
+    const evOn = await evaluarCamposPagina(molde, elegido.ocr.lineas, psm6, elegido.img, zonas, (id, e) =>
+      estadosPorId.set(id, e),
     );
-    // SEGUNDO PASE PSM6 POR CAMPO (2026-12-07): el PSM 3 pierde rótulos y celdas de la
-    // fila de dirección cuando segmenta la tabla por sus bordes (medido en el corpus
-    // regenerado: GEN-CMP-A-03/04 sin «NRO./PISO/DPTO.» ni sus valores). El pase PSM 6
-    // —el mismo que ya corría como respaldo de IDENTIFICACIÓN— los lee. Regla de fusión:
-    // PSM 3 manda; solo los campos cuyo ANCLA no se encontró se re-evalúan sobre el
-    // pase largo, con bandera propia para auditarlo. No elige valores: recupera lecturas.
-    // Va ANTES de respaldos y validaciones: ambas consumen las filas ya rescatadas.
-    if (filas.some((f) => f.tipo !== 'firma' && f.estado === 'no_encontrado')) {
-      const o6 = await ocr(worker, elegido.img, deps.png, '6');
-      const camposNoEncontrados = new Set(filas.filter((f) => f.tipo !== 'firma' && f.estado === 'no_encontrado').map((f) => f.id));
-      const re6 = molde.campos
-        .filter((c) => camposNoEncontrados.has(c.id) && c.tipo !== 'firma')
-        .map((c) =>
-          c.tipo === 'firma'
-            ? evaluarCampoFirma(c, o6.lineas, elegido.img, vocabDeRotulos(molde, c.pagina ?? 1))
-            : evaluarCampoTexto(c, o6.lineas, elegido.img, vocabDeRotulos(molde, c.pagina ?? 1)),
-        );
-      for (const f6 of re6) {
-        const i = filas.findIndex((f) => f.id === f6.id);
-        if (i < 0) continue;
-        if (f6.estado !== 'no_encontrado') {
-          filas[i] = { ...f6, banderas: [...f6.banderas.filter((b) => b !== 'ancla_no_encontrada'), 'segundo_pase_psm6'] };
-        }
-      }
-    }
-    aplicarRespaldos(molde.respaldos, filas);
-    const porId = new Map(filas.map((f) => [f.id, f]));
-    const validaciones = evaluarValidaciones(molde, porId);
-    for (const v of validaciones) {
-      if (v.ok !== false) continue;
-      for (const id of v.campos) {
-        const f = porId.get(id);
-        if (!f) continue;
-        f.banderas.push('validacion_fallida');
-        if (f.estado === 'ok') f.estado = 'requiere_revision';
-      }
+    const filas = evOn.filas;
+    const validaciones = evOn.validaciones;
+    if (conForma) {
+      // Diff on/off SOLO FORMA (regla 6): la variante off corre el mismo pipeline sin
+      // zonas, sobre las mismas líneas (PSM 6 ya cacheado). El valor sólo se usa en
+      // memoria para el booleano de «¿cambió la lectura?».
+      const evOff = zonas ? await evaluarCamposPagina(molde, elegido.ocr.lineas, psm6, elegido.img, null) : evOn;
+      salida.forma = {
+        ...construirForma({
+          molde,
+          lineas: elegido.ocr.lineas,
+          img: elegido.img,
+          zonas,
+          estadosPorId,
+          on: evOn.filas,
+          off: evOff.filas,
+          guia: conGuia,
+        }),
+        archivo,
+        carpeta,
+        orientacion: elegido.orientacion,
+      };
     }
     salida.filas = filas;
     salida.validaciones = validaciones;
@@ -1179,6 +1437,10 @@ async function principal(): Promise<void> {
   const salidaJson = argOpt('--json')
     ?? (process.argv.includes('--json')
       ? path.join(process.env.TEMP ?? RAIZ, 'arnes-impresos.json')
+      : undefined);
+  const salidaForma = argOpt('--forma')
+    ?? (process.argv.includes('--forma')
+      ? path.join(process.env.TEMP ?? RAIZ, 'arnes-impresos-forma.json')
       : undefined);
   const conTexto = process.argv.includes('--texto');
 
@@ -1476,6 +1738,39 @@ async function principal(): Promise<void> {
     }));
     fs.writeFileSync(path.resolve(salidaJson), JSON.stringify({ totales, imagenes: paraJson }, null, 2), 'utf8');
     console.log(`JSON: ${path.resolve(salidaJson)}`);
+  }
+  if (salidaForma) {
+    // r16 (I5 / M3 / M5): artefacto de MEDICIÓN, solo forma — sin valores leídos (regla 6).
+    const formas = resultados.map((r) => r.forma).filter((f): f is FormaImagen => !!f);
+    const campos = formas.flatMap((f) => f.campos);
+    const guiados = campos.filter((c) => c.guia === 'guiado');
+    const resumen = {
+      imagenes: formas.length,
+      guia_renglon: argOpt('--guia-renglon') ?? 'off',
+      objetivos: campos.filter((c) => c.objetivo).length,
+      objetivos_sin_zona: campos.filter((c) => c.sin_zona).length,
+      guiado: campos.filter((c) => c.guia === 'guiado').length,
+      confirmado: campos.filter((c) => c.guia === 'confirmado').length,
+      incoherente: campos.filter((c) => c.guia === 'incoherente').length,
+      sin_renglon: campos.filter((c) => c.guia === 'sin_renglon').length,
+      delta_y: guiados.map((c) => c.recorteDelta).filter((d): d is number => d !== null),
+      cambios_estado: campos.filter((c) => c.estado !== c.estado_off).length,
+      revision_a_ok: campos.filter((c) => c.estado_off === 'requiere_revision' && c.estado === 'ok').length,
+      no_encontrado_a_revision: campos.filter((c) => c.estado_off === 'no_encontrado' && c.estado === 'requiere_revision').length,
+      revisiones_nuevas: campos.filter((c) => c.estado === 'requiere_revision' && c.estado_off !== 'requiere_revision').length,
+      cambios_valor: campos.filter((c) => c.cambio_valor_vs_off).length,
+      falsos_ok: resultados.reduce((s, r) => s + r.falsosOk.length, 0),
+      confirmado_solo_procedencia: campos.filter(
+        (c) => c.guia === 'confirmado' && c.estado === c.estado_off && !c.cambio_valor_vs_off,
+      ).length,
+      guiado_sin_cambio_estado: guiados.filter((c) => c.estado === c.estado_off).length,
+    };
+    fs.writeFileSync(
+      path.resolve(salidaForma),
+      JSON.stringify({ arnes: 'verificar-impresos', resumen, imagenes: formas }, null, 2),
+      'utf8',
+    );
+    console.log(`Forma: ${path.resolve(salidaForma)}`);
   }
 
   const fallidos = resultados.filter((r) => r.fallos.length > 0).length;

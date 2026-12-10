@@ -209,7 +209,7 @@ function OverlayCampos({
                   border: `1.2px dashed ${color}`,
                   borderRadius: 2,
                 }}
-                title={`Zona MEDIDA (${c.rect!.w.toFixed(3)}×${c.rect!.h.toFixed(3)}): la caja sólida es el recorte, ajustado al encuadre de la hoja`}
+                title={`Zona de recorte (${c.rect!.w.toFixed(3)}×${c.rect!.h.toFixed(3)}): la caja sólida es el recorte, ajustado al encuadre de la hoja. La tinta se mide sin la franja del rótulo impreso`}
               />
             ) : null}
             <div

@@ -146,6 +146,41 @@ function columnasPorVoto(
   return bandas.length >= 2 ? bandas : null;
 }
 
+/** Agrupa líneas OCR en renglones por el centro-y del bbox de línea (el cuerpo
+    que `detectarTabla` usaba, extraído a helper puro para que `guia-renglon`
+    reutilice SOLO renglones — r16/K3: una sola verdad entre motor, arnés y
+    medición; las columnas no viajan aquí). Recibe líneas ya filtradas por zona. */
+export function renglonesDeLineas(
+  lineas: LineaOcr[],
+  maxFilas = MAX_FILAS_DEFAULT,
+): { grupos: LineaOcr[][]; truncada: boolean } {
+  const alturas = lineas.map((l) => l.bbox[3] - l.bbox[1]).sort((a, b) => a - b);
+  const hMed = alturas[Math.floor(alturas.length / 2)] || 1;
+  const ordenadas = [...lineas].sort(
+    (a, b) => (a.bbox[1] + a.bbox[3]) / 2 - (b.bbox[1] + b.bbox[3]) / 2,
+  );
+  const grupos: LineaOcr[][] = [];
+  let truncada = false;
+  for (const l of ordenadas) {
+    const cy = (l.bbox[1] + l.bbox[3]) / 2;
+    const g = grupos[grupos.length - 1];
+    if (g) {
+      const cyG = g.reduce((acc, x) => acc + (x.bbox[1] + x.bbox[3]) / 2, 0) / g.length;
+      const hG = Math.max(...g.map((x) => x.bbox[3] - x.bbox[1]));
+      if (Math.abs(cy - cyG) < 0.6 * Math.max(hMed, hG)) {
+        g.push(l);
+        continue;
+      }
+    }
+    if (grupos.length >= maxFilas) {
+      truncada = true;
+      break;
+    }
+    grupos.push([l]);
+  }
+  return { grupos, truncada };
+}
+
 /** Detecta una tabla dentro de `zona` (0–1 de la página) usando las líneas OCR. */
 export function detectarTabla(
   lines: LineaOcr[],
@@ -169,30 +204,9 @@ export function detectarTabla(
   });
   if (dentro.length < 2) return null;
 
-  // 2) Renglones: ordenar por y-centro y agrupar líneas cuyos centros distan
-  //    menos de ~60% de la altura típica de línea (tolera ascendentes/descendentes).
-  const alturas = dentro.map((l) => l.bbox[3] - l.bbox[1]).sort((a, b) => a - b);
-  const hMed = alturas[Math.floor(alturas.length / 2)] || 1;
-  const ordenadas = [...dentro].sort((a, b) => (a.bbox[1] + a.bbox[3]) / 2 - (b.bbox[1] + b.bbox[3]) / 2);
-  const grupos: LineaOcr[][] = [];
-  let truncada = false;
-  for (const l of ordenadas) {
-    const cy = (l.bbox[1] + l.bbox[3]) / 2;
-    const g = grupos[grupos.length - 1];
-    if (g) {
-      const cyG = g.reduce((acc, x) => acc + (x.bbox[1] + x.bbox[3]) / 2, 0) / g.length;
-      const hG = Math.max(...g.map((x) => x.bbox[3] - x.bbox[1]));
-      if (Math.abs(cy - cyG) < 0.6 * Math.max(hMed, hG)) {
-        g.push(l);
-        continue;
-      }
-    }
-    if (grupos.length >= maxFilas) {
-      truncada = true;
-      break;
-    }
-    grupos.push([l]);
-  }
+  // 2) Renglones: helper compartido `renglonesDeLineas` (mismo criterio que antes:
+  //    centro-y del bbox de línea, solape <0,6·h, tope de filas).
+  const { grupos, truncada } = renglonesDeLineas(dentro, maxFilas);
   if (grupos.length < 1) return null;
 
   // Bandas de renglón (px): y0 = min, y1 = max de sus líneas.

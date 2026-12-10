@@ -98,6 +98,9 @@ declare module 'node:os' {
   /** Carpeta temporal del sistema: el destino de las bases de prueba de
    *  `scripts/gestor/ciclo.test.ts` (no se escribe dentro del repo). */
   export function tmpdir(): string;
+  /** Carpeta personal de quien ejecuta: `scripts/entrega/medicion-reticula.ts` la usa para localizar
+   *  el banco de fotos reales SIN escribir la ruta de nadie en el archivo versionado. */
+  export function homedir(): string;
 }
 declare module 'node:path' {
   export function join(...parts: string[]): string;

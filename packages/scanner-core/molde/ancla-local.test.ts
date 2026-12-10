@@ -200,25 +200,27 @@ describe('anclaLocal — el RÓTULO impreso («Firma») encuadra la caja', () =>
     expect(out.delta).toBeLessThan(0.12);
   });
 
-  test('rótulo por debajo de la última raya: no hay par y manda el canto de siempre', () => {
+  test('rótulo por debajo de la última raya: la raya contigua ubica el apoyo (regla), la lejana no encuadra', () => {
+    // r18 (2026-12-10): con rótulo declarado SOLO habla la raya contigua a él. Aquí la
+    // de 0,8 lo es (|0,8−0,858| ≤ ANCLA_ROTULO_CONTIGUO) y la de 0,6 está a 0,26: era
+    // renglón ajeno y el par falso (borde de tabla + raya) se tragó texto impreso — el
+    // `ok` medido en la hoja 01 del comprobante.
     const p = lienzo(W, H, 255);
     regla(p, yPx(0.6), 0, xPx(0.1), xPx(0.6));
     regla(p, yPx(0.8), 0, xPx(0.1), xPx(0.6));
     const out = anclaLocal(comoCanvas(p), caja(0.15, 0.63, 0.4, 0.08), 'firma', caja(0.15, 0.85, 0.04, 0.008))!;
-    expect(out.senal).toBe('caja');
-    expect(Math.abs(out.caja.y - 0.606)).toBeLessThan(0.006);
+    expect(out.senal).toBe('regla');
     expect(Math.abs(out.caja.y + out.caja.h - 0.8)).toBeLessThan(0.006);
+    expect(Math.abs(out.caja.y - 0.72)).toBeLessThan(0.006);
   });
 
   test('un encuadre desproporcionado (3,5× la caja declarada) no se acepta', () => {
     const p = lienzo(W, H, 255);
     regla(p, yPx(0.6), 0, xPx(0.1), xPx(0.6));
     regla(p, yPx(0.9), 0, xPx(0.1), xPx(0.6));
-    const out = anclaLocal(comoCanvas(p), ESPERADA, 'firma', caja(0.15, 0.7, 0.04, 0.008))!;
-    // No se acepta la franja de 0,294 que encierra el par: cede al canto de siempre,
-    // que aquí cae sobre la raya y por eso CONFIRMA la caja del molde sin moverla.
-    expect(out.senal).toBe('regla');
-    expect(out.caja.h).toBeCloseTo(0.0871, 6);
-    expect(out.confirmada).toBe(true);
+    // r18 (2026-12-10): las dos rayas están a ≥0,10 del rótulo (0,704) — ninguna es
+    // contigua a la etiqueta, así que el papel NO habla de este campo y la caja queda
+    // intacta sin bandera (antes el canto confirmaba 0,9 por puro accidente de window).
+    expect(anclaLocal(comoCanvas(p), ESPERADA, 'firma', caja(0.15, 0.7, 0.04, 0.008))).toBeNull();
   });
 });

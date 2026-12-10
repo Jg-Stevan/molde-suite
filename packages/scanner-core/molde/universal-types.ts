@@ -897,8 +897,25 @@ export interface ResultadoCampoUniversal {
    *  página (0-1). Viaja con el campo para que el aviso «el papel manda» tenga
    *  número al lado: sin delta, un recorte reubicado es una opinión. Presente
    *  solo con `recorte_guiado_por_regla` / `recorte_guiado_por_caja`; por encima de
-   *  `RECORTE_INCOHERENCIA` (0,12) además `recorte_declarado_incoherente` + revisión. */
+   *  `RECORTE_INCOHERENCIA` (0,12) además `recorte_declarado_incoherente` + revisión.
+   *  r16 (guía de renglón): la MISMA clave se reutiliza para el |Δy| de la
+   *  reubicación de un campo de TEXTO cuando la `y` la fija la banda de renglón
+   *  impresa (`recorte_guiado_por_renglon`; ver `guia-renglon.ts`). No hay umbral
+   *  de invalidez en ningún consumidor — todos son display/diagnóstico —, así que
+   *  no se mezcla semántica con el recorte de tinta. */
   recorteDelta?: number;
+  /** r19 (2026-12-10, «varias anclas fijas para intuir dónde va la tinta»): cuántas
+   *  anclas del campo coincidieron en la caja. Solo se publica cuando el campo
+   *  declara `anclas[]` (voto); con ancla única no hay nada que contar. Es la
+   *  confianza de la UBICACIÓN — dónde se recorta —, nunca del veredicto: el
+   *  estado lo siguen decidiendo la lectura y la tinta medida. */
+  anclasVotos?: number;
+  /** r19: dónde leyó el OCR CADA ancla que votó la caja (mismo marco que `rect` y
+   *  `ancla_rect`). Display y calibración: es lo que permite al autor ver que la
+   *  palabra impresa cayó donde el molde la declaró — y lo que el motor descuenta
+   *  de la banda de tinta. Geometría de rótulos FIJOS del formato, no dato del
+   *  documento. */
+  anclas_rects?: RectNorm[];
   /**
    * Ronda #35 (2026-12-04) — negro CRUDO (<128) de la BANDA QUE SE MIDIÓ, es decir el
    * `rect` ya descontada la franja del rótulo (`rectTintaEfectivo`). A diferencia de

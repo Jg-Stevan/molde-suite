@@ -27,6 +27,17 @@ export function useReferenciaImagen(
   const imagenRef = molde?.paginasRef?.find((p) => p.pagina === pagina)?.imagen ?? null;
   // URL lista para <img> (resuelve claves idb: a object URLs en modo estático).
   const imagenRefVisual = useUrlResuelta(imagenRef);
+  // Un `imagen` que no es URL resoluble (nombre suelto heredado de un sidecar, p.
+  // ej.) pinta un lienzo vacío SIN decir nada: el `onError` del <img> lo marca y el
+  // editor cae en el panel «Sube el escaneo de referencia», que es la salida honesta.
+  // El flag va CLAVEADO a la URL: cambiar de escaneo lo apaga solo, sin efecto
+  // (react-hooks/set-state-in-effect).
+  const [rotaEn, setRotaEn] = useState<{ img: string | null; v: boolean }>({
+    img: imagenRef,
+    v: false,
+  });
+  const refRota = rotaEn.img === imagenRef && rotaEn.v;
+  const setRefRota = (v: boolean) => setRotaEn({ img: imagenRef, v });
 
   /** Sube el escaneo de referencia de la página actual. Si el archivo es un
       PDF multipágina, importa TODAS sus páginas de una sola vez: la página 1
@@ -63,7 +74,16 @@ export function useReferenciaImagen(
         const otras = (actual.paginasRef ?? []).filter((p) => p.pagina < desde || p.pagina > hasta);
         setMoldeActual({
           ...actual,
-          paginasRef: [...otras, ...entradas].sort((a, b) => a.pagina - b.pagina),
+          // Se reemplaza SOLO `imagen`: `votosRef`, `ocrRef` y `imagenHash` de la
+          // página sobrevivieron a la rasterización y son lo que sostiene las
+          // anclas del arnés (regla 5 — perderlos deja el editor sin capa mapeada).
+          paginasRef: [
+            ...otras,
+            ...entradas.map((e) => ({
+              ...(actual.paginasRef?.find((q) => q.pagina === e.pagina) ?? {}),
+              ...e,
+            })),
+          ].sort((a, b) => a.pagina - b.pagina),
         });
         toast({
           title:
@@ -90,9 +110,10 @@ export function useReferenciaImagen(
         const actual = useStudio.getState().molde;
         if (!actual) throw new Error('El molde se cerró durante la subida');
         const otras = (actual.paginasRef ?? []).filter((p) => p.pagina !== pagina);
+        const anterior = actual.paginasRef?.find((p) => p.pagina === pagina) ?? {};
         setMoldeActual({
           ...actual,
-          paginasRef: [...otras, { pagina, imagen: url }].sort((a, b) => a.pagina - b.pagina),
+          paginasRef: [...otras, { ...anterior, pagina, imagen: url }].sort((a, b) => a.pagina - b.pagina),
         });
         toast({ title: `Escaneo de referencia cargado (página ${pagina})` });
       }
@@ -104,5 +125,5 @@ export function useReferenciaImagen(
     }
   }
 
-  return { subiendo, inputImagenRef, imagenRef, imagenRefVisual, subirImagen };
+  return { subiendo, inputImagenRef, imagenRef, imagenRefVisual, refRota, setRefRota, subirImagen };
 }

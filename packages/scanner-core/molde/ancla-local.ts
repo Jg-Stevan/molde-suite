@@ -54,6 +54,14 @@ export const RECORTE_INCOHERENCIA = 0.12;
 /** Dos reglas más juntas que esto son una línea doble o el borde de una tabla,
  *  no un recuadro de firma: se ignora la de arriba y se usa la de abajo. */
 const CAJA_ALTO_MIN = 0.02;
+/** r18 (2026-12-10): cuando el molde declara rótulo, una raya habla de ESTE campo
+ *  solo si es contigua al rótulo (la firma se escribe sobre la raya y el rótulo se
+ *  imprime pegado a ella, arriba o abajo). Medido en Studio sobre la hoja 01 del
+ *  comprobante: sin esta guarda, el canto emparejó el borde de la tabla de ítems
+ *  (0,3165) con la raya de firmar (0,5174) como «recuadro», la caja tragó renglones
+ *  impresos y certificó `ratio 0,046 / 74 trazos` — un `ok` falso sobre palabra
+ *  impresa (regla 7). Con rótulo lejano la raya no es del campo: no se afirma nada. */
+const ANCLA_ROTULO_CONTIGUO = 0.06;
 
 const centroX = (r: RectNorm) => r.x + r.w / 2;
 const centroY = (r: RectNorm) => r.y + r.h / 2;
@@ -125,14 +133,26 @@ export function anclaLocal(
   }
 
   if (!caja) {
+    // r18 (2026-12-10): con rótulo declarado, la vía del canto SOLO escucha rayas
+    // contiguas al rótulo: la raya de firmar es contigua a su etiqueta (la calibra el
+    // propio papel), y un borde de tabla medio centímetro más arriba pertenece a otro
+    // renglón. Sin la guarda, emparejar «borde de tabla + raya» como recuadro mete
+    // texto impreso en la caja y el veredicto lo certifica como trazo (ok falso medido
+    // en la hoja 01 del comprobante). Sin rótulo, la ventana ±0,16 es el único coto.
+    const cercanas = Number.isFinite(cy)
+      ? reglas.filter(
+          (r) => Math.min(Math.abs(r.y - cy), Math.abs(r.y + r.h - cy)) <= ANCLA_ROTULO_CONTIGUO,
+        )
+      : reglas;
+    if (!cercanas.length) return null;
     const canto = esperado.y + esperado.h;
     const masCercanaAlCanto = (a: RectNorm, b: RectNorm) =>
       Math.abs(a.y - canto) - Math.abs(b.y - canto);
-    const inferior = [...reglas].sort(masCercanaAlCanto)[0];
+    const inferior = [...cercanas].sort(masCercanaAlCanto)[0];
 
     // ¿Hay una segunda raya encuadrando la franja por arriba? Entonces el papel
     // imprimió un recuadro (o una celda de tabla) y el contenido va ENTRE las dos.
-    const candidatasArriba = reglas
+    const candidatasArriba = cercanas
       .filter((r) => inferior.y - (r.y + r.h) >= CAJA_ALTO_MIN)
       .filter((r) => Math.abs(r.y + r.h - esperado.y) <= ANCLA_VENTANA_Y)
       .sort((a, b) => Math.abs(a.y + a.h - esperado.y) - Math.abs(b.y + b.h - esperado.y));

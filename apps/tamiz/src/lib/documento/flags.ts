@@ -54,6 +54,13 @@ export interface Flags {
    *  zona (tope 6), así que tiene kill-switch sin redeploy:
    *  localStorage `tamiz.flags.v1` = {"reescalaZonas": false}. */
   reescalaZonas: boolean;
+  /** r16 — GUÍA DE RENGLÓN: un campo de texto que cayó a plantilla reubica SOLO su
+   *  `y` a la banda de renglón impresa del grupo (`guia-renglon.ts`). Default-ON
+   *  desde el gate medido 2026-12-10 (on/off en banco + smoke CDP 2/2 fotos, 0
+   *  falsos ok, 0 revisiones nuevas); es procedencia, nunca un `ok` por geometría
+   *  (regla 7). Kill-switch sin redeploy:
+   *  localStorage `tamiz.flags.v1` = {"guiaRenglones": false}. */
+  guiaRenglones: boolean;
 }
 
 const CLAVE = 'tamiz.flags.v1';
@@ -96,6 +103,10 @@ const DEFAULTS: Flags = {
   // Reescalado de zonas: ON — es la corrección medida en el A56 (bandas de 26-160
   // px que el techo de 1600 no deja leer). Apagable sin redeploy.
   reescalaZonas: true,
+  // r16: guía de renglón — ON desde el gate medido 2026-12-10 (banco on/off +
+  // smoke CDP con 2 fotos: misma lectura, 0 revisiones nuevas, 0 falsos ok).
+  // La geometría del papel da la `y`, pero jamás un `ok`. Apagable sin redeploy.
+  guiaRenglones: true,
 };
 
 let cache: Flags | null = null;

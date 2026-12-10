@@ -181,6 +181,13 @@ export const BANDERAS_DE_PROCEDENCIA: readonly string[] = [
   'recorte_confirmado_por_papel',
   'recorte_guiado_por_regla',
   'recorte_guiado_por_caja',
+  // Guía de renglón (r16, default off hasta el gate): la `y` de un campo de texto que
+  // cayó a plantilla la fijó la BANDA DE RENGLÓN impresa del grupo (`guia-renglon.ts`).
+  // `confirmado` = el renglón coincide con la caja declarada (no se movió, hay testigo);
+  // `guiado` = la caja se movió solo en `y` (|Δ| en `recorteDelta`). Procedencia: la
+  // geometría no afirma `ok` (`ancla_no_encontrada` se queda, regla 7).
+  'recorte_confirmado_por_renglon',
+  'recorte_guiado_por_renglon',
   // Reescalado de zonas (2026-12-08): la lectura salió del recorte de ESTA zona
   // amplificado a 1900 px, no del mapa de la página. Es procedencia, no duda:
   // informa de dónde salió el valor y no anula un `ok`.

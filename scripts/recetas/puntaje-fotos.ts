@@ -17,7 +17,14 @@
  *   bun run scripts/recetas/puntaje-fotos.ts --molde <x.molde.json> \
  *        --sidecars <dir|glob|a.json,b.json> [--baseline <archivo>]
  *        [--giro auto|0|90|180|270] [--arnes on|off] [--previews on|off]
- *        [--no-detalle] [--json] [--ancho <n>]
+ *        [--guia-renglon on|off] [--forma] [--no-detalle] [--json] [--ancho <n>]
+ *
+ * `--guia-renglon on` enciende la guía de renglón (r16) del motor
+ * (`opts.guiaRenglones`) y, además, el arnés mide por su cuenta la MISMA zona de grupo
+ * (`zonasDeGrupo` de `guia-renglon.ts`, K3) para distinguir «objetivo sin zona» de «no
+ * era objetivo» (I5). `--forma` imprime SOLO FORMA (regla 6): por campo id, grupo,
+ * fuente, estado on/off, banderas, `recorteDelta` y un booleano de cambio de valor; jamás
+ * el valor leído ni el texto de la página.
  *
  * `--sidecars` también puede venir por la variable `MOLDE_LOTE` (precedencia
  * FLAG > ENV, mismo criterio que `nuevo-molde.ts`/`validar-molde.ts`): la receta
@@ -43,14 +50,22 @@ import {
   ANCLA_SCORE_MIN,
   buscarAncla,
   evaluarDocumentoUniversal,
+  resolverRectCampo,
   vocabDeRotulos,
 } from '../../packages/scanner-core/molde/universal-engine';
+import { guiaRenglon, zonasDeGrupo } from '../../packages/scanner-core/molde/guia-renglon';
+import { nuncaOk } from '../../packages/scanner-core/molde/veredicto-campo';
 import { configurarProveedorOcr } from '../../packages/scanner-core/molde/ocr-tipos';
 import type { LineaOcr } from '../../packages/scanner-core/molde/ocr-tipos';
 import { comoCanvas, lienzo, montarDomFalso } from '../../packages/scanner-core/molde/canvas-falso';
 import { plegarDiacriticos } from '../../packages/scanner-core/molde/texto';
 import { erroresContrato, esMoldeUniversal } from '../../packages/scanner-core/src/contract/contrato';
-import type { MoldeUniversal, ResultadoUniversal } from '../../packages/scanner-core/molde/universal-types';
+import type {
+  CampoUniversal,
+  MoldeUniversal,
+  RectNorm,
+  ResultadoUniversal,
+} from '../../packages/scanner-core/molde/universal-types';
 
 // ──────────────────────────── sidecar de campo ────────────────────────────
 
@@ -88,6 +103,10 @@ interface Opciones {
   giro: 'auto' | 0 | 90 | 180 | 270;
   arnes: boolean;
   previews: boolean;
+  /** r16: `--guia-renglon on` pasa `opts.guiaRenglones` al motor (default off = baseline). */
+  guiaRenglon: boolean;
+  /** r16 (I5): salida SOLO FORMA con el diff on/off por campo (sin valores, regla 6). */
+  forma: boolean;
   detalle: boolean;
   json: boolean;
   ancho: number;
@@ -130,6 +149,8 @@ function leerArgs(argv: string[]): Opciones {
     giro,
     arnes: onOff('arnes', true),
     previews: onOff('previews', false),
+    guiaRenglon: onOff('guia-renglon', false),
+    forma: banderas.has('forma'),
     detalle: !banderas.has('no-detalle'),
     json: banderas.has('json'),
     ancho: Number(banderas.get('ancho') ?? 26),
@@ -536,12 +557,27 @@ export function detectarTrampas(rotulos: string[], campos: CampoTrampa[]): strin
   return falsos;
 }
 
-async function evaluarFoto(
+/** Una corrida completa del motor sobre UN sidecar, con o sin la guía de renglón. Se
+ *  separa de `evaluarFoto` para que el modo `--forma` pueda correr el MISMO sidecar dos
+ *  veces (off y on) y comparar por campo sin inventar un segundo motor (K3). */
+interface Corrida {
+  sidecar: Sidecar;
+  lineas: LineaOcr[];
+  dims: { w: number; h: number };
+  canvas: HTMLCanvasElement;
+  giro: number;
+  girosProbados: number[];
+  porGiro: Record<number, { texto: number; rect: number }>;
+  anclas: { texto: number; rect: number; declaradas: number };
+  res: ResultadoUniversal;
+}
+
+async function correrMotor(
   ruta: string,
   molde: MoldeUniversal,
   op: Opciones,
-  base: Map<string, number>,
-): Promise<FilaFoto> {
+  conGuia: boolean,
+): Promise<Corrida> {
   const s = JSON.parse(readFileSync(ruta, 'utf8')) as Sidecar;
   if (!s.dims || !s.lineas) throw new Error(`${ruta}: sidecar sin {dims,lineas}`);
   const candidatos: number[] = op.giro === 'auto' ? [0, 90, 180, 270] : [op.giro];
@@ -580,7 +616,30 @@ async function evaluarFoto(
     ocrConf: s.conf ?? undefined,
     previews: op.previews,
     arnes: op.arnes,
+    // r16 (D5): opt-in de la guía de renglón. `false` = salida byte-idéntica al baseline.
+    guiaRenglones: conGuia,
   });
+  return {
+    sidecar: s,
+    lineas: lineas as unknown as LineaOcr[],
+    dims,
+    canvas,
+    giro: mejor,
+    girosProbados: candidatos,
+    porGiro,
+    anclas: { texto: porGiro[mejor].texto, rect: porGiro[mejor].rect, declaradas },
+    res,
+  };
+}
+
+async function evaluarFoto(
+  ruta: string,
+  molde: MoldeUniversal,
+  op: Opciones,
+  base: Map<string, number>,
+): Promise<FilaFoto> {
+  const corrida = await correrMotor(ruta, molde, op, op.guiaRenglon);
+  const { sidecar: s, lineas, dims, res, giro: mejor, girosProbados: candidatos, porGiro, anclas } = corrida;
 
   const campos = res.paginas.flatMap((p) => p.campos);
   const banderas: Record<string, number> = {};
@@ -603,7 +662,7 @@ async function evaluarFoto(
     giro: mejor,
     girosProbados: candidatos,
     porGiro,
-    anclas: { texto: porGiro[mejor].texto, rect: porGiro[mejor].rect, declaradas },
+    anclas,
     marco: desvioMarco(molde, lineas as unknown as LineaOcr[], dims.w, dims.h),
     score: res.score,
     total,
@@ -646,6 +705,145 @@ async function evaluarFoto(
     ),
     baseline: b,
     delta: b === null ? null : Math.round((res.score - b) * 10) / 10,
+  };
+}
+
+// ─────────────────── forma on/off por campo (r16, I5) ───────────────────
+// Regla 6: nada de valores ni texto leído en la salida. El valor solo se usa EN MEMORIA
+// para responder «¿cambió la lectura?» con un booleano; nunca se serializa.
+
+interface FormaCampo {
+  id: string;
+  grupo: string | null;
+  fuente: string | null;
+  /** Estado con la guía (ON). */
+  estado: string;
+  /** Estado del MISMO campo en la corrida off del mismo sidecar. */
+  estado_off: string | null;
+  banderas: string[];
+  /** |Δy| que aplicó la guía (`recorteDelta` del motor), o null si no movió. */
+  recorteDelta: number | null;
+  cambio_valor_vs_off: boolean;
+  objetivo: boolean;
+  /** I5: objetivo con `grupo` pero sin entrada en el `Map` de `zonasDeGrupo`. */
+  sin_zona: boolean;
+  /** Estado que devolvió `guiaRenglon` para ESTE campo (medición del arnés, no bandera:
+   *  `incoherente`/`sin_renglon` no dejan rastro en las banderas del motor). */
+  guia: 'confirmado' | 'guiado' | 'incoherente' | 'sin_renglon' | null;
+}
+
+interface FormaFoto {
+  imagen: string;
+  archivo: string;
+  giro: number;
+  guia_renglon: boolean;
+  grupos: Array<{ grupo: string; tiene_zona: boolean; zona: RectNorm | null }>;
+  objetivos: number;
+  estados_guia: { guiado: number; confirmado: number; incoherente: number; sin_renglon: number };
+  sin_zona: number;
+  campos: FormaCampo[];
+}
+
+/** Zona del grupo por página con la MISMA función pura del motor (K3). El wrapper es
+ *  `resolverRectCampo` con el contexto de ESTA corrida: mismas líneas OCR, mismas dims,
+ *  mismo canvas en blanco y mismo vocabulario que recibió el motor. */
+function zonasDeLaCorrida(molde: MoldeUniversal, c: Corrida, pagina: number): Map<string, RectNorm> {
+  const camposPagina = molde.campos.filter((x) => (x.pagina ?? 1) === pagina);
+  const rotulos = vocabDeRotulos(molde, pagina);
+  const wrapper = (campo: CampoUniversal) => {
+    const r = resolverRectCampo(campo, c.lineas, c.dims.w, c.dims.h, c.canvas, rotulos);
+    return r ? { rect: r.rect, fuente: r.fuente, ancla_encontrada: r.ancla_encontrada } : null;
+  };
+  return zonasDeGrupo(camposPagina, wrapper);
+}
+
+/** Sello SOLO forma de un valor: booleano de igualdad sin exportar el texto. */
+function selloDeValor(v: unknown): string {
+  if (v === null || v === undefined) return '\u0000null';
+  if (typeof v === 'string') return `s:${v.replace(/\s+/g, ' ').trim()}`;
+  return `v:${String(v)}`;
+}
+
+async function evaluarFotoForma(ruta: string, molde: MoldeUniversal, op: Opciones): Promise<FormaFoto> {
+  const off = await correrMotor(ruta, molde, op, false);
+  const on = op.guiaRenglon ? await correrMotor(ruta, molde, op, true) : off;
+  const camposOn = on.res.paginas.flatMap((p) => p.campos);
+  const camposOff = off.res.paginas.flatMap((p) => p.campos);
+  const offPorId = new Map(camposOff.map((c) => [c.id, c]));
+
+  // Zona por página, cacheada y pedida con la MISMA `zonasDeGrupo` del motor (K3).
+  const zonasCache = new Map<number, Map<string, RectNorm>>();
+  const zonaDe = (pagina: number): Map<string, RectNorm> => {
+    let z = zonasCache.get(pagina);
+    if (!z) {
+      z = op.guiaRenglon ? zonasDeLaCorrida(molde, on, pagina) : new Map();
+      zonasCache.set(pagina, z);
+    }
+    return z;
+  };
+
+  const grupos = new Map<string, { grupo: string; tiene_zona: boolean; zona: RectNorm | null }>();
+  const estados = { guiado: 0, confirmado: 0, incoherente: 0, sin_renglon: 0 };
+  let objetivos = 0;
+  let sinZona = 0;
+
+  const campos: FormaCampo[] = camposOn.map((f) => {
+    const def = molde.campos.find((x) => x.id === f.id);
+    const grupo = def?.grupo ?? null;
+    const offF = offPorId.get(f.id) ?? null;
+    // El objetivo de la guía se decide con el MISMO criterio del motor: campo de texto
+    // impreso con `grupo`, sin `htr`, cuya resolución propia cae a plantilla
+    // (`fuente === 'referencia'`). Se mide con el resolver de la corrida, NO con la
+    // fila final: respaldos y proyecciones cambian `fuente` después de la guía.
+    const pagina = def?.pagina ?? 1;
+    const rotulos = vocabDeRotulos(molde, pagina);
+    const rr = def ? resolverRectCampo(def, on.lineas, on.dims.w, on.dims.h, on.canvas, rotulos) : null;
+    const objetivo = !!grupo && def?.tipo === 'texto' && !def?.htr && rr?.fuente === 'referencia';
+    const zona = objetivo ? zonaDe(pagina).get(grupo as string) ?? null : null;
+    let guia: FormaCampo['guia'] = null;
+    if (objetivo) {
+      objetivos++;
+      const g = grupos.get(grupo as string);
+      if (!g) grupos.set(grupo as string, { grupo: grupo as string, tiene_zona: !!zona, zona });
+      if (!zona) sinZona++;
+      else if (rr) {
+        // Entradas idénticas al bloque del motor (misma caja resuelta, mismas líneas):
+        // el estado re-medido es el que aplicó la corrida ON y cuenta también
+        // `incoherente`/`sin_renglon`, que no dejan bandera.
+        guia = guiaRenglon({
+          lineas: on.lineas,
+          zona,
+          dims: { w: on.dims.w, h: on.dims.h },
+          rect: rr.rect,
+        }).estado;
+        estados[guia]++;
+      }
+    }
+    return {
+      id: f.id,
+      grupo,
+      fuente: f.fuente ?? null,
+      estado: f.estado,
+      estado_off: offF?.estado ?? null,
+      banderas: f.banderas ?? [],
+      recorteDelta: typeof f.recorteDelta === 'number' ? f.recorteDelta : null,
+      cambio_valor_vs_off: selloDeValor(f.valor) !== selloDeValor(offF?.valor),
+      objetivo,
+      sin_zona: objetivo && !zona,
+      guia,
+    };
+  });
+
+  return {
+    imagen: on.sidecar.imagen ?? basename(ruta),
+    archivo: basename(ruta),
+    giro: on.giro,
+    guia_renglon: op.guiaRenglon,
+    grupos: [...grupos.values()],
+    objetivos,
+    estados_guia: estados,
+    sin_zona: sinZona,
+    campos,
   };
 }
 
@@ -762,6 +960,73 @@ async function main(): Promise<void> {
   const base = leerBaseline(op.baseline);
   const rutas = resolverSidecars(op.sidecars).sort((a, b) => basename(a).localeCompare(basename(b)));
   montarDomFalso();
+  const promedio = (xs: number[]): number => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : NaN);
+
+  // r16 (paso 5): medición on/off SOLO FORMA por campo (regla 6 — sin valor ni texto).
+  // La corrida off de cada sidecar es la que compara `cambio_valor_vs_off`; con la guía
+  // apagada el «on» ES el «off» y todos los booleanos salen en falso por construcción.
+  if (op.forma) {
+    const fotos: FormaFoto[] = [];
+    for (const r of rutas) {
+      try {
+        fotos.push(await evaluarFotoForma(r, molde, op));
+      } catch (e) {
+        console.error(`✗ ${basename(r)}: ${(e as Error).message}`);
+      }
+    }
+    const campos = fotos.flatMap((f) => f.campos);
+    const objetivos = campos.filter((c) => c.objetivo);
+    const deltaY = objetivos
+      .map((c) => c.recorteDelta)
+      .filter((d): d is number => typeof d === 'number');
+    const cambio = campos.filter((c) => c.estado !== c.estado_off);
+    const resumen = {
+      n: fotos.length,
+      objetivos: objetivos.length,
+      objetivos_sin_zona: objetivos.filter((c) => c.sin_zona).length,
+      guiado: fotos.reduce((s, f) => s + f.estados_guia.guiado, 0),
+      confirmado: fotos.reduce((s, f) => s + f.estados_guia.confirmado, 0),
+      incoherente: fotos.reduce((s, f) => s + f.estados_guia.incoherente, 0),
+      sin_renglon: fotos.reduce((s, f) => s + f.estados_guia.sin_renglon, 0),
+      delta_y: deltaY.map((d) => Math.round(d * 10000) / 10000),
+      cambios_estado: cambio.length,
+      revision_a_ok: campos.filter((c) => c.estado_off === 'requiere_revision' && c.estado === 'ok').length,
+      no_encontrado_a_revision: campos.filter((c) => c.estado_off === 'no_encontrado' && c.estado === 'requiere_revision').length,
+      revisiones_nuevas: campos.filter((c) => c.estado === 'requiere_revision' && c.estado_off !== 'requiere_revision').length,
+      cambios_valor: campos.filter((c) => c.cambio_valor_vs_off).length,
+      falsos_ok: fotos
+        .flatMap((f) => f.campos)
+        .filter((c) => c.estado === 'ok' && nuncaOk({ estado: c.estado, banderas: c.banderas })).length,
+      // I4: `confirmado` no mueve ni cambia lectura/estado — solo deja procedencia.
+      confirmado_solo_procedencia: campos.filter(
+        (c) =>
+          c.banderas.includes('recorte_confirmado_por_renglon') &&
+          c.estado === c.estado_off &&
+          !c.cambio_valor_vs_off,
+      ).length,
+      guiado_sin_cambio_estado: objetivos.filter(
+        (c) => c.banderas.includes('recorte_guiado_por_renglon') && c.estado === c.estado_off,
+      ).length,
+    };
+    console.log(
+      JSON.stringify(
+        {
+          arnes: 'puntaje-fotos',
+          molde: basename(op.molde),
+          molde_version: molde.version,
+          guia_renglon: op.guiaRenglon,
+          // M1: cota honesta del banco — N sidecars de los 9 del corpus externo.
+          cota: `${fotos.length} sidecars de los 9 del banco`,
+          fotos,
+          resumen,
+        },
+        null,
+        1,
+      ),
+    );
+    return;
+  }
+
   const filas: FilaFoto[] = [];
   for (const r of rutas) {
     try {
@@ -771,7 +1036,6 @@ async function main(): Promise<void> {
     }
   }
   const conBaseline = filas.filter((f) => f.baseline !== null);
-  const promedio = (xs: number[]): number => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : NaN);
 
   if (op.json) {
     console.log(

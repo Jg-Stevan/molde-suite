@@ -53,6 +53,10 @@ import { letrasANumero, repararNumeroAmbiguo } from './letras-numero';
 import { parsearNumeroEs } from './numero';
 import { normalizarSimbolo, plegarDiacriticos } from './texto';
 import { lecturaVerificada, type EvidenciaDeCampo } from './veredicto-campo';
+// r16 (K3): la zona del grupo y la reubicación por renglón viven en UNA función
+// pura compartida con los arneses (`puntaje-fotos.ts`, `verificar-impresos.ts`);
+// el motor solo la llama. Lógica duplicada aquí = deriva en el diff on/off.
+import { guiaRenglon, zonasDeGrupo } from './guia-renglon';
 
 /**
  * F2-004 (auditoría) — métricas de lectura del resumen contando LECTURAS
@@ -479,6 +483,14 @@ export interface RectResuelto {
    * true; ausente en fija/referencia/arnés (no hubo hit real que señalar).
    */
   ancla_rect?: RectNorm;
+  /**
+   * r19 (2026-12-10, «varias anclas fijas para intuir dónde va la tinta»): rects
+   * de TODAS las anclas que votaton la caja, no solo de la principal. `ancla_rect`
+   * sigue siendo el rótulo PROPIO cuando se leyó (lo que se descuenta al medir y
+   * lo que semilla el ancla local); esta lista es la que permite descontar del
+   * recorte la impresión de cualquier rótulo vecino que caiga dentro de la banda.
+   */
+  anclas_rects?: RectNorm[];
   fuente: 'ancla' | 'respaldo' | 'referencia' | 'fija';
   ancla_encontrada: boolean;
   score?: number;
@@ -733,7 +745,19 @@ function resolverPorVoto(
   const votos: VotoAncla[] = [];
   let desambiguacionFallida = false;
   for (const a of campo.anclas ?? []) {
-    const hit = buscarAncla(a.texto, lineas, canvasW, canvasH, a.rect);
+    let hit = buscarAncla(a.texto, lineas, canvasW, canvasH, a.rect);
+    // r19 (2026-12-10): en el canvas RE-ESCALADO (hoja recortada contra una
+    // referencia de otra proporción) el match textual perfecto puede quedar
+    // más allá de la cota del bypass (medido en el comprobante recortado:
+    // dx+dy 0,318–0,340 con las tres frases leídas PERFECTAS). Para TINTA la
+    // unicidad sustituye la cota (misma garantía que el rescate F2d): un
+    // rótulo impreso una sola vez en la hoja no puede estar en otro sitio.
+    // Los campos de texto NO entran aquí: su bypass sí puede cerrar `ok` y la
+    // cota sigue protegiendo contra la etiqueta única en otra zona.
+    if ((!hit || hit.score < ANCLA_SCORE_MIN) && campo.tipo !== 'texto') {
+      const rescate = rescatarAnclaPorTexto(a.texto, lineas, canvasW, canvasH, a.rect);
+      if (rescate) hit = rescate.hit;
+    }
     if (!hit || hit.score < ANCLA_SCORE_MIN) continue;
     // Contexto: el PROPIO de la ancla; sin él, el compartido del campo.
     const ctx = a.desambiguadores ?? campo.desambiguadores ?? [];
@@ -750,6 +774,12 @@ function resolverPorVoto(
     });
   }
   if (votos.length >= 2) {
+    // r19 (2026-12-10): el rótulo PROPIO (`campo.ancla`) manda sobre el mejor
+    // voto cuando está entre los que coincidieron — es el que se descuenta al
+    // medir tinta y el que semilla el ancla local. Sin él, el mejor del clúster.
+    const textoPropio = campo.ancla?.texto ? normTxt(campo.ancla.texto) : '';
+    const votoPropio = (vs: VotoAncla[]) =>
+      textoPropio ? vs.find((v) => normTxt(v.texto) === textoPropio) : undefined;
     // Clústering voraz por score descendente: el clúster del mejor voto arrastra
     // a todos los que coinciden con él (transitivamente vía el centroide NO —
     // solo pares, para que un tercer voto alejado no ensanche el consenso).
@@ -772,7 +802,8 @@ function resolverPorVoto(
     if (mejorCluster.length >= 2) {
       return {
         rect: rectConsensuado(mejorCluster),
-        ancla_rect: mejorCluster[0].anclaRect,
+        ancla_rect: (votoPropio(mejorCluster) ?? mejorCluster[0]).anclaRect,
+        anclas_rects: mejorCluster.map((v) => v.anclaRect),
         fuente: 'ancla',
         ancla_encontrada: true,
         ancla_consensuada: true,
@@ -805,6 +836,7 @@ function resolverPorVoto(
     return {
       rect: votos[0].rect,
       ancla_rect: votos[0].anclaRect,
+      anclas_rects: [votos[0].anclaRect],
       fuente: 'ancla',
       ancla_encontrada: true,
       score: votos[0].score,
@@ -1462,6 +1494,23 @@ export function resolverRectCampo(
     }
     desambiguacionFallida = true;
   }
+  if (campo.tipo !== 'texto') {
+    // r19: tinta en canvas re-escalado — el match perfecto y ÚNICO del rótulo
+    // vale aunque el desplazamiento supere la cota del bypass (ver
+    // `resolverPorVoto`). Queda `ancla_solo_textual`; un campo de tinta nunca
+    // cierra `ok` sin `ancla_rect` (endurecerFallbackNoVerificado).
+    const rescate = rescatarAnclaPorTexto(ancla.texto, lineas, canvasW, canvasH, ancla.rect);
+    if (rescate && desambiguado(campo, rescate.hit, lineas, canvasW, canvasH)) {
+      return {
+        rect: aplicarOffset(rescate.hit.rect),
+        ancla_rect: rescate.hit.rect,
+        fuente: 'ancla',
+        ancla_encontrada: true,
+        score: rescate.hit.score,
+        ancla_solo_textual: true,
+      };
+    }
+  }
   if (campo.ancla_respaldo) {
     const hit2 = buscarAncla(campo.ancla_respaldo, lineas, canvasW, canvasH, ancla.rect);
     if (hit2 && hit2.score >= ANCLA_SCORE_MIN) {
@@ -1672,6 +1721,48 @@ export function rectTintaEfectivo(rect: RectNorm, ancla?: RectNorm | null): Rect
   };
   const mejor = arriba.h >= abajo.h ? arriba : abajo;
   return mejor.h >= Math.min(0.01, rect.h * 0.25) ? mejor : null;
+}
+
+/**
+ * r19 (2026-12-10): la MISMA regla con VARIAS anclas. Cuando un campo de tinta
+ * vota con anclas fijas vecinas (el rótulo propio, el de la fila de al lado, el
+ * párrafo impreso de abajo), cualquiera de ellas puede caer dentro del recorte,
+ * y la impresión de una palabra NO es rúbrica. Se descuenta cada franja en
+ * cadena; si alguna deja la banda demasiado pequeña, `null` — sin medición, y
+ * el campo va a revisión (jamás un `ok` por texto impreso).
+ */
+export function rectTintaEfectivoMultiple(
+  rect: RectNorm,
+  anclas: (RectNorm | null | undefined)[],
+): RectNorm | null {
+  let actual: RectNorm | null = rect;
+  for (const a of anclas) {
+    if (!actual) return null;
+    if (!a) continue;
+    actual = rectTintaEfectivo(actual, a);
+  }
+  return actual;
+}
+
+/** r20 (2026-12-10, pedido del dueño: «podemos guiarnos con la línea pero que el
+ *  recorte salga con el texto»). La guía de la raya (r18) apoya la caja en la
+ *  línea y deja el rótulo impreso afuera; el recorte forense y el overlay deben
+ *  conservar la etiqueta para saber a qué pertenece el trazo. Se UNEN las dos
+ *  cajas solo cuando el rótulo comparte columna (≥50% de su ancho) y está pegado
+ *  (hueco vertical ≤ 0,05) — un rótulo lejano o de otra columna no agranda el
+ *  recorte. La MEDICIÓN no cambia: sigue sobre `rectTintaEfectivoMultiple`. */
+export const ROTULO_EXHIBICION_HUECO = 0.05;
+export function rectExhibicionConRotulo(rect: RectNorm, rotulo?: RectNorm | null): RectNorm {
+  if (!rotulo || rotulo.w <= 0 || rotulo.h <= 0) return rect;
+  const solapeX = Math.min(rect.x + rect.w, rotulo.x + rotulo.w) - Math.max(rect.x, rotulo.x);
+  if (solapeX < Math.min(rotulo.w, rect.w) * 0.5) return rect;
+  const hueco = Math.max(rect.y - (rotulo.y + rotulo.h), rotulo.y - (rect.y + rect.h), 0);
+  if (hueco > ROTULO_EXHIBICION_HUECO) return rect;
+  const x = Math.max(0, Math.min(rect.x, rotulo.x));
+  const y = Math.max(0, Math.min(rect.y, rotulo.y));
+  const x2 = Math.min(1, Math.max(rect.x + rect.w, rotulo.x + rotulo.w));
+  const y2 = Math.min(1, Math.max(rect.y + rect.h, rotulo.y + rotulo.h));
+  return { x, y, w: x2 - x, h: y2 - y };
 }
 
 /**
@@ -2148,6 +2239,16 @@ async function evaluarCampo(
   /** FASE F3a: vocabulario de rótulos declarados del molde, para las bandas
    *  `linea_del_rotulo`. Ver `resolverRectRelacional`. */
   rotulos?: string[],
+  /**
+   * r16 — zona de RENGLÓN del grupo de este campo en ESTA página (`zonasDeGrupo`
+   * del pre-pase, coordenadas normalizadas). Solo la pasa el motor con la guía
+   * encendida (`opts.guiaRenglones !== false`, default tras el gate r16);
+   * `undefined`/`null` = no hay guía y la salida es idéntica al baseline r15.
+   * Llega aquí después de resolver y ANTES de publicar
+   * `base.rect` para que la lectura lea la `y` guiada (I2: ningún lector de
+   * decisión geométrica corre en ese tramo).
+   */
+  zonaRenglon?: RectNorm | null,
 ): Promise<ResultadoCampoUniversal> {
   const base: ResultadoCampoUniversal = {
     id: campo.id,
@@ -2168,6 +2269,33 @@ async function evaluarCampo(
   const umbralCampo = umbralEfectivo(campo, herencia);
   const patronRe = compilarPatron(patronEfectivo(campo, herencia), base.banderas);
   const resuelto = resolverRectCampo(campo, lineas, canvas.width, canvas.height, canvas, rotulos);
+  // r16 (D3): GUÍA DE RENGLÓN. Solo texto impreso del grupo que cayó a PLANTILLA
+  // (`fuente: 'referencia'`): la impresión del papel da la `y`, el molde da
+  // x/w/h. Muta SOLO la `y` de `resuelto.rect` antes de publicarla (de ahí leen
+  // `textoEnRect`/`valorRelacionalDe`) y se publica como PROCEDENCIA con
+  // `recorteDelta`. `incoherente`/`sin_renglon` no mueven ni marcan: esa salida
+  // es byte-idéntica al baseline. `ancla_no_encontrada` NO se retira (regla 7):
+  // la geometría no afirma un `ok`.
+  if (resuelto && zonaRenglon && campo.grupo && campo.tipo === 'texto' && !campo.htr &&
+      resuelto.fuente === 'referencia') {
+    // Mismo marco que `resolverRectCampo`: las líneas son px del canvas de
+    // análisis y `dims` su tamaño (rect normalizado 0–1 sobre esa página).
+    const guia = guiaRenglon({
+      lineas,
+      zona: zonaRenglon,
+      dims: { w: canvas.width, h: canvas.height },
+      rect: resuelto.rect,
+    });
+    if (guia.estado === 'guiado') {
+      resuelto.rect.y = guia.rect.y;
+      base.recorteDelta = guia.delta;
+      base.banderas.push('recorte_guiado_por_renglon');
+    } else if (guia.estado === 'confirmado') {
+      // El papel COINCIDE con la caja declarada: no se mueve nada, pero queda el
+      // testigo de que la impresión respalda la franja (procedencia, no veredicto).
+      base.banderas.push('recorte_confirmado_por_renglon');
+    }
+  }
   if (!resuelto) {
     base.banderas.push('sin_rect');
     if (campo.estrategia === 'ancla_relativa' || campo.estrategia === 'ancla_relacional') {
@@ -2181,6 +2309,10 @@ async function evaluarCampo(
   }
   base.rect = resuelto.rect;
   base.ancla_rect = resuelto.ancla_rect ?? null;
+  // r19 (2026-12-10): cuántas anclas fijas coincidieron en la caja — la
+  // confianza de la ubicación hecha visible. Solo con `anclas[]` declaradas.
+  if (resuelto.anclas_rects) base.anclasVotos = resuelto.anclas_rects.length;
+  if (resuelto.anclas_rects?.length) base.anclas_rects = resuelto.anclas_rects;
   base.fuente = resuelto.fuente;
   if (!resuelto.ancla_encontrada) base.banderas.push('ancla_no_encontrada');
   if (resuelto.fuente === 'respaldo') base.banderas.push('ancla_respaldo');
@@ -2216,13 +2348,48 @@ async function evaluarCampo(
   // El recorte de tinta/manuscrito sale del B/W cuando la app lo pasó (y trae
   // las mismas dims); para el texto impreso `tintaFuente` ES `canvas`.
   const tintaFuente = fuenteParaTinta(canvas, canvasTinta, campo);
+  // r18 (2026-12-10, «ubicar la firma como en recibo de pago»): ESCALÓN 1 también para la
+  // firma cuyo rótulo SÍ se leyó. El ancla local del bloque del arnés (:3983) solo corre para
+  // huérfanos (`referencia` + `ancla_no_encontrada`), así que con `fuente: 'ancla'` la caja
+  // quedaba FIJA al rótulo. Manda el mismo papel: raya coincidente ⇒ testimonio sin mover
+  // (`confirmada`); raya desplazada ⇒ el canto se apoya EN ella (misma autoridad que el recorte
+  // del arnés, decisión del dueño 2026-12-05); desacuerdo > `RECORTE_INCOHERENCIA` ⇒ la caja
+  // no se mueve, se nombra y se paga con revisión (:4350).
+  let anclaLocalIncoherente = false;
+  if (campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa' && resuelto.ancla_rect) {
+    const local = anclaLocal(tintaFuente, resuelto.rect, 'firma', resuelto.ancla_rect);
+    if (local) {
+      base.recorteDelta = local.delta;
+      if (local.confirmada) {
+        base.banderas.push('recorte_confirmado_por_papel');
+      } else if (local.delta <= RECORTE_INCOHERENCIA) {
+        Object.assign(resuelto.rect, local.caja);
+        const nombrePapel =
+          local.senal === 'regla' ? 'recorte_guiado_por_regla' : 'recorte_guiado_por_caja';
+        base.banderas.push(nombrePapel);
+      } else {
+        base.banderas.push('recorte_declarado_incoherente');
+        anclaLocalIncoherente = true;
+      }
+    }
+  }
   // Firma anclada a su rótulo: el recuadro —overlay y recorte forense— conserva
   // la palabra «Firma» dentro, como lo dibujó el dueño; solo la MEDICIÓN
   // descarta su franja para no contar la impresión como rúbrica. La franja
   // sigue al ancla hallada en ESTA imagen.
+  // r20 (2026-12-10): la guía de la raya deja la etiqueta FUERA de la caja
+  // (se apoya en la línea, que va pegada ARRIBA del rótulo). Para que el
+  // recorte diga de qué es el trazo, la caja publicada une la caja guiada con
+  // el rótulo propio cuando están pegados; la medición sigue sobre la caja
+  // guiada (sin la impresión).
+  const rectExhibicion =
+    campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa'
+      ? rectExhibicionConRotulo(resuelto.rect, resuelto.ancla_rect)
+      : resuelto.rect;
+  if (rectExhibicion !== resuelto.rect) base.rect = rectExhibicion;
   const rectMedicion =
     campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa'
-      ? rectTintaEfectivo(resuelto.rect, resuelto.ancla_rect)
+      ? rectTintaEfectivoMultiple(resuelto.rect, resuelto.anclas_rects ?? [resuelto.ancla_rect])
       : resuelto.rect;
   if (!rectMedicion) {
     base.estado = 'requiere_revision';
@@ -2299,7 +2466,7 @@ async function evaluarCampo(
     base.valor = diligenciado;
     base.origen = 'lectura';
     base.conf = confPresencia(ratio, umbralCampo);
-    const captura = previews ? cropDataUrl(tintaFuente, resuelto.rect) : null;
+    const captura = previews ? cropDataUrl(tintaFuente, rectExhibicion) : null;
     base.crop = captura?.crop ?? null;
     base.crop_dims = captura?.dims ?? null;
     const enBandaAlta = diligenciado && ratio <= umbralCampo * 1.4;
@@ -2371,7 +2538,8 @@ async function evaluarCampo(
       formaDiscrepa ||
       trazosInsuficientes ||
       firmaDudosa ||
-      fondoNoEsPapel
+      fondoNoEsPapel ||
+      anclaLocalIncoherente
     ) {
       base.estado = 'requiere_revision';
     } else if (diligenciado) {
@@ -2434,7 +2602,7 @@ async function evaluarCampo(
   // pick silencioso entre dos lecturas válidas que discrepan).
   if (campo.extraccion && campo.extraccion.modo !== 'rect' && resuelto.ancla_rect) {
     rel = valorRelacionalDe(
-      campo, lineas, resuelto.ancla_rect, canvas.width, canvas.height,
+      campo, lineas, resuelto.ancla_rect, canvas.width, canvas.height, resuelto.rect,
     );
     if (rel?.texto) {
       // 2026-12-08 (medido con campos de nombre/rol/empresa del recibo): el
@@ -4821,6 +4989,19 @@ export async function evaluarDocumentoUniversal(
      *  `ratio`, `estado`, `valor`, `banderas`, `crop` y `score` son idénticos — el
      *  veredicto no la mira. */
     medicionBruta?: boolean;
+    /**
+     * r16 — GUÍA DE RENGLÓN (default `true` desde el gate medido 2026-12-10:
+     * banco v1.7.2/v1.4.0 on/off + smoke CDP 2/2 fotos, 0 falsos ok; `false` es
+     * el kill-switch): para un
+     * campo de texto del grupo que cayó a plantilla (`fuente: 'referencia'`, ancla
+     * no encontrada) reubica SOLO la `y` a la banda de renglón impresa más próxima
+     * (`guia-renglon.ts: guiaRenglon`, zona del grupo por `zonasDeGrupo`) y relee
+     * desde ahí. Se publica como PROCEDENCIA (`recorteDelta` +
+     * `recorte_guiado_por_renglon` / `recorte_confirmado_por_renglon`) y NUNCA
+     * afirma un `ok`: `ancla_no_encontrada` se queda (regla 7) y el valor sigue
+     * sujeto a patrón/confianza/validaciones. Apagado ⇒ salida byte-idéntica al
+     * baseline (ninguna zona se construye, `zonaRenglon` llega `undefined`). */
+    guiaRenglones?: boolean;
   },
 ): Promise<ResultadoUniversal> {
   const previews = opts?.previews ?? true;
@@ -4893,6 +5074,21 @@ export async function evaluarDocumentoUniversal(
     // derecha de las bandas `linea_del_rotulo`; los moldes sin ninguna banda así lo
     // pagan en tiempo de Set y nada más.
     const rotulosPagina = vocabDeRotulos(molde, p + 1);
+    // r16 (D3, K3): PRE-PASE por página. Con la guía encendida (`!== false`,
+    // default desde el gate 2026-12-10), la zona de renglón de cada grupo se
+    // construye UNA vez por página con `zonasDeGrupo` — la MISMA función pura que
+    // usan los arneses (una sola verdad en el on/off del gate). `wrapperResolver`
+    // es `resolverRectCampo` con el contexto de ESTA página (mismas líneas OCR,
+    // mismas dims y mismo vocabulario que el bucle de abajo). `false` ⇒ el mapa ni
+    // se construye y cada campo recibe `undefined` (byte-idéntico al baseline r15).
+    let zonasRenglon: Map<string, RectNorm> | null = null;
+    if (opts?.guiaRenglones !== false) {
+      const wrapperResolver = (c: CampoUniversal) => {
+        const r = resolverRectCampo(c, ocr.lines, canvas.width, canvas.height, canvas, rotulosPagina);
+        return r ? { rect: r.rect, fuente: r.fuente, ancla_encontrada: r.ancla_encontrada } : null;
+      };
+      zonasRenglon = zonasDeGrupo(camposPagina, wrapperResolver);
+    }
     const resultados: ResultadoCampoUniversal[] = [];
     // Una página = una pasada OCR. El mapa `ocr.lines` NO se toca ni se completa
     // después: sin re-OCR de texto impreso, sin fusión de líneas duplicadas.
@@ -4901,7 +5097,8 @@ export async function evaluarDocumentoUniversal(
       onProgreso?.(`Página ${p + 1}: campo ${i + 1}/${camposPagina.length} — ${c.etiqueta}`);
       const r = await evaluarCampo(c, canvas, ocr.lines, previews,
         molde.herencia, opts?.htrConfDictamen ?? null, pageTinta,
-        medicionBruta, rotulosPagina);
+        medicionBruta, rotulosPagina,
+        zonasRenglon && c.grupo ? zonasRenglon.get(c.grupo) ?? null : undefined);
       // FASE 1b (plan extracción relacional): el fallback silencioso ya no
       // produce 'ok' en obligatorios (fin del falso positivo de firmas).
       endurecerFallbackNoVerificado(c, r);

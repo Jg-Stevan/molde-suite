@@ -168,6 +168,10 @@ export function lineaSiguiente(
     const dy = y0 - ay1;
     // No aceptar la MISMA línea (solape vertical alto con el ancla).
     if (solape(y0, y1, ay0, ay1) > (y1 - y0) * 0.5) continue;
+    // 2026-12-09 (banco A-06, PSM 6): el ancla vive DENTRO del bbox de su línea
+    // fusionada (centro 391 ∈ [381,406]); el solape al 50% no la descartaba y
+    // la línea devolvía el propio rótulo como valor. Centro dentro ⇒ es SU línea.
+    if (cya >= y0 - 1 && cya <= y1 + 1) continue;
     if (dy > radio * canvasH) continue;
     const sh = solape(x0, x1, ax0, ax1);
     if (sh <= 0) continue;
@@ -245,14 +249,19 @@ function fusionarBbox(
 }
 
 /** Palabras de la línea siguiente dentro de la banda horizontal del ancla
- *  (expandida a la derecha: el valor suele empezar bajo el rótulo). */
+ *  (expandida a la derecha: el valor suele empezar bajo el rótulo).
+ *  `derecha` 2026-12-09: cuando la columna ya viene cotada al vecino (rect
+ *  resuelto) se pasa 0 — ampliar un 25% de un rect ancho mete la celda ajena. */
 export function palabrasEnBanda(
   linea: LineaOcr,
   ancla: RectNorm,
   canvasW: number,
+  derecha?: number,
 ): PalabraOcr[] {
   const ax0 = ancla.x * canvasW - Math.max(2, ancla.w * canvasW * 0.05);
-  const ax1 = (ancla.x + ancla.w) * canvasW + Math.max(4, ancla.w * canvasW * 0.25);
+  const ax1 =
+    (ancla.x + ancla.w) * canvasW +
+    (derecha === 0 ? 2 : Math.max(4, ancla.w * canvasW * (derecha ?? 0.25)));
   return linea.palabras.filter((p) => {
     const cx = (p.bbox[0] + p.bbox[2]) / 2;
     return cx >= ax0 && cx <= ax1;
@@ -281,6 +290,9 @@ export function esFragmentoDeRotulo(valor: string, linea: LineaOcr | null): bool
 /** Valor del campo según `campo.extraccion`, usando el OCR global y el rect
  * REAL del ancla encontrada. `null` = sin lectura relacional (el llamador
  * conserva la lectura por rect). PURA.
+ * `bandaRect` (2026-12-09, medido en el banco): columna para `siguiente_linea`.
+ * Sin ella la banda mide la anchura del rótulo y corta valores de celda más
+ * anchos que su etiqueta; el llamador pasa el rect resuelto (cotado al vecino).
  */
 export function valorRelacionalDe(
   campo: CampoUniversal,
@@ -288,6 +300,7 @@ export function valorRelacionalDe(
   anclaRect: RectNorm,
   canvasW: number,
   canvasH: number,
+  bandaRect?: RectNorm,
 ): ValorRelacional | null {
   const ext = campo.extraccion;
   if (!ext || ext.modo === 'rect') return null;
@@ -351,7 +364,7 @@ export function valorRelacionalDe(
   // siguiente_linea
   const l = lineaSiguiente(lineas, anclaRect, canvasW, canvasH, ext.radio ?? 0.08);
   if (!l) return null;
-  const banda = palabrasEnBanda(l, anclaRect, canvasW);
+  const banda = palabrasEnBanda(l, bandaRect ?? anclaRect, canvasW, bandaRect ? 0 : undefined);
   const usar = banda.length ? banda : l.palabras;
   const texto = textoDe(usar);
   if (!texto) return null;

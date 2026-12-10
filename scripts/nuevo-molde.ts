@@ -60,6 +60,75 @@ const ampliarFaro = (faro: RectNorm, direccion: string, holgura: number): RectNo
     : { x: faro.x, y: faro.y, w: faro.w, h: r5(faro.h + holgura) };
 };
 
+/** Banda adyacente al ancla DENTRO del faro. Paridad con `bandaAdyacente` del motor
+ *  (`universal-engine.ts:862`), que es privada: si el motor cambia su geometría, esto
+ *  cambia con él — el `zona` que se emite en `ancla_relativa` tiene que ser la MISMA
+ *  caja que el motor resolvería en `ancla_relacional`, no una aproximación. */
+const bandaAdyacenteDe = (ancla: RectNorm, faro: RectNorm, direccion: string): RectNorm =>
+  direccion === 'arriba'
+    ? { x: faro.x, y: faro.y, w: faro.w, h: Math.max(0.004, ancla.y - faro.y) }
+    : direccion === 'derecha'
+      ? { x: Math.min(0.999, ancla.x + ancla.w), y: ancla.y, w: Math.max(0.004, faro.x + faro.w - (ancla.x + ancla.w)), h: ancla.h }
+      : direccion === 'izquierda'
+        ? { x: faro.x, y: ancla.y, w: Math.max(0.004, ancla.x - faro.x), h: ancla.h }
+        : {
+            x: faro.x,
+            y: Math.min(0.999, ancla.y + ancla.h),
+            w: faro.w,
+            h: Math.max(0.004, faro.y + faro.h - (ancla.y + ancla.h)),
+          };
+
+/** GUARDA DE ECO — medida 2026-12-09 en la corrida de Verificación (A-01): con
+ *  `siguiente_linea` la línea impresa de una fila fusionada puede devolverse como
+ *  valor y el campo publica SU PROPIO RÓTULO como `ok` (CALLE leyó «CALLE»). El motor
+ *  ya tiene `esFragmentoDeRotulo` (G-11) pero solo lo consulta cuando el campo NO
+ *  declara `patron` ni `limpiar_valor` (`valor-relacional.ts:263`), así que un molde
+ *  con contrato —lo que exige R9— no queda cubierto. La guarda vive DENTRO del
+ *  `patron` (formato declarado, no memoria) y va sin grupos de captura para no mover
+ *  los índices del anti-repetido que ya usan `calle` y `descripcion`. */
+const STOP_ECO = new Set(['de','del','y','o','la','el','en','al','los','las','un','una','n','no','s','r']);
+const escapa = (s: string): string =>
+  s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+const vocabEco = (rotulos: string[]): string => {
+  const palabras = new Set<string>();
+  for (const rt of rotulos) {
+    for (const w of rt.split(/\s+/)) {
+      const t = w.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ.º]/g, '').replace(/[.º]+$/, '');
+      if (t.length >= 3 && !STOP_ECO.has(t.toLowerCase())) palabras.add(t.toLowerCase());
+    }
+  }
+  return [...palabras].sort((a, b) => b.length - a.length).map(escapa).join('|');
+};
+const aplicaGuarda = (patron: string, guard: string): string =>
+  patron.startsWith('^') ? `^${guard}${patron.slice(1)}` : `${guard}(?:${patron})`;
+
+const guardaEco = (
+  patron: string | undefined,
+  rotulos: string[],
+): string | undefined => {
+  if (!patron) return patron;
+  const phrases = rotulos
+    .map((r) => r.replace(/[:.;,]+$/, '').trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length)
+    .map(escapa);
+  const vocab = vocabEco(rotulos);
+  const guard =
+    `(?!(?:${phrases.join('|')})[\\s.,;:]*$)` +
+    (vocab ? `(?!(?:${vocab})(?:[\\s.,;:]+(?:${vocab}))*[\\s.,;:]*$)` : '');
+  if (patron.includes(guard)) return patron;
+  return aplicaGuarda(patron, guard);
+};
+
+/** Ajuste fino: x/y offset, w/h tamaño FINAL con 0 = hereda. Paridad con
+ *  `aplicarFinura` del motor (`universal-engine.ts:951`). */
+const aplicarFinuraDe = (candidato: RectNorm, zona: RectNorm): RectNorm => ({
+  x: candidato.x + zona.x,
+  y: candidato.y + zona.y,
+  w: zona.w > 0 ? zona.w : candidato.w,
+  h: zona.h > 0 ? zona.h : candidato.h,
+});
+
 /** Unión de rects normalizados. */
 const unionRects = (rs: RectNorm[]): RectNorm => {
   const x0 = Math.min(...rs.map((r) => r.x));
@@ -171,6 +240,14 @@ interface SpecCampo {
    *  el rótulo siguiente: la columna la fija la geometría del papel, no la mano. */
   fila?: string[];
   limpiar_valor?: string;
+  /** Lectura del VALOR respecto a la línea del ancla. Sin esto el motor manda el
+   *  `rect` resuelto y su guard de honestidad degrada a `requiere_revision` toda
+   *  fila impresa que el recorte deje incompleta (`valor_cortado`,
+   *  `universal-engine.ts:2491`) — en un papel de fila fusionada (R8) eso es el
+   *  100 % de los campos relacionales. Declararla desactiva el guard porque el
+   *  trozo de línea que se toma pasa a ser INTENCIONAL: por eso va siempre junto
+   *  a `patron` y, si la línea trae relleno, a `limpiar_valor` con grupo (R9). */
+  extraccion?: { modo: 'rect' | 'linea_ancla' | 'resto_linea' | 'siguiente_linea'; radio?: number };
   orden?: 'mas_cercano' | 'indice';
   ancla_respaldo?: string;
   patron?: string;
@@ -203,6 +280,13 @@ interface Spec {
     idioma?: string;
     descripcion?: string;
     tipo?: string;
+    /** Estrategia de los campos de TEXTO impreso. Por omisión `ancla_relacional`:
+     *  el rótulo se busca SOLO dentro del faro, así que un corrimiento de marco
+     *  mayor que el faro (~0,05 de alto en una fila) deja el rótulo fuera y el
+     *  campo va a revisión. `ancla_relativa` busca el rótulo en TODA la página —
+     *  el camino con el que está verificado `recibo_pago` — y usa el faro solo
+     *  para medir la columna de lectura, no para acotar la búsqueda. */
+    estrategia_texto?: 'ancla_relacional' | 'ancla_relativa';
   };
   referencia: { sidecar?: string; imagen?: string; ocrRef?: string; sin_punteros?: boolean };
   /** Rescate de ancla declarado para TODOS los campos relacionales del formato (la causa
@@ -309,8 +393,13 @@ const celdas = new Map<string, RectNorm | undefined>(
   spec.campos.map((c) => [c.rotulo, c.faro ?? tintaDe(dom?.rotulos[c.rotulo])]),
 );
 
+/** Rótulos declarados del formato: la fila fusionada (R8) arrastra los VECINOS, así
+ *  que la guarda de eco se construye con todos, no solo con el del campo. */
+const rotulosDeFormato = spec.campos.map((c) => c.rotulo).filter(Boolean);
+
 for (const c of spec.campos) {
   const esFirma = c.tipo === 'firma';
+  const relativaTexto = !esFirma && spec.molde.estrategia_texto === 'ancla_relativa';
   const g = dom?.rotulos[c.rotulo];
   const faroCelda = c.faro ? ampliarFaro(c.faro, c.direccion ?? 'abajo', c.holgura ?? 0) : undefined;
   let faroAplicado = faroCelda;
@@ -353,7 +442,7 @@ for (const c of spec.campos) {
   const m: Medida = {
     id: c.id,
     rotulo: c.rotulo,
-    estrategia: esFirma ? 'ancla_relativa' : 'ancla_relacional',
+    estrategia: esFirma || relativaTexto ? 'ancla_relativa' : 'ancla_relacional',
     found: !!hit,
     score: hit ? r5(hit.score) : 0,
     rect: hit?.rect,
@@ -419,7 +508,7 @@ for (const c of spec.campos) {
     obligatorio: c.obligatorio ?? false,
     ...(c.destacado ? { destacado: true } : {}),
     ...(c.grupo ? { grupo: c.grupo } : {}),
-    ...(c.patron ? { patron: c.patron } : {}),
+    ...(c.patron ? { patron: guardaEco(c.patron, rotulosDeFormato) } : {}),
     ...(c.nota ? { nota: c.nota } : {}),
   };
 
@@ -441,13 +530,47 @@ for (const c of spec.campos) {
     continue;
   }
 
-  if (!c.faro) throw new Error(`campo ${c.id}: un campo relacional necesita faro (zona_busqueda)`);
+  if (!c.faro) throw new Error(`campo ${c.id}: un campo de texto necesita faro (la celda impresa que fija su columna)`);
+  if (relativaTexto) {
+    // `ancla_relativa`: el motor resuelve la caja como OFFSET del ancla con w/h
+    // finales (`universal-engine.ts:1511`). Se emite la MISMA caja que saldría por la
+    // vía relacional (banda adyacente al faro + finura), re-expresada contra el ancla:
+    // lo que cambia es el ALCANCE de búsqueda del rótulo —página completa, sin faro—,
+    // no la geometría de lectura. Sin `rescate_ancla`: fuera del faro no hay nada que
+    // rescatar y el contrato lo rechaza (`universal-types.ts:1413`).
+    const caja = aplicarFinuraDe(
+      bandaAdyacenteDe(hit?.rect ?? faroAplicado!, faroAplicado!, c.direccion ?? 'abajo'),
+      finuraAplicada ?? { x: 0, y: 0, w: 0, h: 0 },
+    );
+    // Sin `hit` no hay ancla medido: el offset se expresa contra la celda declarada y
+    // `ancla` sale sin `rect` (aviso T0 arriba) — el motor buscara el rótulo en vivo.
+    const origen = hit?.rect ?? faroAplicado!;
+    campos.push({
+      ...(base as CampoUniversal),
+      estrategia: 'ancla_relativa',
+      zona: {
+        x: r5(caja.x - origen.x),
+        y: r5(caja.y - origen.y),
+        w: r5(caja.w),
+        h: r5(caja.h),
+      },
+      ...(c.limpiar_valor ? { limpiar_valor: c.limpiar_valor } : {}),
+      ...(c.extraccion ? { extraccion: c.extraccion } : {}),
+      ancla,
+      ...(c.ancla_respaldo ? { ancla_respaldo: c.ancla_respaldo } : {}),
+      ...(c.htr ? { htr: true } : {}),
+      ...(c.realce ? { realce: true } : {}),
+      ...(c.umbral !== undefined ? { umbral: c.umbral } : {}),
+    });
+    continue;
+  }
   campos.push({
     ...(base as CampoUniversal),
     estrategia: 'ancla_relacional',
     zona: finuraAplicada ?? { x: 0, y: 0, w: 0, h: 0 },
     zona_busqueda: faroAplicado as RectNorm,
     ...(c.limpiar_valor ? { limpiar_valor: c.limpiar_valor } : {}),
+    ...(c.extraccion ? { extraccion: c.extraccion } : {}),
     relacion: {
       direccion: c.direccion ?? 'abajo',
       que: c.que ?? 'zona',
@@ -491,13 +614,17 @@ const votosRef = votosAnclasRef(molde, 1, { lineas, dims });
 // y `admitirRotulosDeclarados` es la puerta que impide que traigan dato del papel.
 // Una receta que quiera los punteros (calibración local) tiene que pedirlos
 // explícitamente con `"sin_punteros": false`.
+// OJO al sentido (arreglado 2026-12-09): `imagen` tiene que ser una URL que el
+// navegador pueda pintar (`/api/upload/<uuid>.png` o `idb:<clave>`). El nombre
+// suelto del sidecar no lo es: importado así, el editor del molde pedía
+// `/comprobante-blanco-288dpi.png` → 404 y el lienzo quedaba vacío sin aviso.
 const punteros = spec.referencia.sin_punteros === false
-  ? {}
-  : {
+  ? {
       imagen: spec.referencia.imagen ?? sidecar.imagen,
       ...(spec.referencia.ocrRef ? { ocrRef: spec.referencia.ocrRef } : {}),
       ...(sidecar.imagenHash ? { imagenHash: sidecar.imagenHash } : {}),
-    };
+    }
+  : {};
 (molde as any).paginasRef = [
   {
     pagina: 1,

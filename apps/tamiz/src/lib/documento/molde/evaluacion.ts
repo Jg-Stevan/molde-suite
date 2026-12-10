@@ -448,6 +448,9 @@ export async function evaluarMoldeEnActa(
     ...(canvasTinta ? { canvasesBw: [canvasTinta] } : {}),
     ...(senalRecorte ? { recortes: [senalRecorte] } : {}),
     htrConfDictamen: leerFlags().htrConfDictamen,
+    // r16: kill-switch de la guía de renglón (default OFF en flags.ts). Se pasa tal
+    // cual al motor — sin la opción, la salida es byte-idéntica al baseline.
+    guiaRenglones: leerFlags().guiaRenglones,
   };
   logger.info('[molde] condición de análisis (paridad Studio)', {
     analiza: canvasTinta ? 'original' : 'binarizada',

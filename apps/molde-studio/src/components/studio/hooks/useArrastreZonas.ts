@@ -84,18 +84,40 @@ export function useArrastreZonas(
     const r = cont.getBoundingClientRect();
     const dxN = (e.clientX - d.x0) / r.width;
     const dyN = (e.clientY - d.y0) / r.height;
+    const campo = molde.campos.find((c) => c.id === d.campoId);
+    const ar = campo?.ancla?.rect ?? campo?.anclas?.[0]?.rect;
+    // En `ancla_relativa` con ancla medida, zona.x/y son OFFSETS desde el ancla
+    // (los dibuja `rectEditor`): el comprobante declara firma con y ≈ −0,08
+    // porque su rótulo se imprime DEBAJO de la raya. Clamar el offset a ≥0 como
+    // si fuera rect absoluto borraba el negativo al primer arrastre y la caja
+    // caía sobre el rótulo. El clamp va sobre el rect DIBUJADO (ancla + offset).
+    const relY = campo?.estrategia === 'ancla_relativa' && !!ar;
+    const relX = relY && !campo?.x_absoluto;
     const campos = molde.campos.map((c) => {
       if (c.id !== d.campoId) return c;
       if (d.modo === 'mover') {
         // Mover conserva el tamaño: el techo del origen es `1 - w`, no un margen
         // libre. Antes se clampeaba a [-0.2, 0.98] y quedaban zonas guardadas con
         // x negativo, que no describen nada del papel.
+        const nx = relX
+          ? CLAMP(d.zona0.x + dxN, -ar!.x, Math.max(-ar!.x, 1 - d.zona0.w - ar!.x))
+          : CLAMP(d.zona0.x + dxN, 0, 1 - d.zona0.w);
+        const ny = relY
+          ? CLAMP(d.zona0.y + dyN, -ar!.y, Math.max(-ar!.y, 1 - d.zona0.h - ar!.y))
+          : CLAMP(d.zona0.y + dyN, 0, 1 - d.zona0.h);
+        return { ...c, zona: { ...c.zona, x: nx, y: ny } };
+      }
+      if (relY) {
+        // Redimensionar relativo: x/y (offsets) intactos; el techo de w/h es que
+        // el rect dibujado no asome del bitmap.
+        const baseX = (relX ? ar!.x : 0) + (c.zona?.x ?? 0);
+        const baseY = ar!.y + (c.zona?.y ?? 0);
         return {
           ...c,
           zona: {
             ...c.zona,
-            x: CLAMP(d.zona0.x + dxN, 0, 1 - d.zona0.w),
-            y: CLAMP(d.zona0.y + dyN, 0, 1 - d.zona0.h),
+            w: CLAMP(d.zona0.w + dxN, 0.008, Math.max(0.008, 1 - baseX)),
+            h: CLAMP(d.zona0.h + dyN, 0.004, Math.max(0.004, 1 - baseY)),
           },
         };
       }

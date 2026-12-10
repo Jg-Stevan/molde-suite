@@ -225,9 +225,8 @@ export default function EditorTab() {
   }, [molde, pagina]);
 
   // ---- Referencia de imagen de la página ---- → hooks/useReferenciaImagen.ts
-  const { subiendo, inputImagenRef, imagenRef, imagenRefVisual, subirImagen } = useReferenciaImagen(
-    molde, pagina, setMoldeActual,
-  );
+  const { subiendo, inputImagenRef, imagenRef, imagenRefVisual, refRota, setRefRota, subirImagen } =
+    useReferenciaImagen(molde, pagina, setMoldeActual);
 
   const campoSel = molde?.campos.find((c) => c.id === campoSeleccionadoId) ?? null;
 
@@ -1748,12 +1747,13 @@ export default function EditorTab() {
               onPointerMove={onPointerMoveTabla}
               onPointerUp={onPointerUpTabla}
             >
-              {imagenRef && imagenRefVisual ? (
+              {imagenRef && imagenRefVisual && !refRota ? (
                 <img
                   src={imagenRefVisual}
                   alt={`Escaneo de referencia página ${pagina}`}
                   className="block w-full bg-white"
                   draggable={false}
+                  onError={() => setRefRota(true)}
                 />
               ) : (
                 <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-slate-700 bg-slate-900 py-20 text-center">

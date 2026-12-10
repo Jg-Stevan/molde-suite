@@ -64,6 +64,11 @@ const BANDERA_LEIBLE: Record<string, string> = {
   // El papel y el molde no describen la misma franja (|delta| > 0,12): se sigue el
   // papel, pero el mapa está mal puesto y hay que mirarlo. Nunca se certifica solo.
   recorte_declarado_incoherente: 'el recorte declarado no coincide con el papel',
+  // r16 — la `y` de un campo de TEXTO la fija la banda de renglón IMPRESA del grupo
+  // (guía de renglón). Procedencia, no veredicto: la lectura sigue sujeta a patrón y
+  // confianza, y `ancla_no_encontrada` no se retira (regla 7).
+  recorte_guiado_por_renglon: 'recorte guiado por el renglón impreso del papel',
+  recorte_confirmado_por_renglon: 'el recorte declarado lo confirma el renglón impreso',
   rotulo_hermanado: 'rótulo hermanado',
   zona_proyectada: 'zona proyectada',
   // REGLA 7 de AGENTS.md: lo inferido se nombra como inferido. Estas cuatro

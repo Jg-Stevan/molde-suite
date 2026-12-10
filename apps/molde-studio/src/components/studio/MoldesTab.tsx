@@ -53,7 +53,6 @@ import {
   MOLDE_UNIVERSAL_VERSION,
   UMBRAL_APROBADO,
   esMoldeUniversal,
-  nuevoIdCampo,
   type MoldeUniversal,
 } from '@/lib/molde/universal-types';
 import { sinAutoria, type MoldeDeAutoria } from '@/lib/molde/autoría';
@@ -398,7 +397,9 @@ export default function MoldesTab() {
       return;
     }
     molde.nombre = `${molde.nombre} (copia)`;
-    molde.campos = molde.campos.map((c) => ({ ...c, id: nuevoIdCampo() }));
+    // Los `id` de campo NO se regeneran: son únicos dentro del molde, y `respaldos`
+    // (origen/destino), `grupos`, `layout` y `fixtures` los citan por nombre. Renombrar
+    // rompía esas referencias y POST /api/moldes respondía 400 (medido 2026-12-10).
     // El `documento` NO se toca a propósito: es la clave con la que el dispositivo
     // identifica el PAPEL, así que la copia instalada absorbe a la original en vez de
     // ponerse a competir con ella al OCR (medido el 2026-12-05: dos filas del mismo
