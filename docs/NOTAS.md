@@ -80,6 +80,14 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `lessons/app_tamiz/2026-11-26-regla-de-oro-auto-guardado.md` | `leccion` | vivo (REGLA DE ORO §4/§5) | Doctrina del repo (plan del dueño) ejecutada por Agente B |
 | `lessons/app_tamiz/2026-11-27-cdp-constante-node-in-page.md` | `leccion` | cerrada (bug del arnés) | Ronda feat/auto-molde (entrega 7) |
 | `lessons/comprobante_entrega/2026-12-03-r8-fila-fusionada-r9-marco-de-pagina.md` | `leccion` | vivo (receta vNN.NN.NN, pendientes declarados) | Auditoría externa V6 + «orden del dueño» explícita; la ficha más explícita en autoría |
+| `lessons/comprobante_entrega/2026-12-09-r12-ancla-relativa-r13-cero-manuscrito.md` | `leccion` | vivo (receta vNN.NN.NN, R12/R13; pendiente el `patron` de fecha sin día) | Agente (campaña de calibración sobre el banco de fotos del dueño) |
+| `lessons/comprobante_entrega/2026-12-09-r14-reticula-medicion.md` | `leccion` | cerrada (medición R14; las columnas se ven pero nada las consume ni las declara) | Agente (medición del reticula con la binarización real del motor) |
+| `lessons/comprobante_entrega/2026-12-10-r15-tabla-palabras-comprador.md` | `leccion` | cerrada (medición R15; las divisiones del papel no son estructurales por esta vía) | Agente (θ intra-línea, margen anisotrópico y contención en 4 marcos) |
+| `lessons/comprobante_entrega/2026-12-10-r16-guia-renglon.md` | `leccion` | vivo (default ON desde el gate 2026-12-10; kill-switch `{"guiaRenglones": false}`) | Agente (medido on/off en el banco, 5 guiados y 0 falsos ok) |
+| `lessons/comprobante_entrega/2026-12-10-r17-tinta-manuscritos.md` | `leccion` | vivo (Studio vNN.NN.NN verificado en 3/3 hojas; pendiente re-sembrado físico) | Pedido del dueño (cita textual: el mínimo de tinta «como el recibo») |
+| `lessons/comprobante_entrega/2026-12-10-r18-ancla-local-firmas.md` | `leccion` | vivo (Studio vNN.NN.NN: 0 falsos ok; pendiente re-sembrado físico del A56) | Agente (la guarda cazó un `ok` falso medido en Studio) |
+| `lessons/comprobante_entrega/2026-12-10-r19-anclas-fijas-tinta.md` | `leccion` | vivo (Studio vNN.NN.NN: 4 corridas re-ejecutadas, 0 falsos ok) | Agente (medición del bypass dx+dy sobre la hoja recortada) |
+| `lessons/comprobante_entrega/2026-12-10-r20-recorte-con-rotulo.md` | `leccion` | vivo (4 corridas de Studio re-ejecutadas con los ratios de r19 intactos) | Pedido del dueño (cita textual: «que el recorte salga con el texto») |
 | `lessons/INDEX.md` | `leccion` | vivo (índice P1-P19 + tabla de fichas condensadas D5) | Dueño + agentes; P16 «orden del dueño», P14 «dueño vía sandbox» |
 | `lessons/recibo_pago/2026-11-24-ancla-unica-offset-intralinea.md` | `leccion` | cerrada (molde NN.NN.NN → NN.NN.NN) | Sin autoría personal («solo molde, motor intacto») |
 | `lessons/recibo_pago/2026-11-24-tachado-posicion-ancla.md` | `leccion` | cerrada (con re-verificación independiente) | Re-verificación independiente en primera persona |
