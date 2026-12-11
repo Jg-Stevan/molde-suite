@@ -109,23 +109,41 @@ Lo que ya corre: `scripts/verificar-molde.ts` recorre Studio end-to-end por CDP 
 Reporte JSON de una corrida (FASE 0b del plan de extracción relacional). Es reproducible,
 pero hay que levantarlo a mano y leerlo a mano.
 
-Faltan cuatro piezas para que un agente lo cierre solo:
+De las cuatro piezas, la 1 y la 4 quedaron cerradas el 2026-12-11 (#104) por
+`scripts/verificar-autonomo.ts`; la 2 sigue abierta y la 3 sigue vigente — el comando único ya
+la publica, pero solo puede medirla cuando le pasan el banco.
 
-1. **Un solo comando** que ejecute banco + gates + veredictos y reporte el criterio de
+1. ~~**Un solo comando** que ejecute banco + gates + veredictos y reporte el criterio de
    terminado. Hoy está repartido: `bun run falsos-ok`, `scripts/medir-falsos-ok-lab.ts`,
    `scripts/verificar-impresos.ts`, `scripts/entrega/medicion-reticula.ts` y `bun test` en
-   los tres workspaces.
+   los tres workspaces.~~ **Hecho el 2026-12-11 (#104):** `bun scripts/verificar-autonomo.ts`
+   corre en secuencia los comandos de `.github/workflows/quality.yml` (las tres guardas, el
+   typecheck de `scripts/` y de los tres paquetes, y test/typecheck/lint de las dos apps, más
+   los tests raíz), compuestos tal cual — un test comprueba que cada comando sigue apareciendo
+   literal en el workflow. Añade el bloque opcional del banco (`--corpus` + `--molde`, que
+   invoca `scripts/verificar-impresos.ts` y lee sus totales) y `bun run falsos-ok` solo si el
+   script existe en `package.json`. Sin precondición, ambos quedan `OMITIDO` y no fallan.
+   PASS/FAIL sale del código de salida; los números se leen de la salida o del JSON, nunca se
+   recalculan.
 2. **El arnés del A56 sin intervención.** `scripts/entrega/molde-unico-a56.mjs` y
    `scripts/entrega/captura-a56-cdp.mjs` necesitan que alguien descubra el puerto de
    depuración (`adb mdns services` cambia al reconectar: medido 35321 → 45417) y siembre la
    versión correcta. Que el arnés lo descubra y verifique la versión sembrada contra la del
-   repo.
+   repo. *(Sigue abierta: es la única pieza que exige el dispositivo.)*
 3. **Criterio de terminado medible, no opinión** (regla 8 del criterio): 0 falsos `ok`;
    0 revisiones sobre documentos completos y legibles del banco; los números del banco se
-   reproducen, no se transcriban; 0 bytes de documento persistidos al cerrar.
-4. **Una sola forma de salida para el agente.** Tamiz ya formatea `textoParaAgente`
+   reproducen, no se transcriban; 0 bytes de documento persistidos al cerrar. *(Vigente: el
+   comando único imprime los cuatro puntos como líneas `CRITERIO` con estado medido u omitido;
+   (a) y (c) se miden solo con banco, (b) no se puede afirmar sin banco etiquetado y (d) exige
+   la app, así que las dos siguen pidiendo la pieza 2.)*
+4. ~~**Una sola forma de salida para el agente.** Tamiz ya formatea `textoParaAgente`
    (`formato=tamiz.diagnostico.v1`) y Studio persiste el Reporte JSON de la corrida.
-   Unificarlos evita que un agente tenga que leer dos formatos para el mismo veredicto.
+   Unificarlos evita que un agente tenga que leer dos formatos para el mismo veredicto.~~
+   **Hecho el 2026-12-11 (#104) para el agente que verifica el repo:** la salida del comando
+   único es una línea por bloque, `BLOQUE · COMANDO · RESULTADO · falsos ok · revisados`
+   (`RESULTADO` ∈ PASS/FAIL/OMITIDO), más los cuatro `CRITERIO`. No unifica los formatos de
+   Tamiz (`tamiz.diagnostico.v1`) ni el Reporte de Studio: esa parte sigue siendo de la app y
+   depende de la pieza 2.
 
 ## 5. GLPI y empresa — versionado el 2026-12-11
 
