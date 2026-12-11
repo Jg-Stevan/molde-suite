@@ -2461,9 +2461,9 @@ async function evaluarCampo(
     // no-lectura si NO hay trazo medido. Una rúbrica con tinta sobre el
     // umbral y componentes conexos es firma aunque el papel no la acote.
     const mfFirma = esFirma ? metricasFirma(rec.crop) : null;
-    // r23: para firma, el piso binario sustituye al umbral del molde (el molde
-    // sigue mandando en `min_trazos`); presencia/checkbox conservan su umbral.
-    const umbralTintaCampo = esFirma ? PISO_TINTA_FIRMA : umbralCampo;
+    // r23: en firma manda el piso binario (`umbralTinta`); el molde sigue mandando
+    // en `min_trazos`; presencia/checkbox conservan el umbral del molde.
+    const umbralTintaCampo = umbralTinta(campo, herencia);
     // Métrica estructural para la verificación forense y la calibración
     // (sugerirUmbral / clustering): estado de forma + llenado interior.
     base.marca = {
@@ -2476,7 +2476,7 @@ async function evaluarCampo(
     if (marca.estado === 'borrosa') base.banderas.push('forma_borrosa');
     if (marca.cajaEncontrada === false && marca.estado === 'borrosa') {
       const trazoMedido =
-        mfFirma !== null && mfFirma.trazos > 0 && mfFirma.densidad >= umbralTintaCampo * 0.6;
+        mfFirma !== null && mfFirma.trazos > 0 && mfFirma.densidad >= umbralTintaCampo;
       if (!trazoMedido) base.banderas.push('forma_sin_caja');
     }
     // Diferencial SÍ/NO (v2 B3 recuperado en v3): ventanas IGUALES declaradas

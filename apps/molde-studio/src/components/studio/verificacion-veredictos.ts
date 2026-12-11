@@ -13,6 +13,7 @@ import {
 } from '@/lib/molde/universal-types';
 import { filasMedicionBruta, veredictoDe, type Veredicto } from '@molde-suite/scanner-core/molde/presentacion';
 import { motivosContraOk } from '@molde-suite/scanner-core/molde/veredicto-campo';
+import { umbralTinta } from '@molde-suite/scanner-core/molde/universal-engine';
 
 export {
   cajaPintada,
@@ -69,7 +70,10 @@ export function detalleObligatorio(o: { def: CampoUniversal; res: ResultadoCampo
   const v: Veredicto = res ? veredictoDe(res) : 'ausente';
   // v3.3.0 (F9): `umbral` es OPCIONAL — puede venir de `herencia[tipo]`; sin
   // valor propio ni heredado aquí, la tarjeta muestra «—» (jamás NaN).
-  const umbralPct = typeof o.def.umbral === 'number' ? Math.round(o.def.umbral * 1000) / 10 : null;
+  // r23: en firma la tarjeta muestra el PISO que decide, no el umbral escrito a mano.
+  const umbralDecisor =
+    o.def.tipo === 'firma' || o.def.firma_esperada === true ? umbralTinta(o.def) : o.def.umbral;
+  const umbralPct = typeof umbralDecisor === 'number' ? Math.round(umbralDecisor * 1000) / 10 : null;
   const umbralTxt = umbralPct !== null ? `${umbralPct.toFixed(1)}%` : '—';
   const ratioPct = typeof res?.ratio === 'number' ? res.ratio * 100 : null;
   // G-3/N-9: la confianza puede ser null (el OCR no reportó) — se muestra

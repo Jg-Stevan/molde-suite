@@ -57,6 +57,7 @@ import {
   esMoldeUniversal,
   erroresMolde,
   type CampoUniversal,
+  type HerenciaMolde,
   type MoldeUniversal,
   type RectNorm,
   type ResultadoCampoUniversal,
@@ -76,6 +77,7 @@ import {
 import { nuncaOk, sinConfianza } from '@molde-suite/scanner-core/molde/veredicto-campo';
 import { binarizeNoLines, fraccionNegro, inkRatio, otsuThreshold, PISO_NO_PAPEL } from '@molde-suite/scanner-core/molde/imageproc';
 import { aplicarRespaldos } from '@molde-suite/scanner-core/molde/respaldos';
+import { metricasFirmaDesdeGrises } from '@molde-suite/scanner-core/molde/marca';
 import {
   dictaminarCampo,
   endurecerFallbackNoVerificado,
@@ -262,6 +264,9 @@ interface SondaFirma {
   /** Tinta de la banda QUE QUEDA al descontar el rótulo (`rectTintaEfectivo` del motor).
    *  Es la medida que debería decidir: `ratio` cuenta la palabra impresa como rúbrica. */
   ratio_sin_rotulo: number | null;
+  /** TRAZOS medidos con la función del motor (`metricasFirmaDesdeGrises`) sobre ESA
+   *  misma banda: es lo que casa con `min_trazos` del molde. Null = zona sin medir. */
+  trazos: number | null;
   banda: RectNorm | null;
   /** FRACCIÓN DE NEGRO CRUDO de la banda (piso 128, `fraccionNegro` del motor): sobre
    *  papel con rúbrica es la cobertura del trazo (≈0,03–0,15); sobre escritorio o sombra
@@ -738,7 +743,13 @@ export function evaluarCampoTexto(
   return fila;
 }
 
-function evaluarCampoFirma(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA, rotulos?: string[]): ResultadoCampoUniversal {
+function evaluarCampoFirma(
+  campo: CampoUniversal,
+  lineas: LineaOcr[],
+  img: RGBA,
+  rotulos?: string[],
+  herencia?: HerenciaMolde,
+): ResultadoCampoUniversal {
   const banderas: string[] = [];
   const rr = resolverRectCampo(campo, lineas, img.w, img.h, undefined, rotulos);
   if (!esLecturaPorAncla(rr)) {
@@ -764,8 +775,12 @@ function evaluarCampoFirma(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA,
   const z = banda ? grisEnZona(img, banda) : null;
   const ratio = banda ? tintaEnZona(img, banda) : null;
   const negro = z ? fraccionNegro(z.g) : null;
-  const umbral = umbralTinta(campo);
+  const umbral = umbralTinta(campo, herencia);
   const hayTinta = ratio !== null && ratio >= umbral;
+  // Los TRAZOS se miden con la misma función del motor (`metricasFirma`), sobre la
+  // misma banda: sin esto el laboratorio certificaba «0 falsos ok» con una versión
+  // propia del criterio que ignoraba `min_trazos` del molde.
+  const mf = z ? metricasFirmaDesdeGrises(z.g, z.w, z.h) : null;
   // Regla 7 aplicada a la tinta: una caja cuyo FONDO no es papel no puede afirmar rúbrica,
   // por densa que sea la «tinta» que le sale al binarizador adaptativo. Medido en el corpus
   // (2026-12-04, 13 cajas de firma): sobre las dos que daban `firma_con_tinta` el negro crudo
@@ -788,6 +803,18 @@ function evaluarCampoFirma(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA,
     estado = 'no_encontrado';
     banderas.push('firma_ausente_opcional');
   }
+  // Exigencia de trazos del molde, COPIADA de la regla del motor (`evaluarCampo`,
+  // universal-engine.ts:2552-2575): 0 < trazos < `min_trazos` es un trazo parcial
+  // ⇒ revisión; CERO trazos no es parcial, es firma ausente (r22, dueño 2026-12-10)
+  // y eso ya lo decide el piso de tinta de arriba. Mismo nombre de bandera para que
+  // el cotejo Studio↔arnés siga hablando un solo idioma.
+  if (mf) {
+    if (mf.trazos === 0 && !banderas.includes('firma_ausente')) banderas.push('firma_ausente');
+    if (campo.min_trazos !== undefined && mf.trazos < campo.min_trazos) {
+      banderas.push('trazos_insuficientes');
+      if (mf.trazos > 0) estado = 'requiere_revision';
+    }
+  }
   return {
     id: campo.id,
     etiqueta: campo.etiqueta,
@@ -795,6 +822,9 @@ function evaluarCampoFirma(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA,
     pagina: campo.pagina ?? 1,
     estado,
     valor: hayTinta,
+    firma: mf
+      ? { trazos: mf.trazos, densidad: mf.densidad, extension: mf.extension, bbox: mf.bbox }
+      : undefined,
     conf: null,
     ratio: ratio ?? null,
     rect: rr.rect,
@@ -819,7 +849,7 @@ function construirResumen(
   const porIdMolde = new Map(molde.campos.map((c) => [c.id, c]));
   const campos: ResumenMoldeCampo[] = filas.map((f) => {
     const def = porIdMolde.get(f.id);
-    const umbral = def ? umbralTinta(def) : 0.02;
+    const umbral = def ? umbralTinta(def, molde.herencia) : 0.02;
     return {
       id: f.id,
       etiqueta: f.etiqueta,
@@ -974,7 +1004,7 @@ async function evaluarCamposPagina(
     alGuiar ? (e: 'confirmado' | 'guiado' | 'incoherente' | 'sin_renglon') => alGuiar(c.id, e) : undefined;
   const filas = molde.campos.map((c) =>
     c.tipo === 'firma'
-      ? evaluarCampoFirma(c, lineas, img, vocabDeRotulos(molde, c.pagina ?? 1))
+      ? evaluarCampoFirma(c, lineas, img, vocabDeRotulos(molde, c.pagina ?? 1), molde.herencia)
       : evaluarCampoTexto(c, lineas, img, vocabDeRotulos(molde, c.pagina ?? 1), zonaDe(c), aviso(c)),
   );
   // SEGUNDO PASE PSM6 POR CAMPO (2026-12-07): el PSM 3 pierde rótulos y celdas de la
@@ -1299,7 +1329,8 @@ async function verificarImagen(
           estado: f.estado,
           banderas: f.banderas,
           ratio: f.ratio ?? null,
-          umbral: def ? umbralTinta(def) : 0.02,
+          umbral: def ? umbralTinta(def, molde.herencia) : 0.02,
+          trazos: f.firma?.trazos ?? null,
           rect: f.rect ?? null,
           fuente: f.fuente ?? null,
           fondo: f.rect ? medianaEnZona(elegido.img, f.rect) : null,
@@ -1486,22 +1517,31 @@ async function principal(): Promise<void> {
         if (!fs.existsSync(dir)) continue;
         const n = fs.readdirSync(dir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f)).length;
         censo.hojas += n;
-        if (!tipo) {
+        if (!tipo || !MOLDE_POR_TIPO[tipo]) {
+          // Tipo declarado en la carpeta pero SIN molde en `MOLDE_POR_TIPO` (las actas
+          // E14/E26 se retiraron del repo): no se prueba ni se cuenta como probada.
           censo.sinMolde.push(`${entrada.name}/${sub} (${n})`);
           continue;
         }
         censo.probadas += n;
       }
     }
+    // `Object.values(CARPETA_TIPO)` indexaba los CUATRO tipos de carpeta contra un
+    // `MOLDE_POR_TIPO` de dos y reventaba (`undefined.archivo`) antes de leer la primera
+    // hoja: el modo `--corpus` estaba muerto en `main`. Solo los tipos con molde entran.
     const moldePorTipo = new Map(
-      Object.values(CARPETA_TIPO).map((t) => [t, cargarMolde(MOLDE_POR_TIPO[t].archivo)]),
+      Object.values(CARPETA_TIPO)
+        .filter((t) => MOLDE_POR_TIPO[t])
+        .map((t) => [t, cargarMolde(MOLDE_POR_TIPO[t].archivo)]),
     );
     for (const [carpeta, tipo] of Object.entries(CARPETA_TIPO)) {
-      const molde = moldePorTipo.get(tipo)!;
+      const molde = moldePorTipo.get(tipo);
       // Control cruzado: el molde de OTRO papel, cualquiera que sea. Se eligió el primero
       // que diferencia, no un nombre concreto — con cuatro tipos la regla «recibo↔comprob»
-      // dejaba a las actas sin control o con un control por casualidad.
-      const otro = [...moldePorTipo.entries()].find(([t]) => t !== tipo)![1];
+      // dejaba a las actas sin control o con un control por casualidad. Sin control no hay
+      // prueba: compararse contra sí mismo es el bug H3 de CAMBIOS #51(j).
+      const otro = [...moldePorTipo.entries()].find(([t]) => t !== tipo)?.[1];
+      if (!molde || !otro) continue;
       for (const sub of SUBS) {
         const dir = path.join(corpusAbs, carpeta, sub);
         if (!fs.existsSync(dir)) continue;

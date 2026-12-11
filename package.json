@@ -15,6 +15,7 @@
     "privacidad": "node scripts/verificar-dato-personal.mjs",
     "notas": "node scripts/verificar-estado-notas.mjs",
     "log": "node scripts/verificar-numeracion-cambios.mjs",
+    "verificar": "bun scripts/verificar-autonomo.ts",
     "falsos-ok": "bun scripts/medir-falsos-ok-lab.ts"
   },
   "devDependencies": {

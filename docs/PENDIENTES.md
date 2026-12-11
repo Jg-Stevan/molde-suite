@@ -186,5 +186,37 @@ Este archivo ya no lo delega.
   vacía 02 `firma_pendiente` 0,000026; 0 falsos ok). Falta confirmar en el A56 con v1.7.7 que
   una firma real de bolígrafo cierra limpia en Studio-Tamiz y que una hoja vacía sale roja;
   si el dispositivo mide por encima, actualizar la ficha de sensibilidad, no el piso.
+- **`scripts/entrega/bench-ocr/entry.ts` tiene su propia verdad de tinta (medido 2026-12-11,
+  r23).** Decide diligenciado con `campo.umbral ?? 0,02` y publica estados `ok`/`borde`/`vacia`
+  (`entry.ts:1419-1425` y `:1502-1503`), es decir la banda y el umbral escrito a mano que r23
+  retiró del motor. No se parcheó con `PISO_TINTA_FIRMA` importado a medias: es un subsproyecto
+  con `package.json` propio (`bun build entry.ts --target=browser`) y lo único que lo ancla al
+  gate es el `createRequire` de `scripts/verificar-impresos.ts` (le toma dependencias de OCR, no
+  veredictos). O se le entra `umbralTinta`/`metricasFirmaDesdeGrises` como única fuente, o se
+  declara bench fuera del criterio de terminado. Mientras no se decida, SUS números no cuentan
+  como evidencia de tinta.
+- **La guarda de regla 2 del arnés es vacuosa por construcción (medido 2026-12-11, r23).** Sobre
+  el banco disponible: **6 hojas, 37 campos `ok`, CERO banderas de `BANDERAS_NO_LECTURA`** — el
+  arnés no emite ninguna de las nueve (`ocr_vacio`, `zona_vacia`, `lectura_degenerada`,
+  `conf_baja`, `ancla_sin_geometria`, `sin_confianza_ocr`, `forma_sin_caja` no aparecen en su
+  código; solo `ancla_no_encontrada` y `fallback_no_verificado`, y esas sí caen en
+  `BANDERAS_QUE_NIEGAN_OK`). Su línea `regla 2: 0 ok con bandera de no-lectura` **no puede fallar**:
+  mide al arnés, no al motor. Cerrarla exige que el laboratorio use los predicados compartidos
+  (`clasificarMarcaBin` para `forma_sin_caja`, `sinConfianza` para `sin_confianza_ocr`) o medir la
+  regla 2 en la app — que es la pieza 2 de §4. No se parcheó inventando banderas en el arnés: eso
+  sería una verdad propia del criterio, el defecto que esta ronda viene a cerrar.
+- **`firma_ausente` sobre un `ok` sigue siendo posible a propósito (r23).** Si `ratio ≥ 0,003`
+  pero ningún componente alcanza el piso de área (`max(8 px, 0,02 %)`), el campo sale `ok` con la
+  bandera de ausencia: `0 trazos` no es «insuficiente» (r22, dueño 2026-12-10) y negar el `ok` con
+  esa bandera exigiría meterla en `BANDERAS_NO_LECTURA`, que es la lista de **falta de lectura**, no
+  la de trazo. El riesgo opuesto es real: una rúbrica fina que `binarizeNoLines` deshace quedaría
+  roja sobre papel firmado. Decidir requiere medirlo contra firmas reales pequeñas, no contra
+  sintéticos — y esta máquina no tiene ese papel (ver el punto siguiente).
+- **El banco de esta máquina no reproduce los denominadores citados (medido 2026-12-11).** La única
+  copia externa es `%USERPROFILE%\Downloads\3-DOCUMENTOS-IMPRESOS - copia`: **6 hojas** (3 de recibo
+  + 3 de comprobante), todas `*-firmas-vacias`, ninguna firmada. Las filas de `docs/CAMBIOS.md` que
+  citan «corpus 21» o «13 cajas de firma» no se reproducen aquí; el criterio (b) de la regla 8
+  —0 revisiones sobre documentos completos y legibles— **no se puede afirmar** sin papel firmado.
+  Pedir el banco completo al dueño es lo que desbloquea (b) y el punto anterior.
 - **Infra abierta.** Studio en :3000 y Tamiz en :3100 corriendo en background; tunnels adb
   al A56 montados (`tcp:9223` ↔ `chrome_devtools_remote` y `tcp:3100`).
