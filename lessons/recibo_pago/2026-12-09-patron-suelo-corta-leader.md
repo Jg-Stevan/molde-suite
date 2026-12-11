@@ -59,3 +59,20 @@ mínimo esté por debajo de la longitud del dato más corto posible: el suelo de
 `patron` es la única red que queda cuando `limpiar_valor` falla, porque un valor
 sucio que pasa el patrón apaga el reescalado. Y todo barrido que decida un
 molde se mide en el dispositivo, no solo en escritorio.
+
+## Cierre (2026-12-11)
+
+Decisión vigente, sin re-medición nueva: el patrón con suelo 3 + `limpiar_valor`
+con grupo 1 es contrato del motor y ya rige el molde publicado; la receta
+`scripts/recetas/recibo-pago.spec.json` es anterior a esa ronda y **no se
+regenera** (deriva v2.4.0 → v2.5.2, ver su `_deriva`). Lo que se portó a la
+receta es el contrato de tinta r23: `min_trazos: 2` explícito en las dos firmas
+y el `umbral` de firma declarado no-decisorio.
+
+Verificación física del lote `01-RECIBO-DE-PAGO`: **BLOQUEADA, sin números
+transcritos**. Medido el 2026-12-11: el corpus no existe en disco (`find` sobre
+el repo no devuelve ninguna foto `recibo-a-impreso-*`, y el README del banco se
+retiró el 2026-11-30: esa ruta es local y regenerable) y el A56 no responde
+(`adb` no está en PATH). Desbloqueo: re-encuadrar el lote en `_banco/` y correr
+`scripts/verificar-impresos.ts --imagenes <lote> --molde <recibo_pago_copia>`,
+anotando por hoja los veredictos con 0 falsos `ok` como criterio (regla 2).

@@ -48,12 +48,22 @@ Comprobante de entrega:
 
 Recibo de pago:
 
-- Su última medición física es anterior a la cadena r12–r20 del comprobante. Todo lo que
-  ahí se aprendió —ancla local con tres estados, votos de anclas, tinta 0,03 con
-  `min_trazos: 2`, recorte con rótulo— **no se ha portado** a este molde.
-- Fichas abiertas: `lessons/recibo_pago/2026-12-09-patron-suelo-corta-leader.md` y
-  `lessons/recibo_pago/2026-12-09-dos-firmas-en-una-sola-raya.md` (esta última pendiente
-  de reencuadrar la hoja sin firmas del dueño).
+- ~~Porte de r12–r20 al recibo.~~ **Cerrado el 2026-12-11 (#103) como porte de motor +
+  contrato de receta:** el piso binario r23, `ancla.rect`, `anclaLocal`, los votos de
+  anclas y el recorte con rótulo son comportamiento del motor y aplican al recibo sin
+  claves nuevas; la receta v2.4.0 declara `min_trazos: 2` en sus dos firmas y deja
+  documentado que `herencia.firma.umbral` 0,02 ya no decide (no se copió el 0,012 del
+  comprobante: otro papel).
+- **Medición física del recibo: BLOQUEADA con evidencia (2026-12-11).** El corpus
+  `01-RECIBO-DE-PAGO` no existe en disco (el README del banco se retiró el 2026-11-30:
+  esa ruta es local y regenerable) y el A56 no responde (`adb` no está en PATH). No se
+  transcriben cifras de rondas anteriores. Desbloqueo: reencuadrar el lote en `_banco/`
+  y correr `scripts/verificar-impresos.ts` con el molde publicado (0 falsos `ok`).
+- Fichas cerradas el 2026-12-11 con esa decisión:
+  `lessons/recibo_pago/2026-12-09-patron-suelo-corta-leader.md` y
+  `lessons/recibo_pago/2026-12-09-dos-firmas-en-una-sola-raya.md`. Esta última deja un
+  único pendiente bloqueado: reencuadrar la hoja sin firmas del dueño (`SIN-FIRMAS-01`
+  no trae el pie legible) antes de re-medir las dos cajas.
 
 ## 2. Qué podemos unir de cada molde
 
