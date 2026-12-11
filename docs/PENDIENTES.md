@@ -1,0 +1,146 @@
+# Pendientes — molde-suite
+
+Corte: 2026-12-10. Lo que ya está cerrado no vuelve aquí: el molde del comprobante de
+entrega (v1.7.6), con la caja de firma salida de varias coordenadas OCR y el recorte
+exhibido con su rótulo, está en `origin/main` (`01dedf2`) con el Quality Gate verde y
+los gates locales 561 (scanner-core) + 346 (tamiz) + 217 (studio) en 0 fail.
+
+Este archivo es backlog para continuar después. Nada de lo que sigue bloquea lo que ya
+está subido. Cada línea dice qué se mide y dónde, para que quien continúe no tenga que
+redescubrirlo.
+
+## Nombres canónicos
+
+El vocabulario es contrato: las fichas de `lessons/`, el molde y el motor se llaman así,
+y renombrar rompe la trazabilidad de las mediciones.
+
+| Qué hace | Cómo se llama | Dónde vive |
+|---|---|---|
+| La caja de un campo sale de varias coordenadas OCR que votan | **anclas múltiples con voto** (FASE 3 del plan, v3.3.0) | contrato `anclas[]` en `packages/scanner-core/molde/universal-types.ts`; resuelve `resolverPorVoto` en `universal-engine.ts` |
+| La aplicación de eso a tinta y manuscrito | **anclas fijas de palabras** (r19) | `lessons/comprobante_entrega/2026-12-10-r19-anclas-fijas-tinta.md`; el consenso se publica en `anclasVotos` |
+| El recorte de exhibición sale con el rótulo impreso | **recorte con rótulo** (r20) | `rectExhibicionConRotulo` + `ROTULO_EXHIBICION_HUECO = 0.05` en `universal-engine.ts` |
+| El papel confirma o mueve la caja declarada | **ancla local** con tres estados (r18) | `ancla-local.ts` + `ancla-local-firma.test.ts` |
+| La raya impresa guía la `y` sin recortar el texto | **guía del renglón** (r16) | `guia-renglon.ts` + `guia-renglon.test.ts` |
+| La tinta sin ancla nunca cierra `ok` | garantía anti-falso-`ok` de r18 | `veredicto-campo.ts`, `BANDERAS_NO_LECTURA` |
+| El rescate de ancla por unicidad textual, solo tinta | `rescatarAnclaPorTexto` (r19) | `universal-engine.ts`; bandera `ancla_solo_textual` |
+
+## 1. Mejorar los moldes de cada documento
+
+Dos moldes en la biblioteca: comprobante de entrega (v1.7.6, 12 campos, receta
+`scripts/recetas/comprobante-entrega.spec.json`) y recibo de pago (3.10.0-dos-firmas,
+12 campos, receta `scripts/recetas/recibo-pago.spec.json`).
+
+Comprobante de entrega:
+
+- `fecha_entrega` declara `patron` con alternativa para fecha sin día, pero **no declara
+  `limpiar_valor`** con grupo de captura. La regla 9 del criterio exige contrato cuando
+  el dato es una pieza de la línea: sin él el gate solo avisa (`sin_contrato`) y el valor
+  publicado puede llevar cola sucia. Es el cabo más concreto de la lista.
+- La ficha r12 declara «pendiente el `patron` de fecha sin día». La receta actual ya lo
+  trae, así que el pendiente está obsoleto: cerrarlo o re-medir y anotar cuál de los dos.
+- r14 y r15 midieron que el reticula y la vía de palabras detectan columnas que
+  **nada consume ni declara** (la forma real de las divisiones del papel es inalcanzable
+  con `detectarTabla` tal como está). O se declara un contrato que las use, o se retira la
+  detección para que el molde no prometa geometría que no cumple.
+
+Recibo de pago:
+
+- Su última medición física es anterior a la cadena r12–r20 del comprobante. Todo lo que
+  ahí se aprendió —ancla local con tres estados, votos de anclas, tinta 0,03 con
+  `min_trazos: 2`, recorte con rótulo— **no se ha portado** a este molde.
+- Fichas abiertas: `lessons/recibo_pago/2026-12-09-patron-suelo-corta-leader.md` y
+  `lessons/recibo_pago/2026-12-09-dos-firmas-en-una-sola-raya.md` (esta última pendiente
+  de reencuadrar la hoja sin firmas del dueño).
+
+## 2. Qué podemos unir de cada molde
+
+La doctrina del repo es sustituir verdades duplicadas por una sola (frontera medida
+2026-11-30, registrada en `AGENTS.md`). Candidatos reales, no opiniones:
+
+- `scripts/nuevo-molde.ts` reimplementa `bandaAdyacente` porque la del motor es privada.
+  El propio archivo lo declara: «si el motor cambia su geometría, esto cambia con él».
+  Unir = exportar la primitiva del motor o generar el andaje desde él, en vez de paralela.
+- Las dos recetas comparten estructura: anclas, campos de tinta, `guiaRenglones`, contrato
+  `patron`/`limpiar_valor`. Una receta base con overrides por documento evitaría mantener
+  dos specs de 12 campos que divergen en silencio.
+- `rectExhibicionConRotulo` es genérico (cualquier campo de tinta con rótulo propio) pero
+  nació del comprobante. Portarlo al recibo es portar, no reimplementar.
+
+No reabrir, porque fundirlos cambia la geometría que entra al OCR y por tanto los
+veredictos (frontera medida 2026-11-30): los gemelos de warp, los cuatro IoU con cuatro
+contratos distintos, `MESES` vs el array local de abreviaturas, y los tres números de
+resolución (1600 OCR, 2048 layout, 1000 lienzo del editor).
+
+## 3. Simplificar la creación de moldes para futuros documentos
+
+La ruta de hoy es manual de principio a fin: foto de referencia → `scripts/nuevo-molde.ts`
+(andaje) → Studio (`useArrastreZonas`, `useReferenciaImagen`, dibujo de zonas) →
+`scripts/recetas/sanear-molde.ts` → `scripts/validar-molde.ts --trampas`.
+
+Lo que ya existe para acortar esa ruta y no se está usando al final:
+
+- El motor trae las primitivas que proponen geometría solas: `buscarRubrica`, `anclaLocal`,
+  `reticulaDesdeImagen`, `detectarTabla`, `guia-renglon`. Un generador que propusiera las
+  anclas desde la imagen de referencia y Studio solo las confirmaría convierte «dibujar la
+  zona» en «revisar la propuesta».
+- `scripts/recetas/entrada-referencia.ts` y `scripts/recetas/generar-sidecar-campo.ts` ya
+  producen el sidecar OCR de la hoja de referencia; falta cerrar el ciclo imagen → spec sin
+  dibujo manual.
+- Condición de no perder calidad: el andaje tiene que reportar qué propuso y qué dejó sin
+  proponer. «Simplificar» no puede significar «adivinar en silencio» — un molde generado
+  sin contrato se cae en `sin_contrato` o, peor, publica un valor con cola sucia.
+
+## 4. Verificación autónoma por agentes, sin supervisión humana
+
+Lo que ya corre: `scripts/verificar-molde.ts` recorre Studio end-to-end por CDP y guarda el
+Reporte JSON de una corrida (FASE 0b del plan de extracción relacional). Es reproducible,
+pero hay que levantarlo a mano y leerlo a mano.
+
+Faltan cuatro piezas para que un agente lo cierre solo:
+
+1. **Un solo comando** que ejecute banco + gates + veredictos y reporte el criterio de
+   terminado. Hoy está repartido: `bun run falsos-ok`, `scripts/medir-falsos-ok-lab.ts`,
+   `scripts/verificar-impresos.ts`, `scripts/entrega/medicion-reticula.ts` y `bun test` en
+   los tres workspaces.
+2. **El arnés del A56 sin intervención.** `scripts/entrega/molde-unico-a56.mjs` y
+   `scripts/entrega/captura-a56-cdp.mjs` necesitan que alguien descubra el puerto de
+   depuración (`adb mdns services` cambia al reconectar: medido 35321 → 45417) y siembre la
+   versión correcta. Que el arnés lo descubra y verifique la versión sembrada contra la del
+   repo.
+3. **Criterio de terminado medible, no opinión** (regla 8 del criterio): 0 falsos `ok`;
+   0 revisiones sobre documentos completos y legibles del banco; los números del banco se
+   reproducen, no se transcriban; 0 bytes de documento persistidos al cerrar.
+4. **Una sola forma de salida para el agente.** Tamiz ya formatea `textoParaAgente`
+   (`formato=tamiz.diagnostico.v1`) y Studio persiste el Reporte JSON de la corrida.
+   Unificarlos evita que un agente tenga que leer dos formatos para el mismo veredicto.
+
+## 5. Delegado, no va aquí
+
+GLPI y empresa (`scripts/gestor/*` y `scripts/empresa/*`, WIP sin commitear en la rama
+`flujo-envio-glpi`): los mira el agente de la rama. Este archivo no los rastrea.
+
+## 6. Cabos sueltos medidos el 2026-12-10
+
+- ~~**Fichas desactualizadas sobre el A56.**~~ **Corregido el 2026-12-10 (r21):** r17–r20 llevan
+  una nota fechada con lo medido — el teléfono está en **v1.7.6** (`tamiz-moldes-v1`), no en
+  v1.7.3. La corrección está en el árbol de trabajo; **exige commit autorizado**.
+- **Documento del dueño con v1.7.7.** El umbral de tinta bajó a 0,012 y la causa medida del
+  rechazo (banda) desaparece, pero el acta del teléfono no se persistió (regla 6): hay que
+  re-medir ESA foto en el A56 con v1.7.7 y anotar qué campos quedan en revisión (si la fecha
+  es manuscrita seguirá en revisión por diseño, v1.7.0 retiró `htr`).
+- **Receta de autoría del comprobante desactualizada.** `scripts/recetas/comprobante-entrega.spec.json`
+  conserva estructura anterior a Studio (campo único `firma_comprador` con `umbral 0,01`; notas
+  previas a v1.7.0). Esta ronda solo cambió `herencia.firma.umbral` y la versión; reconciliarla
+  o declararla congelada.
+- ~~**Regla 6.** Cuatro recortes de rondas anteriores con píxeles del papel real.~~
+  **Borrados el 2026-12-10 (r21):** `banda-articulo.png`, `cen-art.png`, `cen-op.png`,
+  `informe-tabla-palabras.png` ya no existen en `%TEMP%\qoder-molde-comprobante\`.
+- **Historial del A56.** Quedaron actas de prueba de una imagen del dueño (18:29 y 18:30).
+  La regla 6 las permite como salida consultable, pero son capturas de prueba, no banco.
+- **Hoja vacía con trazos espurios (r22).** La 01 del banco mide 2 componentes (densidad
+  0,15 %, extensión 0,12) y queda en revisión ámbar, no en el rojo «FALTA FIRMA»: por diseño,
+  > 0 trazos no se declara ausencia (podría ser una rúbrica mínima). Decidir si se quiere un
+  criterio de «trazo espurio» por densidad/extensión — exige medirlo contra firmas reales
+  pequeñas antes de tocar el motor.
+- **Infra abierta.** Studio en :3000 y Tamiz en :3100 corriendo en background; tunnels adb
+  al A56 montados (`tcp:9223` ↔ `chrome_devtools_remote` y `tcp:3100`).

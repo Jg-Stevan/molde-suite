@@ -14,7 +14,7 @@
   "molde": {
     "nombre": "Comprobante de entrega del producto",
     "documento": "generico/comprobante_entrega",
-    "version": "1.7.2",
+    "version": "1.7.7",
     "idioma": "es",
     "descripcion": "Autorado midiendo la hoja de REFERENCIA (raster limpio del formato imprimible a 288 dpi, sidecar ref-combinada) con la cadena real del motor de campo. ESTRATEGIA (v1.6.0): `ancla_relativa` para el texto impreso — como `recibo_pago`, el rótulo se busca en TODA la página; el faro de FILA (R8) sigue autorando, pero solo para MEDIR la columna de lectura (hasta el rótulo vecino), no para acotar la búsqueda. Cambio motivado por medición: los faros relacionales miden 0,0372-0,0572 de alto y el corrimiento de marco entre la hoja fotografiada y la página normalizada llegó a ey 1,147, así que el rótulo quedaba fuera de su faro y el campo caía a arnés/respaldo con bandera (regla 7). Cada campo de texto declara `extraccion` `siguiente_linea` radio 0,02 (el dato se imprime DEBAJO del rótulo: valor a +0,01484 medido en la capa de texto del PDF) y, donde la fila fusionada arrastra relleno, `limpiar_valor` con grupo (R9). Cero memoria de documento: los votos del arnés son rótulos declarados colocados donde el OCR los midió. v1.6.1: `patron` de cada campo de texto sale con la guarda de eco que emite `nuevo-molde.ts` (`guardaEco`). v1.7.0 (directiva del dueño 2026-12-09): cero lectura de manuscrito en el molde — se retiran `htr`/`realce` del último campo que los declaraba; el molde autoriza solo texto impreso (OCR) más la tinta de la firma.",
     "estrategia_texto": "ancla_relativa"
@@ -70,7 +70,7 @@
       "umbral": 0.03
     },
     "firma": {
-      "umbral": 0.03
+      "umbral": 0.012
     }
   },
   "respaldos": [

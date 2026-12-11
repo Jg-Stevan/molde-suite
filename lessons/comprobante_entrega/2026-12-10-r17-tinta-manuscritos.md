@@ -70,5 +70,9 @@ conserva offsets y acota w/h a que el rect no asome del bitmap. Sin commitear (o
   el bind inalámbrico caído — velador `velador-a56-r17.sh` reintenta `adb connect` y siembra v1.7.4
   al reconectar) y las dos pasadas con el molde 0,03 (sin firmar ⇒ `firma_ausente`/`trazos_insuficientes`, firmada
   ⇒ ok sin banda). La verificación numérica ya está cerrada en Studio sobre el mismo papel.
+- **Actualización r21 (2026-12-10):** el A56 no quedó en v1.7.3 — medido por CDP está en
+  **v1.7.6** (`tamiz-moldes-v1`, PENDIENTES §6). El umbral 0,03 de esta ronda se recalibró a
+  **0,012** porque la rúbrica de bolígrafo mide 0,020–0,022 (ficha r21); la pasada física
+  pendiente es con **v1.7.7**.
 - Gates de la ronda (sin cambios de motor/contrato): scanner-core 546/546 · tamiz 346/346 + tsc +
   lint · studio tsc + lint + 217/217.

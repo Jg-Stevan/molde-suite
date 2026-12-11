@@ -70,3 +70,6 @@ párrafo) y `ancla_rect` sigue siendo el rótulo propio: la semilla r19 no se to
 - Sin cambios de molde (v1.7.6 sigue vigente); sin commits (orden del dueño).
 - Velador A56 r19 sigue sembrando v1.7.6 al reconectar. **Pendiente físico del
   dueño**: el A56 quedó en v1.7.3; faltan las dos pasadas con v1.7.6.
+- **Actualización r21 (2026-12-10):** el A56 no quedó en v1.7.3 — medido por CDP está en
+  **v1.7.6** (PENDIENTES §6). El umbral de tinta bajó a **0,012** (ficha r21); el velador r21
+  siembra **v1.7.7** y la pasada física pendiente es con v1.7.7.

@@ -98,5 +98,8 @@ y 3/3 respectivamente (el rótulo de «última corrida» de la UI muestra
 - Velador A56 r19 siembra v1.7.6 al reconectar (`192.168.1.11:35321`).
 - **Pendiente físico del dueño**: el A56 quedó en v1.7.3; faltan las dos
   pasadas en el teléfono con v1.7.6.
+- **Actualización r21 (2026-12-10):** el A56 no quedó en v1.7.3 — medido por CDP está en
+  **v1.7.6** (PENDIENTES §6). El umbral de tinta bajó a **0,012** (ficha r21); el velador r21
+  siembra **v1.7.7** y la pasada física pendiente es con v1.7.7.
 - Sin commits (orden del dueño 2026-12-08: «ya no subas más commits hasta nuevo
   aviso»).
