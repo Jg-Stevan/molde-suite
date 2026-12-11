@@ -68,6 +68,7 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `docs/DLA-INTEGRACION.md` | `vigente` | referencia (blueprint implementado) | Informe técnico de agente |
 | `docs/INDICE.md` | `vigente` | vivo (el índice de vigencia) | Dueño / acordado con agentes |
 | `docs/INFORME-PERFIL-A13.md` | `vigente` | referencia (medición en hardware real) | Informe técnico de agente («solo lectura») |
+| `docs/PENDIENTES.md` | `vigente` | vivo (backlog con corte 2026-12-10; nada de lo que lista bloquea lo subido) | Dueño (pedidos textuales) + agente (medición) |
 | `docs/PLAN-DESARROLLO.md` | `vigente` | vivo (plan de noviembre, cierres a 2026-11-26) | Agente sobre conversación de mejora |
 | `docs/PROBAR-EN-EL-CEL.md` | `vigente` | vivo (guía de prueba) | Dueño (regla citada) / guía de agente |
 | `docs/PROMPT-MOLDE-CHAT.md` | `vigente` | vivo (es la copia de la guía pública) | Equipo (para chats de IA externos) |
@@ -87,6 +88,8 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `lessons/comprobante_entrega/2026-12-10-r17-tinta-manuscritos.md` | `leccion` | vivo (Studio vNN.NN.NN verificado en 3/3 hojas; pendiente re-sembrado físico) | Pedido del dueño (cita textual: el mínimo de tinta «como el recibo») |
 | `lessons/comprobante_entrega/2026-12-10-r18-ancla-local-firmas.md` | `leccion` | vivo (Studio vNN.NN.NN: 0 falsos ok; pendiente re-sembrado físico del A56) | Agente (la guarda cazó un `ok` falso medido en Studio) |
 | `lessons/comprobante_entrega/2026-12-10-r19-anclas-fijas-tinta.md` | `leccion` | vivo (Studio vNN.NN.NN: 4 corridas re-ejecutadas, 0 falsos ok) | Agente (medición del bypass dx+dy sobre la hoja recortada) |
+| `lessons/comprobante_entrega/2026-12-10-r21-sensibilidad-tinta.md` | `leccion` | vivo (umbral de tinta vNN.NN.NN calibrado con bolígrafo real; pendiente pasada física del A56) | Pedido del dueño (cita textual: «ya parece ser la sensibilidad de la tinta») |
+| `lessons/comprobante_entrega/2026-12-10-r22-firma-vacia-roja.md` | `leccion` | vivo (fix de motor en Studio vNN.NN.NN: 02 y recortada rojo FALTA FIRMA con 0 trazos, 0 falsos ok; pendiente físico del A56) | Pedido del dueño (cita textual: «si una firma esta vacia que salga en rojo indicando y avisando que falta la firma») |
 | `lessons/comprobante_entrega/2026-12-10-r20-recorte-con-rotulo.md` | `leccion` | vivo (4 corridas de Studio re-ejecutadas con los ratios de r19 intactos) | Pedido del dueño (cita textual: «que el recorte salga con el texto») |
 | `lessons/INDEX.md` | `leccion` | vivo (índice P1-P19 + tabla de fichas condensadas D5) | Dueño + agentes; P16 «orden del dueño», P14 «dueño vía sandbox» |
 | `lessons/recibo_pago/2026-11-24-ancla-unica-offset-intralinea.md` | `leccion` | cerrada (molde NN.NN.NN → NN.NN.NN) | Sin autoría personal («solo molde, motor intacto») |

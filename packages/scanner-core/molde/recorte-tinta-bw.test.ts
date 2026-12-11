@@ -20,6 +20,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { configurarProveedorOcr } from './ocr-tipos';
+import { veredictoDe } from './presentacion';
 import { campoEsDeTinta, evaluarDocumentoUniversal } from './universal-engine';
 import type { MoldeUniversal, RectNorm, ResultadoCampoUniversal } from './universal-types';
 
@@ -406,6 +407,50 @@ describe('evaluarDocumentoUniversal — opts.canvasesBw', () => {
     const base = await correr();
     const dimsMal = await correr({ canvasesBw: [comoCanvas(reescalar(paginaBw(), 470))] });
     expect(dimsMal).toEqual(base);
+  }, 30_000);
+});
+
+// ---------------- r22: firma VACÍA = FALTA FIRMA (rojo), no revisión (ámbar) ----------------
+//
+// Dueño (2026-12-10): «si una firma está vacía que salga en rojo indicando y
+// avisando que falta la firma». Con `min_trazos` declarado (el comprobante pide
+// 2), 0 trazos disparaba `trazos_insuficientes` y el gate mandaba a
+// `requiere_revision` ANTES de llegar a `firma_pendiente` — la tarjeta salía
+// ámbar «REVISAR» tapando el rojo «FALTA FIRMA» que el dueño ordenó el
+// 2026-11-30. Cero trazos es vacío, no «insuficiente»: un trazo parcial sigue
+// en revisión.
+
+/** Página sin rúbrica: papel limpio y reglas impresas lejos de la zona. */
+function paginaSinFirma(): CanvasFalso {
+  const c = lienzo(232);
+  for (let y = 40; y < Math.round(H * 0.55); y += 28) regla(c, y, 196);
+  return c;
+}
+
+const moldeMinTrazos = {
+  ...molde,
+  campos: molde.campos.map((c) => (c.id === 'firma' ? { ...c, min_trazos: 2 } : c)),
+} as unknown as MoldeUniversal;
+
+describe('r22 — firma vacía con min_trazos sigue siendo FALTA FIRMA', () => {
+  test('0 trazos → firma_pendiente (rojo), conserva firma_ausente + trazos_insuficientes y bloquea el auto-guardado', async () => {
+    const res = await evaluarDocumentoUniversal(
+      [comoCanvas(paginaSinFirma())],
+      moldeMinTrazos,
+      'fixture-sin-firma.png',
+      undefined,
+      0,
+      { previews: true },
+    );
+    const firma = porId(res.paginas[0].campos, 'firma');
+    expect(firma.firma?.trazos).toBe(0);
+    expect(firma.banderas).toContain('firma_ausente');
+    expect(firma.banderas).toContain('trazos_insuficientes');
+    expect(firma.estado).toBe('firma_pendiente');
+    expect(veredictoDe(firma)).toBe('ausente');
+    // El rojo no relaja el guardado: el obligatorio sigue faltando.
+    expect(res.requiere_revision).toBe(true);
+    expect(res.obligatorios_faltantes).toContain('Firma del acreedor');
   }, 30_000);
 });
 

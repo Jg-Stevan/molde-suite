@@ -2486,6 +2486,11 @@ async function evaluarCampo(
     // + forma; las banderas nuevas solo endurecen (ok → revisión), jamás
     // convierten un no_encontrado en ok.
     let trazosInsuficientes = false;
+    // r22 (dueño 2026-12-10): CERO trazos no es «insuficiente», es VACÍO. La
+    // bandera `trazos_insuficientes` (0 < min_trazos) lo mandaba a revisión
+    // ámbar y tapaba el rojo «falta la firma» que el dueño ordenó el
+    // 2026-11-30. Un trazo parcial (1 < 2) SÍ sigue siendo revisión.
+    const firmaVacia = esFirma && mfFirma !== null && mfFirma.trazos === 0;
     // Corrección de la auditoría con variantes reales (v3.2.0, prueba pag-01..
     // 03 + variantes sintéticas): rúbrica PRESENTE con trazos detectados pero
     // ratio de tinta por debajo del umbral (rúbrica plana que el filtro de
@@ -2536,7 +2541,7 @@ async function evaluarCampo(
       enBandaAlta ||
       enBandaBaja ||
       formaDiscrepa ||
-      trazosInsuficientes ||
+      (trazosInsuficientes && !firmaVacia) ||
       firmaDudosa ||
       fondoNoEsPapel ||
       anclaLocalIncoherente
@@ -4464,7 +4469,9 @@ export function proyectarPorArnes(
       }
       if (campo.min_trazos !== undefined && mf.trazos < campo.min_trazos) {
         if (!r.banderas.includes('trazos_insuficientes')) r.banderas.push('trazos_insuficientes');
-        r.estado = 'requiere_revision';
+        // r22: 0 trazos = firma VACÍA → `firma_pendiente` (rojo «falta la firma»),
+        // no revisión; un trazo parcial sí queda en revisión.
+        if (mf.trazos > 0) r.estado = 'requiere_revision';
       }
       if (r.estado === 'no_encontrado' && campo.obligatorio === true) {
         r.estado = 'firma_pendiente';

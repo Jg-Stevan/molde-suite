@@ -71,6 +71,9 @@ el veredicto r17 (que es correcto: la firma SÍ está y mide 0,049-0,055). Fix d
   y umbrales r17 intactos; solo notas de autoría en los dos campos de firma.
 - **Pendiente físico**: re-sembrado del A56 (quedó en v1.7.3; velador `pid 2612` siembra
   v1.7.5 al reconectar `192.168.1.11:35321`) y las dos pasadas en el teléfono.
+- **Actualización r21 (2026-12-10):** el A56 no quedó en v1.7.3 — medido por CDP está en
+  **v1.7.6** (PENDIENTES §6). El umbral de tinta bajó a **0,012** (ficha r21); el velador r21
+  siembra **v1.7.7** y la pasada física pendiente es con v1.7.7.
 - **Regresión del arnés CERRADA**: re-ejecución de «comprobante recortado.png» en Studio
   → los dos campos huérfanos (`fuente:'arnes'`) mantienen `recorte_guiado_por_caja` con
   δ 0,0721/0,0698 (idéntico a r17) y `requiere_revision`; score 83,3 igual que antes.
