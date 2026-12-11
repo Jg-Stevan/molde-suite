@@ -2165,6 +2165,32 @@ export function umbralEfectivo(campo: CampoUniversal, herencia?: HerenciaMolde):
   return UMBRAL_TINTA_DEFAULT;
 }
 
+/**
+ * r23 (dueño 2026-12-11): piso de tinta de una FIRMA, binario.
+ *
+ * «definir el mínimo de tinta que tiene el recorte (el texto y la línea), de ahí
+ * dejamos un espacio para que un simple trazo no cuente como firma; después de ese
+ * espacio se declara firma. Una firma no entra a revisión: o hay trazo o no hay trazo.»
+ * Para una firma este piso SUSTITUYE al umbral del molde en la decisión; el molde
+ * sigue mandando en `min_trazos` (cuántos componentes).
+ *
+ * Medido 2026-12-11 sobre cajas resueltas: vacías con texto+línea 0,000545–0,00152
+ * (Studio, tres hojas) y 0,000667 (arnés, hoja 02 con ancla y orientación correcta);
+ * firmas reales: la más pequeña 0,00677 (GEN-CMP-F-05 con el molde v1.7.7, ancla
+ * localizada, negro 0,0064 = papel), bolígrafo 0,020–0,0276 (Studio r22 y molde
+ * 1.7.6) e impresas 0,0416–0,0574. 0,003 es la media geométrica entre el vacío más
+ * alto y la firma real más baja: 2× sobre aquel y 2,26× bajo esta.
+ */
+export const PISO_TINTA_FIRMA = 0.003;
+
+/** Umbral de tinta que decide un campo. Para firma manda el piso binario r23;
+ *  presencia/checkbox siguen con el umbral del molde. */
+export function umbralTinta(campo: CampoUniversal, herencia?: HerenciaMolde): number {
+  return campo.tipo === 'firma' || campo.firma_esperada === true
+    ? PISO_TINTA_FIRMA
+    : umbralEfectivo(campo, herencia);
+}
+
 /** FASE 9: patrón EFECTIVO del campo (campo.patron → herencia[tipo].patron). */
 export function patronEfectivo(campo: CampoUniversal, herencia?: HerenciaMolde): string | undefined {
   return campo.patron ?? herencia?.[campo.tipo]?.patron;
@@ -2429,12 +2455,15 @@ async function evaluarCampo(
     // MARCA por forma/topología de componentes (caja impresa hueca + marca
     // interior). La forma es SEÑAL, no veredicto: si la forma discrepa de la
     // tinta, el campo va a revisión en vez de inventar un lado.
+    const esFirma = campo.tipo === 'firma' || campo.firma_esperada === true;
     const marca = clasificarMarcaSobreCrop(rec.crop);
     // v2.7.0 (firma con tinta sin caja): la falta de recuadro solo es
     // no-lectura si NO hay trazo medido. Una rúbrica con tinta sobre el
     // umbral y componentes conexos es firma aunque el papel no la acote.
-    const esFirma = campo.tipo === 'firma' || campo.firma_esperada === true;
     const mfFirma = esFirma ? metricasFirma(rec.crop) : null;
+    // r23: para firma, el piso binario sustituye al umbral del molde (el molde
+    // sigue mandando en `min_trazos`); presencia/checkbox conservan su umbral.
+    const umbralTintaCampo = esFirma ? PISO_TINTA_FIRMA : umbralCampo;
     // Métrica estructural para la verificación forense y la calibración
     // (sugerirUmbral / clustering): estado de forma + llenado interior.
     base.marca = {
@@ -2447,7 +2476,7 @@ async function evaluarCampo(
     if (marca.estado === 'borrosa') base.banderas.push('forma_borrosa');
     if (marca.cajaEncontrada === false && marca.estado === 'borrosa') {
       const trazoMedido =
-        mfFirma !== null && mfFirma.trazos > 0 && mfFirma.densidad >= umbralCampo * 0.6;
+        mfFirma !== null && mfFirma.trazos > 0 && mfFirma.densidad >= umbralTintaCampo * 0.6;
       if (!trazoMedido) base.banderas.push('forma_sin_caja');
     }
     // Diferencial SÍ/NO (v2 B3 recuperado en v3): ventanas IGUALES declaradas
@@ -2462,15 +2491,17 @@ async function evaluarCampo(
         base.banderas.push(`si_no_diferencial_${lado}`);
       }
     }
-    const diligenciado = valorSiNo !== null ? valorSiNo : ratio >= umbralCampo;
+    const diligenciado = valorSiNo !== null ? valorSiNo : ratio >= umbralTintaCampo;
     base.valor = diligenciado;
     base.origen = 'lectura';
-    base.conf = confPresencia(ratio, umbralCampo);
+    base.conf = confPresencia(ratio, umbralTintaCampo);
     const captura = previews ? cropDataUrl(tintaFuente, rectExhibicion) : null;
     base.crop = captura?.crop ?? null;
     base.crop_dims = captura?.dims ?? null;
-    const enBandaAlta = diligenciado && ratio <= umbralCampo * 1.4;
-    const enBandaBaja = !diligenciado && ratio >= umbralCampo * 0.6;
+    // r23: binario para firma — la banda de indeterminación queda solo para
+    // presencia/checkbox; una firma nunca se detiene por tinta.
+    const enBandaAlta = !esFirma && diligenciado && ratio <= umbralTintaCampo * 1.4;
+    const enBandaBaja = !esFirma && !diligenciado && ratio >= umbralTintaCampo * 0.6;
     // Discordancia tinta ↔ forma: la señal más barata contra el falso
     // positivo (umbral mal calibrado, flash, etiqueta impresa contada).
     const formaDiscrepa =
@@ -2494,13 +2525,11 @@ async function evaluarCampo(
     // Corrección de la auditoría con variantes reales (v3.2.0, prueba pag-01..
     // 03 + variantes sintéticas): rúbrica PRESENTE con trazos detectados pero
     // ratio de tinta por debajo del umbral (rúbrica plana que el filtro de
-    // líneas combinadas elimina, o trazo ultrafino antialiaseado). Reportar
-    // eso como no_encontrado («firma ausente») MIENTE con la rúbrica a la
-    // vista — el motor jamás escoge en silencio entre dos señales
-    // contradictorias: bandera firma_dudosa + revisión honesta. Piso de
-    // ratio ≥ 0.001 (≈20 px de tinta en la canónica): evita disparar la
-    // bandera por 1-2 specks de polvo (trazos aislados sin tinta real).
-    let firmaDudosa = false;
+    // líneas combinadas elimina, o trazo ultrafino antialiaseado). r23 conserva
+    // la bandera como DIAGNÓSTICO (rúbrica vista con tinta baja), pero ya no
+    // fuerza revisión: la firma es binaria por el piso de tinta. Piso de ratio
+    // ≥ 0.001 (≈20 px de tinta en la canónica): evita disparar la bandera por
+    // 1-2 specks de polvo (trazos aislados sin tinta real).
     // Ronda #35: ¿la zona medida está SOBRE PAPEL? La guarda corre SIEMPRE —no depende del
     // kill-switch `medicionBruta`, que apaga DIAGNÓSTICO, no decisiones— y jamás convierte un
     // `no_encontrado` en ok: solo quita el `ok` (regla 7, misma bandera nombrada que el arnés).
@@ -2531,9 +2560,8 @@ async function evaluarCampo(
         base.banderas.push('trazos_insuficientes');
         trazosInsuficientes = true;
       }
-      if (mf.trazos > 0 && !diligenciado && ratio >= 0.001 && ratio < umbralCampo * 0.6) {
+      if (mf.trazos > 0 && !diligenciado && ratio >= 0.001 && ratio < PISO_TINTA_FIRMA * 0.6) {
         base.banderas.push('firma_dudosa');
-        firmaDudosa = true;
       }
     }
 
@@ -2542,7 +2570,6 @@ async function evaluarCampo(
       enBandaBaja ||
       formaDiscrepa ||
       (trazosInsuficientes && !firmaVacia) ||
-      firmaDudosa ||
       fondoNoEsPapel ||
       anclaLocalIncoherente
     ) {
@@ -4433,7 +4460,8 @@ export function proyectarPorArnes(
         r.negro_rect = bruto.negro_rect;
       }
     }
-    const umbral = umbralEfectivo(campo, opts?.herencia);
+    const esFirmaCampo = campo.tipo === 'firma' || campo.firma_esperada === true;
+    const umbral = umbralTinta(campo, opts?.herencia);
     const diligenciado = ratio >= umbral;
     r.valor = diligenciado;
     r.conf = confPresencia(ratio, umbral);
@@ -4442,8 +4470,10 @@ export function proyectarPorArnes(
       r.crop = cap?.crop ?? null;
       r.crop_dims = cap?.dims ?? null;
     }
+    // r23: la banda de indeterminación no aplica a firmas (binarias por tinta).
     const enBanda =
-      (diligenciado && ratio <= umbral * 1.4) || (!diligenciado && ratio >= umbral * 0.6);
+      !esFirmaCampo &&
+      ((diligenciado && ratio <= umbral * 1.4) || (!diligenciado && ratio >= umbral * 0.6));
     if (enBanda) {
       if (!r.banderas.includes('umbral_al_borde')) r.banderas.push('umbral_al_borde');
       r.estado = 'requiere_revision';
@@ -4453,7 +4483,7 @@ export function proyectarPorArnes(
     // Misma doctrina que la pasada normal para firmas: métricas de trazo y la
     // exigencia `min_trazos` del molde. Una firma obligatoria sin trazos es
     // «falta firma» (advertencia archivable), no un ok silencioso.
-    if (campo.tipo === 'firma' || campo.firma_esperada === true) {
+    if (esFirmaCampo) {
       // Ronda #35 — la MISMA guarda de fondo que la pasada normal: la posición vino
       // proyectada, pero el negro se mide sobre el bitmap de ESTA imagen.
       const fondo = medirFondoZona(rec.crop);
@@ -4620,28 +4650,25 @@ export function aplicarEscalonTinta(
     // una sombra de hoja agrupa tantos como una rúbrica. Si el fondo de la zona no es
     // papel, el «ok por tinta» no afirma nada (regla 7).
     const fondo = medirFondoZona(rec.crop);
-    const umbral = umbralEfectivo(campo, opts?.herencia);
+    const umbral = umbralTinta(campo, opts?.herencia);
     // `min_trazos` del molde manda; si no lo declaró, el piso de la casa es DOS
     // (una rúbrica no es un palo: decisión del dueño 2026-11-30). El detector publica
     // candidatos con 1 trazo para que se VEAN, pero no los llama firma.
     const trazosMin = campo.min_trazos ?? RUBRICA_FIRMA_MIN_TRAZOS;
-    // Cierre = banda + trazos del molde + tinta sobre el umbral + mínima geometría
+    // Cierre = banda + trazos del molde + tinta sobre el piso r23 + mínima geometría
     // de rúbrica (denso > 0 y aislamiento alto: una mancha pegada a texto no cierra).
+    // La banda 1,4× ya no aplica: una firma con tinta sobre el piso no se detiene.
     const bloqueado =
       opts?.sinAnclas === true ||
       elegido.trazos < trazosMin ||
       mf.trazos < trazosMin ||
       ratio < umbral ||
-      ratio <= umbral * 1.4 ||
       elegido.aislamiento < RUBRICA_AISLAMIENTO_MIN ||
       fondo.fueraDePapel;
     if (bloqueado) {
       if (opts?.sinAnclas) r.banderas.push('rubrica_sin_anclas');
       if (elegido.trazos < trazosMin || mf.trazos < trazosMin) {
         if (!r.banderas.includes('trazos_insuficientes')) r.banderas.push('trazos_insuficientes');
-      }
-      if (ratio < umbral * 1.4) {
-        if (!r.banderas.includes('umbral_al_borde')) r.banderas.push('umbral_al_borde');
       }
       if (elegido.aislamiento < RUBRICA_AISLAMIENTO_MIN) {
         if (!r.banderas.includes('rubrica_poco_aislada')) r.banderas.push('rubrica_poco_aislada');

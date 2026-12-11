@@ -12,6 +12,7 @@
 
 import { describe, expect, test } from 'bun:test';
 
+import { PISO_TINTA_FIRMA } from '@molde-suite/scanner-core/molde/universal-engine';
 import { resumir } from '@/lib/documento/molde/evaluacion';
 import type {
   MoldeUniversal,
@@ -56,7 +57,7 @@ const MOLDE = {
     { id: 'firma_der', etiqueta: 'Firma derecha', tipo: 'firma' },
     { id: 'concepto', etiqueta: 'Concepto', tipo: 'texto' },
   ],
-  herencia: { firma: { umbral: 0.03 } },
+  herencia: { firma: { umbral: 0.03 }, texto: { umbral: 0.04 } },
 } as unknown as MoldeUniversal;
 
 const fila = (res: ReturnType<typeof resumir>, id: string) =>
@@ -96,9 +97,10 @@ describe('proyección del puente: las cifras del motor sobreviven', () => {
     expect(fila(res, 'firma_izq')?.fuente).toBe('tinta');
   });
 
-  test('ratio medido + umbral EFECTIVO: del campo si declara, de la herencia si no', () => {
+  test('ratio medido + umbral EFECTIVO r23: la firma publica el piso del motor, no el del molde', () => {
     expect(fila(res, 'firma_izq')?.ratio).toBe(0.047);
-    expect(fila(res, 'firma_izq')?.umbral).toBe(0.02);
+    expect(fila(res, 'firma_izq')?.umbral).toBe(PISO_TINTA_FIRMA);
+    expect(fila(res, 'firma_izq')?.umbral).not.toBe(0.02);
     expect(fila(res, 'firma_der')?.umbral ?? null).toBeNull();
     // `tinta` (booleano) sigue siendo lo que pinta el overlay: convive con `ratio`.
     expect(fila(res, 'firma_izq')?.tinta).toBe(true);
@@ -147,12 +149,16 @@ describe('proyección del puente: las cifras del motor sobreviven', () => {
     expect(fila(res, 'firma_der')?.rect_muestra).toBeUndefined();
   });
 
-  test('el umbral heredado vale cuando el campo no lo declara', () => {
+  test('un campo no-firma sin umbral hereda el del tipo; la firma ya no hereda (r23)', () => {
     const res2 = resumir(
       MOLDE,
-      corrida([campo({ id: 'firma_der', ratio: 0.05, fuente: 'tinta' })]),
+      corrida([
+        campo({ id: 'firma_der', ratio: 0.05, fuente: 'tinta' }),
+        campo({ id: 'concepto', tipo: 'texto', ratio: 0.05, fuente: 'tinta' }),
+      ]),
     );
-    expect(fila(res2, 'firma_der')?.umbral).toBe(0.03);
+    expect(fila(res2, 'firma_der')?.umbral).toBe(PISO_TINTA_FIRMA);
+    expect(fila(res2, 'concepto')?.umbral).toBe(0.04);
   });
 });
 

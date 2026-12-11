@@ -19,7 +19,7 @@
 // FASE B2/B4 del blueprint DLA intactas: segunda opinión ONNX para casillas
 // dudosas y bandera de presencia manuscrita (señales, nunca veredictos).
 
-import { evaluarDocumentoUniversal, umbralEfectivo } from '@molde-suite/scanner-core/molde/universal-engine';
+import { evaluarDocumentoUniversal, umbralTinta } from '@molde-suite/scanner-core/molde/universal-engine';
 import {
   votosRefPorPaginaDe,
   type MoldeUniversal,
@@ -103,12 +103,12 @@ function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): Re
       // tiraba. Se copian crudas —la presentación decide qué se muestra— para
       // que en el teléfono se pueda leer WHY cayó el campo, no solo que cayó.
       // `tinta` se conserva: el overlay pinta por el booleano, el forense por el
-      // número. `umbral` es el EFECTIVO (campo → herencia → 0,02), el mismo que
-      // usó el motor, no el que escribió el dueño a mano.
+      // número. `umbral` es el EFECTIVO (firma → piso r23; resto → campo → herencia
+      // → 0,02), el mismo que usó el motor, no el que escribió el dueño a mano.
       ...(typeof c.ratio === "number"
         ? {
             ratio: c.ratio,
-            umbral: def ? umbralEfectivo(def, molde.herencia) : null,
+            umbral: def ? umbralTinta(def, molde.herencia) : null,
           }
         : {}),
       ...(typeof c.ratio_rect === "number" ? { ratio_rect: c.ratio_rect } : {}),
