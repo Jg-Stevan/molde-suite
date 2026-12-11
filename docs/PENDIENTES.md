@@ -154,5 +154,9 @@ Este archivo ya no lo delega.
   > 0 trazos no se declara ausencia (podría ser una rúbrica mínima). Decidir si se quiere un
   criterio de «trazo espurio» por densidad/extensión — exige medirlo contra firmas reales
   pequeñas antes de tocar el motor.
+- **Pasada física con el piso r23 (0,003).** Medido en laboratorio (GEN-CMP-F-05 `ok` 0,00677;
+  vacía 02 `firma_pendiente` 0,000026; 0 falsos ok). Falta confirmar en el A56 con v1.7.7 que
+  una firma real de bolígrafo cierra limpia en Studio-Tamiz y que una hoja vacía sale roja;
+  si el dispositivo mide por encima, actualizar la ficha de sensibilidad, no el piso.
 - **Infra abierta.** Studio en :3000 y Tamiz en :3100 corriendo en background; tunnels adb
   al A56 montados (`tcp:9223` ↔ `chrome_devtools_remote` y `tcp:3100`).

@@ -29,7 +29,7 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { umbralEfectivo } from '@/lib/molde/universal-engine';
+import { umbralTinta } from '@/lib/molde/universal-engine';
 import { NOMBRE_TIPO, TIPOS } from '@/lib/molde/tipos-campo';
 import { faroDesdeRect } from '@/lib/molde/geometria-editor';
 import { problemasEstructurales } from '@/lib/molde/gate-lectura';
@@ -771,25 +771,33 @@ export default function TabPropiedades({
               <div className="flex items-center justify-between">
                 <Label htmlFor="insp-umbral" className="text-[11px] text-slate-400">
                   {/* v3.3.0 (F9): el campo puede heredar el umbral del tipo —
-                      el inspector muestra el EFECTIVO del motor. */}
-                  Umbral tinta: <span className="font-mono text-indigo-400">{umbralEfectivo(campoSel, molde?.herencia).toFixed(3)}</span>
+                      el inspector muestra el EFECTIVO del motor. r23: una firma
+                      se decide con el piso binario del motor; el molde manda en
+                      `min_trazos`, no en este control. */}
+                  {campoSel.tipo === 'firma' ? 'Piso tinta (firma): ' : 'Umbral tinta: '}
+                  <span className="font-mono text-indigo-400">{umbralTinta(campoSel, molde?.herencia).toFixed(3)}</span>
                 </Label>
-                <button
-                  type="button"
-                  onClick={() => void onSugerirUmbral()}
-                  className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-300 transition hover:bg-slate-800"
-                  title="Calcula el umbral a partir de los ratios de tinta medidos en las corridas guardadas (trazo más fino × 0.7)"
-                >
-                  ✨ Sugerir umbral
-                </button>
+                {campoSel.tipo !== 'firma' && (
+                  <button
+                    type="button"
+                    onClick={() => void onSugerirUmbral()}
+                    className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-300 transition hover:bg-slate-800"
+                    title="Calcula el umbral a partir de los ratios de tinta medidos en las corridas guardadas (trazo más fino × 0.7)"
+                  >
+                    ✨ Sugerir umbral
+                  </button>
+                )}
               </div>
               <Slider
                 id="insp-umbral"
-                value={[umbralEfectivo(campoSel, molde?.herencia)]}
+                value={[umbralTinta(campoSel, molde?.herencia)]}
                 min={0.001}
                 max={0.4}
                 step={0.001}
-                onValueChange={(v) => onUpdate(campoSel.id, { umbral: v[0] })}
+                disabled={campoSel.tipo === 'firma'}
+                onValueChange={(v) => {
+                  if (campoSel.tipo !== 'firma') onUpdate(campoSel.id, { umbral: v[0] });
+                }}
               />
             </div>
             <div className="space-y-1">

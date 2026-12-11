@@ -49,7 +49,7 @@ reporta como incierto; jamás se rellena “a ojo”**.
 | --- | --- |
 | No puede medir píxeles ni calibrar zonas | Usa `estrategia: "ancla_relacional"` + `zona_busqueda` aproximada + `relacion` + `extraccion`. La geometría fina la aporta el OCR en ejecución. |
 | Lee rótulos que no existen (los inventa) | Prohibido: todo `texto` de ancla debe verse **literalmente** en la imagen. Si el OCR puede confundirlo, añade `variantes` (identificación) o `ancla_respaldo` (campo). |
-| No puede decidir cuánta tinta es “firma” | `tipo: "firma"` + `firma_esperada: true` + `umbral` conservador (0.02). El umbral fino se calibra después con ejemplos (Studio o sonda). |
+| No puede decidir cuánta tinta es “firma” | `tipo: "firma"` + `firma_esperada: true`: el motor decide con el piso binario `PISO_TINTA_FIRMA` (0,003 desde r23) y el molde manda en `min_trazos`. El `umbral` solo calibra campos no-firma. |
 | No puede leer manuscrito | Marca `htr: true`. Esos campos quedan siempre en revisión humana; es comportamiento correcto, no un fallo. |
 | No conoce el corpus real | El molde se valida contra fotos reales con `scripts/verificar-impresos.ts --corpus "<ruta>"` **antes** de darlo por bueno. |
 
@@ -319,7 +319,7 @@ Snippets opcionales (van dentro del objeto raíz):
 | `tipo` | `texto` \| `presencia` \| `firma` \| `checkbox` | **sí** | `texto` = OCR; los otros = medición de tinta. |
 | `estrategia` | `zona_fija` \| `ancla_relativa` \| `ancla_relacional` | **sí** | Desde chat usa `ancla_relacional` (las otras dos necesitan calibración en Studio). |
 | `zona` | `{x,y,w,h}` números | **sí** | En `ancla_relacional` es «finura»: `{0,0,0,0}` = heredar el candidato. |
-| `umbral` | número en [0,1] | **sí**, salvo `herencia[tipo].umbral` | Densidad de tinta. Los moldes reales usan `0.02`. |
+| `umbral` | número en [0,1] | **sí**, salvo `herencia[tipo].umbral` | Densidad de tinta para `texto`/`presencia`/`checkbox`. Los moldes reales usan `0.02`. **Desde r23 no decide la tinta de `tipo: firma`**: ahí el motor usa `PISO_TINTA_FIRMA` (0,003) y el molde solo aporta `min_trazos`. |
 | `obligatorio` | boolean | no (recomendado) | Un obligatorio ausente de verdad ⇒ `RECHAZADA`; incierto ⇒ revisión. |
 | `ancla` | `{texto, rect?, desambiguadores?}` | **sí** en estrategias con ancla | `texto` literal de la imagen, no vacío. `rect` es opcional (solo dibujo/fallback); sin él, si el ancla no aparece en el OCR el campo queda incierto. |
 | `ancla_respaldo` | string | no | Grafía alternativa del rótulo cuando la principal no aparece. |
@@ -358,7 +358,7 @@ Banderas de campo que pueden aparecer en `banderas[]`:
 | `rubrica_sin_anclas` | La página salió `documento_no_identificado`: el escalón de tinta **no** puede cerrar OK (sin anclas no hay banda fiable). |
 | `trazos_insuficientes` | Clúster con menos trazos que `min_trazos`. |
 | `rubrica_poco_aislada` | Blanco insuficiente alrededor del clúster (`aislamiento < 0,55`): está pegado a texto o líneas impresas ⇒ no cierra OK. |
-| `umbral_al_borde` | Densidad de tinta al borde del `umbral` ⇒ ámbar «REVISAR». |
+| `umbral_al_borde` | **Retirada en r23 (2026-12-11).** Densidad de tinta al borde del `umbral` ⇒ ámbar «REVISAR». El motor y el arnés ya no la emiten para firmas: una firma sobre `PISO_TINTA_FIRMA` es `ok` sin revisión por tinta. |
 | `arnes_escala_por_recorte` | El arnés relajó la banda de escala Y (0,5–1,8 en vez de 0,7–1,3) **porque la página venía marcada como recortada**. Sin señal de recorte los topes viejos siguen intactos. |
 | `ubicacion_aproximada` | Campo con `aproximada:true`: rect de plantilla **etiquetado**, no dibujado ⇒ insignia «UBICACIÓN APROXIMADA». |
 | `arnes_geometria_insuficiente` | El arnés no pudo reubicar (soporte o afín insuficientes): queda en plantilla, no se pinta. **No aparece** si la caja la puso la impresión del papel (`recorte_guiado_por_*` / `recorte_confirmado_por_papel`): esa ubicación no depende del modelo global. |
@@ -400,7 +400,8 @@ aditivas, SOLO en campos `tipo:'firma'` con rect medible):
 | `negro_banda` | Fracción de píxeles con gris < 128 de la **banda que deja el rótulo** (`rectTintaEfectivo`), o sea la zona donde realmente se midió `ratio` (ronda #35). | **Sí decide**, y solo para negar: sobre `PISO_NO_PAPEL` la caja no afirma firma. |
 
 **`ratio_rect` y `negro_rect` no tocan el veredicto** (decisión del dueño: «informativa,
-veredicto intacto»): `diligenciado` sigue siendo `ratio >= umbralEfectivo`. Se apagan con
+veredicto intacto»): `diligenciado` es `ratio >= umbralTinta(campo)` — firma → `PISO_TINTA_FIRMA`
+(0,003 desde r23); resto → campo → herencia → 0,02. Se apagan con
 `opts.medicionBruta:false` y entonces las claves quedan **ausentes**, no `null`.
 `negro_banda` comparte el apagado de la CLAVE, no el de la DECISIÓN: con
 `medicionBruta:false` el número desaparece del acta pero `firma_fuera_de_papel` y su

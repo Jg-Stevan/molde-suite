@@ -84,7 +84,7 @@ import {
   patronEfectivo,
   rectTintaEfectivo,
   resolverRectCampo,
-  umbralEfectivo,
+  umbralTinta,
   vocabDeRotulos,
   type RectResuelto,
 } from '@molde-suite/scanner-core/molde/universal-engine';
@@ -764,7 +764,7 @@ function evaluarCampoFirma(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA,
   const z = banda ? grisEnZona(img, banda) : null;
   const ratio = banda ? tintaEnZona(img, banda) : null;
   const negro = z ? fraccionNegro(z.g) : null;
-  const umbral = umbralEfectivo(campo);
+  const umbral = umbralTinta(campo);
   const hayTinta = ratio !== null && ratio >= umbral;
   // Regla 7 aplicada a la tinta: una caja cuyo FONDO no es papel no puede afirmar rúbrica,
   // por densa que sea la «tinta» que le sale al binarizador adaptativo. Medido en el corpus
@@ -772,19 +772,15 @@ function evaluarCampoFirma(campo: CampoUniversal, lineas: LineaOcr[], img: RGBA,
   // del fondo es 0,553 y 0,971; sobre las cajas realmente papeleras no pasa de 0,081 (fotos
   // de comprobante) y 0,041 (escaneados). El corte deja 6,8× de margen a cada lado.
   const fondoNoEsPapel = negro !== null && negro > PISO_NO_PAPEL;
-  // Mismas ramas que el motor: trazo claro → ok; banda 0,6–1,4× el umbral →
-  // revisión honesta (un binario frío al borde miente por los dos lados);
-  // vacío obligatorio con ancla localizada → firma_pendiente (archivable).
+  // r23: la firma es BINARIA por tinta (piso de motor): sobre el piso → ok; bajo el
+  // piso → pendiente/ausente. No hay banda de indeterminación ni revisión por tinta.
   let estado: ResultadoCampoUniversal['estado'];
   if (fondoNoEsPapel) {
     estado = 'requiere_revision';
     banderas.push('firma_fuera_de_papel');
-  } else if (ratio !== null && ratio >= umbral * 1.4) {
+  } else if (ratio !== null && ratio >= umbral) {
     estado = 'ok';
     banderas.push('firma_con_tinta');
-  } else if (ratio !== null && ratio >= umbral * 0.6) {
-    estado = 'requiere_revision';
-    banderas.push('umbral_al_borde');
   } else if (campo.obligatorio === true) {
     estado = 'firma_pendiente';
     banderas.push('firma_pendiente');
@@ -823,7 +819,7 @@ function construirResumen(
   const porIdMolde = new Map(molde.campos.map((c) => [c.id, c]));
   const campos: ResumenMoldeCampo[] = filas.map((f) => {
     const def = porIdMolde.get(f.id);
-    const umbral = def ? umbralEfectivo(def) : 0.02;
+    const umbral = def ? umbralTinta(def) : 0.02;
     return {
       id: f.id,
       etiqueta: f.etiqueta,
@@ -1303,7 +1299,7 @@ async function verificarImagen(
           estado: f.estado,
           banderas: f.banderas,
           ratio: f.ratio ?? null,
-          umbral: def ? umbralEfectivo(def) : 0.02,
+          umbral: def ? umbralTinta(def) : 0.02,
           rect: f.rect ?? null,
           fuente: f.fuente ?? null,
           fondo: f.rect ? medianaEnZona(elegido.img, f.rect) : null,

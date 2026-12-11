@@ -485,7 +485,7 @@ const moldeAnclado = {
  *  `conFirma`, una rúbrica de trazos cortos en la franja de arriba (la única
  *  que se mide). El rótulo se dibuja como LETRAS (barras con huecos), no como
  *  un bloque sólido: un bloque de 23×12 lo borraría el filtro de líneas. */
-function paginaAnclada(conFirma: boolean): CanvasFalso {
+function paginaAnclada(conFirma: boolean, simple = false): CanvasFalso {
   const c = lienzo(232);
   for (let y = 40; y < Math.round(H * 0.55); y += 28) regla(c, y, 196);
   const rx0 = Math.round(ROTULO.x * W);
@@ -494,7 +494,11 @@ function paginaAnclada(conFirma: boolean): CanvasFalso {
     const bx = rx0 + 1 + i * 4;
     for (let y = ry0 + 1; y < ry0 + 12; y++) pincel(c, bx, y, 3, 0);
   }
-  if (conFirma) {
+  if (conFirma && simple) {
+    // r23: dos motas — un «trazo simple», no una rúbrica.
+    pincel(c, 120, 592, 4, 0);
+    pincel(c, 140, 600, 2, 0);
+  } else if (conFirma) {
     // Trazos cortos dentro de la franja medida, por encima del rótulo.
     for (let i = 0; i < 6; i++) pincel(c, 90 + i * 20, 590, 6, 0);
     for (let i = 0; i < 6; i++) pincel(c, 90 + i * 20, 604, 6, 0);
@@ -525,10 +529,14 @@ const lineaRotulo = {
   ],
 };
 
-async function correrAnclada(conFirma: boolean): Promise<ResultadoCampoUniversal> {
+async function correrAnclada(
+  conFirma: boolean,
+  moldeUsado: MoldeUniversal = moldeAnclado,
+  simple = false,
+): Promise<ResultadoCampoUniversal> {
   const res = await evaluarDocumentoUniversal(
-    [comoCanvas(paginaAnclada(conFirma))],
-    moldeAnclado,
+    [comoCanvas(paginaAnclada(conFirma, simple))],
+    moldeUsado,
     'firma-anclada.png',
     undefined,
     0,
@@ -699,5 +707,44 @@ describe('firma ancla_relacional sin relación: la plantilla NO se recorta', () 
     expect(firma.firma == null).toBe(true);
     expect(firma.crop).toBeNull();
     expect(firma.crop_dims).toBeNull();
+  }, 30_000);
+});
+
+// ---------------- r23: la firma es binaria por un piso de tinta del motor ----------------
+//
+// Dueño (2026-12-11): «definir el mínimo de tinta que tiene el recorte (el texto y la
+// línea), de ahí dejamos un espacio para que un simple trazo no cuente como firma;
+// después de ese espacio se declara firma. Una firma no entra a revisión: o hay trazo
+// o no hay trazo.» Medido 2026-12-11: vacío 0,000545–0,00152; firma real más pequeña
+// 0,00677 (GEN-CMP-F-05 con v1.7.7); piso 0,003 (2× sobre el vacío, 2,26× bajo la
+// firma). El molde sigue mandando en `min_trazos`, no en el umbral de tinta.
+
+describe('r23 — piso de tinta binario para firmas', () => {
+  beforeAll(() => {
+    configurarProveedorOcr({
+      ocrLines: async () => ({ lines: [lineaRotulo], conf: 0.95 }),
+      ocrTextoUnico: async () => ({ texto: 'Firma', conf: 0.95 }),
+    });
+  });
+
+  test('firma sobre el piso con umbral de molde alto (0,05) → ok, sin umbral_al_borde', async () => {
+    const moldeUmbralAlto = {
+      ...moldeAnclado,
+      campos: [{ ...moldeAnclado.campos[0], umbral: 0.05 }],
+    } as unknown as MoldeUniversal;
+    const firma = await correrAnclada(true, moldeUmbralAlto);
+    expect(firma.ratio!).toBeGreaterThan(0.01);
+    expect(firma.estado).toBe('ok');
+    expect(firma.valor).toBe(true);
+    expect(firma.banderas).not.toContain('umbral_al_borde');
+  }, 30_000);
+
+  test('trazo simple bajo el piso → falta firma, sin revisión por tinta', async () => {
+    const firma = await correrAnclada(true, moldeAnclado, true);
+    expect(firma.ratio!).toBeLessThan(0.003);
+    expect(firma.estado).toBe('firma_pendiente');
+    expect(firma.valor).toBe(false);
+    expect(veredictoDe(firma)).toBe('ausente');
+    expect(firma.banderas).not.toContain('umbral_al_borde');
   }, 30_000);
 });
