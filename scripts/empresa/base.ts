@@ -8,6 +8,8 @@
 //   bun scripts/empresa/base.ts --info           resume el contenido (SIN escribir)
 //   bun scripts/empresa/base.ts --mapa           puente verdad↔molde (H3/H4)
 //   bun scripts/empresa/base.ts --info --db <ruta>
+//   bun scripts/empresa/base.ts --semillar-generados <MANIFIESTO.json>  filas del
+//   diccionario para las hojas generadas (INSERT OR IGNORE, no borra nada)
 //
 // La ruta es `scripts/empresa/empresa.db` SALVO que se ponga `EMPRESA_DB=<ruta>` o
 // `--db <ruta>`. Existen porque medir contra la base del dueño es tocarle el archivo:
@@ -23,11 +25,11 @@
 import { Database } from 'bun:sqlite';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { GT_CAMPOS } from '../entrega/estructura/src/gt-campos.mjs';
 import {
-  GRUPO_FINO, MAPA_ID_GT_A_MOLDE, MOLDE_POR_TIPO, controlDeTipo, destinoDeCampo,
-  esObligatorio, leerMolde, moldeDeTipo, obligatoriosDelMolde, resumenMapa,
+  GRUPO_FINO, IDENTIFICADORES_POR_TIPO, MAPA_ID_GT_A_MOLDE, MOLDE_POR_TIPO, controlDeTipo,
+  destinoDeCampo, esObligatorio, leerMolde, moldeDeTipo, obligatoriosDelMolde, resumenMapa,
 } from './molde.ts';
 import { ORIGEN_FOTO_REPETIDA, type Match } from './cotejo.ts';
 
@@ -73,7 +75,13 @@ export const MATCH_POR_CAMPO: Record<string, Match> = {
   firma_pagador: 'firma',
 };
 
-const ESQUEMA = `
+// `diccionario` (2026-12-09): puente LECTURA → DESTINO para la simulación de entrega
+// física. Dado `(tipo, campo_id del MOLDE, valor)` leído en el papel, dice a qué cliente
+// pertenece y dónde se guarda si el veredicto es válido. Se siembra SOLO con sintéticos
+// (D3: los papeles GT son de gente real y no se asignan a un cliente Demo); un papel no
+// registrado no resuelve destino → revisión. Exportado para que los tests monten su
+// `:memory:` con EL esquema y no una copia.
+export const ESQUEMA = `
 CREATE TABLE IF NOT EXISTS empresa (
   id TEXT PRIMARY KEY, nombre TEXT NOT NULL, cif TEXT, direccion TEXT
 );
@@ -105,7 +113,74 @@ CREATE TABLE IF NOT EXISTS ticket (
   cliente_id TEXT REFERENCES cliente(id), title TEXT, content TEXT,
   status TEXT, priority TEXT, tipo_documento TEXT, creado_en TEXT DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS diccionario (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tipo TEXT NOT NULL,
+  campo_id TEXT NOT NULL,
+  valor TEXT NOT NULL,
+  cliente_id TEXT REFERENCES cliente(id),
+  destino TEXT,
+  nota TEXT,
+  UNIQUE (tipo, campo_id, valor)
+);
 `;
+
+// ── el GT real también entra al diccionario (2026-12-09) ─────────────────────
+
+/** Carpeta del banco local → tipo de molde. Es la misma convención de carpetas que
+ *  usa el arnés (`verificar-impresos.ts`): el prefijo de la ruta del GT
+ *  (`01-RECIBO-DE-PAGO/…`) dice qué papel es, sin duplicar la tabla en cada script. */
+export const TIPO_POR_CARPETA: Record<string, string> = {
+  '01-RECIBO-DE-PAGO': 'recibo_pago',
+  '02-RECIBO-DE-ENTREGA': 'comprobante_entrega',
+};
+
+/** `sellar()` exige «% Demo %» en todo cliente, y el dueño decidió que los papeles GT
+ *  tengan un cliente sintético PARA ESA PERSONA: el nombre se deriva del GT en runtime
+ *  (sin retranscribir datos reales en el código fuente — viene del import de
+ *  `GT_CAMPOS`) y lleva el token en medio para que sea visiblemente de prueba.
+ *  «Andrés Molina Castaño» → «Andrés Demo Molina Castaño». La rama de una palabra
+ *  termina en «GT» porque el LIKE de `sellar` pide espacio a AMBOS lados: «X Demo» a
+ *  secas no contiene « Demo » y rompería la huella. */
+export function nombreSinteticoGT(nombre: string): string {
+  const corte = nombre.indexOf(' ');
+  return corte > 0 ? `${nombre.slice(0, corte)} Demo ${nombre.slice(corte + 1)}` : `${nombre} Demo GT`;
+}
+
+export type SemillaGT = {
+  tipo: string; numero: string; clienteId: string; nombre: string; destino: string;
+};
+
+/** Las filas del GT curado como `(tipo, número, cliente sintético, destino)`, para que
+ *  `resolverDestino` devuelva un destino cuando el papel resuelto sea del GT. Pura y
+ *  deduplicada por `(tipo, número)`: las fotos -02/-03 del papel -01 son el MISMO
+ *  recibo (GT_ALIAS) y el diccionario tiene UNIQUE(tipo,campo_id,valor). El tipo sale
+ *  del prefijo de carpeta vía `TIPO_POR_CARPETA`; las claves no mapeadas y las filas
+ *  sin persona o sin número se ignoran. */
+export function filasGT(): SemillaGT[] {
+  const filas: SemillaGT[] = [];
+  const vistos = new Set<string>();
+  for (const [clave, campos] of Object.entries(GT_CAMPOS)) {
+    const tipo = TIPO_POR_CARPETA[clave.split('/')[0] ?? ''];
+    if (!tipo) continue;
+    const recibo = tipo === 'recibo_pago';
+    const persona = recibo ? campos.pagador_nombre : campos.nombre_comprador;
+    const numero = recibo ? campos.numero_recibo : campos.numero_operacion;
+    if (!persona || !numero) continue;
+    const dedupe = `${tipo}|${numero}`;
+    if (vistos.has(dedupe)) continue;
+    vistos.add(dedupe);
+    const clienteId = `GT-${numero}`;
+    filas.push({
+      tipo,
+      numero,
+      clienteId,
+      nombre: nombreSinteticoGT(persona),
+      destino: recibo ? `clientes/${clienteId}` : `clientes/${clienteId}/entregas`,
+    });
+  }
+  return filas;
+}
 
 /** Semilla sintética: 5 clientes y sus recibos, con la verdad declarada ANTES de
  *  que el OCR opine. Generar el papel desde estos datos es lo que hace la
@@ -127,6 +202,7 @@ export const CLIENTES: {
 }));
 
 const NUMEROS_RECIBO = ['REC-DEMO-0001', 'REC-DEMO-0002', 'REC-DEMO-0003', 'REC-DEMO-0004', 'REC-DEMO-0005'];
+const NUMEROS_ENTREGA = ['ENT-DEMO-0001', 'ENT-DEMO-0002', 'ENT-DEMO-0003', 'ENT-DEMO-0004', 'ENT-DEMO-0005'];
 const IMPORTES = ['1.250,00 €', '3.480,75 €', '990,40 €', '12.000,00 €', '475,60 €'];
 const LETRAS = [
   'mil doscientos cincuenta euros',
@@ -140,8 +216,10 @@ const LETRAS = [
  *  No está en `ESQUEMA` a propósito: si estuviera, cualquier `abrir()` (por ejemplo un
  *  `--info`) la crearía en una base ajena y el sello se volvería meaningless. La escribe
  *  SOLO `crear()`. Quien levanta `scripts/gestor/ciclo.ts` la lee antes de sembrar nada
- *  (H5): sobre una base sin sello, el ciclo se niega y no toca el archivo. */
-const SELLO = `CREATE TABLE sello_demo (
+ *  (H5): sobre una base sin sello, el ciclo se niega y no toca el archivo.
+ *  `IF NOT EXISTS` (2026-12-09): `--sellar` crashaba (`table sello_demo already exists`)
+ *  sobre una base que `--crear` ya había sellado — el sello es idempotente, la tabla también. */
+const SELLO = `CREATE TABLE IF NOT EXISTS sello_demo (
   origen TEXT PRIMARY KEY, nota TEXT, creado_en TEXT DEFAULT (datetime('now'))
 );`;
 
@@ -169,7 +247,7 @@ export function abrir(opts: { soloLectura?: boolean } = {}): Database {
 
 export function crear(): Database {
   const db = abrir();
-  for (const t of ['lectura', 'corrida', 'ticket', 'campo_esperado', 'documento', 'cliente', 'empresa']) {
+  for (const t of ['diccionario', 'lectura', 'corrida', 'ticket', 'campo_esperado', 'documento', 'cliente', 'empresa']) {
     db.exec(`DELETE FROM ${t};`);
     db.exec(`DELETE FROM sqlite_sequence WHERE name='${t}';`);
   }
@@ -213,6 +291,57 @@ export function crear(): Database {
     for (const [campo, valor] of filas) {
       insCampo.run(id, campo, valor, obligRecibo.has(campo) ? 1 : 0, MATCH_POR_CAMPO[campo] ?? 'exacto');
     }
+  });
+
+  // -- los comprobantes de entrega sintéticos (2026-12-09): el ejemplo del dueño es
+  // «el comprobante de entrega es de cliente X» — sin un papel de comprobante POR
+  // CLIENTE la semilla no puede demostrar su propio caso. Misma regla: la verdad se
+  // declara ANTES de que el OCR opine, y la obligatoriedad se deriva del molde (H3).
+  const obligComp = obligatoriosDelMolde('comprobante_entrega');
+  CLIENTES.forEach((c, i) => {
+    const id = `DEMO-COMP-${c.id}`;
+    insDoc.run(id, 'comprobante_entrega', c.id, `demo-comp-${c.id.toLowerCase()}.png`, `variante entrega ${i + 1}`, 'sintetico');
+    const [calle, numero] = descomponerDireccion(c.direccion);
+    const filas: [string, string | null][] = [
+      ['nombre_comprador', c.nombre],
+      ['documento_comprador', c.documento],
+      ['telefono', c.telefono],
+      ['calle', calle],
+      ['numero_direccion', numero],
+      ['articulo', `Equipo Demo ${NUMEROS_ENTREGA[i]}`],
+      ['numero_operacion', NUMEROS_ENTREGA[i]],
+      ['descripcion', `Entrega Demo del ${NUMEROS_ENTREGA[i]} a ${c.nombre} (pedido FAC-DEMO-000${i + 1}).`],
+      ['firma_comprador', null],
+      ['fecha_entrega', `2026-04-0${i + 1}`],
+    ];
+    for (const [campo, valor] of filas) {
+      insCampo.run(id, campo, valor, obligComp.has(campo) ? 1 : 0, campo === 'fecha_entrega' ? 'fecha' : 'contiene');
+    }
+  });
+
+  // -- el diccionario (puente LECTURA → DESTINO): dado el campo identificador del molde
+  // leído en el papel, a qué cliente pertenece y dónde se guarda si el veredicto es
+  // válido. El campo identificador sale de IDENTIFICADORES_POR_TIPO (una sola verdad).
+  const insDic = db.prepare(
+    'INSERT INTO diccionario (tipo, campo_id, valor, cliente_id, destino) VALUES (?,?,?,?,?)',
+  );
+  const [campoRecibo] = IDENTIFICADORES_POR_TIPO.recibo_pago;
+  const [campoEntrega] = IDENTIFICADORES_POR_TIPO.comprobante_entrega;
+  CLIENTES.forEach((c, i) => {
+    insDic.run('recibo_pago', campoRecibo, NUMEROS_RECIBO[i], c.id, `clientes/${c.id}`);
+    insDic.run('comprobante_entrega', campoEntrega, NUMEROS_ENTREGA[i], c.id, `clientes/${c.id}/entregas`);
+  });
+
+  // Los clientes sintéticos del GT (2026-12-09): D3 se respeta — los `documento` del GT
+  // siguen con `cliente_id = null` (gente real, no clientes Demo); lo que apunta al
+  // cliente sintético es SOLO el diccionario. INSERT explícito de columnas: empresa,
+  // cif, teléfono y dirección quedan NULL — no se inventan datos de empresa para gente
+  // del GT. La serie `CC 920000000x` es correlativa determinista y visiblemente de
+  // prueba (la `9100…` ya es la de los Demo).
+  const insCliGT = db.prepare('INSERT INTO cliente (id, nombre, documento, ficticio) VALUES (?,?,?,1)');
+  filasGT().forEach((f, i) => {
+    insCliGT.run(f.clienteId, f.nombre, `CC 920000000${i + 1}`);
+    insDic.run(f.tipo, IDENTIFICADORES_POR_TIPO[f.tipo][0], f.numero, f.clienteId, f.destino);
   });
 
   // -- los reales: el GT curado del repo, sin retranscribir nada --
@@ -277,6 +406,14 @@ export function origenDeFilaGT(hoja: string, clave: string, origenDocReal: strin
   return hoja === clave ? origenDocReal : ORIGEN_FOTO_REPETIDA;
 }
 
+/** «Calle Falsa 123» → ['Calle Falsa', '123']: el molde v2 del comprobante declara la
+ *  calle y el número por separado (`calle`, `numero_direccion`); las direcciones
+ *  sintéticas de `CLIENTES` son «<calle> <número>». */
+function descomponerDireccion(direccion: string): [string, string] {
+  const corte = direccion.lastIndexOf(' ');
+  return corte > 0 ? [direccion.slice(0, corte), direccion.slice(corte + 1)] : [direccion, ''];
+}
+
 /** #60 — `scripts/empresa/generar.ts` se niega a escribir donde no hay sello, y esta base
  *  se sembró ANTES de que `sello_demo` existiera: contenido de demo, papeleta de demo.
  *  `--sellar` no siembra ni borra nada; comprueba la HUELLA (empresa E1, clientes con el
@@ -297,12 +434,103 @@ export function sellar(db: Database): string[] {
     .prepare("SELECT COUNT(*) n FROM documento WHERE id NOT LIKE 'DEMO-%' AND id NOT LIKE 'GT-%' AND id NOT LIKE 'GEN-%'")
     .get() as { n: number }).n;
   if (sueltos) fallos.push(`${sueltos} documentos que no salen de esta semilla (DEMO-*/GT-*/GEN-*)`);
+  // Huella del diccionario (2026-12-09): toda fila debe apuntar a un cliente existente.
+  // Solo se exige si la tabla está — una base sellada ANTES de esta fecha no la tiene.
+  const tieneDic = db
+    .prepare("SELECT 1 t FROM sqlite_master WHERE type='table' AND name='diccionario'")
+    .get();
+  if (tieneDic) {
+    const huerfanos = (db
+      .prepare('SELECT COUNT(*) n FROM diccionario d LEFT JOIN cliente c ON c.id = d.cliente_id WHERE c.id IS NULL')
+      .get() as { n: number }).n;
+    if (huerfanos) fallos.push(`${huerfanos} filas de diccionario sin cliente existente`);
+  }
   if (fallos.length) return fallos;
   db.exec(SELLO);
   db.prepare('INSERT OR REPLACE INTO sello_demo (origen,nota) VALUES (?,?)').run(
     'demo', 'sello añadido con `base.ts --sellar` sobre la base ya sembrada (huella verificada: E1, clientes Demo, documentos DEMO/GT/GEN)',
   );
   return [];
+}
+
+/** `--semillar-generados <MANIFIESTO.json>` (2026-12-09): los números de las hojas
+ *  generadas (`REC-2026-xxxx`/`OP-2026-xxxx`) viven en el manifiesto LOCAL del banco de
+ *  imágenes (fuera del repo). Sembrarlos a mano no escala y versionarlos en el repo
+ *  violaría la privacidad: el manifiesto es la fuente, la base es el destino. No borra
+ *  nada — `INSERT OR IGNORE` — así que correrlo dos veces no duplica filas. */
+function semillarGenerados(rutaManifiesto: string): void {
+  type FilaManifiesto = {
+    documento_id?: string; tipo?: string; cliente_id?: string;
+    verdad?: Record<string, string | null>;
+  };
+  let leido: { filas?: FilaManifiesto[] };
+  try {
+    leido = JSON.parse(readFileSync(rutaManifiesto, 'utf8'));
+  } catch {
+    console.error(`no se puede leer el manifiesto ${rutaManifiesto}`);
+    process.exitCode = 2;
+    return;
+  }
+  const filas = leido && Array.isArray(leido.filas) ? leido.filas : null;
+  if (!filas) {
+    console.error(`el manifiesto ${rutaManifiesto} no tiene una clave "filas" (array)`);
+    process.exitCode = 2;
+    return;
+  }
+  // La sonda es de LECTURA a propósito: `abrir()` en escritura crea las tablas que
+  // falten, y un manifiesto no autoriza a escribir en una base que no existe o que no
+  // es la de demo (sin diccionario no hay puente que sembrar).
+  let sonda: Database;
+  try {
+    sonda = abrir({ soloLectura: true });
+  } catch {
+    console.error(`no existe la base ${RUTA_DB} — siémbrala con \`--crear\` antes de \`--semillar-generados\``);
+    process.exitCode = 2;
+    return;
+  }
+  const tieneDic = sonda
+    .prepare("SELECT 1 t FROM sqlite_master WHERE type='table' AND name='diccionario'")
+    .get();
+  sonda.close();
+  if (!tieneDic) {
+    console.error(`la base ${RUTA_DB} no tiene la tabla diccionario — siémbrala con \`--crear\``);
+    process.exitCode = 2;
+    return;
+  }
+
+  const db = abrir();
+  const insDic = db.prepare(
+    'INSERT OR IGNORE INTO diccionario (tipo, campo_id, valor, cliente_id, destino, nota) VALUES (?,?,?,?,?,?)',
+  );
+  const existeCli = db.prepare('SELECT 1 t FROM cliente WHERE id = ?');
+  let sembradas = 0;
+  let ignoradas = 0;
+  const omitidas: string[] = [];
+  for (const fila of filas) {
+    const tipo = typeof fila?.tipo === 'string' ? fila.tipo : '';
+    const clienteId = typeof fila?.cliente_id === 'string' ? fila.cliente_id : '';
+    // El identificador y su valor salen de `IDENTIFICADORES_POR_TIPO`: el manifiesto
+    // trae la verdad cruda (`numero_recibo`/`numero_operacion`) sin decir qué campo es.
+    const campo = IDENTIFICADORES_POR_TIPO[tipo]?.[0] ?? '';
+    const valor = campo && fila?.verdad ? fila.verdad[campo] ?? null : null;
+    const etiqueta = fila?.documento_id ?? '(sin documento_id)';
+    if (!campo || !valor) {
+      omitidas.push(`${etiqueta}: sin número (${campo || `tipo «${tipo}» sin identificador`})`);
+      continue;
+    }
+    // FK antes de insertar: el manifiesto puede traer clientes que la base no tiene, y
+    // una fila huérfana rompería la huella de `--sellar`.
+    if (!existeCli.get(clienteId)) {
+      omitidas.push(`${etiqueta}: el cliente ${clienteId || '(sin cliente_id)'} no existe en la base`);
+      continue;
+    }
+    const destino = tipo === 'recibo_pago' ? `clientes/${clienteId}` : `clientes/${clienteId}/entregas`;
+    if (insDic.run(tipo, campo, valor, clienteId, destino, 'generados 03-GENERADOS').changes > 0) sembradas++;
+    else ignoradas++;
+  }
+  console.log(`semillar-generados: ${sembradas} sembradas · ${ignoradas} ya estaban · ${omitidas.length} omitidas (de ${filas.length} filas del manifiesto)`);
+  for (const o of omitidas) console.log(`  omitida: ${o}`);
+  db.close();
 }
 
 function info(db: Database): void {
@@ -320,6 +548,17 @@ function info(db: Database): void {
   console.log(`corridas: ${JSON.stringify(uno('SELECT COUNT(*) n FROM corrida'))}`);
   console.log(`  corridas por (molde, versión, motor): ${JSON.stringify(db.prepare('SELECT molde_id, molde_version, motor, COUNT(*) n FROM corrida GROUP BY 1,2,3 ORDER BY 4 DESC').all())}`);
   console.log(`tickets: ${JSON.stringify(uno('SELECT COUNT(*) n FROM ticket'))}`);
+  // La tabla solo existe en bases sembradas con `diccionario` (2026-12-09+); en una vieja
+  // no hay nada que informar y consultarla lanzaría.
+  const tieneDic = db
+    .prepare("SELECT 1 t FROM sqlite_master WHERE type='table' AND name='diccionario'")
+    .get();
+  if (tieneDic) {
+    const filas = uno('SELECT COUNT(*) n FROM diccionario') as { n: number };
+    const tipos = uno('SELECT COUNT(DISTINCT tipo) n FROM diccionario') as { n: number };
+    const sinDestino = uno("SELECT COUNT(*) n FROM diccionario WHERE destino IS NULL OR destino = ''") as { n: number };
+    console.log(`diccionario: ${filas.n} filas · ${tipos.n} tipos · ${sinDestino.n} sin destino`);
+  }
   console.log(`base de DEMO (sello): ${esBaseDemo(db) ? 'sí' : 'NO (nadie debe sembrar aquí)'}`);
 }
 
@@ -361,22 +600,34 @@ function mapa(db: Database): void {
 if (import.meta.main) {
   // `--info`/`--mapa` NO abren en escritura: leer la base del dueño no debe crear
   // tablas ni columnas (era un efecto lateral del `abrir()` sin opciones).
-  const crearPrimero = process.argv.includes('--crear');
-  const sellarPrimero = process.argv.includes('--sellar');
-  const db = crearPrimero || sellarPrimero ? abrir() : abrir({ soloLectura: existsSync(RUTA_DB) });
-  if (crearPrimero) {
-    const nuevo = crear();
-    info(nuevo);
-    mapa(nuevo);
-    console.log(`DB escrita en ${RUTA_DB}`);
-  } else if (sellarPrimero) {
-    const fallos = sellar(db);
-    for (const f of fallos) console.log(`no se sella: ${f}`);
-    if (fallos.length) process.exitCode = 2;
-    info(db);
-    console.log(`DB en ${RUTA_DB}${fallos.length ? '' : ' · sello de demo escrito'}`);
+  const iSemilla = process.argv.indexOf('--semillar-generados');
+  if (iSemilla >= 0) {
+    // Modo propio: no borra nada, INSERT OR IGNORE sobre la base ya sembrada.
+    const manifiesto = (process.argv[iSemilla + 1] ?? '').trim();
+    if (!manifiesto) {
+      console.error('uso: bun scripts/empresa/base.ts --semillar-generados <MANIFIESTO.json>');
+      process.exitCode = 2;
+    } else {
+      semillarGenerados(manifiesto);
+    }
   } else {
-    info(db);
-    if (process.argv.includes('--mapa')) mapa(db);
+    const crearPrimero = process.argv.includes('--crear');
+    const sellarPrimero = process.argv.includes('--sellar');
+    const db = crearPrimero || sellarPrimero ? abrir() : abrir({ soloLectura: existsSync(RUTA_DB) });
+    if (crearPrimero) {
+      const nuevo = crear();
+      info(nuevo);
+      mapa(nuevo);
+      console.log(`DB escrita en ${RUTA_DB}`);
+    } else if (sellarPrimero) {
+      const fallos = sellar(db);
+      for (const f of fallos) console.log(`no se sella: ${f}`);
+      if (fallos.length) process.exitCode = 2;
+      info(db);
+      console.log(`DB en ${RUTA_DB}${fallos.length ? '' : ' · sello de demo escrito'}`);
+    } else {
+      info(db);
+      if (process.argv.includes('--mapa')) mapa(db);
+    }
   }
 }

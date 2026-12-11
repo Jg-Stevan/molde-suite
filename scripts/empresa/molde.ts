@@ -95,6 +95,16 @@ export function moldeDeTipo(tipo: string): MoldeInfo | null {
   return conf ? leerMolde(conf.archivo) : null;
 }
 
+/** Qué campo del MOLDE identifica a qué papel (2026-12-09, diccionario). La UNA verdad
+ *  de «qué campo dice de quién es esta hoja»: `base.ts` siembra el diccionario con estos
+ *  ids y `diccionario.ts` resuelve el destino con ellos. Son ids del molde (lo que el
+ *  motor devuelve en `campos[].id`), no del GT: el puente `MAPA_ID_GT_A_MOLDE` ya vive
+ *  aquí y no se duplica. */
+export const IDENTIFICADORES_POR_TIPO: Record<string, string[]> = {
+  recibo_pago: ['numero_recibo'],
+  comprobante_entrega: ['numero_operacion'],
+};
+
 /** Renombres de id entre el GT curado y el molde. Se aplica solo si el destino existe
  *  en el molde del tipo (si no, el id sigue siendo huérfano y se cuenta como tal).
  *
