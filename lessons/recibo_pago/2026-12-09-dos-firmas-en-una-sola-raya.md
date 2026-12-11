@@ -74,3 +74,20 @@ su rect medido en el marco del motor de campo, y la separación hay que comproba
 `buscarRubrica` por caja, no el global — porque el gate de colisiones solo mira solape de rects.
 Y antes de dar por buena una desambiguación, exige que el instrumento la imprima: un runner que
 no reporta sus rects no puede probar que dos campos leyeron palabras distintas.
+
+## Cierre (2026-12-11)
+
+El hallazgo se conserva y el porte a motor ya está hecho: el `ancla.rect`
+declarado decide la identidad de cada firma (r19), `buscarRubrica` por caja
+elige el clúster de tinta (`mejorEnBanda`), `anclaLocal` confirma la caja contra
+el papel (r18) y `rectExhibicionConRotulo` sirve el recorte con su rótulo (r20).
+Desde r23 la tinta es binaria: `PISO_TINTA_FIRMA` 0,003 y `min_trazos: 2` en las
+dos firmas de la receta; `firma_dudosa` queda como diagnóstico, no como gate.
+
+Pendiente único y **BLOQUEADO con evidencia** (2026-12-11): reencuadrar la hoja
+sin firmas del dueño (`SIN-FIRMAS-01.jpg` no trae el pie legible — 8 líneas,
+ninguna «Firma»). La foto no está en el repo (regla 6) y el A56 no responde
+(`adb` no está en PATH). Sin ese reencuadre no hay medición física nueva que
+anotar; no se transcribe ninguna cifra anterior como si fuera de hoy. Desbloqueo:
+re-encuadrar el pie, medir las dos cajas con `buscarRubrica` y anotar el delta de
+`anclaLocal` y el ratio de tinta por hoja.
