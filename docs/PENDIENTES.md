@@ -32,12 +32,15 @@ Dos moldes en la biblioteca: comprobante de entrega (v1.7.6, 12 campos, receta
 
 Comprobante de entrega:
 
-- `fecha_entrega` declara `patron` con alternativa para fecha sin día, pero **no declara
-  `limpiar_valor`** con grupo de captura. La regla 9 del criterio exige contrato cuando
-  el dato es una pieza de la línea: sin él el gate solo avisa (`sin_contrato`) y el valor
-  publicado puede llevar cola sucia. Es el cabo más concreto de la lista.
-- La ficha r12 declara «pendiente el `patron` de fecha sin día». La receta actual ya lo
-  trae, así que el pendiente está obsoleto: cerrarlo o re-medir y anotar cuál de los dos.
+- ~~`fecha_entrega` sin `limpiar_valor`.~~ **Medido el 2026-12-11 y cerrado sin tocar la
+  receta:** el arnés sobre las 3 fotos reales del comprobante (molde v1.7.7 generado de la
+  receta) no encontró cola sucia donde resolvió la zona — hoja 02 `Nouembre 26` (`ok`,
+  conf 0,71) y hoja 03 `Novembre 26` (`ok`, conf 0,61); la hoja 01 quedó `no_encontrado`
+  por `ancla_no_encontrada`. 0 falsos `ok`. Además, `sin_contrato` solo lo emite Studio
+  (`apps/molde-studio/src/lib/molde/gate-lectura.ts`) y solo si el campo no tiene ni
+  `patron` ni `limpiar_valor`: `fecha_entrega` declara `patron`, así que ese aviso nunca
+  aplicó. La ficha r12 («pendiente el `patron` de fecha sin día») también queda cerrada:
+  la receta ya lo trae.
 - r14 y r15 midieron que el reticula y la vía de palabras detectan columnas que
   **nada consume ni declara** (la forma real de las divisiones del papel es inalcanzable
   con `detectarTabla` tal como está). O se declara un contrato que las use, o se retira la
@@ -142,6 +145,10 @@ Este archivo ya no lo delega.
   `informe-tabla-palabras.png` ya no existen en `%TEMP%\qoder-molde-comprobante\`.
 - **Historial del A56.** Quedaron actas de prueba de una imagen del dueño (18:29 y 18:30).
   La regla 6 las permite como salida consultable, pero son capturas de prueba, no banco.
+- **Mes con OCR variable en `fecha_entrega` (medido 2026-12-11).** Las hojas 02/03 del
+  comprobante publican `Nouembre 26` y `Novembre 26`: el patrón de fecha sin día acepta
+  ambas y el campo sale `ok`. No es cola sucia del contrato; decidir si se normaliza el
+  mes (riesgo de inventar) o se acepta como límite del OCR.
 - **Hoja vacía con trazos espurios (r22).** La 01 del banco mide 2 componentes (densidad
   0,15 %, extensión 0,12) y queda en revisión ámbar, no en el rojo «FALTA FIRMA»: por diseño,
   > 0 trazos no se declara ausencia (podría ser una rúbrica mínima). Decidir si se quiere un
