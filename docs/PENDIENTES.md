@@ -114,10 +114,15 @@ Faltan cuatro piezas para que un agente lo cierre solo:
    (`formato=tamiz.diagnostico.v1`) y Studio persiste el Reporte JSON de la corrida.
    Unificarlos evita que un agente tenga que leer dos formatos para el mismo veredicto.
 
-## 5. Delegado, no va aquí
+## 5. GLPI y empresa — versionado el 2026-12-11
 
-GLPI y empresa (`scripts/gestor/*` y `scripts/empresa/*`, WIP sin commitear en la rama
-`flujo-envio-glpi`): los mira el agente de la rama. Este archivo no los rastrea.
+El flujo `scripts/gestor/*` y `scripts/empresa/*` (hasta ahora WIP sin commitear en
+`flujo-envio-glpi`) se versionó en la rama `feat/gestor-glpi-envio-2026-12-11`, con lo
+que las filas #85–#93 de `docs/CAMBIOS.md` dejan de citar archivos inexistentes.
+Huecos de test documentados y **no bloqueantes**: orquestador `envio.ts` (modo
+seco/shim/GLPI real), parseo del arnés (`hojasDelArnes`, `hojasDeCarpeta`) y
+`attachDocument` V1 (recomendado cubrir el shim: camino del bug de adjuntos duplicados).
+Este archivo ya no lo delega.
 
 ## 6. Cabos sueltos medidos el 2026-12-10
 
