@@ -209,6 +209,7 @@ bun run inventario            # regenera .agent/inventario.md con --write (llama
 bun run studio:db              # SQLite de Studio (generate + db:push)
 bun run studio:dev             # Studio en http://localhost:3000
 bun run medir:tintas           # campaña de constantes de tinta en firmas (lee la BD, no ejecuta el motor)
+bun run verificar              # corre los 20 `run:` de quality.yml en una sola forma; `--preparar` suma bun install + db:generate
 cd packages/scanner-core && bun test            # tests golden del contrato Y del motor
 cd packages/scanner-core && bun run typecheck   # el paquete entero, no solo src/
 cd packages/layout-core  && bun test            # tests del evaluador layout

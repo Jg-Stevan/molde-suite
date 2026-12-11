@@ -318,12 +318,24 @@ export interface MetricasFirma {
  * la extensión (una firma real cruza el ancho de su banda; un punto no).
  */
 export function metricasFirma(crop: HTMLCanvasElement): MetricasFirma {
-  const w = crop.width;
-  const h = crop.height;
+  const { width: w, height: h } = crop;
   if (w < 4 || h < 4) return { densidad: 0, trazos: 0, extension: 0, bbox: null };
   const ctx = crop.getContext('2d', { willReadFrequently: true })!;
-  const img = ctx.getImageData(0, 0, w, h);
-  const gray = grayFromImageData(img);
+  return metricasFirmaDesdeGrises(grayFromImageData(ctx.getImageData(0, 0, w, h)), w, h);
+}
+
+/**
+ * Las mismas métricas sobre grises ya extraídos. Los arneses de laboratorio
+ * no tienen DOM ni canvas (decodifican JPEG/PNG y producen el gris de la zona
+ * ellos mismos), y el veredicto de tinta no puede tener dos versiones: aquí
+ * solo cambia CÓMO llegan los píxeles, nunca qué se calcula con ellos.
+ */
+export function metricasFirmaDesdeGrises(
+  gray: Uint8Array,
+  w: number,
+  h: number,
+): MetricasFirma {
+  if (w < 4 || h < 4) return { densidad: 0, trazos: 0, extension: 0, bbox: null };
   const bin = binarizeNoLines(gray, w, h, 0.083);
   const densidad = inkRatio(bin, [0, 0, w, h]);
   const { stats } = connectedComponents(bin.data, bin.w, bin.h);

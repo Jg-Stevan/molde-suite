@@ -3,7 +3,9 @@
 // salida que el gate ya imprimiría. Lo que sí se fija aquí es el contrato que se
 // puede romper sin que nadie lo note: que los comandos sigan siendo los de
 // `.github/workflows/quality.yml` (la unión real del gate, no un atajo) y que la
-// línea de salida conserve su forma.
+// línea de salida conserve su forma. La paridad con el gate se fija en las dos
+// direcciones: cada bloque declarado aparece literal en el yml Y cada `run:` del yml
+// tiene bloque o paso de preparación declarado.
 //
 // Ejecutar: bun test scripts/verificar-autonomo.test.ts
 
@@ -13,17 +15,24 @@ import * as path from 'node:path';
 
 import {
   RAIZ,
+  PASOS_PREPARACION,
   bloqueBanco,
   bloqueFalsosOk,
+  bloquesDeCorrida,
   bloquesDeGate,
+  bloquesDePreparacion,
+  cmdDelLiteral,
   colaDeFallo,
   criterio,
   decidirExit,
+  esPasoPreparacion,
   ejecutar,
   formatearBloque,
   formatearCriterio,
   leerFalsosOkLab,
   leerTotalesArnes,
+  pasosDelWorkflow,
+  pasosSinBloque,
   scriptEnPackageJson,
   seleccionar,
   type Bloque,
@@ -46,7 +55,77 @@ describe('los comandos son los del gate real', () => {
     }
   });
 
-  test('están los nueve bloques del gate: guardas, scripts, tres paquetes y dos apps + tests raíz', () => {
+  test('cada `run:` del workflow tiene bloque o paso de preparación (del yml al comando)', () => {
+    // Dirección contraria a la del test literal de arriba: sin ella, un paso NUEVO
+    // del gate se quedaba atrás en silencio — el riesgo que la fila #104 dice cerrar.
+    const yml = bloquesDeGate(RAIZ).map((b) => b.yml);
+    const preparacion = PASOS_PREPARACION.map((p) => p.yml);
+    const huerfanos = pasosDelWorkflow(RAIZ).filter((p) => !yml.includes(p) && !preparacion.includes(p));
+    expect({ pasosDelWorkflow: pasosDelWorkflow(RAIZ).length, huerfanos }).toEqual({
+      pasosDelWorkflow: yml.length + preparacion.length,
+      huerfanos: [],
+    });
+  });
+
+  test('no queda ningún `run:` del gate sin cubrir (`pasosSinBloque` vacío)', () => {
+    expect(pasosSinBloque(RAIZ)).toEqual([]);
+  });
+
+  test('los 20 `run:` del workflow se leen del yml: 18 bloques + 2 pasos de preparación', () => {
+    expect(pasosDelWorkflow(RAIZ).length).toBe(bloquesDeGate(RAIZ).length + PASOS_PREPARACION.length);
+  });
+
+  test('los dos pasos de preparación citan su literal del yml y dicen por qué no corren', () => {
+    for (const p of PASOS_PREPARACION) {
+      expect({ id: p.id, presente: workflow.includes(p.yml) }).toEqual({ id: p.id, presente: true });
+      expect(p.motivo.length).toBeGreaterThan(0);
+    }
+    expect(PASOS_PREPARACION.map((p) => p.yml)).toEqual([
+      'bun install --frozen-lockfile',
+      'cd apps/molde-studio && bun run db:generate',
+    ]);
+  });
+
+  test('el `cd … &&` de la preparación se ejecuta como cwd, igual que los bloques del gate', () => {
+    for (const b of bloquesDeGate(RAIZ)) {
+      const derivado = cmdDelLiteral(b.yml!, RAIZ);
+      expect({ id: b.id, ...derivado }).toEqual({ id: b.id, cmd: b.cmd, cwd: b.cwd });
+    }
+    const prisma = cmdDelLiteral('cd apps/molde-studio && bun run db:generate', RAIZ);
+    expect(prisma.cmd).toEqual(['bun', 'run', 'db:generate']);
+    expect(prisma.cwd.endsWith(path.join('apps', 'molde-studio'))).toBe(true);
+  });
+
+  test('--preparar convierte los dos pasos en bloques ejecutados, y van al inicio', () => {
+    let llamados = 0;
+    const runner: Runner = () => {
+      llamados++;
+      return corrida(0);
+    };
+    const sin = bloquesDeCorrida({ preparar: false });
+    const con = bloquesDeCorrida({ preparar: true });
+    expect(sin.length).toBe(con.length);
+    expect(con.slice(0, 2).map((b) => b.id)).toEqual(PASOS_PREPARACION.map((p) => p.id));
+
+    // Sin el flag: OMITIDO con su motivo (el hueco es visible, no se infla el criterio).
+    const rSin = ejecutar(sin.filter((b) => esPasoPreparacion(b.id)), runner);
+    expect(rSin.map((r) => r.resultado)).toEqual(['OMITIDO', 'OMITIDO']);
+    expect(rSin[0].nota).toBe(PASOS_PREPARACION[0].motivo);
+    expect(llamados).toBe(0);
+    expect(formatearBloque(rSin[0]).split(' · ').length).toBe(5);
+
+    // Con el flag: los dos se corren, en el orden del yml.
+    const rCon = ejecutar(con.filter((b) => esPasoPreparacion(b.id)), runner);
+    expect(rCon.map((r) => r.resultado)).toEqual(['PASS', 'PASS']);
+    expect(llamados).toBe(2);
+    expect(decidirExit(rCon)).toBe(0);
+    // La medición del repo no cambia: los mismos bloques, más los dos de preparación.
+    expect(con.filter((b) => !esPasoPreparacion(b.id)).map((b) => b.id)).toEqual(
+      sin.filter((b) => !esPasoPreparacion(b.id)).map((b) => b.id),
+    );
+  });
+
+  test('están los dieciocho bloques del gate: guardas, scripts, tres paquetes y dos apps + tests raíz', () => {
     const ids = bloquesDeGate(RAIZ).map((b) => b.id);
     for (const esperado of [
       'guarda-privacidad',
@@ -70,6 +149,7 @@ describe('los comandos son los del gate real', () => {
     ]) {
       expect(ids).toContain(esperado);
     }
+    expect(ids.length).toBe(18);
     expect(new Set(ids).size).toBe(ids.length);
   });
 

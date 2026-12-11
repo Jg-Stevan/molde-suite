@@ -18,6 +18,10 @@
 //  · Opcionales de verdad: el bloque `banco` exige `--corpus` + `--molde` y el
 //    bloque `falsos-ok` exige el script en `package.json`; sin precondición
 //    quedan OMITIDO y NO hacen fallar el comando.
+//  · Preparación ≠ medición: `bun install --frozen-lockfile` muta node_modules y
+//    `cd apps/molde-studio && bun run db:generate` escribe el cliente Prisma. Los
+//    dos están declarados (`PASOS_PREPARACION`) para que ningún `run:` del gate
+//    quede sin dueño, pero salen OMITIDO con su motivo salvo `--preparar`.
 //  · Artefactos: el JSON del arnés va a `os.tmpdir()`, nunca al repo (regla 6).
 //    `--texto` es depuración local de quien mide; su salida no se versiona.
 //
@@ -25,6 +29,14 @@
 //   bun scripts/verificar-autonomo.ts
 //   bun scripts/verificar-autonomo.ts --corpus "<dir con fotos>" --molde "<ruta.molde.json>"
 //   bun scripts/verificar-autonomo.ts --solo=scripts,guardas   # muestra: solo esos bloques
+//   bun scripts/verificar-autonomo.ts --preparar               # además corre los pasos
+//                # de preparación del entorno (bun install, prisma generate) primero
+//
+// La paridad con el gate se comprueba en las DOS direcciones: cada bloque declarado
+// tiene su `run:` literal en el workflow (test) y cada `run:` del workflow está
+// cubierto por un bloque o por `PASOS_PREPARACION` (`pasosSinBloque`, también test).
+// Solo una dirección dejaba el hueco abierto: un paso NUEVO del gate quedaba atrás
+// en silencio.
 //
 // Salida: una línea por bloque, el detalle de los bloques que fallan y los cuatro
 // puntos de la regla 8 (criterio de terminado) con su estado medido/omitido.
@@ -122,6 +134,126 @@ export function bloquesDeGate(raiz: string = RAIZ): Bloque[] {
     // resultado depende del orden de `readdir` (medido en CI, ver quality.yml).
     b('studio-test', 'cd apps/molde-studio && bun test --isolate', ['bun', 'test', '--isolate'], 'apps/molde-studio'),
     b('tests-raiz', 'bun test tests/fases-v330.test.ts tests/g11-valor-es-rotulo.test.ts', ['bun', 'test', 'tests/fases-v330.test.ts', 'tests/g11-valor-es-rotulo.test.ts'], ''),
+  ];
+}
+
+/** Pasos del workflow que NO miden el repo: preparan el entorno. Se declaran aquí
+ *  para que `pasosSinBloque` quede vacío (los 20 `run:` del gate están cubiertos) y
+ *  para que el hueco sea VISIBLE: sin `--preparar` salen OMITIDO con su motivo, así
+ *  que no se infla el criterio de terminado fingiendo que corrieron. */
+export interface PasoPreparacion {
+  id: string;
+  /** Literal EXACTO del paso en `.github/workflows/quality.yml`. */
+  yml: string;
+  /** Por qué no corre por defecto. */
+  motivo: string;
+}
+
+/** En el orden del yml: `bun install` (quality.yml:54) antes que `db:generate`
+ *  (quality.yml:60). */
+export const PASOS_PREPARACION: PasoPreparacion[] = [
+  {
+    id: 'preparar-install',
+    yml: 'bun install --frozen-lockfile',
+    motivo:
+      'muta las dependencias locales (node_modules): es preparación del entorno, no medición del repo. Corre con `--preparar`',
+  },
+  {
+    id: 'preparar-prisma',
+    yml: 'cd apps/molde-studio && bun run db:generate',
+    motivo:
+      'escribe el cliente Prisma en el repo (bun no lo genera por trustedDependencies): sin él `cd apps/molde-studio && bun run typecheck` falla en un checkout fresco. Corre con `--preparar`',
+  },
+];
+
+/** Convierte el literal `cd <dir> && <cmd…>` del workflow en `cmd` + `cwd`, sin
+ *  depender de un shell (misma semántica que `bloquesDeGate`). */
+export function cmdDelLiteral(literal: string, raiz: string = RAIZ): { cmd: string[]; cwd: string } {
+  const m = literal.trim().match(/^cd\s+(\S+)\s+&&\s+(.+)$/);
+  if (!m) return { cmd: normalizaEspacios(literal).split(' '), cwd: raiz };
+  return { cmd: normalizaEspacios(m[2]).split(' '), cwd: cwdDe(raiz, m[1]) };
+}
+
+/** Bloques de preparación: OMITIDOS por defecto, ejecutados si se pidió `--preparar`. */
+export function bloquesDePreparacion(raiz: string = RAIZ, preparar = false): Bloque[] {
+  return PASOS_PREPARACION.map((p) => {
+    const { cmd, cwd } = cmdDelLiteral(p.yml, raiz);
+    const base: Bloque = { id: p.id, yml: p.yml, comando: p.yml, cmd, cwd };
+    return preparar ? base : { ...base, omitir: p.motivo };
+  });
+}
+
+export function esPasoPreparacion(id: string): boolean {
+  return PASOS_PREPARACION.some((p) => p.id === id);
+}
+
+const RUTA_WORKFLOW = path.join('.github', 'workflows', 'quality.yml');
+
+function normalizaEspacios(s: string): string {
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+function indentacion(l: string): number {
+  return l.length - l.trimStart().length;
+}
+
+/** Los pasos `run:` de `.github/workflows/quality.yml`, en orden y con los espacios
+ *  normalizados. Se leen del yml, no se transcriben: si el gate añade un paso,
+ *  `pasosSinBloque` lo nombra. Devuelve `[]` si no hay archivo (el test lo pilla). */
+export function pasosDelWorkflow(raiz: string = RAIZ): string[] {
+  let texto: string;
+  try {
+    texto = fs.readFileSync(path.join(raiz, RUTA_WORKFLOW), 'utf8');
+  } catch {
+    return [];
+  }
+  const lineas = texto.split(/\r?\n/);
+  const pasos: string[] = [];
+  for (let i = 0; i < lineas.length; i++) {
+    const l = lineas[i];
+    const m = l.match(/^\s*(?:-\s+)?run:\s*(.*)$/);
+    if (!m) continue;
+    const valor = m[1].trim();
+    if (/^[|>][-+]?$/.test(valor)) {
+      // Bloque escalar: las líneas del cuerpo van más indentadas que la clave.
+      const cuerpo: string[] = [];
+      for (let j = i + 1; j < lineas.length; j++) {
+        if (!lineas[j].trim()) continue;
+        if (indentacion(lineas[j]) <= indentacion(l)) break;
+        cuerpo.push(lineas[j].trim());
+      }
+      if (cuerpo.length) pasos.push(normalizaEspacios(cuerpo.join(' ')));
+      continue;
+    }
+    if (valor) pasos.push(normalizaEspacios(valor));
+  }
+  return pasos;
+}
+
+/** `run:` del gate que no está ni en `bloquesDeGate()` ni en `PASOS_PREPARACION`.
+ *  Debe quedar vacío: si el workflow crece, esto nombra el paso huérfano. */
+export function pasosSinBloque(raiz: string = RAIZ): string[] {
+  const cubiertos = new Set<string>([
+    ...bloquesDeGate(raiz).map((b) => normalizaEspacios(b.yml ?? '\u0000')),
+    ...PASOS_PREPARACION.map((p) => p.yml),
+  ]);
+  return pasosDelWorkflow(raiz).filter((p) => !cubiertos.has(p));
+}
+
+/** La corrida completa, en el orden en que se corre: los dos pasos de preparación
+ *  van AL INICIO (en el orden del yml), luego los bloques que MIDEN el repo. */
+export function bloquesDeCorrida(opciones: {
+  raiz?: string;
+  preparar?: boolean;
+  corpus?: string | null;
+  molde?: string | null;
+} = {}): Bloque[] {
+  const raiz = opciones.raiz ?? RAIZ;
+  return [
+    ...bloquesDePreparacion(raiz, !!opciones.preparar),
+    ...bloquesDeGate(raiz),
+    bloqueBanco(raiz, opciones.corpus ?? null, opciones.molde ?? null),
+    bloqueFalsosOk(raiz, leerPackageJson(path.join(raiz, 'package.json'))),
   ];
 }
 
@@ -383,6 +515,7 @@ function principal(): void {
   const seleccion = inline !== undefined ? inline.slice('--solo='.length) : valorFlag(args, '--solo');
   const corpus = valorFlag(args, '--corpus');
   const molde = valorFlag(args, '--molde');
+  const preparar = args.includes('--preparar');
 
   if (!!corpus !== !!molde) {
     console.error('--corpus y --molde van juntos: sin los dos, el bloque `banco` no corre');
@@ -393,16 +526,24 @@ function principal(): void {
     process.exit(2);
   }
   if (!fs.existsSync(path.join(RAIZ, 'node_modules'))) {
-    console.error('Falta node_modules en la raíz: corre `bun install` antes de verificar');
-    process.exit(2);
+    // Con `--preparar` el missing node_modules es justo lo que `bun install` arregla,
+    // así que ahí no es un error de invocación: se avisa y se corre el paso.
+    if (!preparar) {
+      console.error(
+        'Falta node_modules en la raíz: corre `bun install` (o `bun scripts/verificar-autonomo.ts --preparar`) antes de verificar',
+      );
+      process.exit(2);
+    }
+    console.log('aviso: falta node_modules en la raíz; `--preparar` lo crea con `bun install --frozen-lockfile`');
   }
 
-  const todos = [
-    ...bloquesDeGate(RAIZ),
-    bloqueBanco(RAIZ, corpus, molde),
-    bloqueFalsosOk(RAIZ, leerPackageJson(path.join(RAIZ, 'package.json'))),
-  ];
-  const bloques = seleccionar(todos, seleccion);
+  const todos = bloquesDeCorrida({ preparar, corpus, molde });
+  const elegidos = seleccionar(todos, seleccion);
+  // `--preparar` fuerza los dos pasos de preparación aunque se filtre con `--solo`:
+  // preparar el entorno no es parte de lo medido, es lo que permite medirlo.
+  const bloques = preparar
+    ? [...todos.filter((b) => esPasoPreparacion(b.id)), ...elegidos.filter((b) => !esPasoPreparacion(b.id))]
+    : elegidos;
   if (!bloques.length) {
     console.error(
       `--solo=${seleccion} no casa con ningún bloque. Bloques: ${[...new Set(todos.map((b) => b.id))].join(', ')}`,
@@ -432,7 +573,8 @@ function principal(): void {
   console.log(
     `RESUMEN · ${resultados.length} bloques · ${cuenta('PASS')} PASS · ${cuenta('FAIL')} FAIL · ` +
       `${cuenta('OMITIDO')} OMITIDO · ${((performance.now() - t0) / 1000).toFixed(1)} s` +
-      (seleccion === null ? '' : ' (corrida PARCIAL: --solo)'),
+      (seleccion === null ? '' : ' (corrida PARCIAL: --solo)') +
+      (preparar ? ' (preparación del entorno EJECUTADA: --preparar)' : ''),
   );
   for (const p of criterio(resultados)) console.log(formatearCriterio(p));
 

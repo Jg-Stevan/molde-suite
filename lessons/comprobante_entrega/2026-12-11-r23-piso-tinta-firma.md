@@ -102,3 +102,32 @@ fotos del banco se retiraron del disco el 2026-11-30.
 Pasada física en el A56 con v1.7.7/r23: confirmar en Studio-Tamiz que una
 firma real de bolígrafo cierra limpia (sin «REVISAR») y que una hoja vacía
 sale roja «FALTA FIRMA».
+
+## Remanentes (mismo día, CAMBIOS **#105**)
+
+El piso binario se instaló en el motor, pero el criterio de tinta seguía teniendo
+**cinco segundas versiones** vivas. Verificación delegada (agente adverso de contenido
++ agente de reproducción de gates) y cada hallazgo confirmado leyendo el código:
+
+| Segunda verdad | Dónde | Única fuente ahora |
+|---|---|---|
+| El arnés decidía firma sin `min_trazos` y sin herencia | `scripts/verificar-impresos.ts` | llama a `metricasFirmaDesdeGrises` y `umbralTinta(campo, herencia)` |
+| `metricasFirma` exigía DOM | `packages/scanner-core/molde/marca.ts` | la matemática vive en `metricasFirmaDesdeGrises`; el canvas es un envoltorio |
+| `umbralTintaCampo` duplicaba `PISO_TINTA_FIRMA` por rama y `forma_sin_caja` concedía banda `× 0,6` | `universal-engine.ts:2464,2479` | `umbralTinta(campo, herencia)`, sin banda |
+| El overlay de Tamiz pintaba «hay trazo» con 0,001 | `apps/tamiz/.../molde/evaluacion.ts:104` | `PISO_TINTA_FIRMA` en firma |
+| La tarjeta de Studio mostraba el umbral no-decisorio | `verificacion-veredictos.ts:75` | `umbralTinta(def)` |
+
+Dos hallazgos que **no** se arreglaron a mano porque arreglarlos habría creado otra
+verdad:
+
+- **La guarda de regla 2 del laboratorio es vacuosa por construcción.** Medido sobre el
+  banco disponible (6 hojas, 37 campos `ok`): el arnés no emite **ninguna** de las nueve
+  banderas de `BANDERAS_NO_LECTURA`, así que su línea `regla 2: 0 ok con bandera de
+  no-lectura` no puede fallar. Dice algo del arnés, no del motor.
+- **`--corpus` estaba muerto en `main`.** `Object.values(CARPETA_TIPO)` (4 tipos) indexaba
+  `MOLDE_POR_TIPO` (2) → `TypeError` antes de la primera hoja. Reproducir el banco era
+  imposible sin arreglarlo; ya corre y sus números salen del mismo informe.
+
+Cifras de esta pasada (las de arriba son las de #102): scanner-core **576/576**, scripts
+**195/195** (no 160), tamiz 346/346, studio 217/217, comando único 22 bloques · 19 PASS ·
+0 FAIL · 3 OMITIDO. Banco con firmas vacías: **0 falsos ok**, 0 rechazos, 1 firma pendiente.

@@ -19,7 +19,7 @@
 // FASE B2/B4 del blueprint DLA intactas: segunda opinión ONNX para casillas
 // dudosas y bandera de presencia manuscrita (señales, nunca veredictos).
 
-import { evaluarDocumentoUniversal, umbralTinta } from '@molde-suite/scanner-core/molde/universal-engine';
+import { evaluarDocumentoUniversal, PISO_TINTA_FIRMA, umbralTinta } from '@molde-suite/scanner-core/molde/universal-engine';
 import {
   votosRefPorPaginaDe,
   type MoldeUniversal,
@@ -94,11 +94,17 @@ function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): Re
       // v1.4.2: la declaración de manuscrito viaja desde la definición — el
       // overlay la necesita para pintar «hay trazo / no hay trazo».
       ...(def?.htr ? { htr: true } : {}),
-      // v1.5.1: TINTA medida, no lectura. El motor ya mide el ratio por zona
-      // (el mismo con el que decide `firma_ausente`/`zona_vacia`); el piso
-      // 0.001 es el que el propio motor documenta como «tinta real» (≈20 px
-      // en la canónica). Sin ratio (zona sin resolver) no se inventa.
-      ...(typeof c.ratio === "number" ? { tinta: c.ratio >= 0.001 } : {}),
+      // v1.5.1: TINTA medida, no lectura. El overlay pinta «hay trazo / no hay
+      // trazo» con el umbral que DECIDE: en firma el piso binario r23; en el resto
+      // el piso de «tinta real» del motor (0,001 ≈ 20 px en la canónica). Sin
+      // ratio (zona sin resolver) no se inventa.
+      ...(typeof c.ratio === "number"
+        ? {
+            tinta:
+              c.ratio >=
+              (def?.tipo === "firma" || def?.firma_esperada === true ? PISO_TINTA_FIRMA : 0.001),
+          }
+        : {}),
       // RONDA #37 (visibilidad): el motor EMITÍA estas cifras y el puente las
       // tiraba. Se copian crudas —la presentación decide qué se muestra— para
       // que en el teléfono se pueda leer WHY cayó el campo, no solo que cayó.
