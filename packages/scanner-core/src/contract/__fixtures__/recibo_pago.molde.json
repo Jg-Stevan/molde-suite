@@ -227,7 +227,10 @@
       "extraccion": {
         "modo": "resto_linea"
       },
-      "ancla_respaldo": "Recibo"
+      "ancla_respaldo": "Recibo",
+      "esIdentificadorDestino": true,
+      "normalizador": "alfanumerico_mayus",
+      "confianzaOcrMinima": 0.7
     },
     {
       "id": "emisor_nombre",
@@ -376,7 +379,10 @@
       "limpiar_valor": "\\b(?:DN[I1J\\]\\)\\}]|C\\.?\\s?C\\.?|NIF|NIE)\\s*[:.]?\\s*((?:\\d[.,:]?){6,11}\\d)",
       "extraccion": {
         "modo": "linea_ancla"
-      }
+      },
+      "esIdentificadorDestino": true,
+      "normalizador": "solo_digitos",
+      "confianzaOcrMinima": 0.7
     },
     {
       "id": "pagador_cargo",
@@ -876,5 +882,9 @@
         }
       ]
     }
-  ]
+  ],
+  "umbralTriangulacion": 0.75,
+  "margenDesempate": 0.05,
+  "maxPalabrasClaveRescate": 3,
+  "envioAutomatico": false
 }

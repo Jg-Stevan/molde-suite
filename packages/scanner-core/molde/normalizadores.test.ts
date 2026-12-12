@@ -1,0 +1,76 @@
+// Tests de los normalizadores de identificadores (plan de autonomía F2, fila #108).
+// Todo SINTÉTICO: los formatos («CC», «REC-», «OP-») son FORMA del papel, y los
+// números de ejemplo son inventados — cero dato de documento real (regla 6).
+
+import { describe, expect, test } from 'bun:test';
+import {
+  LONGITUD_MINIMA_IDENTIFICADOR,
+  esNormalizadorValido,
+  identificadorValido,
+  normalizarIdentificador,
+  whitelistDeNormalizador,
+} from './normalizadores';
+
+describe('normalizarIdentificador', () => {
+  test('solo_digitos quita prefijos, puntos, guiones y espacios', () => {
+    expect(normalizarIdentificador('CC 910000008', 'solo_digitos')).toBe('910000008');
+    expect(normalizarIdentificador('C.C 98.903.417', 'solo_digitos')).toBe('98903417');
+    expect(normalizarIdentificador('DNI: 1.020.304.506', 'solo_digitos')).toBe('1020304506');
+    expect(normalizarIdentificador('  98.903.417  ', 'solo_digitos')).toBe('98903417');
+  });
+
+  test('alfanumerico_mayus quita guiones/espacios y sube a mayúsculas', () => {
+    expect(normalizarIdentificador('OP-2026-208341', 'alfanumerico_mayus')).toBe('OP2026208341');
+    expect(normalizarIdentificador('REC-2026-9607', 'alfanumerico_mayus')).toBe('REC20269607');
+    expect(normalizarIdentificador('rec-2026-9607', 'alfanumerico_mayus')).toBe('REC20269607');
+    expect(normalizarIdentificador('RUT A-99602318', 'alfanumerico_mayus')).toBe('RUTA99602318');
+  });
+
+  test('ninguno conserva el texto limpio (trim)', () => {
+    expect(normalizarIdentificador('  OP-2026-208341  ', 'ninguno')).toBe('OP-2026-208341');
+    expect(normalizarIdentificador('CC 910000008', 'ninguno')).toBe('CC 910000008');
+  });
+
+  test('el mismo cliente con prefijo distinto normaliza IGUAL (cruce viable)', () => {
+    // El motivo de no exigir prefijo (plan §2.4): «CC» en un papel, «DNI» en otro.
+    expect(normalizarIdentificador('CC 98903417', 'solo_digitos')).toBe(
+      normalizarIdentificador('DNI 98.903.417', 'solo_digitos'),
+    );
+  });
+});
+
+describe('identificadorValido', () => {
+  test(`solo_digitos exige mínimo ${LONGITUD_MINIMA_IDENTIFICADOR} dígitos`, () => {
+    const corto = identificadorValido('C.C 98.903', 'solo_digitos');
+    expect(corto.valido).toBe(false);
+    expect(corto.motivo).toContain('rescate o inválido');
+    expect(identificadorValido('C.C 98.903.417', 'solo_digitos').valido).toBe(true);
+  });
+
+  test('solo_digitos vacío es inválido sin inventar nada', () => {
+    expect(identificadorValido('CC .. -', 'solo_digitos').valido).toBe(false);
+  });
+
+  test('ninguno acepta lo que quedó tras el trim', () => {
+    expect(identificadorValido('  X  ', 'ninguno').valido).toBe(true);
+    expect(identificadorValido('   ', 'ninguno').valido).toBe(false);
+  });
+});
+
+describe('whitelistDeNormalizador', () => {
+  test('deriva whitelist para el re-OCR del rescate', () => {
+    expect(whitelistDeNormalizador('solo_digitos')).toBe('0123456789');
+    expect(whitelistDeNormalizador('alfanumerico_mayus')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789');
+    expect(whitelistDeNormalizador('ninguno')).toBeNull();
+  });
+});
+
+describe('esNormalizadorValido', () => {
+  test('rechaza lo que no es del enum (guarda de contrato)', () => {
+    expect(esNormalizadorValido('solo_digitos')).toBe(true);
+    expect(esNormalizadorValido('alfanumerico_mayus')).toBe(true);
+    expect(esNormalizadorValido('ninguno')).toBe(true);
+    expect(esNormalizadorValido('MAYUSCULAS')).toBe(false);
+    expect(esNormalizadorValido(undefined)).toBe(false);
+  });
+});

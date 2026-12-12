@@ -7,8 +7,10 @@
 //
 // Claves top-level del contrato:
 //   tipo, version, nombre, descripcion?, documento?, idioma?,
-//   campos, validaciones?, layout?, meta?
-// (layout es v3.1+ y opcional por retrocompat).
+//   campos, validaciones?, layout?, meta?,
+//   umbralTriangulacion?, margenDesempate?, maxPalabrasClaveRescate?, envioAutomatico?
+// (layout es v3.1+ y opcional por retrocompat; las cuatro de triangulación son
+// v3.7.0 — plan de autonomía, todas opcionales).
 
 import {
   esMoldeUniversal,
@@ -32,6 +34,11 @@ export const CLAVES_TOP_LEVEL = [
   'validaciones',
   'layout',
   'meta',
+  // v3.7.0 — plan de autonomía (triangulación de destino, todas opcionales).
+  'umbralTriangulacion',
+  'margenDesempate',
+  'maxPalabrasClaveRescate',
+  'envioAutomatico',
 ] as const;
 
 const SEMVER = /^\d+\.\d+\.\d+$/;

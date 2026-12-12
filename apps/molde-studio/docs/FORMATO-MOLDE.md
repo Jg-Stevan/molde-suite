@@ -110,7 +110,21 @@ Reglas de la casa:
 | `realce` | bool? | reintentos con realce (gris ampliado, contraste, Otsu, psm 8/13) |
 | `htr` | bool? | campo MANUSCRITO: si es obligatorio, la lectura SIEMPRE queda en `requiere_revision` (opción C, Fase 2.5 — honestidad por encima de invención) |
 | `destacado` | bool? | resalta el valor en Datos Variables (G-7; sustituye la heurística de facturas) |
+| `confianzaOcrMinima` | 0–1? | **v3.7.0 (plan de autonomía)**: piso de confianza OCR propio del campo (default de la casa `CONF_MIN` 0.5). Por debajo, el campo entra al canal de rescate de palabra clave (`zonasReescalables`). Amplía el rescate; jamás cambia un veredicto por sí solo |
+| `esIdentificadorDestino` | bool? | **v3.7.0**: el valor del campo es LLAVE para confirmar el DESTINO (ticket en la BD). La BD solo confirma a dónde va — jamás completa campos. Prioriza el rescate y dispara la triangulación |
+| `normalizador` | `ninguno \| solo_digitos \| alfanumerico_mayus`? | **v3.7.0**: normalización de TRIANGULACIÓN (lo que se consulta a la BD), distinta de la limpieza de lectura (`patron`/`limpiar_valor`, que sigue mandando para el acta). `solo_digitos` exige ≥ 6 dígitos (`LONGITUD_MINIMA_IDENTIFICADOR`: «C.C 98.903.417» → «98903417»; bajo el mínimo, rescate o inválido — jamás consulta); `alfanumerico_mayus` quita guiones/espacios y sube a mayúsculas («OP-2026-208341» → «OP2026208341»). Deriva whitelist para el re-OCR como fallback de `whitelistDePatron` |
 | `obligatorio` | bool | falta → `requiere_revision` de la corrida |
+
+## Triangulación de destino (nivel molde, v3.7.0 — plan de autonomía)
+
+Claves OPCIONALES a nivel raíz; sin ellas el molde corre exacto como 3.6.0:
+
+| Clave | Tipo | Default | Notas |
+| --- | --- | --- | --- |
+| `umbralTriangulacion` | número (0,1] | 0.75 | Score mínimo que confirma destino. Score determinista del adaptador: `0.75·llave_primaria + 0.15·documento_cliente + 0.10·tipo_documento`. Sin llave primaria el máximo es 0.25 ⇒ **retención siempre** (correcto, no bug) |
+| `margenDesempate` | número ≥ 0 | 0.05 | Con varios candidatos: `score1 − score2 ≥ margenDesempate` para elegir el mayor; menos que eso ⇒ `destino_ambiguo` (retención, jamás escoger en silencio) |
+| `maxPalabrasClaveRescate` | entero ≥ 0 | 3 | Cuota PROPIA de rescate de los campos `esIdentificadorDestino` (peor confianza primero), separada del tope de zonas de relectura (`MAX_ZONAS_REESCALA` 6) |
+| `envioAutomatico` | bool | false | `false` = modo asistido: pre-asignación de 1 clic; `true` = el documento confirmado se envía solo (decisión del dueño 2026-12-12; activar solo tras validar el molde en modo asistido) |
 
 ## Validaciones de cierre (Fase 2.2 · ampliadas en v2.7)
 

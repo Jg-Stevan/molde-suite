@@ -20,6 +20,7 @@
 //   los campos implicados quedan en `requiere_revision` (Fase 2.2 del plan).
 
 import type { CandidatoRubrica } from './rubrica';
+import { esNormalizadorValido, type NormalizadorIdentificador } from './normalizadores';
 
 export interface RectNorm {
   x: number;
@@ -395,6 +396,33 @@ export interface CampoUniversal {
   /** v3.4.0 (plan §O): resolución RELACIONAL del valor sobre el OCR global
    *  (ver ExtraccionCampo). Sin él, manda el rect resuelto. */
   extraccion?: ExtraccionCampo;
+  /**
+   * v3.7.0 (plan de autonomía, fila #110): piso de confianza OCR PROPIO del campo
+   * (0-1) para campos `tipo: 'texto'`: por debajo, el campo entra al canal de
+   * rescate de palabra clave (`zonasReescalables`, con prioridad si también declara
+   * `esIdentificadorDestino`). Default de la casa cuando falta: `CONF_MIN` (0.5) —
+   * el mismo piso del veredicto; declararlo más alto (p. ej. 0.70) solo AMPLÍA el
+   * rescate, jamás cambia un veredicto por sí solo.
+   */
+  confianzaOcrMinima?: number;
+  /**
+   * v3.7.0 (plan de autonomía): el valor de este campo es una LLAVE para confirmar
+   * el DESTINO del documento (ticket en la BD de tickets). La BD jamás completa
+   * campos: solo confirma a dónde va. Los campos marcados se normalizan según
+   * `normalizador` y viajan al adaptador de destino; reciben prioridad en el
+   * rescate de palabra clave. Opcional (default false).
+   */
+  esIdentificadorDestino?: boolean;
+  /**
+   * v3.7.0 (plan de autonomía): normalización de TRIANGULACIÓN del valor — lo que
+   * se consulta a la BD, distinto de la limpieza de lectura (`patron`/`limpiar_valor`,
+   * que sigue mandando para lo que muestra el acta). Ver `normalizadores.ts`:
+   * 'solo_digitos' exige longitud mínima `LONGITUD_MINIMA_IDENTIFICADOR` (bajo ella,
+   * rescate o inválido — jamás consulta); 'alfanumerico_mayus' quita guiones/espacios
+   * y sube a mayúsculas. Deriva whitelist para el re-OCR como fallback de
+   * `whitelistDePatron`. Opcional (default 'ninguno').
+   */
+  normalizador?: NormalizadorIdentificador;
   obligatorio: boolean;
   nota?: string;
 }
@@ -759,6 +787,31 @@ export interface MoldeUniversal {
   /** FASE 9 del plan (v3.3.0, §7): herencia por TIPO de campo (umbral/patrón
    *  default que los campos heredan si no los declaran). Opcional. */
   herencia?: HerenciaMolde;
+  /**
+   * v3.7.0 (plan de autonomía, filas #110–#112): umbrales de TRIANGULACIÓN de
+   * destino. El score del adaptador es determinista:
+   * `0.75 · llave_primaria + 0.15 · documento_cliente + 0.10 · tipo_documento`.
+   * Un candidato confirma destino con `score >= umbralTriangulacion`; con varios,
+   * se exige la separación `score1 - score2 >= margenDesempate` o se RETIENE
+   * (`destino_ambiguo`) — jamás se escoge en silencio. Opcionales: sin ellos,
+   * `UMBRAL_TRIANGULACION_DEFAULT` (0.75) y `MARGEN_DESEMPATE_DEFAULT` (0.05).
+   */
+  umbralTriangulacion?: number;
+  margenDesempate?: number;
+  /**
+   * v3.7.0 (plan de autonomía): presupuesto PROPIO del canal `rescatePalabraClave`
+   * (campos con `esIdentificadorDestino: true`, peor confianza primero), SEPARADO
+   * del tope de zonas `MAX_ZONAS_REESCALA`. Opcional: sin él no hay cuota extra
+   * (retrocompatible con moldes v3.0…3.6).
+   */
+  maxPalabrasClaveRescate?: number;
+  /**
+   * v3.7.0 (plan de autonomía): `false` (default) = modo asistido — la triangulación
+   * pre-asigna el ticket y espera confirmación de 1 clic; `true` = el documento
+   * confirmado se ENVÍA solo (decisión del dueño 2026-12-12; la activación manual
+   * por molde es responsabilidad del operador).
+   */
+  envioAutomatico?: boolean;
   /** FASE 9 del plan (v3.3.0): fixtures de verdad de terreno para «Probar
    *  Plantilla». Opcional. */
   fixtures?: FixtureMolde[];
@@ -825,7 +878,16 @@ export interface MoldeUniversal {
  *  molde: es una decisión nueva sobre medición que ya existía, así que los moldes v3.0…3.5
  *  corren igual y solo cambian de veredicto los casos que hoy mienten (caja sobre sombra).
  *  SCHEMA_VERSION_MOLDE no cambia. */
-export const MOLDE_UNIVERSAL_VERSION = '3.6.0';
+/** v3.7.0 (plan de autonomía, 2026-12-12, fila #110): las SIETE claves declarables de
+ *  triangulación de destino — `campo.confianzaOcrMinima`, `campo.esIdentificadorDestino`,
+ *  `campo.normalizador`, `molde.umbralTriangulacion`, `molde.margenDesempate`,
+ *  `molde.maxPalabrasClaveRescate`, `molde.envioAutomatico`. TODO aditivo sobre 3.6.0:
+ *  un molde sin las claves nuevas corre EXACTO como en 3.6.0 (sin cuota de rescate extra,
+ *  sin triangulación, veredictos intactos); las claves presentes se VALIDAN con rango
+ *  (ver `erroresMolde`) y el motor de destino vive fuera del veredicto de campo
+ *  (`molde/destino.ts`), así que ningún `ok`/`requiere_revision` existente cambia.
+ *  SCHEMA_VERSION_MOLDE no cambia: son claves nuevas, no redefiniciones. */
+export const MOLDE_UNIVERSAL_VERSION = '3.7.0';
 
 export function hexTipo(tipo: string): string {
   switch (tipo) {
@@ -1363,6 +1425,27 @@ export function esMoldeUniversal(obj: unknown): obj is MoldeUniversal {
   if (m.layout !== undefined && erroresLayout(m.layout, idsCamposDe(m.campos)).length > 0) return false;
   if (m.identificacion !== undefined && erroresIdentificacion(m.identificacion).length > 0) return false;
   if (m.respaldos !== undefined && erroresRespaldos(m.respaldos, idsCamposDe(m.campos)).length > 0) return false;
+  // v3.7.0 (plan de autonomía): umbrales de triangulación con rango — los mismos
+  // cortes que `erroresMolde` explica abajo, aquí en forma booleana.
+  if (
+    m.umbralTriangulacion !== undefined &&
+    (typeof m.umbralTriangulacion !== 'number' || !Number.isFinite(m.umbralTriangulacion) || m.umbralTriangulacion <= 0 || m.umbralTriangulacion > 1)
+  ) {
+    return false;
+  }
+  if (
+    m.margenDesempate !== undefined &&
+    (typeof m.margenDesempate !== 'number' || !Number.isFinite(m.margenDesempate) || m.margenDesempate < 0)
+  ) {
+    return false;
+  }
+  if (
+    m.maxPalabrasClaveRescate !== undefined &&
+    (typeof m.maxPalabrasClaveRescate !== 'number' || !Number.isInteger(m.maxPalabrasClaveRescate) || m.maxPalabrasClaveRescate < 0)
+  ) {
+    return false;
+  }
+  if (m.envioAutomatico !== undefined && typeof m.envioAutomatico !== 'boolean') return false;
   return m.campos.every((c) => {
     const f = c as Record<string, unknown>;
     if (
@@ -1430,6 +1513,15 @@ export function esMoldeUniversal(obj: unknown): obj is MoldeUniversal {
       if (f.estrategia !== 'ancla_relacional') return false;
       if (erroresRescateAncla(f.rescate_ancla).length > 0) return false;
     }
+    // v3.7.0 (plan de autonomía): las tres claves de triangulación por campo.
+    if (
+      f.confianzaOcrMinima !== undefined &&
+      (typeof f.confianzaOcrMinima !== 'number' || !Number.isFinite(f.confianzaOcrMinima) || f.confianzaOcrMinima < 0 || f.confianzaOcrMinima > 1)
+    ) {
+      return false;
+    }
+    if (f.esIdentificadorDestino !== undefined && typeof f.esIdentificadorDestino !== 'boolean') return false;
+    if (f.normalizador !== undefined && !esNormalizadorValido(f.normalizador)) return false;
     if (f.obligatorio !== undefined && typeof f.obligatorio !== 'boolean') return false;
     if (f.extraccion !== undefined && erroresExtraccion(f.extraccion).length > 0) return false;
     return true;
@@ -1673,6 +1765,28 @@ export function erroresMolde(obj: unknown): string[] {
   m.campos.forEach((c, i) => {
     const f = c as Record<string, unknown>;
     const donde = `campo #${i + 1}${typeof f.id === 'string' ? ` (${f.id})` : ''}`;
+    // v3.7.0 (plan de autonomía): las cuatro claves de triangulación a NIVEL MOLDE.
+    if (
+      m.umbralTriangulacion !== undefined &&
+      (typeof m.umbralTriangulacion !== 'number' || !Number.isFinite(m.umbralTriangulacion) || m.umbralTriangulacion <= 0 || m.umbralTriangulacion > 1)
+    ) {
+      errores.push('umbralTriangulacion debe ser un número en (0,1] — score mínimo que confirma destino');
+    }
+    if (
+      m.margenDesempate !== undefined &&
+      (typeof m.margenDesempate !== 'number' || !Number.isFinite(m.margenDesempate) || m.margenDesempate < 0)
+    ) {
+      errores.push('margenDesempate debe ser un número >= 0 — separación mínima entre el top 1 y el top 2');
+    }
+    if (
+      m.maxPalabrasClaveRescate !== undefined &&
+      (typeof m.maxPalabrasClaveRescate !== 'number' || !Number.isInteger(m.maxPalabrasClaveRescate) || m.maxPalabrasClaveRescate < 0)
+    ) {
+      errores.push('maxPalabrasClaveRescate debe ser un entero >= 0 (cuota propia del canal identificador, separada de las zonas de relectura)');
+    }
+    if (m.envioAutomatico !== undefined && typeof m.envioAutomatico !== 'boolean') {
+      errores.push('envioAutomatico debe ser booleano (false = modo asistido con pre-asignación de 1 clic)');
+    }
     if (!esRectValido(f.zona)) errores.push(`${donde}: zona inválida (x/y/w/h finitos)`);
     // FASE 9 (herencia): umbral presente ∈ [0,1]; ausente exige herencia del
     // tipo (mensaje accionable, sin default silencioso en tinta).
@@ -1697,6 +1811,19 @@ export function erroresMolde(obj: unknown): string[] {
       (!Array.isArray(f.desambiguadores) || !f.desambiguadores.every((d) => typeof d === 'string' && d.trim()))
     ) {
       errores.push(`${donde}: desambiguadores debe ser un arreglo de textos no vacíos`);
+    }
+    // v3.7.0 (plan de autonomía): las tres claves de triangulación POR CAMPO.
+    if (
+      f.confianzaOcrMinima !== undefined &&
+      (typeof f.confianzaOcrMinima !== 'number' || !Number.isFinite(f.confianzaOcrMinima) || f.confianzaOcrMinima < 0 || f.confianzaOcrMinima > 1)
+    ) {
+      errores.push(`${donde}: confianzaOcrMinima debe ser un número en [0,1] (piso de rescate del campo; bajo el piso global CONF_MIN no añade nada)`);
+    }
+    if (f.esIdentificadorDestino !== undefined && typeof f.esIdentificadorDestino !== 'boolean') {
+      errores.push(`${donde}: esIdentificadorDestino debe ser booleano — marca la LLAVE con la que se confirma el destino (la BD jamás completa campos)`);
+    }
+    if (f.normalizador !== undefined && !esNormalizadorValido(f.normalizador)) {
+      errores.push(`${donde}: normalizador debe ser 'ninguno' | 'solo_digitos' | 'alfanumerico_mayus'`);
     }
     // FASE 3 (voto): anclas[] válida — array con 2..MAX_ANCLAS_VOTO entradas,
     // cada una con texto y (opcional) rect/desambiguadores propios.

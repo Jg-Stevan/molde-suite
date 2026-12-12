@@ -132,8 +132,10 @@
    "rescate_ancla": {
     "causa": "El render Chrome del banco (y del held-out) desplaza las líneas hasta ±0,03 del fotograma de referencia del molde 1.4.0; el rescate textual con rótulo único desambigua sin memorizar posición.",
     "veredicto": "ok_si_corroborado"
-   }
-  },
+   },
+   "esIdentificadorDestino": true,
+   "normalizador": "solo_digitos",
+   "confianzaOcrMinima": 0.7},
   {
    "id": "telefono",
    "etiqueta": "Teléfono",
@@ -424,8 +426,10 @@
    "rescate_ancla": {
     "causa": "El render Chrome del banco (y del held-out) desplaza las líneas hasta ±0,03 del fotograma de referencia del molde 1.4.0; el rescate textual con rótulo único desambigua sin memorizar posición.",
     "veredicto": "ok_si_corroborado"
-   }
-  },
+   },
+   "esIdentificadorDestino": true,
+   "normalizador": "alfanumerico_mayus",
+   "confianzaOcrMinima": 0.7},
   {
    "id": "descripcion",
    "etiqueta": "Descripción",
@@ -619,6 +623,10 @@
    "umbral": 0.03
   }
  },
+ "umbralTriangulacion": 0.75,
+ "margenDesempate": 0.05,
+ "maxPalabrasClaveRescate": 3,
+ "envioAutomatico": false,
  "respaldos": [
   {
    "id": "nro_desde_calle",
