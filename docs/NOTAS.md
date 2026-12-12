@@ -70,7 +70,7 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `docs/INDICE.md` | `vigente` | vivo (el índice de vigencia) | Dueño / acordado con agentes |
 | `docs/INFORME-PERFIL-A13.md` | `vigente` | referencia (medición en hardware real) | Informe técnico de agente («solo lectura») |
 | `docs/PENDIENTES.md` | `vigente` | vivo (backlog con corte 2026-12-10; nada de lo que lista bloquea lo subido) | Dueño (pedidos textuales) + agente (medición) |
-| `docs/PLAN-AUTONOMIA.md` | `vigente` | vivo (plan de trabajo del envío automático, decisión del dueño 2026-12-12; se cierra con sus filas #107–#112) | Dueño (decisión textual) → agente |
+| `docs/PLAN-AUTONOMIA.md` | `vigente` | vivo (plan de trabajo del envío automático, decisión del dueño 2026-12-12; se cierra con sus filas #107–#113) | Dueño (decisión textual) → agente |
 | `docs/PLAN-DESARROLLO.md` | `vigente` | vivo (plan de noviembre, cierres a 2026-11-26) | Agente sobre conversación de mejora |
 | `docs/PROBAR-EN-EL-CEL.md` | `vigente` | vivo (guía de prueba) | Dueño (regla citada) / guía de agente |
 | `docs/PROMPT-MOLDE-CHAT.md` | `vigente` | vivo (es la copia de la guía pública) | Equipo (para chats de IA externos) |
@@ -143,6 +143,7 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `packages/layout-core/AGENTS.md` | `contrato` | contrato | Dueño → agentes del paquete |
 | `packages/dla-onnx/AGENTS.md` | `contrato` | contrato | Dueño → agentes del paquete |
 | `docs/auditoria/2026-12-06-plan-correcciones.md` | `vigente` | vivo (plan de correcciones de la revisión externa; respeta los vetos «con medición en contra» de la fila #72 — se cierra con su fila en CAMBIOS) | Revisión externa 2026-12-06 → ejecución |
+| `docs/auditoria/2026-12-11-precision-moldes-corridas.md` | `referencia` | histórico (campaña de precisión 2026-12-11 de solo lectura: 12 corridas A56/A13, falso ok en firmas vacías confirmado, 2 de 12 corridas se auto-enviarían con auto-guardado; sin valores de documento) | Campaña medida 2026-12-11 → fila #106 |
 | `docs/PLANTILLA-PROGRESO-SESION.md` | `plantilla` | plantilla (protocolo «Continuidad de sesión» del AGENTS.md raíz; el PROGRESO-SESION.md de la raíz NO se versiona) | Revisión externa 2026-12-06 → agentes |
 
 ## Las cuatro trampas que este índice intenta cerrar

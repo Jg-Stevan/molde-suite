@@ -1,6 +1,6 @@
 # Plan de autonomía — reconocimiento con segunda pasada y triangulación a destino
 
-> **Clase:** `vigente` (plan de trabajo; se cierra con sus filas en `docs/CAMBIOS.md`, #107–#112).
+> **Clase:** `vigente` (plan de trabajo; se cierra con sus filas en `docs/CAMBIOS.md`, #107–#113).
 > **Origen:** decisión del dueño (2026-12-12): el objetivo del producto pasa a **enviar automáticamente**
 > el documento al destino correcto (ticket GLPI). La BD de tickets deja de ser solo destino y pasa a
 > ser **fuente auxiliar de confirmación de destino** (no completa campos del documento).
@@ -103,7 +103,7 @@ manualmente por molde.
 
 ## 5. Verificación y cierre
 
-* Gate completo por fase (`bun run verificar` — la UNIÓN de los 20 bloques), fila #107–#112.
+* Gate completo por fase (`bun run verificar` — la UNIÓN de los 20 bloques), fila #107–#113.
 * Fixture golden actualizados con DEFAULTS (jamás datos de documento: regla 6, FORMA no DATO).
 * Físico: la demo end-to-end exige corpus firmado del dueño, tickets semilla en GLPI y moldes medidos
   en Studio — mientras no existan, todo lo físico se declara **no medido** (fila #103 precedent).
