@@ -175,6 +175,28 @@ Este archivo ya no lo delega.
   verificado a mano contra la base demo) y la rama HL de `listSubItems` (devuelve `[]`
   por diseño: el endpoint no está medido y el adjunto degrada a aviso en real).
 
+**Actualización 2026-12-12 (filas #107–#113 de `docs/CAMBIOS.md`, rama
+`feat/plan-autonomia-2026-12-12`):** el plan de autonomía (triangulación de destino +
+proxy GLPI fuera de Tamiz) está APLICADO y el gate completo en verde (`bun run verificar`:
+22 bloques · 19 PASS · 0 FAIL · 3 OMITIDO — los OMITIDO son banco sin corpus y preparación).
+Medido: scanner-core **628/0** · scripts **208/0** · tamiz **365/0 + 1 skip** (la prueba real
+GLPI se salta sin `GLPI_URL`, por diseño) · studio **217/0** · typecheck/lint en 0 ·
+guardas privacidad (0 infracciones) y notas (99 con clase). La numeración del parche se
+desplazó #106–#112 → #107–#113 por la colisión con la fila #106 de esta misma rama.
+Lo que queda para la demo física son **insumos del dueño** (ninguno lo puede cerrar un agente):
+
+1. GLPI real alcanzable + `GLPI_URL` y token en el entorno del proxy `services/gestor-glpi`
+   (`GLPI_ACCESS_TOKEN` para HL; `GLPI_USER_TOKEN` para V1, que es la vía del adjunto).
+2. **Tickets semilla** en GLPI con los números de operación/recibo de los documentos de
+   prueba — sin ellos la triangulación devuelve `destino_no_encontrado` (retención correcta).
+3. **Fotos firmadas** (un recibo con firmas vacías se retiene por diseño: `firma_ausente`
+   bloquea el envío — regla 7).
+4. **Moldes medidos en Molde Studio** sobre esas fotos con las claves de destino
+   (`esIdentificadorDestino` + `normalizador` en `numero_recibo`, `pagador_dni`,
+   `numero_operacion`, `documento_comprador` — los IDs ya existen; contract 3.7.0).
+5. Sin llave primaria declarada no hay envío por construcción (score máx 0.25 < umbral
+   0.75): es seguro, no es un bug (D5/C7 del veredicto del plan).
+
 ## 6. Cabos sueltos medidos el 2026-12-10
 
 - ~~**Fichas desactualizadas sobre el A56.**~~ **Corregido el 2026-12-10 (r21):** r17–r20 llevan
