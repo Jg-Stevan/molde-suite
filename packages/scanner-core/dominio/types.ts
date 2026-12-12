@@ -5,8 +5,10 @@
 
 import type { Quad } from '../core/types';
 import type { PoliticaMolde } from '../molde/universal-types';
+import type { EvidenciaCampo } from '../molde/evidencia';
 
 export type { Quad, PoliticaMolde };
+export type { EvidenciaCampo };
 
 export type EstadoDocumento =
   | "DATOS_FALTANTES"
@@ -275,6 +277,13 @@ export interface ResumenMoldeCampo {
   candidatos?: number;
   /** El rect es la PLANTILLA: ni ancla localizada ni trazo medido, con conf topada. */
   aproximada?: boolean;
+  /**
+   * v3.7.0 (plan de autonomía, fila #110): evidencia AJUSTADA A LA PALABRA,
+   * derivada del acta por `evidenciaDeCampo` (`molde/evidencia.ts`) — qué palabra(s)
+   * se usaron, su unión, si la lectura vino de la pasada global o de una segunda
+   * pasada, y el crop mostrado. Opcional: ausente en corridas anteriores.
+   */
+  evidencia?: EvidenciaCampo;
 }
 
 /**

@@ -14,6 +14,7 @@ import { motivosContraOk, nuncaOk } from '@molde-suite/scanner-core/molde/veredi
 import {
   banderasLegibles,
   detalleForense,
+  evidenciaLegible,
   fuenteLegible,
   lineasGeometria,
 } from '../ui/forense';
@@ -49,6 +50,9 @@ export interface DiagnosticoCampo {
   nuncaOk: boolean;
   causa: string | null;
   detalle: string | null;
+  /** v3.7.0 (plan de autonomía): evidencia ajustada a la palabra — pasada global,
+   *  segunda pasada o sin lectura, con cuántas palabras la sostienen. */
+  evidencia: string | null;
   medidas: Medida[];
   crop: string | null;
   cropDims: [number, number] | null;
@@ -253,6 +257,7 @@ function mapearCampo(c: ResumenMoldeCampo, indice: number): DiagnosticoCampo {
     nuncaOk: nuncaOk(c),
     causa: causaDeCampo(c),
     detalle: detalleForense(c),
+    evidencia: evidenciaLegible(c),
     medidas,
     crop: c.crop ?? null,
     cropDims: c.crop_dims ?? null,

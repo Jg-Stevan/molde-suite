@@ -19,6 +19,7 @@ import {
   pct,
   rotuloRecorte,
 } from '@molde-suite/scanner-core/molde/presentacion';
+import { fuenteEvidenciaLegible } from '@molde-suite/scanner-core/molde/evidencia';
 
 /** Nombre legible de la FUENTE del rect (la tabla del overlay, 2026-11-30). Se
  *  necesita PODER NOMBRAR «posición de plantilla»: es justo la que jamás se pinta
@@ -182,6 +183,20 @@ export function banderasLegibles(banderas: readonly string[] | null | undefined)
   return (banderas ?? []).map(nombreBandera);
 }
 
+/** EVIDENCIA AJUSTADA A LA PALABRA (v3.7.0, plan de autonomía fila #110): la línea
+ *  que dice de dónde salió la lectura — pasada global, segunda pasada o sin
+ *  lectura — y cuántas palabras la sostienen. `null` en corridas anteriores
+ *  (acta sin `evidencia`): la fila no se ensucia con un «sin dato». */
+export function evidenciaLegible(c: ResumenMoldeCampo): string | null {
+  const e = c.evidencia;
+  if (!e) return null;
+  const partes = [fuenteEvidenciaLegible(e.fuenteEvidencia)];
+  if (e.bboxesPalabras.length > 0) {
+    partes.push(e.bboxesPalabras.length === 1 ? '1 palabra' : `${e.bboxesPalabras.length} palabras`);
+  }
+  return partes.join(' · ');
+}
+
 /** ORIGEN del quad de recorte (ronda #37, defecto 1 del informe): «identidad» es
  *  la respuesta a «¿se corrigió la perspectiva?» — NO se corrigió. */
 const ORIGEN_QUAD_LEIBLE: Record<string, string> = {
@@ -221,6 +236,11 @@ export function detalleForense(c: ResumenMoldeCampo): string | null {
   if (c.rect) partes.push(`caja ${c.rect.w.toFixed(2)}×${c.rect.h.toFixed(2)}`);
   const ins = insigniaUbicacion(c);
   if (ins) partes.push(ins.toLowerCase());
+  // v3.7.0 (plan de autonomía): la procedencia de la lectura entra en la línea
+  // forense SOLO cuando no es la pasada global — lo normal no ensucia la fila
+  // (mismo criterio de las banderas: se nombra la excepción, no el ruido).
+  const evidencia = evidenciaLegible(c);
+  if (evidencia && !evidencia.includes('pasada global')) partes.push(evidencia);
   if (banderas.length) partes.push(banderas.join(' · '));
   return partes.join(' · ');
 }

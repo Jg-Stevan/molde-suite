@@ -26,6 +26,7 @@ import {
   type ResultadoCampoUniversal,
   type ResultadoUniversal,
 } from '@molde-suite/scanner-core/molde/universal-types';
+import { evidenciaDeCampo } from '@molde-suite/scanner-core/molde/evidencia';
 import { configurarProveedorOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { canvasDesdeDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen';
 import { evaluarIdentificacion } from '@molde-suite/scanner-core/molde/identificacion-molde';
@@ -151,6 +152,11 @@ function filasDeCampos(molde: MoldeUniversal, resultado: ResultadoUniversal): Re
       // checklist puede marcar «derivado de …» sin confundirlo con OCR.
       ...(c.origen ? { origen: c.origen } : {}),
       ...(c.respaldo_de && c.respaldo_de.length > 0 ? { respaldo_de: c.respaldo_de } : {}),
+      // v3.7.0 (plan de autonomía, fila #110): evidencia ajustada a la palabra,
+      // DERIVADA del acta (módulo puro `evidenciaDeCampo`): qué palabra(s) se
+      // usaron, su unión y si la lectura vino de la pasada global o de una
+      // segunda pasada. Cero medición nueva: se ordena lo que ya viaja.
+      evidencia: evidenciaDeCampo(c),
     };
   });
   volcarTinta(filas);
