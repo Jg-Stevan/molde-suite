@@ -3,7 +3,6 @@
 
 import { describe, expect, test } from 'bun:test';
 import { erroresMolde, esMoldeUniversal, MOLDE_UNIVERSAL_VERSION } from '../src/contract/contrato';
-import { LONGITUD_MINIMA_IDENTIFICADOR } from './normalizadores';
 
 import type { MoldeUniversal } from './universal-types';
 
@@ -87,9 +86,7 @@ describe('contrato 3.7.0 — claves de triangulación', () => {
     expect(erroresMolde(m).some((e) => e.includes('esIdentificadorDestino'))).toBe(true);
   });
 
-  test(`la cuota de rescate respeta la longitud mínima del identificador (${LONGITUD_MINIMA_IDENTIFICADOR})`, () => {
-    // Coherencia de constantes documentadas: el validador no la impone (es semántica
-    // del normalizador en runtime), pero la cuota declarada sí exige entero >= 0.
+  test('cuota en cero valida (entero >= 0 es un rango legal)', () => {
     const m = { ...moldeBase(), maxPalabrasClaveRescate: 0 };
     expect(esMoldeUniversal(m)).toBe(true);
   });

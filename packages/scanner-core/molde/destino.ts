@@ -27,6 +27,13 @@ export interface IdentificadorDestinoInput {
   valorNormalizado: string;
   /** Confianza OCR 0-1 del campo (null = sin confianza reportada). */
   confianzaOcr: number | null;
+  /**
+   * Normalizador declarado por el campo (v3.7.0): presente, el ADAPTADOR debe
+   * descartar los identificadores que `identificadorValido` rechace (p. ej.
+   * `solo_digitos` con menos de `LONGITUD_MINIMA_IDENTIFICADOR` dígitos) —
+   * un fragmento jamás llega a la BD; rescate o inválido, según el plan.
+   */
+  normalizador?: import('./normalizadores').NormalizadorIdentificador;
 }
 
 /** Registro de ticket como lo ve el adaptador (GLPI devuelve registros, no scores). */
@@ -152,8 +159,12 @@ export function decidirDestino(entrada: EntradaDecision): DecisionDestino {
       detalle: 'el molde no declara ningún campo con esIdentificadorDestino: no hay con qué cruzar',
     };
   }
-  if (entrada.candidatos.length > 0 && adjuntoDuplicado(entrada.candidatos)) {
-    const elegido = entrada.candidatos[0];
+  // Ordenar PRIMERO: la interfaz no exige candidatos ordenados (mock y adapter
+  // ordenan, pero un tercer adaptador no está obligado) — la decisión nunca
+  // depende del orden de llegada.
+  const ordenadosEntrada = [...entrada.candidatos].sort((a, b) => b.score - a.score);
+  if (ordenadosEntrada.length > 0 && adjuntoDuplicado(ordenadosEntrada)) {
+    const elegido = ordenadosEntrada[0];
     return {
       motivo: 'documento_ya_presente',
       ticketId: elegido.ticketId,
@@ -162,17 +173,16 @@ export function decidirDestino(entrada: EntradaDecision): DecisionDestino {
       detalle: 'el ticket destino ya tiene un adjunto del mismo tipo: no se sobrescribe, decide el asesor',
     };
   }
-  if (entrada.candidatos.length === 0) {
+  if (ordenadosEntrada.length === 0) {
     return {
       motivo: 'destino_no_encontrado',
       identificadoresParciales: parciales,
       detalle: 'la BD no devolvió ningún ticket que coincida con los identificadores normalizados',
     };
   }
-  const ordenados = [...entrada.candidatos].sort((a, b) => b.score - a.score);
-  const primero = ordenados[0];
-  const segundo = ordenados[1];
-  if (ordenados.length === 1) {
+  const primero = ordenadosEntrada[0];
+  const segundo = ordenadosEntrada[1];
+  if (ordenadosEntrada.length === 1) {
     if (primero.score >= umbral) {
       return {
         motivo: 'enviado',
@@ -270,7 +280,9 @@ export class DestinoTicketMock implements DestinoTicket {
     }
     if (this.latenciaMs > 0) await new Promise((r) => setTimeout(r, this.latenciaMs));
     void params.timeoutMs; // el mock nunca tarda; el timeout lo ejerce el adaptador real
-    const utiles = params.identificadores.filter((i) => i.valorNormalizado.length > 0);
+    // Mismo trim que el adapter y el proxy: los valores con espacios solos no
+    // participan (un barrido por «  » sería ruido de consulta).
+    const utiles = params.identificadores.filter((i) => i.valorNormalizado.trim().length > 0);
     const candidatos: CandidatoDestino[] = [];
     for (const registro of this.registros) {
       const { score, camposCoincidentes } = calcularScore(utiles, registro);

@@ -257,7 +257,10 @@ function mapearCampo(c: ResumenMoldeCampo, indice: number): DiagnosticoCampo {
     nuncaOk: nuncaOk(c),
     causa: causaDeCampo(c),
     detalle: detalleForense(c),
-    evidencia: evidenciaLegible(c),
+    // Solo la EXCEPCIÓN entra al informe (segunda pasada / sin lectura): la
+    // decisión es por la fuente TIPADA del acta, no por substring del texto.
+    evidencia:
+      c.evidencia && c.evidencia.fuenteEvidencia !== 'ocr_global' ? evidenciaLegible(c) : null,
     medidas,
     crop: c.crop ?? null,
     cropDims: c.crop_dims ?? null,

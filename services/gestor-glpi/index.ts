@@ -28,6 +28,22 @@ import { crearCliente, crearClienteHl, type ClienteGlpi } from '../../scripts/ge
 import { crearManejadores, type ClienteEnvio } from './handlers.ts';
 
 const PUERTO = Number(process.env.PUERTO_GESTOR_GLPI ?? 3290);
+// El default ESCUCHA SOLO en localhost: el proxy puede adjuntar documentos —
+// no es un servicio de LAN. Para servir a otro equipo del operador,
+// HOST_GESTOR_GLPI=<ip> es una decisión explícita (con password vía túnel/reverse
+// proxy a cargo del operador).
+const HOST = process.env.HOST_GESTOR_GLPI ?? '127.0.0.1';
+// CORS: Tamiz vive en otro origen (estático en Cloudflare o :3000 local) y el
+// POST JSON hace preflight. Se refleja el Origin pedido (el proxy no es público:
+// solo escucha donde el operador lo levanta) y se responden los OPTIONS.
+function cabecerasCors(origin: string | null): Record<string, string> {
+  return {
+    'Access-Control-Allow-Origin': origin ?? '*',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    Vary: 'Origin',
+  };
+}
 
 /** Cliente según el entorno (misma decisión que `scripts/gestor/envio.ts`:
  *  HL con `GLPI_ACCESS_TOKEN`, V1 con `GLPI_USER_TOKEN`, nada → null honesto). */
@@ -53,34 +69,39 @@ const manejadores = (() => {
 
 Bun.serve({
   port: PUERTO,
+  hostname: HOST,
   async fetch(req) {
     const ruta = new URL(req.url).pathname;
+    const origin = req.headers.get('origin');
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: cabecerasCors(origin) });
+    }
     if (req.method !== 'POST') {
-      return new Response('solo POST /buscar y /enviar', { status: 405 });
+      return new Response('solo POST /buscar y /enviar', { status: 405, headers: cabecerasCors(origin) });
     }
     if (!manejadores) {
       return Response.json(
         {
           error: 'sin credenciales GLPI en el entorno del proxy (GLPI_URL + GLPI_ACCESS_TOKEN | GLPI_USER_TOKEN)',
         },
-        { status: 503 },
+        { status: 503, headers: cabecerasCors(origin) },
       );
     }
     try {
       const cuerpo = req.body ? await req.json() : {};
       if (ruta === '/buscar') {
-        return Response.json(await manejadores.buscar(cuerpo));
+        return Response.json(await manejadores.buscar(cuerpo), { headers: cabecerasCors(origin) });
       }
       if (ruta === '/enviar') {
-        return Response.json(await manejadores.enviar(cuerpo));
+        return Response.json(await manejadores.enviar(cuerpo), { headers: cabecerasCors(origin) });
       }
-      return new Response('ruta desconocida', { status: 404 });
+      return new Response('ruta desconocida', { status: 404, headers: cabecerasCors(origin) });
     } catch (e) {
       // El error textual del cliente GLPI (ERROR_* del servidor) sale completo:
       // es el diagnóstico que el operador necesita, jamás se maquilla a éxito.
-      return Response.json({ error: (e as Error).message }, { status: 502 });
+      return Response.json({ error: (e as Error).message }, { status: 502, headers: cabecerasCors(origin) });
     }
   },
 });
 
-console.log(`[gestor-glpi] proxy en :${PUERTO} — /buscar · /enviar`);
+console.log(`[gestor-glpi] proxy en ${HOST}:${PUERTO} — /buscar · /enviar`);

@@ -34,33 +34,47 @@ function clienteFalso(respuestas: Record<string, any[]> = {}): ClienteEnvio & { 
 describe('buscar — unión de tickets por id y llaves por rol', () => {
   test('un ticket que contiene la llave primaria sale con su rol', async () => {
     const cliente = clienteFalso({
-      REC20269607: [{ id: 12, name: 'Recibo · REC20269607 · cliente', content: '...' }],
+      REC2024000007: [{ id: 12, name: 'Recibo · REC2024000007 · cliente', content: '...' }],
     });
     const m = crearManejadores({ cliente, modo: 'v1' });
     const registros = await m.buscar({
-      identificadores: [{ rol: 'llave_primaria', valorNormalizado: 'REC20269607' }],
+      identificadores: [{ rol: 'llave_primaria', valorNormalizado: 'REC2024000007' }],
     });
     expect(registros).toHaveLength(1);
     expect(registros[0].ticketId).toBe('12');
-    expect(registros[0].llavePrimaria).toBe('REC20269607');
+    expect(registros[0].llavePrimaria).toBe('REC2024000007');
     expect(registros[0].documentoCliente).toBeUndefined();
   });
 
   test('un ticket que responde a DOS identificadores se une (no se duplica) y lleva ambos roles', async () => {
     const cliente = clienteFalso({
-      REC20269607: [{ id: 12, name: 'Recibo · REC20269607', content: '...' }],
-      '98903417': [{ id: 12, name: 'Recibo · REC20269607', content: '...' }],
+      REC2024000007: [{ id: 12, name: 'Recibo · REC2024000007', content: 'Cliente CC 12345678' }],
+      '12345678': [{ id: 12, name: 'Recibo · REC2024000007', content: 'Cliente CC 12345678' }],
     });
     const m = crearManejadores({ cliente, modo: 'v1' });
     const registros = await m.buscar({
       identificadores: [
-        { rol: 'llave_primaria', valorNormalizado: 'REC20269607' },
-        { rol: 'documento_cliente', valorNormalizado: '98903417' },
+        { rol: 'llave_primaria', valorNormalizado: 'REC2024000007' },
+        { rol: 'documento_cliente', valorNormalizado: '12345678' },
       ],
     });
     expect(registros).toHaveLength(1);
-    expect(registros[0].llavePrimaria).toBe('REC20269607');
-    expect(registros[0].documentoCliente).toBe('98903417');
+    expect(registros[0].llavePrimaria).toBe('REC2024000007');
+    expect(registros[0].documentoCliente).toBe('12345678');
+  });
+
+  test('la subcadena dentro de un número MÁS LARGO no asigna rol (bordes)', async () => {
+    const cliente = clienteFalso({
+      '12345678': [{ id: 30, name: 'Ticket 123456789', content: 'referencia interna 123456789' }],
+    });
+    const m = crearManejadores({ cliente, modo: 'v1' });
+    const registros = await m.buscar({
+      identificadores: [{ rol: 'documento_cliente', valorNormalizado: '12345678' }],
+    });
+    // El ticket CONTIENE la subcadena (por eso entró como candidato), pero el rol
+    // no se asigna: puntuarlo sería el falso positivo que el plan prohibe.
+    expect(registros).toHaveLength(1);
+    expect(registros[0].documentoCliente).toBeUndefined();
   });
 
   test('sin identificadores útiles ⇒ lista vacía (jamás un barrido)', async () => {

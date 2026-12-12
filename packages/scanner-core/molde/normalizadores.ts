@@ -2,8 +2,8 @@
 // (plan de autonomía v2.1, `docs/PLAN-AUTONOMIA.md` §2.2 / fila #108 de CAMBIOS).
 //
 // Qué resuelven: el OCR sobre documentos reales devuelve ruido tipográfico en las
-// llaves que cruzan contra la BD de tickets — «CC 910000008», «C.C 98.903.417»,
-// «OP-2026-208341», «REC-2026-9607». El campo ya tiene su capa de limpieza de
+// llaves que cruzan contra la BD de tickets — «CC 800000001», «C.C 12.345.678»,
+// «OP-2024-000001», «REC-2024-000007». El campo ya tiene su capa de limpieza de
 // LECTURA (`patron` + `limpiar_valor`, regla 9 del criterio: lo que muestra el
 // acta); el normalizador es la capa de TRIANGULACIÓN: lo que se CONSULTA, declarado
 // por campo en el molde y ejecutado AQUÍ (puro, sin DOM) antes de hablar con la BD.
@@ -33,10 +33,10 @@ export function esNormalizadorValido(v: unknown): v is NormalizadorIdentificador
 
 /**
  * Aplica el normalizador declarado. Puro y determinista:
- *  · 'solo_digitos': «C.C 98.903.417» → «98903417» · «CC 910000008» → «910000008»
+ *  · 'solo_digitos': «C.C 12.345.678» → «12345678» · «CC 800000001» → «800000001»
  *    (quita prefijos, puntos, guiones y espacios: todo lo que no sea dígito);
- *  · 'alfanumerico_mayus': «OP-2026-208341» → «OP2026208341» · «REC-2026-9607» →
- *    «REC20269607» (mayúsculas, sin guiones ni espacios; el punto se conserva —
+ *  · 'alfanumerico_mayus': «OP-2024-000001» → «OP2024000001» · «REC-2024-000007» →
+ *    «REC2024000007» (mayúsculas, sin guiones ni espacios; el punto se conserva —
  *    los RUT/NIT con dígito veredor lo usan y quitarlo unificaría mal);
  *  · 'ninguno': el texto limpio (trim), sin tocar nada más.
  */

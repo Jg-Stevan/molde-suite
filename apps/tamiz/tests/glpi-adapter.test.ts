@@ -24,13 +24,13 @@ describe('GlpiDestinoAdapter', () => {
     const adapter = new GlpiDestinoAdapter({
       baseUrl: 'http://proxy.local:3290',
       fetchImpl: fetchJson([
-        { ticketId: 'T-1', llavePrimaria: 'REC20269607', documentoCliente: '98903417' },
-        { ticketId: 'T-2', documentoCliente: '98903417' },
+        { ticketId: 'T-1', llavePrimaria: 'REC2024000007', documentoCliente: '12345678' },
+        { ticketId: 'T-2', documentoCliente: '12345678' },
       ]),
     });
     const candidatos = await adapter.buscarCandidatos({
       tipoMolde: 'Recibo de pago',
-      identificadores: [id('llave_primaria', 'REC20269607'), id('documento_cliente', '98903417')],
+      identificadores: [id('llave_primaria', 'REC2024000007'), id('documento_cliente', '12345678')],
       timeoutMs: 3000,
     });
     expect(candidatos.map((c) => c.ticketId)).toEqual(['T-1', 'T-2']);
@@ -59,7 +59,7 @@ describe('GlpiDestinoAdapter', () => {
       fetchImpl: fetchJson({ error: 'GLPI 502 ERROR_LOGIN' }, false, 502),
     });
     await expect(
-      adapter.buscarCandidatos({ tipoMolde: 'x', identificadores: [id('llave_primaria', 'REC20269607')], timeoutMs: 1000 }),
+      adapter.buscarCandidatos({ tipoMolde: 'x', identificadores: [id('llave_primaria', 'REC2024000007')], timeoutMs: 1000 }),
     ).rejects.toBeInstanceOf(ErrorCanalDestino);
   });
 
@@ -110,10 +110,10 @@ const tieneCredenciales = Boolean(GLPI_URL && (process.env.GLPI_ACCESS_TOKEN ?? 
 
 describe.skipIf(!tieneCredenciales)('integración REAL contra el proxy local (GLPI_URL presente)', () => {
   test('el proxy responde /buscar con registros (o vacío honesto)', async () => {
-    const adapter = new GlpiDestinoAdapter({ baseUrl: process.env.URL_PROXY_DESTINO ?? 'http://127.0.0.1:3290' });
+    const adapter = new GlpiDestinoAdapter({ baseUrl: process.env.NEXT_PUBLIC_PROXY_DESTINO ?? 'http://127.0.0.1:3290' });
     const candidatos = await adapter.buscarCandidatos({
       tipoMolde: 'Recibo de pago',
-      identificadores: [id('llave_primaria', 'REC20269607')],
+      identificadores: [id('llave_primaria', 'REC2024000007')],
       timeoutMs: 5000,
     });
     // Sin tickets semilla el resultado honesto es vacío: destino_no_encontrado.

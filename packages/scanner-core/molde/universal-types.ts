@@ -799,10 +799,11 @@ export interface MoldeUniversal {
   umbralTriangulacion?: number;
   margenDesempate?: number;
   /**
-   * v3.7.0 (plan de autonomía): presupuesto PROPIO del canal `rescatePalabraClave`
-   * (campos con `esIdentificadorDestino: true`, peor confianza primero), SEPARADO
-   * del tope de zonas `MAX_ZONAS_REESCALA`. Opcional: sin él no hay cuota extra
-   * (retrocompatible con moldes v3.0…3.6).
+   * v3.7.0 (plan de autonomía): presupuesto PROPIO del canal de rescate de los
+   * campos `esIdentificadorDestino` (peor confianza primero), SEPARADO del tope
+   * de zonas `MAX_ZONAS_REESCALA`. Opcional — default DOCUMENTADO `3`
+   * (`MAX_PALABRAS_CLAVE_DEFAULT` de facto en `zonasReescalables`); sin claves
+   * nuevas en el molde el comportamiento es el de v3.6.0.
    */
   maxPalabrasClaveRescate?: number;
   /**

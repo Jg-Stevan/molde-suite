@@ -88,11 +88,12 @@ function recortar(r: RectNorm): RectNorm {
  *    dibuja el overlay de Revisión) — sin esa segunda fuente un campo sin lectura
  *    jamás se reelige, que es justo el caso que motivó el cambio;
  *  · DOS presupuestos (v3.7.0, plan de autonomía): los campos con
- *    `esIdentificadorDestino` tienen su CUOTA PROPIA (`molde.maxPalabrasClaveRescate`)
- *    y entrena primero — de menor `conf` a mayor, para que el tope corte por
- *    necesidad y no por posición en el molde; el resto comparte el tope general
- *    (`MAX_ZONAS_REESCALA`). Sin las claves nuevas el resultado es EXACTO el de
- *    v3.6.0 (cuota 0, piso global, un solo tope).
+ *    `esIdentificadorDestino` tienen su CUOTA PROPIA (`molde.maxPalabrasClaveRescate`,
+ *    default documentado 3) y entran primero — de menor `conf` a mayor, para que el
+ *    tope corte por necesidad y no por posición en el molde; el resto comparte el
+ *    tope general (`MAX_ZONAS_REESCALA`). Un molde sin NINGUNA clave nueva produce
+ *    EXACTAMENTE el resultado de v3.6.0 (no hay identificadores marcados ⇒ sin
+ *    cuota que aplique, piso global, un solo tope).
  */
 export function zonasReescalables(
   resultado: ResultadoUniversal,
@@ -101,7 +102,11 @@ export function zonasReescalables(
 ): ZonaReleible[] {
   const confMin = opts?.confMin ?? CONF_MIN;
   const max = opts?.max ?? MAX_ZONAS_REESCALA;
-  const topeClave = molde.maxPalabrasClaveRescate ?? 0;
+  // Default DOCUMENTADO del contrato (3): un molde que marca identificadores sin
+  // declarar cuota obtiene la cuota reservada igual. Para moldes SIN ninguna clave
+  // nueva el valor es irrelevante (no hay identificadores marcados ⇒ sin claves),
+  // así que v3.6.0 corre EXACTO igual.
+  const topeClave = molde.maxPalabrasClaveRescate ?? 3;
   const W = opts?.anchoPaginaPx;
   const defs = new Map(molde.campos.map((c) => [c.id, c]));
   const salida: ZonaReleible[] = [];
@@ -130,10 +135,10 @@ export function zonasReescalables(
   }
   const porGravedad = (a: ZonaReleible, b: ZonaReleible): number =>
     (a.conf ?? -1) - (b.conf ?? -1) || a.pagina - b.pagina || a.rect.y - b.rect.y;
-  // La cuota existe SOLO cuando el molde la declara: sin `maxPalabrasClaveRescate`
-  // los identificadores comparten el tope general (retrocompatible con un molde
-  // que marca `esIdentificadorDestino` sin declarar cuota).
-  const claves = topeClave > 0 ? salida.filter((z) => z.esIdentificadorDestino).sort(porGravedad).slice(0, topeClave) : [];
+  // La cuota aplica a los campos marcados `esIdentificadorDestino` (default 3,
+  // el del contrato); los demás compiten por el tope general. El excedente de
+  // claves NO se veta: entra al tope general por gravedad.
+  const claves = salida.filter((z) => z.esIdentificadorDestino).sort(porGravedad).slice(0, topeClave);
   const enClaves = new Set(claves.map((z) => z.id));
   const resto = salida.filter((z) => !enClaves.has(z.id)).sort(porGravedad).slice(0, max);
   return [...claves, ...resto];

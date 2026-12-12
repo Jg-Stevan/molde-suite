@@ -131,18 +131,18 @@ describe('zonasReescalables — canal palabra clave (v3.7.0)', () => {
     expect(zonasReescalables(r, m).map((z) => z.id)).toEqual(['clave_b', 'clave_a', 'clave_c']);
   });
 
-  test('identificador SIN cuota declarada comparte el tope general (retrocompat parcial)', () => {
-    // El identificador es la peor zona de todas: sin cuota declarada compite en
-    // el tope general y entra por gravedad, exacto como cualquier campo.
-    const r = corrida([campoResultado('clave', 0.2), ...ids(1, 2, 3, 4, 5, 6, 7)]);
+  test('identificador SIN cuota declarada obtiene la cuota DOCUMENTADA (3)', () => {
+    // El default del contrato es 3: el molde marca el identificador sin declarar
+    // cuota y aún así entra por su cuota reservada, por encima del tope general.
+    const r = corrida([...ids(1, 2, 3, 4, 5, 6, 7, 8), campoResultado('clave', 0.4)]);
     const m = molde([
-      campoDef('clave', { esIdentificadorDestino: true }),
-      ...ids(1, 2, 3, 4, 5, 6, 7).map((c) => campoDef(c.id)),
+      ...ids(1, 2, 3, 4, 5, 6, 7, 8).map((c) => campoDef(c.id)),
+      campoDef('clave', { esIdentificadorDestino: true, confianzaOcrMinima: 0.5 }),
     ]);
     const zonas = zonasReescalables(r, m);
-    expect(zonas).toHaveLength(6);
     expect(zonas[0].id).toBe('clave');
     expect(zonas[0].esIdentificadorDestino).toBe(true);
+    expect(zonas).toHaveLength(1 + 6);
   });
 
   test('estado no-ok entra sin importar la conf, como siempre', () => {

@@ -77,8 +77,14 @@ describe('evidenciaDeCampo', () => {
     expect(e.bboxUsado).toEqual({ x: 0.68, y: 0.2, w: 0.14, h: 0.02 });
   });
 
-  test('texto ok pero sin palabras (proyección/arnés): sin lectura de palabra, rect fijo', () => {
+  test('texto ok CON valor y sin palabras (respaldo/proyección): pasada global con rect fijo, NO «sin lectura»', () => {
     const e = evidenciaDeCampo(campoTexto({}));
+    expect(e.fuenteEvidencia).toBe('ocr_global');
+    expect(e.bboxUsado).toEqual({ x: 0.68, y: 0.2, w: 0.14, h: 0.02 });
+  });
+
+  test('texto sin palabras Y sin valor: sin lectura, rect fijo', () => {
+    const e = evidenciaDeCampo(campoTexto({ valor: null }));
     expect(e.fuenteEvidencia).toBe('sin_lectura');
     expect(e.bboxUsado).toEqual({ x: 0.68, y: 0.2, w: 0.14, h: 0.02 });
   });

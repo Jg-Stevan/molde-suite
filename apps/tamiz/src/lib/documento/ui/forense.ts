@@ -239,10 +239,12 @@ export function detalleForense(c: ResumenMoldeCampo): string | null {
   // v3.7.0 (plan de autonomía): la procedencia de la lectura entra en la línea
   // forense SOLO cuando no es la pasada global — lo normal no ensucia la fila
   // (mismo criterio de las banderas: se nombra la excepción, no el ruido).
-  const evidencia = evidenciaLegible(c);
-  if (evidencia && !evidencia.includes('pasada global')) partes.push(evidencia);
+  // Decisión por la fuente TIPADA, no por substring del texto legible.
+  if (c.evidencia && c.evidencia.fuenteEvidencia !== 'ocr_global') {
+    partes.push(evidenciaLegible(c) ?? '');
+  }
   if (banderas.length) partes.push(banderas.join(' · '));
-  return partes.join(' · ');
+  return partes.filter((p) => p.length > 0).join(' · ');
 }
 
 /** Líneas de la FRANGA GEOMÉTRICA de la página — equivalente Tamiz de

@@ -145,9 +145,9 @@ function CartaCampo({ campo, indice }: { campo: DiagnosticoCampo; indice: number
       ) : null}
 
       {/* v3.7.0 (plan de autonomía): evidencia ajustada a la palabra — de qué
-          pasada salió la lectura y cuántas palabras la sostienen. Solo se nombra
-          la excepción (la pasada global normal no ensucia el informe). */}
-      {campo.evidencia && !campo.evidencia.includes("pasada global") ? (
+          pasada salió la lectura y cuántas palabras la sostienen. La decisión
+          ya la tomó `corrida.ts` por la fuente tipada: solo llega la excepción. */}
+      {campo.evidencia ? (
         <p className="text-s2 text-tinta-2 leading-snug">
           <span className="font-bold uppercase tracking-wider text-s1">[evidencia] </span>
           {campo.evidencia}

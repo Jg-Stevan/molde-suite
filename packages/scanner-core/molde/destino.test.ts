@@ -28,33 +28,33 @@ function id(rol: IdentificadorDestinoInput['rol'], valor: string, conf: number |
 }
 
 const REGISTROS: RegistroTicket[] = [
-  { ticketId: 'T-100', llavePrimaria: 'REC20269607', documentoCliente: '98903417', tipoDocumento: 'RECIBO' },
-  { ticketId: 'T-200', llavePrimaria: 'OP2026190553', documentoCliente: '910000008', tipoDocumento: 'ENTREGA' },
+  { ticketId: 'T-100', llavePrimaria: 'REC2024000007', documentoCliente: '12345678', tipoDocumento: 'RECIBO' },
+  { ticketId: 'T-200', llavePrimaria: 'OP2024000002', documentoCliente: '800000001', tipoDocumento: 'ENTREGA' },
 ];
 
 describe('calcularScore — pesos deterministas del plan', () => {
   test('llave primaria sola basta: 0.75 ≥ umbral 0.75', () => {
-    const { score, camposCoincidentes } = calcularScore([id('llave_primaria', 'REC20269607')], REGISTROS[0]);
+    const { score, camposCoincidentes } = calcularScore([id('llave_primaria', 'REC2024000007')], REGISTROS[0]);
     expect(score).toBe(PESO_LLAVE_PRIMARIA);
     expect(camposCoincidentes).toEqual(['llave_primaria']);
   });
 
   test('documento + tipo sin llave primaria: 0.25 < umbral (retención garantizada)', () => {
-    const { score } = calcularScore([id('documento_cliente', '98903417'), id('tipo_documento', 'RECIBO')], REGISTROS[0]);
+    const { score } = calcularScore([id('documento_cliente', '12345678'), id('tipo_documento', 'RECIBO')], REGISTROS[0]);
     expect(score).toBeCloseTo(PESO_DOCUMENTO_CLIENTE + PESO_TIPO_DOCUMENTO, 5);
     expect(score).toBeLessThan(UMBRAL_TRIANGULACION_DEFAULT);
   });
 
   test('los tres roles: 1.0', () => {
     const { score } = calcularScore(
-      [id('llave_primaria', 'REC20269607'), id('documento_cliente', '98903417'), id('tipo_documento', 'RECIBO')],
+      [id('llave_primaria', 'REC2024000007'), id('documento_cliente', '12345678'), id('tipo_documento', 'RECIBO')],
       REGISTROS[0],
     );
     expect(score).toBe(1);
   });
 
   test('varios campos del MISMO rol no suman dos veces', () => {
-    const { score } = calcularScore([id('llave_primaria', 'REC20269607'), id('llave_primaria', 'REC20269607')], REGISTROS[0]);
+    const { score } = calcularScore([id('llave_primaria', 'REC2024000007'), id('llave_primaria', 'REC2024000007')], REGISTROS[0]);
     expect(score).toBe(PESO_LLAVE_PRIMARIA);
   });
 
@@ -97,6 +97,18 @@ describe('matriz de decisión — casos de destino', () => {
     expect(d.motivo).toBe('destino_ambiguo');
     expect(d.ticketId).toBeUndefined();
     expect(d.detalle).toContain('margen');
+  });
+
+  test('3b: varios candidatos, NINGUNO llega al umbral ⇒ destino_ambiguo (retención)', () => {
+    const d = decidirDestino({
+      ...base,
+      candidatos: [
+        { ticketId: 'T-100', score: 0.25, camposCoincidentes: ['documento_cliente'] },
+        { ticketId: 'T-200', score: 0.15, camposCoincidentes: ['documento_cliente'] },
+      ],
+    });
+    expect(d.motivo).toBe('destino_ambiguo');
+    expect(d.detalle).toContain('umbral');
   });
 
   test('4: un candidato < umbral ⇒ destino_confianza_insuficiente', () => {
@@ -153,7 +165,7 @@ describe('DestinoTicketMock — búsqueda determinista y canal', () => {
     const mock = new DestinoTicketMock({ registros: REGISTROS });
     const candidatos = await mock.buscarCandidatos({
       tipoMolde: 'Recibo de pago',
-      identificadores: [id('llave_primaria', 'REC20269607'), id('documento_cliente', '999999999')],
+      identificadores: [id('llave_primaria', 'REC2024000007'), id('documento_cliente', '999999999')],
       timeoutMs: 3000,
     });
     expect(candidatos).toHaveLength(1);
@@ -163,11 +175,11 @@ describe('DestinoTicketMock — búsqueda determinista y canal', () => {
 
   test('orden desc por score', async () => {
     const mock = new DestinoTicketMock({
-      registros: [REGISTROS[0], { ticketId: 'T-300', documentoCliente: '98903417' }],
+      registros: [REGISTROS[0], { ticketId: 'T-300', documentoCliente: '12345678' }],
     });
     const candidatos = await mock.buscarCandidatos({
       tipoMolde: 'Recibo de pago',
-      identificadores: [id('llave_primaria', 'REC20269607'), id('documento_cliente', '98903417'), id('tipo_documento', 'RECIBO')],
+      identificadores: [id('llave_primaria', 'REC2024000007'), id('documento_cliente', '12345678'), id('tipo_documento', 'RECIBO')],
       timeoutMs: 3000,
     });
     expect(candidatos.map((c) => c.ticketId)).toEqual(['T-100', 'T-300']);
@@ -179,12 +191,12 @@ describe('DestinoTicketMock — búsqueda determinista y canal', () => {
     const mock = new DestinoTicketMock({ registros: REGISTROS, fallosAntesDeResponder: 2 });
     for (let i = 0; i < 2; i++) {
       await expect(
-        mock.buscarCandidatos({ tipoMolde: 'x', identificadores: [id('llave_primaria', 'REC20269607')], timeoutMs: 1000 }),
+        mock.buscarCandidatos({ tipoMolde: 'x', identificadores: [id('llave_primaria', 'REC2024000007')], timeoutMs: 1000 }),
       ).rejects.toBeInstanceOf(ErrorCanalDestino);
     }
     const candidatos = await mock.buscarCandidatos({
       tipoMolde: 'x',
-      identificadores: [id('llave_primaria', 'REC20269607')],
+      identificadores: [id('llave_primaria', 'REC2024000007')],
       timeoutMs: 1000,
     });
     expect(candidatos).toHaveLength(1);

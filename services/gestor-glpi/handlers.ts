@@ -50,6 +50,28 @@ export interface Manejadores {
   }): Promise<{ ticketId: number; documentoId?: number; actualizado?: boolean }>;
 }
 
+/**
+ * ¿El valor aparece en el texto con BORDES (no como subcadena de un número más
+ * largo)? La búsqueda por `contains` trae CANDIDATOS (recuerdo), pero el ROL se
+ * asigna solo con coincidencia de borde: sin esto, «12345678» dentro de
+ * «123456789» sumaría el rol completo y puntuaría un ticket ajeno — justo el
+ * falso positivo que la «coincidencia exacta» del motor pretende evitar.
+ * Borde = carácter que NO es alfanumérico (o inicio/fin) a los dos lados.
+ */
+export function contieneConBordes(texto: string, valor: string): boolean {
+  if (!texto || !valor) return false;
+  const esAlnum = (ch: string | undefined): boolean => ch !== undefined && /[A-Za-z0-9]/.test(ch);
+  let desde = 0;
+  while (true) {
+    const i = texto.indexOf(valor, desde);
+    if (i < 0) return false;
+    const antes = i > 0 ? texto[i - 1] : undefined;
+    const despues = texto[i + valor.length];
+    if (!esAlnum(antes) && !esAlnum(despues)) return true;
+    desde = i + 1;
+  }
+}
+
 export function crearManejadores(opts: { cliente: ClienteEnvio; modo: 'hl' | 'v1' }): Manejadores {
   const campos = CAMPOS_BUSQUEDA[opts.modo];
 
@@ -88,18 +110,28 @@ export function crearManejadores(opts: { cliente: ClienteEnvio; modo: 'hl' | 'v1
       }
       const registros: RegistroProxy[] = [];
       for (const [id, fila] of unicos) {
-        const roles = rolesPorTicket.get(id)!;
         const contenido = String(fila.content ?? fila['21'] ?? '');
         const titulo = String(fila.name ?? fila['1'] ?? '');
+        const papel = `${titulo}\n${contenido}`;
+        const rolConBorde = (rol: string): string | undefined => {
+          const consultado = identificadores.find((i) => i.rol === rol);
+          if (!consultado) return undefined;
+          // El rol se asigna SOLO si el valor consultado aparece con bordes en el
+          // ticket: contención pura era promover subcadena a rol completo.
+          return contieneConBordes(papel, consultado.valorNormalizado)
+            ? consultado.valorNormalizado
+            : undefined;
+        };
+        const llave = rolConBorde('llave_primaria');
+        const doc = rolConBorde('documento_cliente');
+        const tipo = rolConBorde('tipo_documento');
         registros.push({
           ticketId: String(id),
           name: titulo,
           content: contenido,
-          // El valor EXACTO consultado va como llave del rol: el motor compara
-          // exacto contra él (el ticket contiene el identificador consultado).
-          ...(roles.has('llave_primaria') ? { llavePrimaria: identificadores.find((i) => i.rol === 'llave_primaria')!.valorNormalizado } : {}),
-          ...(roles.has('documento_cliente') ? { documentoCliente: identificadores.find((i) => i.rol === 'documento_cliente')!.valorNormalizado } : {}),
-          ...(roles.has('tipo_documento') ? { tipoDocumento: identificadores.find((i) => i.rol === 'tipo_documento')!.valorNormalizado } : {}),
+          ...(llave ? { llavePrimaria: llave } : {}),
+          ...(doc ? { documentoCliente: doc } : {}),
+          ...(tipo ? { tipoDocumento: tipo } : {}),
         });
       }
       return registros;

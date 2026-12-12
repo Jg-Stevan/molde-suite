@@ -336,7 +336,7 @@ Snippets opcionales (van dentro del objeto raíz):
 | `destacado` | boolean | no | Resalta el valor en la lista de datos. |
 | `confianzaOcrMinima` | número en [0,1] | no | **v3.7.0.** Piso de confianza OCR PROPIO del campo (default de la casa `CONF_MIN` 0.5): por debajo, el campo entra al canal de rescate de palabra clave (`zonasReescalables`). Amplía el rescate, jamás cambia un veredicto por sí solo. |
 | `esIdentificadorDestino` | boolean | no | **v3.7.0.** El valor del campo es LLAVE para confirmar el DESTINO (ticket en la BD). La BD solo confirma a dónde va — jamás completa campos. Prioriza el rescate y dispara la triangulación. |
-| `normalizador` | `ninguno` \| `solo_digitos` \| `alfanumerico_mayus` | no | **v3.7.0.** Normalización de TRIANGULACIÓN (lo que se consulta), distinta de la limpieza de lectura (`patron`/`limpiar_valor`, que sigue mandando para el acta). `solo_digitos` exige ≥ 6 dígitos (`LONGITUD_MINIMA_IDENTIFICADOR`: bajo ella rescate o inválido, jamás consulta); `alfanumerico_mayus` quita guiones/espacios y sube a mayúsculas («OP-2026-208341» → «OP2026208341»). Deriva whitelist para el re-OCR como fallback de `whitelistDePatron`. |
+| `normalizador` | `ninguno` \| `solo_digitos` \| `alfanumerico_mayus` | no | **v3.7.0.** Normalización de TRIANGULACIÓN (lo que se consulta), distinta de la limpieza de lectura (`patron`/`limpiar_valor`, que sigue mandando para el acta). `solo_digitos` exige ≥ 6 dígitos (`LONGITUD_MINIMA_IDENTIFICADOR`: bajo ella rescate o inválido, jamás consulta); `alfanumerico_mayus` quita guiones/espacios y sube a mayúsculas («OP-2024-000001» → «OP2024000001»). Deriva whitelist para el re-OCR como fallback de `whitelistDePatron`. |
 
 ### Salida (`resultados` de una corrida)
 

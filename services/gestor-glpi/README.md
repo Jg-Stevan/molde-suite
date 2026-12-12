@@ -24,8 +24,14 @@ Credenciales SOLO por entorno del servicio (jamás versionadas — `.env` ignora
 | `GLPI_URL` + `GLPI_USER_TOKEN` (+ `GLPI_APP_TOKEN`) | `crearCliente` (V1 `apirest.php`) | buscar, actualizar **y adjuntar** (multipart) |
 | ninguna | — | el servicio levanta y responde **503** con el motivo |
 
-`PUERTO_GESTOR_GLPI` cambia el puerto (default 3290). En Tamiz la URL se fija
-con `NEXT_PUBLIC_PROXY_DESTINO` en el build (default `http://127.0.0.1:3290`).
+`PUERTO_GESTOR_GLPI` cambia el puerto (default 3290) y `HOST_GESTOR_GLPI` el
+interfaces escuchadas (default `127.0.0.1` SOLO localhost — el proxy adjunta
+documentos, no es un servicio de LAN). En Tamiz la URL se fija con
+`NEXT_PUBLIC_PROXY_DESTINO` en el build (default `http://127.0.0.1:3290`).
+Nota de entorno: si Tamiz se sirve por HTTPS el navegador bloquea el
+también llamado «mixed content» hacia `http://127.0.0.1` — sirve Tamiz por
+HTTP en la LAN de la demo (o túnel TLS delante del proxy). El proxy responde
+OPTIONS + CORS (`Access-Control-Allow-Origin` reflejado) para el preflight.
 
 ## Contrato
 
@@ -39,6 +45,7 @@ con `NEXT_PUBLIC_PROXY_DESTINO` en el build (default `http://127.0.0.1:3290`).
   **credenciales V1**: por la API HL de GLPI 12 es **imposible MEDIDO** (sin
   multipart, `filename` readOnly — el propio `glpi-client.ts` lo documenta y
   falla ruidosamente; jamás un adjunto fantasma, regla 2).
+- **HUECO DECLARADO (no bloqueante):** `documento_ya_presente` (el ticket ya trae un adjunto del mismo tipo) hoy solo es alcanzable con el mock en CI — el proxy no consulta todavía los adjuntos del ticket (haría falta `Document_Item` por ticket y una definición estable de «tipo»). Mientras tanto, la idempotencia de la segunda copia depende del operador en la pantalla de envío. Queda registrado como pendiente del plan (`PLAN-AUTONOMIA.md` §3).
 - Errores: el texto del servidor GLPI (`ERROR_*`) sube completo con status 502.
   Fallo de red/timeout en Tamiz ⇒ `destino_no_confirmado_bd` ⇒ **retención con
   reintento manual** — jamás un rechazo del documento ni un destino inventado.

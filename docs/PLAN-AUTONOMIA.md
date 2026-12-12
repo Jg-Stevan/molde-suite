@@ -38,7 +38,7 @@ bboxes si fueron varias, rect fijo + «sin lectura» si no leyó (nunca inventar
 el campo trae la bandera `zona_reescalada`. Formato legible en `forense.ts` + consumidor en `ReviewView.tsx`.
 
 ### 2.2 Canal `rescatePalabraClave` + normalizadores (F2)
-Sobre `zonasReescalables`: (a) disparo por campo con `confianzaOcrMinima` (default `0.70`) además del
+Sobre `zonasReescalables`: (a) disparo por campo con `confianzaOcrMinima` (default declarado `0.70`; sin declaración manda el piso global `CONF_MIN` 0.5) además del
 piso global `CONF_MIN`; (b) priorización estricta: campos con `esIdentificadorDestino: true` primero
 (de menor `conf` a mayor), resto después; (c) presupuesto PROPIO `maxPalabrasClaveRescate` (default `3`,
 separado del tope `MAX_ZONAS_REESCALA = 6`); (d) whitelist derivada del `normalizador` declarado
@@ -50,7 +50,7 @@ línea del rótulo, que quedan FUERA de alcance.
 
 ### 2.3 Contrato 3.7.0 (F3)
 Siete propiedades declarables (aditivas; sin ellas el motor corre idéntico):
-- **Campo:** `confianzaOcrMinima` (0.70) · `esIdentificadorDestino` (false) · `normalizador: 'ninguno' | 'solo_digitos' | 'alfanumerico_mayus'` ('ninguno')
+- **Campo:** `confianzaOcrMinima` (default DECLARADO en Studio 0.70; sin declaración el piso efectivo es el global `CONF_MIN` 0.5) · `esIdentificadorDestino` (false) · `normalizador: 'ninguno' | 'solo_digitos' | 'alfanumerico_mayus'` ('ninguno')
 - **Molde:** `umbralTriangulacion` (0.75) · `margenDesempate` (0.05) · `maxPalabrasClaveRescate` (3) · `envioAutomatico` (false)
 Bump `MOLDE_UNIVERSAL_VERSION` 3.6.0 → 3.7.0 + validaciones de rango en `esMoldeUniversal`/`erroresMolde`
 + fixtures golden + `docs/MOLDE-UNIVERSAL.md` + `FORMATO-MOLDE.md` (invariante 2, mismo commit).
@@ -80,7 +80,13 @@ siguen viviendo en banderas/veredictos existentes — cero listas paralelas.
 - **Sin cola offline en esta fase** (decisión del dueño para la demo): fallo de red ⇒ fallo visible de la
   operación, reintento manual desde la pantalla de revisión.
 
-## 3. Activación del envío automático
+## 3. Pendientes declarados de esta fase
+
+* **`documento_ya_presente` con GLPI real:** el proxy aún no consulta los adjuntos del ticket; el motivo está probado contra el mock (CI) y con GLPI real la segunda copia la frena el operador en la pantalla de envío. Pendiente: `Document_Item` por ticket + definición estable de «tipo».
+* **Contador shadow→autónomo:** sin hogar medido; la bandera se activa a mano por molde (ver §3 abajo).
+* **Medición física:** exige corpus firmado, tickets semilla y moldes medidos — «no medido» hasta entonces (§5).
+
+## 3b. Activación del envío automático
 
 Todo molde nace `envioAutomatico: false` (pre-asignación de 1 clic). El plan original pedía 30 corridas
 shadow sin correcciones antes de `true`; el contador no tiene hogar medido aún (candidato: `meta` del

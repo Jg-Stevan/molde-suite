@@ -18,6 +18,7 @@ import {
   type DestinoTicket,
   type IdentificadorDestinoInput,
 } from '@molde-suite/scanner-core/molde/destino';
+import { identificadorValido } from '@molde-suite/scanner-core/molde/normalizadores';
 import { urlProxyDestino } from './config';
 
 /** Registro crudo que devuelve el proxy (`services/gestor-glpi/handlers.ts`). */
@@ -52,7 +53,17 @@ export class GlpiDestinoAdapter implements DestinoTicket {
     identificadores: IdentificadorDestinoInput[];
     timeoutMs: number;
   }): Promise<CandidatoDestino[]> {
-    const utiles = params.identificadores.filter((i) => i.valorNormalizado.trim().length > 0);
+    // Trim + GUARDA de fragmento: un identificador que su normalizador rechaza
+    // (`solo_digitos` con menos de `LONGITUD_MINIMA_IDENTIFICADOR` dígitos) NO
+    // llega a la BD — rescate o inválido según el plan, jamás una consulta con
+    // un fragmento que pegue el documento al ticket equivocado.
+    const utiles = params.identificadores
+      .map((i) => ({ ...i, valorNormalizado: i.valorNormalizado.trim() }))
+      .filter((i) => {
+        if (i.valorNormalizado.length === 0) return false;
+        if (!i.normalizador) return true;
+        return identificadorValido(i.valorNormalizado, i.normalizador).valido;
+      });
     if (utiles.length === 0) return [];
     const control = new AbortController();
     const reloj = setTimeout(() => control.abort(), Math.max(1, params.timeoutMs));

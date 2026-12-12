@@ -62,8 +62,14 @@ export function evidenciaDeCampo(c: ResultadoCampoUniversal): EvidenciaCampo {
   const palabrasValor = (c.palabras ?? []).filter((p) => p.rol === 'valor');
   const bboxesPalabras: RectNorm[] = palabrasValor.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h }));
   const relectura = c.banderas.includes('zona_reescalada');
+  // «Sin lectura» SOLO cuando de verdad no hubo lectura: estado no_encontrado, o
+  // texto sin palabras Y sin valor. Un campo con VALOR leído (por respaldo, por
+  // proyección o por una resolución sin palabras publicadas) NO es «sin lectura»:
+  // su evidencia es la de la pasada global con el rect fijo — decir «nada leído»
+  // sobre un campo con valor mentiría (regla 5: lo mostrado es lo leído).
   const sinLectura =
-    c.estado === 'no_encontrado' || (c.tipo === 'texto' && bboxesPalabras.length === 0);
+    c.estado === 'no_encontrado' ||
+    (c.tipo === 'texto' && bboxesPalabras.length === 0 && (c.valor === null || c.valor === ''));
   const fuenteEvidencia: FuenteEvidencia = sinLectura
     ? 'sin_lectura'
     : relectura
