@@ -35,5 +35,5 @@
   // declaración de los `.mjs` del repo (gt-campos): sin ella el `include` la deja
   // fuera y el import cae en `any` implícito (TS7016).
   "include": ["*.d.ts", "**/*.ts", "**/*.d.mts"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "resultados"]
 }
