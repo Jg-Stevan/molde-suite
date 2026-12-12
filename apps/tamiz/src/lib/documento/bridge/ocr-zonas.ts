@@ -24,6 +24,7 @@ import {
   type RelecturaZona,
   type ZonaReleible,
 } from '@molde-suite/scanner-core/molde/reescala-zonas';
+import { whitelistDeNormalizador } from '@molde-suite/scanner-core/molde/normalizadores';
 import type { LineaOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { CONF_MIN } from '@molde-suite/scanner-core/molde/veredicto-campo';
 import { logger } from '../../logger';
@@ -145,10 +146,12 @@ export async function releerZonasEnAlta(
     const caja: [number, number, number, number] = cajaPal ?? cajaRecorte;
     try {
       if (modo === 'palabra') {
-        // Whitelist derivada del patrón del molde: con `\d{1,2}/\d{1,2}/\d{4}`
-        // Tesseract no puede devolver `O` por `0` ni `l` por `1`. Sin patrón
-        // numérico no se restringe nada (whitelistDePatron → null).
-        const whitelist = whitelistDePatron(z.patron);
+        // Whitelist derivada del molde: primero del `patron` (con `\d{1,2}/\d{1,2}/\d{4}`
+        // Tesseract no puede devolver `O` por `0` ni `l` por `1`); si el patrón no
+        // derivó nada, del `normalizador` declarado (v3.7.0, plan de autonomía:
+        // `solo_digitos` → dígitos, `alfanumerico_mayus` → A-Z0-9). Sin ninguno no
+        // se restringe nada (→ null).
+        const whitelist = whitelistDePatron(z.patron) ?? whitelistDeNormalizador(z.normalizador ?? 'ninguno');
         const lee = (psm: '7' | '8') =>
           proveedorOcrTamiz.ocrTextoUnico(preparado, { psm, ...(whitelist ? { whitelist } : {}) });
         let r = await lee('7');

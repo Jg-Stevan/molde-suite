@@ -22,6 +22,7 @@ import type { LineaOcr, PalabraOcr } from './ocr-tipos';
 import type { MoldeUniversal, RectNorm, ResultadoCampoUniversal, ResultadoUniversal } from './universal-types';
 import { rectEditor } from './universal-engine';
 import { CONF_MIN } from './veredicto-campo';
+import type { NormalizadorIdentificador } from './normalizadores';
 
 /** Lado mayor al que se reescala el recorte de una zona sospechosa. */
 export const LADO_ZONA_REESCALA = 1900;
@@ -49,6 +50,12 @@ export interface ZonaReleible {
   px?: number;
   /** Patrón declarado por el molde; de él se deriva la whitelist de la releída. */
   patron?: string;
+  /** v3.7.0 (plan de autonomía): el campo es LLAVE de destino — entra por su
+   *  CUOTA PROPIA (`molde.maxPalabrasClaveRescate`) con prioridad sobre el resto. */
+  esIdentificadorDestino?: boolean;
+  /** v3.7.0: normalizador declarado; deriva whitelist para la releída como
+   *  fallback de `whitelistDePatron`. */
+  normalizador?: NormalizadorIdentificador;
 }
 
 /** Estado de un campo que justifica gastar píxeles extra. */
@@ -72,13 +79,20 @@ function recortar(r: RectNorm): RectNorm {
  * Zonas que se releen a `LADO_ZONA_REESCALA`. Criterios:
  *  · solo `tipo: 'texto'` — presencia/checkbox/firma se deciden por tinta u ONNX,
  *    y ampliarlas no cambia la señal;
- *  · estado distinto de `ok`, o `ok` con confianza nula/baja (`CONF_MIN`);
+ *  · estado distinto de `ok`, o `ok` con confianza nula/baja — el piso es el
+ *    GLOBAL (`CONF_MIN`, o el `opts.confMin` del host) SUBIENDO al que el campo
+ *    declare (`confianzaOcrMinima`, v3.7.0: declarar más alto solo AMPLÍA el
+ *    rescate, jamás cambia un veredicto por sí solo);
  *  · la caja es la QUE MIDÓ el motor (`campo.rect`) y, si no midió ninguna (el
  *    `no_encontrado` típico), la que DECLARA el molde (`rectEditor`, la misma que
  *    dibuja el overlay de Revisión) — sin esa segunda fuente un campo sin lectura
  *    jamás se reelige, que es justo el caso que motivó el cambio;
- *  · orden de gravedad: las de peor confianza primero, para que el tope de
- *    `MAX_ZONAS_REESCALA` corte por necesidad y no por posición en el molde.
+ *  · DOS presupuestos (v3.7.0, plan de autonomía): los campos con
+ *    `esIdentificadorDestino` tienen su CUOTA PROPIA (`molde.maxPalabrasClaveRescate`)
+ *    y entrena primero — de menor `conf` a mayor, para que el tope corte por
+ *    necesidad y no por posición en el molde; el resto comparte el tope general
+ *    (`MAX_ZONAS_REESCALA`). Sin las claves nuevas el resultado es EXACTO el de
+ *    v3.6.0 (cuota 0, piso global, un solo tope).
  */
 export function zonasReescalables(
   resultado: ResultadoUniversal,
@@ -87,17 +101,20 @@ export function zonasReescalables(
 ): ZonaReleible[] {
   const confMin = opts?.confMin ?? CONF_MIN;
   const max = opts?.max ?? MAX_ZONAS_REESCALA;
+  const topeClave = molde.maxPalabrasClaveRescate ?? 0;
   const W = opts?.anchoPaginaPx;
   const defs = new Map(molde.campos.map((c) => [c.id, c]));
   const salida: ZonaReleible[] = [];
   for (const c of resultado.paginas.flatMap((p) => p.campos)) {
     if (c.tipo !== 'texto') continue;
-    if (!esSospechoso(c, confMin)) continue;
     const def = defs.get(c.id);
+    const piso = Math.max(confMin, def?.confianzaOcrMinima ?? 0);
+    if (!esSospechoso(c, piso)) continue;
     const declarada = def ? rectEditor(def) : null;
     const rect = rectUsable(c.rect) ? c.rect : rectUsable(declarada) ? declarada : null;
     if (!rectUsable(rect)) continue;
     const r = recortar(rect);
+    const esClave = def?.esIdentificadorDestino === true;
     salida.push({
       id: c.id,
       etiqueta: c.etiqueta,
@@ -107,11 +124,19 @@ export function zonasReescalables(
       estado: c.estado,
       ...(W === undefined ? {} : { px: r.w * W }),
       ...(def?.patron ? { patron: def.patron } : {}),
+      ...(esClave ? { esIdentificadorDestino: true } : {}),
+      ...(def?.normalizador ? { normalizador: def.normalizador } : {}),
     });
   }
-  return salida
-    .sort((a, b) => (a.conf ?? -1) - (b.conf ?? -1) || a.pagina - b.pagina || a.rect.y - b.rect.y)
-    .slice(0, max);
+  const porGravedad = (a: ZonaReleible, b: ZonaReleible): number =>
+    (a.conf ?? -1) - (b.conf ?? -1) || a.pagina - b.pagina || a.rect.y - b.rect.y;
+  // La cuota existe SOLO cuando el molde la declara: sin `maxPalabrasClaveRescate`
+  // los identificadores comparten el tope general (retrocompatible con un molde
+  // que marca `esIdentificadorDestino` sin declarar cuota).
+  const claves = topeClave > 0 ? salida.filter((z) => z.esIdentificadorDestino).sort(porGravedad).slice(0, topeClave) : [];
+  const enClaves = new Set(claves.map((z) => z.id));
+  const resto = salida.filter((z) => !enClaves.has(z.id)).sort(porGravedad).slice(0, max);
+  return [...claves, ...resto];
 }
 
 export interface RelecturaZona {
