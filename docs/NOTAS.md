@@ -60,6 +60,7 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `SECURITY.md` | `contrato` | contrato | Dueño (público) |
 | `services/README.md` | `contrato` | contrato | Dueño |
 | `services/sidecar-dla/README.md` | `contrato` | contrato | Dueño → operador de calibración |
+| `services/gestor-glpi/README.md` | `vigente` | vivo (proxy GLPI del plan de autonomía; contrato de /buscar y /enviar) | Agente sobre decisión del dueño 2026-12-12 |
 | `apps/molde-studio/docs/API.md` | `vigente` | vivo (doc OCR más fresca de Studio) | Dueño → consumidores de la API |
 | `apps/molde-studio/docs/FIX-OCR-P1.md` | `vigente` | cerrado (histórico con regla permanente) | Registro del dueño (diagnóstico externo + paquete de fix) |
 | `apps/tamiz/PLAN-AJUSTES-VISUALES.md` | `vigente` | cerrado (registro de un port EJECUTADO) | Dueño/agente de sesión; mandato «cámara y footer EXACTOS como están» |
