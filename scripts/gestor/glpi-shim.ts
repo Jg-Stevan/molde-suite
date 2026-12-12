@@ -599,8 +599,15 @@ async function manejar(req: Request, db: Database, appToken: string, sesiones: M
     if (sub) {
       // Sub-ítems: solo el caso que consume el ciclo (adjuntos de un ticket).
       if (itemtype === 'Ticket' && sub === 'Document_Item') {
+        // `filename`/`name`/`mime` salen por JOIN desde `glpi_documento_adjunto`: quien
+        // deduplica por nombre de hoja (`envio.ts`, al cerrar un ticket) los necesita, y
+        // `glpi_documento_item` solo guarda el vínculo `documents_id`.
         return json(db.prepare(
-          'SELECT * FROM glpi_documento_item WHERE itemtype = ? AND items_id = ?',
+          `SELECT di.id, di.documents_id, di.itemtype, di.items_id, di.entities_id, di.use_notification,
+                  da.name, da.filename, da.mime
+           FROM glpi_documento_item di
+           LEFT JOIN glpi_documento_adjunto da ON da.id = di.documents_id
+           WHERE di.itemtype = ? AND di.items_id = ?`,
         ).all('Ticket', Number(idStr)) as any[]);
       }
       return json([]);

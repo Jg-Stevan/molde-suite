@@ -14,6 +14,7 @@ import type { ResultadoGate } from './protocolo';
 import { conRampa } from './progreso';
 import { calidadDeActa, contrasteEfectivoDe, esquinasDeActa, scoreDeCalidad } from './calidad';
 import { reconocerTesseractPagina } from './ocr';
+import { textoConHuecos } from '../ocr-huecos';
 import { senalDeContenido } from './protocolo';
 import { TECHO_SIN_SENAL } from '../politica/umbrales';
 
@@ -86,7 +87,11 @@ export async function correrPipelineRecorte(
   // Plan 2026-11-29 (motor único): misma pasada que el escaneo — Tesseract
   // fast PSM 3 @1600; las bandas 16 %/20 % (RapidOCR) se retiraron.
   emitir(conRampa('OCR', 0.2));
-  const ocrTexto = (await reconocerTesseractPagina(warpOcr.processed)).texto;
+  const lectura = await reconocerTesseractPagina(warpOcr.processed);
+  // Señales/gate con el texto crudo; el acta guarda el mismo texto con el aire
+  // medido entre palabras (mismo criterio que el pipeline de escaneo).
+  const ocrTexto = lectura.texto;
+  const ocrTextoHuecos = textoConHuecos(lectura.lineas) || ocrTexto;
   emitir(conRampa('OCR', 1));
 
   // ---- completitud + señal de contenido ----
@@ -126,7 +131,7 @@ export async function correrPipelineRecorte(
     scoreVisual,
     status: gate.status,
     rechazo: gate.rechazo,
-    ocrTexto,
+    ocrTexto: ocrTextoHuecos,
     metricas: {
       sharpness: calidad.sharpness,
       brightness: calidad.brightness,

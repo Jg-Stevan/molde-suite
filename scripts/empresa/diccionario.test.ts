@@ -6,7 +6,7 @@ import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { ESQUEMA, filasGT, nombreSinteticoGT } from './base.ts';
 import { IDENTIFICADORES_POR_TIPO } from './molde.ts';
-import { resolverDestino, type SinResolver } from './diccionario.ts';
+import { resolverDestino, contextoDelCliente, type SinResolver } from './diccionario.ts';
 
 function dbDemo(): Database {
   const db = new Database(':memory:');
@@ -136,4 +136,66 @@ test('nombreSinteticoGT deja el token « Demo » rodeado de espacios (la huella 
   // Una sola palabra: «X Demo» a secas NO contiene « Demo » y rompería `sellar()`.
   expect(nombreSinteticoGT('Solo')).toBe('Solo Demo GT');
   expect(nombreSinteticoGT('Solo').includes(' Demo ')).toBe(true);
+});
+
+// ── contextoDelCliente (completación post-veredicto, H6/D1) ──────────────────────
+// El maestro (cliente) tiene teléfono; el comprobante lo declara OPCIONAL. Estos tests
+// fijan que solo eso se completa, que los obligatorios/firmas jamás se tocan y que una
+// lectura que contradice al maestro se reporta como conflicto (nunca se sobreescribe).
+
+function dbConTelefono(): Database {
+  const db = dbDemo();
+  db.prepare("UPDATE cliente SET telefono = '310 999 0002', empresa = 'Demo SL' WHERE id = 'A2'").run();
+  return db;
+}
+
+test('contextoDelCliente: opcional ausente → completado desde el maestro con origen diccionario', () => {
+  const db = dbConTelefono();
+  const ctx = contextoDelCliente(db, 'comprobante_entrega', 'A2', {
+    numero_operacion: 'ENT-DEMO-0002',
+    nombre_comprador: 'Luis Demo Márquez',
+    documento_comprador: 'CC 9100000002',
+  });
+  expect(ctx.completados.telefono).toEqual({ valor: '310 999 0002', origen: 'diccionario' });
+  expect(ctx.conflictos).toEqual([]);
+});
+
+test('contextoDelCliente: opcional ya leído → no se completa (la lectura manda)', () => {
+  const db = dbConTelefono();
+  const ctx = contextoDelCliente(db, 'comprobante_entrega', 'A2', { telefono: '310 999 0002' });
+  expect(ctx.completados.telefono).toBeUndefined();
+  expect(ctx.conflictos).toEqual([]);
+});
+
+test('contextoDelCliente: lectura ≠ maestro → conflicto, y el obligatorio NO se sobreescribe', () => {
+  const db = dbConTelefono();
+  const ctx = contextoDelCliente(db, 'comprobante_entrega', 'A2', { nombre_comprador: 'Otro Nombre Distinto' });
+  expect(ctx.conflictos.length).toBe(1);
+  expect(ctx.conflictos[0]).toContain('nombre_comprador');
+  // `nombre_comprador` es obligatorio en el molde: jamás se completa desde el maestro.
+  expect(ctx.completados.nombre_comprador).toBeUndefined();
+});
+
+test('contextoDelCliente: obligatorios y firmas nunca se completan (solo el opcional telefono)', () => {
+  const db = dbConTelefono();
+  const ctx = contextoDelCliente(db, 'comprobante_entrega', 'A2', {});
+  expect(ctx.completados.nombre_comprador).toBeUndefined();
+  expect(ctx.completados.documento_comprador).toBeUndefined();
+  expect(Object.keys(ctx.completados)).toEqual(['telefono']);
+  expect(ctx.conflictos).toEqual([]);
+});
+
+test('contextoDelCliente: recibo → vacío (D1: el maestro no enriquece el recibo)', () => {
+  const db = dbDemo();
+  const ctx = contextoDelCliente(db, 'recibo_pago', 'A1', { numero_recibo: 'REC-DEMO-0001' });
+  expect(ctx.completados).toEqual({});
+  expect(ctx.conflictos).toEqual([]);
+});
+
+test('contextoDelCliente: cliente inexistente → vacío, no revienta', () => {
+  const db = dbDemo();
+  expect(contextoDelCliente(db, 'comprobante_entrega', 'NOEXISTE', {})).toEqual({
+    completados: {},
+    conflictos: [],
+  });
 });

@@ -252,6 +252,7 @@ export function DiagnosticoCorrida({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [copia, setCopia] = useState<"inicial" | "ok" | "fallo">("inicial");
+  const [copiaOcr, setCopiaOcr] = useState<"inicial" | "ok" | "fallo">("inicial");
   useDialogFocus(ref, abierto, onCerrar);
 
   const informe = useMemo(
@@ -260,7 +261,10 @@ export function DiagnosticoCorrida({
   );
 
   useEffect(() => {
-    if (!abierto) setCopia("inicial");
+    if (!abierto) {
+      setCopia("inicial");
+      setCopiaOcr("inicial");
+    }
   }, [abierto]);
 
   if (!abierto || typeof document === "undefined") return null;
@@ -273,6 +277,17 @@ export function DiagnosticoCorrida({
       setCopia("ok");
     } catch {
       setCopia("fallo");
+    }
+  };
+
+  const copiarOcr = async () => {
+    try {
+      const clipboard = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+      if (!clipboard?.writeText) throw new Error("sin portapapeles");
+      await clipboard.writeText(informe.ocr.textoCompleto);
+      setCopiaOcr("ok");
+    } catch {
+      setCopiaOcr("fallo");
     }
   };
 
@@ -501,10 +516,39 @@ export function DiagnosticoCorrida({
               <Dato etiqueta="ms" valor={informe.ocr.ms ?? "sin medición"} />
               <Dato etiqueta="caracteres" valor={informe.ocr.chars} />
               <p className="text-s1 font-mono text-tinta-3">
+                líneas y confianza son del motor (binarizada); caracteres, del texto de página.
+                Son dos pasadas: los conteos no tienen por qué coincidir.
+              </p>
+              <p className="text-s1 font-mono text-tinta-3">
                 muestra: {informe.ocr.muestra.length} líneas (fuente: {informe.ocr.muestraFuente}; no es el papel entero)
+              </p>
+              <p className="text-s1 font-mono text-tinta-3">
+                los espacios reproducen el hueco medido entre palabras: dos rótulos
+                separados en el papel no se leen pegados
               </p>
               <pre className="whitespace-pre-wrap break-words rounded-lg bg-ink-1 p-3 text-s1 font-mono text-tinta-2">
                 {informe.ocr.muestra.join("\n") || "(sin texto)"}
+              </pre>
+            </Seccion>
+
+            <Seccion
+              titulo="Texto OCR completo"
+              extra={
+                <button
+                  type="button"
+                  onClick={() => void copiarOcr()}
+                  className="min-h-[44px] shrink-0 rounded-lg border border-marca/40 px-3 text-s2 font-bold text-marca tap-action hover:bg-ink-3"
+                >
+                  {copiaOcr === "ok" ? "COPIADO" : "COPIAR"}
+                </button>
+              }
+            >
+              <p className="text-s1 font-mono text-tinta-3">
+                texto de la pasada de página con el aire medido entre palabras ({informe.ocr.chars}{" "}
+                caracteres, en memoria; no se guarda)
+              </p>
+              <pre className="max-h-96 overflow-auto thin-scroll whitespace-pre-wrap break-words rounded-lg bg-ink-1 p-3 text-s1 font-mono text-tinta-2 select-text">
+                {informe.ocr.textoCompleto || "(sin texto)"}
               </pre>
             </Seccion>
 

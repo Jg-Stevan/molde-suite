@@ -7,7 +7,7 @@
 // «papel válido». Sin subprocess y sin I/O, así que corre en milisegundos.
 
 import { expect, test } from 'bun:test';
-import { esValida, extraerCampos, inferirTipo, nombreTicket } from './envio.ts';
+import { esValida, extraerCampos, hojasSimuladas, inferirTipo, nombreTicket } from './envio.ts';
 
 test('01-RECIBO-DE-PAGO → recibo_pago (aunque la ruta venga en minúsculas)', () => {
   expect(inferirTipo('C:/banco/3-DOCUMENTOS-IMPRESOS/01-RECIBO-DE-PAGO/real/recibo-01.jpg')).toBe('recibo_pago');
@@ -71,4 +71,33 @@ test('esValida solo admite el veredicto ENVIADA, no la bandera de archivado', ()
   // El nombre del dominio, exacto: nada de comparaciones tolerantes que se coman un estado nuevo.
   expect(esValida({ veredicto: 'enviada' })).toBeFalsy();
   expect(esValida({ veredicto: 'ENVIADA ' })).toBeFalsy();
+});
+
+// ── hojasSimuladas (--simular): pura, sin arnés ni db ──────────────────────────
+
+test('hojasSimuladas: una hoja ENVIADA por imagen, con el identificador de la fila del diccionario', () => {
+  const hojas = hojasSimuladas(
+    ['C:/banco/03-GENERADOS/recibo_pago/F/GEN-REC-F-01.png'],
+    [{ campo_id: 'numero_recibo', valor: 'GEN-REC-0001' }],
+  );
+  expect(hojas.length).toBe(1);
+  expect(hojas[0]!.veredicto).toBe('ENVIADA');
+  expect(hojas[0]!.archivo).toBe('GEN-REC-F-01.png');
+  // El identificador va de primero, con el valor de la fila del diccionario.
+  expect(hojas[0]!.campos[0]).toEqual({ id: 'numero_recibo', estado: 'ok', valor: 'GEN-REC-0001' });
+  // La hoja simulada pasa la admisión del gestor (es `ENVIADA`).
+  expect(esValida(hojas[0]!)).toBe(true);
+});
+
+test('hojasSimuladas: más imágenes que filas → las filas ciclan (ninguna se queda sin número)', () => {
+  const filas = [{ campo_id: 'numero_operacion', valor: 'GEN-ENT-0001' }];
+  const hojas = hojasSimuladas(['a.png', 'b.png', 'c.png'], filas);
+  expect(hojas.length).toBe(3);
+  for (const h of hojas) {
+    expect(h.campos[0]).toEqual({ id: 'numero_operacion', estado: 'ok', valor: 'GEN-ENT-0001' });
+  }
+});
+
+test('hojasSimuladas: sin filas del diccionario → lista vacía (no se inventa un número)', () => {
+  expect(hojasSimuladas(['a.png'], [])).toEqual([]);
 });

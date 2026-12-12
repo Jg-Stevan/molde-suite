@@ -145,6 +145,10 @@ test('Document multipart (uploadManifest) + Document_Item + descarga octet-strea
   expect(enl.status).toBe(201);
   const sub = await (await fetch(`${api}/Ticket/${ticket}/Document_Item`, { headers: cab() })).json();
   expect(sub.length).toBe(1);
+  // El sub-ítem expone `filename`/`name` por JOIN con el adjunto: es lo que lee el dedupe
+  // de `envio.ts` al cerrar un ticket (PENDIENTES §5 — el ciclo de vida del adjunto V1).
+  expect(sub[0].filename).toBe('evidencia.txt');
+  expect(sub[0].name).toBe('evidencia.txt');
 
   const dl = await fetch(`${api}/Document/${doc.id}`, {
     headers: { 'Session-Token': sesion, Accept: 'application/octet-stream' },

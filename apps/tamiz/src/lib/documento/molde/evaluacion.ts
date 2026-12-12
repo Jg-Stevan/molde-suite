@@ -31,6 +31,7 @@ import { canvasDesdeDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen
 import { evaluarIdentificacion } from '@molde-suite/scanner-core/molde/identificacion-molde';
 import type { ResumenMoldeDocumento, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import { proveedorOcrTamiz, ocrLines } from './ocr-proveedor';
+import { lineasConHuecos } from '../ocr-huecos';
 import { releerZonasEnAlta } from '../bridge/ocr-zonas';
 import { fusionarPalabras, zonasReescalables } from '@molde-suite/scanner-core/molde/reescala-zonas';
 import { binarizarConMargen } from '@molde-suite/scanner-core/molde/ocr-pagina';
@@ -734,7 +735,9 @@ export async function evaluarMoldeEnActa(
     ocrLineas: ocrUsado.lines.length,
     ocrConf: ocrUsado.conf,
     dimensiones: [canvasFuente.width, canvasFuente.height],
-    ocrMuestra: ocrUsado.lines.slice(0, 12).map((l) => l.texto),
+    // La muestra viaja con el aire medido entre palabras: el motor leyó dos
+    // etiquetas en un renglón y el diagnóstico debe poder ver el hueco del papel.
+    ocrMuestra: lineasConHuecos(ocrUsado.lines.slice(0, 12)),
   });
   // AUTO: la IDENTIFICACIÓN es un hecho medido, independiente del VEREDICTO.
   // Vive aunque `debeEnrutar` diga false — es lo que autoriza a la

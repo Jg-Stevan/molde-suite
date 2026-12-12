@@ -82,6 +82,7 @@ import {
 import {
   reconocerTesseractPagina,
 } from "./ocr";
+import { textoConHuecos } from "../ocr-huecos";
 import {
   DETALLE_ILEGIBLE,
   DETALLE_TIMEOUT,
@@ -544,13 +545,18 @@ export class RealCoreBridge implements BridgeAnalisis {
         if (!r.processed) {
           throw new Error('PROCESADO DE IMAGEN SIN SALIDA (data URL vacío)');
         }
-        // PROD-2 (§2-C2): el re-OCR del editor pasa por el ÚNICO motor.
-        return (await reconocerTesseractPagina(r.processed)).texto;
+        // PROD-2 (§2-C2): el re-OCR del editor pasa por el ÚNICO motor. El
+        // texto conserva el aire medido entre palabras (mismo criterio del
+        // pipeline): re-leer no debe apelmazar los rótulos del diagnóstico.
+        const lectura = await reconocerTesseractPagina(r.processed);
+        return textoConHuecos(lectura.lineas) || lectura.texto;
       } catch {
         /* cae al fallback de abajo */
       }
     }
-    return (await reconocerTesseractPagina(fotoProcesada)).texto; // comportamiento de hoy (fallback)
+    // Comportamiento de hoy (fallback), con los huecos del papel.
+    const lectura = await reconocerTesseractPagina(fotoProcesada);
+    return textoConHuecos(lectura.lineas) || lectura.texto;
   }
 
   /** Documento final: campos reales §3.1 + nombre del molde cuando lo identifica. */

@@ -27,6 +27,7 @@ import { leerFlags } from './flags';
 import { detectarQuadDeFoto } from './bridge/deteccion-quad';
 // 2.4 — política universal del gate (C3 lectura + escudo-fondo).
 import { aplicarPoliticaUniversal } from './politica/gate';
+import { textoConHuecos } from './ocr-huecos';
 import { senalDeLectura } from '@molde-suite/scanner-core/dominio/senal-lectura';
 
 function marcar(parcial: ParcialPipeline, fase: string, t0: number): void {
@@ -235,7 +236,13 @@ export async function correrPipelineL2(
   emitir(pasos.conRampa('OCR', 0.15));
   const onProgresoOcr = (p: number): void =>
     emitir(pasos.conRampa('OCR', Math.min(1, 0.15 + 0.85 * Math.max(0, p))));
-  const ocrTexto = (await pasos.reconocerTesseractPagina(fotoOcr, onProgresoOcr)).texto;
+  const lectura = await pasos.reconocerTesseractPagina(fotoOcr, onProgresoOcr);
+  // Señales y gate con el texto CRUDO de Tesseract (sus umbrales se calibraron
+  // así); el acta guarda el mismo texto con el aire medido entre palabras para
+  // que el diagnóstico muestre «Número de Documento:      Teléfono:» y no una
+  // frase pegada (2026-12-12). Las palabras, su orden y el veredicto no cambian.
+  const ocrTexto = lectura.texto;
+  const ocrTextoHuecos = textoConHuecos(lectura.lineas) || ocrTexto;
   marcar(parcial, 'ocr', t0);
   emitir(pasos.conRampa('OCR', 1));
 
@@ -278,7 +285,7 @@ export async function correrPipelineL2(
     recorteLado: esquinas.ladoEsquina,
     quadDetectado: quad,
     calidad,
-    ocrTexto,
+    ocrTexto: ocrTextoHuecos,
     motor: 'canvas',
     filtro,
     score,

@@ -90,6 +90,8 @@ export interface OcrInforme {
   muestra: string[];
   /** De dónde salió la muestra: del resumen ya recortado o del texto del acta. */
   muestraFuente: 'resumen' | 'ocrTexto' | 'ninguna';
+  /** Acta completa: pasada de página con el aire medido entre palabras. */
+  textoCompleto: string;
 }
 
 export interface RecorteInforme {
@@ -485,6 +487,7 @@ export function construirInforme(
       chars: textoOcr.length,
       muestra,
       muestraFuente,
+      textoCompleto: textoOcr,
     },
     campos,
     recortes,

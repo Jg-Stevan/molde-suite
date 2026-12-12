@@ -155,6 +155,26 @@ seco/shim/GLPI real), parseo del arnés (`hojasDelArnes`, `hojasDeCarpeta`) y
 `attachDocument` V1 (recomendado cubrir el shim: camino del bug de adjuntos duplicados).
 Este archivo ya no lo delega.
 
+**Actualización 2026-12-11 (fila #106 de `docs/CAMBIOS.md`, rama
+`feat/tamiz-ingesta-glpi-2026-12-11`):**
+
+- ~~`attachDocument` V1 / ciclo de vida del adjunto~~ **CERRADO en el shim:** el
+  sub-endpoint `Ticket/<id>/Document_Item` publica `filename`/`name` por JOIN con
+  `glpi_documento_adjunto` y `glpi-shim.test.ts` lo fija; sobre él `envio.ts` hace el
+  dedupe de adjunto por filename antes de cerrar un ticket (medido: repetir la
+  simulación deja 1 adjunto por ticket).
+- Orquestador `envio.ts`: **parcialmente cubierto** — los helpers puros
+  (`esValida`, `nombreTicket`, `extraerCampos`, `inferirTipo`, `hojasSimuladas`) y el
+  cierre simulado completo están medidos en base aislada (`--simular`, 10 tickets
+  cerrados con adjunto, repetición no-op, auto-sanación D2). Sigue **sin test** el
+  recorrido real del arnés (subprocess Tesseract) y la rama de GLPI real.
+- Parseo del arnés (`hojasDelArnes`, `hojasDeCarpeta`): **sigue abierto** (el arnés es
+  WIP de otra mano; no se toca).
+- NUEVO en esta rama, sin cubrir todavía: `pedidos.ts` (cubre su helper puro
+  `pedidosDelDiccionario`; el modo escritura real no), `visor.ts` (solo lectura,
+  verificado a mano contra la base demo) y la rama HL de `listSubItems` (devuelve `[]`
+  por diseño: el endpoint no está medido y el adjunto degrada a aviso en real).
+
 ## 6. Cabos sueltos medidos el 2026-12-10
 
 - ~~**Fichas desactualizadas sobre el A56.**~~ **Corregido el 2026-12-10 (r21):** r17–r20 llevan

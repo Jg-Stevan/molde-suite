@@ -295,6 +295,8 @@ describe('captura, geometría y OCR medidos', () => {
     expect(informe.ocr.ms).toBe(1320);
     expect(informe.ocr.muestra).toEqual(['RECIBO DE PAGO', 'N.º REC-2026-0157', 'Recibí de:']);
     expect(informe.ocr.muestraFuente).toBe('resumen');
+    // El texto completo sale del acta tal cual: la UI no lo recompone.
+    expect(informe.ocr.textoCompleto).toBe(ACTA.ocrTexto);
   });
 
   test('no falta ninguna procedencia en esta acta', () => {

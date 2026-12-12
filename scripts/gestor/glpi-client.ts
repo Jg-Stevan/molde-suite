@@ -21,6 +21,11 @@ export interface ClienteGlpi {
   attachDocument(ticketId: number, nombre: string, bytes: Uint8Array | string): Promise<number>;
   search(itemtype: string, criteria: { field: number; searchtype: string; value: string | number }[]): Promise<any>;
   list(itemtype: string, query?: Record<string, string>): Promise<any[]>;
+  /** Sub-ítems de un ticket. En este flujo solo se usa `Document_Item` (los adjuntos)
+   *  para no volver a adjuntar la misma hoja al cerrar un ticket. V1/shim:
+   *  GET /Ticket/{id}/Document_Item (el shim une `filename` por JOIN). HL no tiene el
+   *  endpoint (devuelve `[]`): `attachDocument` falla después y `envio.ts` lo degrada a aviso. */
+  listSubItems(ticketId: number, subitemtype: string): Promise<any[]>;
 }
 
 export function crearCliente(opts?: { baseUrl?: string; userToken?: string; appToken?: string }): ClienteGlpi {
@@ -124,6 +129,13 @@ export function crearCliente(opts?: { baseUrl?: string; userToken?: string; appT
       const q = new URLSearchParams({ range: '0-999', ...(query ?? {}) });
       const res = await pedir('GET', `/${itemtype}/?${q.toString()}`);
       return oError(res, [200, 206]);
+    },
+    async listSubItems(ticketId, subitemtype) {
+      // Sub-ítems del ticket (enlace Document_Item de GLPI). El shim une `filename`/`name`
+      // desde `glpi_documento_adjunto`, así que el dedupe por nombre de hoja funciona.
+      const res = await pedir('GET', `/Ticket/${ticketId}/${subitemtype}`);
+      const cuerpo = await oError(res, [200, 206]);
+      return Array.isArray(cuerpo) ? cuerpo : [];
     },
   };
 }
@@ -422,6 +434,15 @@ export function crearClienteHl(opts: OpcionesClienteHl): ClienteGlpi {
       const q = new URLSearchParams({ range: '0-999', start: '0', limit: '1000', ...(query ?? {}) });
       const res = await pedir('GET', `${rutaDe(itemtype)}?${q.toString()}`);
       return desenvolverLista(await oError(res, [200, 206]));
+    },
+    async listSubItems(ticketId, subitemtype) {
+      // La HL NO tiene endpoint de sub-ítems para Document_Item (medido: OpenAPI 2.3.0 sin
+      // multipart, `filename`/`filepath` readOnly). Se devuelve `[]` para que el dedupe de
+      // `envio.ts` prosiga hasta `attachDocument`, que falla ruidosamente y se degrada a
+      // aviso — mismo efecto de hoy, sin inventar una ruta que el servidor no define.
+      void ticketId;
+      void subitemtype;
+      return [];
     },
   };
 }

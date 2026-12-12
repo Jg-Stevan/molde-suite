@@ -13,7 +13,25 @@
 //
 //   bun scripts/gestor/envio.ts --imagen <archivo|carpeta>
 //                               [--tipo <recibo_pago|comprobante_entrega>]
-//                               [--db <ruta>] [--escribir]
+//                               [--db <ruta>] [--escribir] [--simular]
+//
+// CIERRE (H4, 2026-12-11): el ticket de un papel `ENVIADA` ya no se «crea o actualiza» a
+// secas — se CIERRA. Matriz por estado del ticket homónimo (`tipo · número · cliente`):
+//   · abierto (`status < 5`)  → deduplica el adjunto por nombre de hoja y PATCH
+//                              `{content, status: 5}` (Solved).
+//   · cerrado (`status >= 5`) → no-op: reescanear un papel ya cerrado no lo reabre.
+//   · ausente                 → AUTO-SANACIÓN (D2): crea el ticket ya `status: 5` y lo
+//                              adjunta, contado aparte de los cerrados de un pedido previo.
+// Así el flujo tolera correr `pedidos.ts` antes (cierra lo pre-creado) o sin él (auto-sana).
+//
+// `--simular` (2026-12-11): prepara el pipeline de GLPI SIN depender de que la foto pase el
+// control de calidad del arnés. En vez de invocar `verificar-impresos.ts`, fabrica hojas
+// `ENVIADA` a partir de los números del diccionario (`nota='generados 03-GENERADOS'`) y
+// recorre la MISMA matriz de cierre. El contenido del ticket se marca SIMULACIÓN y solo se
+// admite contra el shim (se rechaza con `GLPI_URL`+token) para no ensuciar un GLPI real con
+// papel falso. La ruta real (arnés) no se toca: aquí no se fuerza ningún veredicto de papel
+// genuino — eso está prohibido (regla del dueño). Sirve para verificar el cierre de punta a
+// punta antes de pasar a Tamiz con fotos reales.
 //
 // LA REGLA DEL DUEÑO (2026-12-10): al gestor solo va papel `ENVIADA` — completo y legible.
 // Un ticket vuelve humana una duda que aún no existe, así que cualquier otro veredicto, o un
@@ -30,7 +48,7 @@
 // (`01-RECIBO-DE-PAGO/`, `03-GENERADOS/<tipo>/`): pedir `--tipo` para cada hoja sería
 // pelear contra el orden de las carpetas, no a favor suyo.
 
-import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { Database } from 'bun:sqlite';
@@ -45,7 +63,7 @@ import { crearCliente, type ClienteGlpi } from './glpi-client.ts';
 import * as glpiCliente from './glpi-client.ts';
 import { RUTA_DB, abrir, esBaseDemo } from '../empresa/base.ts';
 import { IDENTIFICADORES_POR_TIPO, MOLDE_POR_TIPO, RUTA_FIXTURES } from '../empresa/molde.ts';
-import { resolverDestino, type Resolved } from '../empresa/diccionario.ts';
+import { resolverDestino, contextoDelCliente, type Resolved, type ContextoCliente } from '../empresa/diccionario.ts';
 
 const ARNES = join(import.meta.dir, '..', 'verificar-impresos.ts');
 
@@ -197,6 +215,37 @@ function hojasDeCarpeta(dir: string, rutaMolde: string, rutaJson: string): Hoja[
   return hojas;
 }
 
+// ── simulación (--simular): hojas que NO pasan por el arnés ──────────────────────
+
+/** Hojas simuladas para preparar el pipeline de GLPI sin depender del control de calidad.
+ *  Cada hoja lleva el veredicto `ENVIADA` y su identificador toma el valor de una fila del
+ *  diccionario (`nota='generados 03-GENERADOS'`), así `resolverDestino` casa el cliente y la
+ *  matriz de cierre corre igual que con papel real. PURA: no abre la base, no ejecuta OCR,
+ *  no toca el arnés. `filas` cicla cuando hay más imágenes que números. El contenido del
+ *  ticket se marca SIMULACIÓN en `contenidoTicket` (aquí solo se arma la hoja). */
+export function hojasSimuladas(
+  imagenes: string[],
+  filas: { campo_id: string; valor: string }[],
+): Hoja[] {
+  if (!filas.length) return [];
+  return imagenes.map((img, i) => {
+    const fila = filas[i % filas.length]!;
+    return {
+      archivo: basename(img),
+      carpeta: 'SIMULACIÓN',
+      veredicto: 'ENVIADA',
+      archivable: false,
+      desenlace: 'simulada — no pasó por el arnés (preparación del pipeline GLPI)',
+      fallos: [],
+      campos: [
+        { id: fila.campo_id, estado: 'ok', valor: fila.valor },
+        { id: 'titulo', estado: 'ok', valor: 'Papel de prueba (simulado)' },
+        { id: 'importe', estado: 'ok', valor: '0,00 € (simulado)' },
+      ],
+    };
+  });
+}
+
 // ── contenido del ticket ────────────────────────────────────────────────────────
 
 /** La fecha se busca por nombre porque no todos los moldes la llaman igual
@@ -211,14 +260,27 @@ function fechaDe(campos: Record<string, string>): string | undefined {
 }
 
 /** El ticket lleva la LECTURA COMPLETA, no un resumen: la evidencia es lo que el motor
- *  midió campo por campo, y sin ella el ticket pide una revisión que nadie puede hacer. */
+ *  midió campo por campo, y sin ella el ticket pide una revisión que nadie puede hacer.
+ *  Cada campo declara su ORIGEN: `ocr` (lo leyó el arnés), `diccionario` (lo completó el
+ *  maestro tras el veredicto — H6) o `simulación` (hoja de `--simular`). Un dato del
+ *  diccionario jamás se disfraza de lectura. */
 function contenidoTicket(
   hoja: Hoja,
   campos: Record<string, string>,
   destino: Resolved,
   numero: string,
+  contexto?: ContextoCliente,
+  simulacion?: boolean,
 ): string {
-  const lineas = [
+  const lineas: string[] = [];
+  if (simulacion) {
+    lineas.push(
+      '*** SIMULACIÓN — esta hoja NO pasó por el arnés ni por el control de calidad. ***',
+      'Veredicto y lectura sintéticos: preparación del pipeline de GLPI sobre el shim.',
+      '',
+    );
+  }
+  lineas.push(
     `Papel: ${hoja.archivo} (${hoja.carpeta || 'sin carpeta'})`,
     `Veredicto del arnés: ${hoja.veredicto}`,
     `Desenlace: ${hoja.desenlace}`,
@@ -226,18 +288,37 @@ function contenidoTicket(
     `Cliente: ${destino.cliente_id} — ${destino.nombre}`,
     `Destino de archivo: ${destino.destino}`,
     `Identificador: ${numero}`,
-  ];
+  );
   const importe = campos['importe'];
   if (importe) lineas.push(`Importe: ${importe}`);
   const fecha = fechaDe(campos);
   if (fecha) lineas.push(`Fecha: ${fecha}`);
   lineas.push('', 'Lectura (evidencia):');
+  const origenLectura = simulacion ? 'simulación' : 'ocr';
+  const vistos = new Set<string>();
   for (const c of hoja.campos) {
     const valor = typeof c.valor === 'string' ? c.valor : c.valor == null ? '—' : String(c.valor);
-    lineas.push(`  ${c.id} [${c.estado}] = ${valor}`);
+    lineas.push(`  ${c.id} [${c.estado}] = ${valor} [origen: ${origenLectura}]`);
+    vistos.add(c.id);
+  }
+  // Campos completados desde el maestro (no leídos): aparecen como evidencia pero con su
+  // origen a la vista — nunca como si el OCR los hubiera traído.
+  for (const [id, { valor }] of Object.entries(contexto?.completados ?? {})) {
+    if (vistos.has(id)) continue;
+    lineas.push(`  ${id} [completado] = ${valor} [origen: diccionario]`);
+  }
+  const conflictos = contexto?.conflictos ?? [];
+  if (conflictos.length) {
+    lineas.push('', 'Conflicts (lectura ≠ maestro):');
+    for (const c of conflictos) lineas.push(`  ${c}`);
   }
   if (hoja.fallos.length) lineas.push('', `Fallos: ${hoja.fallos.join(', ')}`);
-  lineas.push('', 'Abierto por scripts/gestor/envio.ts desde la imagen escaneada.');
+  lineas.push(
+    '',
+    simulacion
+      ? 'Simulado por scripts/gestor/envio.ts --simular (independiente del control de calidad de la imagen).'
+      : 'Abierto por scripts/gestor/envio.ts desde la imagen escaneada.',
+  );
   return lineas.join('\n');
 }
 
@@ -322,29 +403,64 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const db = abrir({ soloLectura: true });
+  const simular = bandera('--simular');
 
-  // El `--json` del arnés va a un temporal del sistema y se borra al terminar: ningún
-  // artefacto del papel se queda dentro del repo (regla V6). El nombre lleva tiempo +
-  // azar: dos corridas concurrentes sobre la misma carpeta no pisan el JSON de la otra.
-  const rutaJson = join(tmpdir(), `envio-arnes-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`);
   let hojas: Hoja[];
-  try {
-    console.log(`arnés sobre ${dir} (Tesseract: segundos por hoja)…`);
-    hojas = hojasDeCarpeta(dir, rutaMolde, rutaJson);
-  } finally {
-    rmSync(rutaJson, { force: true });
-  }
-  if (hojaPedida) {
-    // El arnés no sabe leer un archivo suelto: se casa su hoja por nombre.
-    hojas = hojas.filter((h) => h.archivo === hojaPedida);
+  if (simular) {
+    // SIMULACIÓN: el arnés NO se invoca. Las hojas se fabrican `ENVIADA` a partir de los
+    // números del diccionario (`generados 03-GENERADOS`) para que el destino resuelva y la
+    // matriz de cierre corra igual que con papel real — así el pipeline de GLPI se prepara
+    // y verifica SIN depender de que la foto pase el control de calidad.
+    let filas = db
+      .prepare("SELECT campo_id, valor FROM diccionario WHERE tipo = ? AND nota = 'generados 03-GENERADOS' ORDER BY id")
+      .all(tipo) as { campo_id: string; valor: string }[];
+    if (!filas.length) {
+      // Sin números GEN no se resolvería destino: se intenta con todo el diccionario del tipo
+      // (cualquier número registrado) antes que rendirse.
+      filas = db.prepare('SELECT campo_id, valor FROM diccionario WHERE tipo = ? ORDER BY id').all(tipo) as
+        { campo_id: string; valor: string }[];
+    }
+    const imagenes = readdirSync(dir)
+      .filter((f) => /\.(png|jpe?g)$/i.test(f))
+      .sort()
+      .map((f) => join(dir, f));
+    if (hojaPedida) {
+      const idx = imagenes.findIndex((p) => basename(p) === hojaPedida);
+      hojas = idx >= 0 ? hojasSimuladas([imagenes[idx]!], filas) : [];
+    } else {
+      hojas = hojasSimuladas(imagenes, filas);
+    }
     if (!hojas.length) {
-      console.error(`el arnés no devolvió la hoja ${hojaPedida}`);
+      console.error(`simulación: no hay imágenes en ${dir} ni filas en el diccionario para ${tipo}`);
+      db.close();
       process.exit(1);
     }
-  }
-  if (!hojas.length) {
-    console.error(`el arnés no devolvió ninguna hoja de ${dir}`);
-    process.exit(1);
+    console.log(
+      `SIMULACIÓN sobre ${dir} · ${hojas.length} hoja(s) · ${filas.length} número(s) del diccionario — el arnés NO se ejecuta (independiente del control de calidad).`,
+    );
+  } else {
+    // El `--json` del arnés va a un temporal del sistema y se borra al terminar: ningún
+    // artefacto del papel se queda dentro del repo (regla V6). El nombre lleva tiempo +
+    // azar: dos corridas concurrentes sobre la misma carpeta no pisan el JSON de la otra.
+    const rutaJson = join(tmpdir(), `envio-arnes-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`);
+    try {
+      console.log(`arnés sobre ${dir} (Tesseract: segundos por hoja)…`);
+      hojas = hojasDeCarpeta(dir, rutaMolde, rutaJson);
+    } finally {
+      rmSync(rutaJson, { force: true });
+    }
+    if (hojaPedida) {
+      // El arnés no sabe leer un archivo suelto: se casa su hoja por nombre.
+      hojas = hojas.filter((h) => h.archivo === hojaPedida);
+      if (!hojas.length) {
+        console.error(`el arnés no devolvió la hoja ${hojaPedida}`);
+        process.exit(1);
+      }
+    }
+    if (!hojas.length) {
+      console.error(`el arnés no devolvió ninguna hoja de ${dir}`);
+      process.exit(1);
+    }
   }
 
   // Gate de escritura (H5, patrón `ciclo.ts`). Sin él: modo seco, se dice qué se
@@ -360,6 +476,7 @@ async function main(): Promise<void> {
     destino: Resolved;
     imagen: string;
     campos: Record<string, string>;
+    contexto: ContextoCliente;
   };
   const filas: Fila[] = [];
   const ticketeables: Ticketeable[] = [];
@@ -404,12 +521,13 @@ async function main(): Promise<void> {
         hoja,
         destino: `${destino.cliente_id} ${destino.nombre} → ${destino.destino}`,
         ticket: previo
-          ? `seco (se actualizaría el ticket #${previo} «${nombre}») — reejecuta con --escribir`
-          : `seco (se abriría el ticket «${nombre}») — reejecuta con --escribir`,
+          ? `seco (se cerraría el ticket #${previo} «${nombre}») — reejecuta con --escribir`
+          : `seco (se abriría y cerraría el ticket «${nombre}») — reejecuta con --escribir`,
       });
       continue;
     }
-    ticketeables.push({ hoja, numero: identificador ?? '?', destino, imagen, campos });
+    const contexto = contextoDelCliente(db, tipo, destino.cliente_id, campos);
+    ticketeables.push({ hoja, numero: identificador ?? '?', destino, imagen, campos, contexto });
     filas.push({ archivo: hoja.archivo, hoja, destino: `${destino.cliente_id} ${destino.nombre} → ${destino.destino}`, ticket: '—' });
   }
   db.close();
@@ -442,6 +560,11 @@ async function main(): Promise<void> {
   // empresa.db local en ese modo.
   const urlReal = (process.env.GLPI_URL ?? '').replace(/\/+$/, '');
   const tokenReal = process.env.GLPI_ACCESS_TOKEN ?? '';
+  if (simular && urlReal && tokenReal) {
+    console.error('--simular sólo contra el shim: no se permite ensuciar un GLPI real con papel sintético.');
+    console.error('  Quita GLPI_URL/GLPI_ACCESS_TOKEN para simular sobre la base local, o corre sin --simular contra el real.');
+    process.exit(1);
+  }
   let shim: ReturnType<typeof iniciarShim> | undefined;
   let glpi: ClienteGlpi;
   if (urlReal && tokenReal) {
@@ -457,30 +580,59 @@ async function main(): Promise<void> {
   }
   try {
     await glpi.initSession();
-    // Idempotencia por nombre. Se lista y se filtra en JS (no se depende del número de
-    // opción de búsqueda de cada gestor): `list` existe en el shim y en un GLPI real.
-    const existentes = new Map<string, number>();
-    for (const t of (await glpi.list('Ticket')) as { name?: string; id?: number }[]) {
-      if (t.name != null && t.id != null) existentes.set(String(t.name), Number(t.id));
+    // Idempotencia + CIERRE por nombre (H4). Se lista y se filtra en JS (no se depende del
+    // número de opción de búsqueda de cada gestor): `list` existe en el shim y en un GLPI
+    // real. Se guarda `status` para la matriz: abierto → cerrar; cerrado → no-op; ausente →
+    // auto-sanar. `status` viaja numérico (el shim publica `status_int` sin `expand_dropdowns`).
+    const porNombre = new Map<string, { id: number; status: number }>();
+    for (const t of (await glpi.list('Ticket')) as { name?: string; id?: number; status?: number }[]) {
+      if (t.name != null && t.id != null) {
+        const st = Number(t.status);
+        porNombre.set(String(t.name), { id: Number(t.id), status: Number.isFinite(st) ? st : 1 });
+      }
     }
+    // Adjuntar con tolerancia: en el gestor real (HL) no hay endpoint de binarios (medido
+    // 2026-12-10), así que el fallo se degrada a aviso; fuera del modo real (shim) NO se
+    // perdona — la evidencia binaria es parte del contrato.
+    const adjuntar = async (id: number, imagen: string): Promise<void> => {
+      try {
+        await glpi.attachDocument(id, basename(imagen), readFileSync(imagen));
+      } catch (e) {
+        if (!(urlReal && tokenReal)) throw e;
+        console.warn(`aviso: sin adjunto en el gestor real — ${String((e as Error).message).split('\n')[0]}`);
+      }
+    };
     for (const t of ticketeables) {
       const nombre = nombreTicket(tipo, t.numero, t.destino.cliente_id);
-      const contenido = contenidoTicket(t.hoja, t.campos, t.destino, t.numero);
-      const idPrevio = existentes.get(nombre);
-      let id: number;
+      const contenido = contenidoTicket(t.hoja, t.campos, t.destino, t.numero, t.contexto, simular);
+      const previo = porNombre.get(nombre);
       let accion: string;
-      if (idPrevio) {
-        id = idPrevio;
-        await glpi.updateTicket(id, { content: contenido });
-        accion = `actualizado #${id}`;
+      if (previo && previo.status < 5) {
+        // ABIERTO → CERRAR. Deduplica el adjunto por nombre de hoja (reescanear el mismo
+        // papel no duplica la evidencia) y PATCH `{content, status: 5}` = Solved.
+        let yaAdjunto = false;
+        try {
+          const sub = await glpi.listSubItems(previo.id, 'Document_Item');
+          yaAdjunto = sub.some((d) => d && d.filename === basename(t.imagen));
+        } catch {
+          // Si no se pueden listar los sub-ítems, se intenta adjuntar y el `adjuntar` decide.
+        }
+        if (!yaAdjunto) await adjuntar(previo.id, t.imagen);
+        await glpi.updateTicket(previo.id, { content: contenido, status: 5 });
+        accion = `cerrado #${previo.id}${yaAdjunto ? ' · adjunto ya estaba' : ''}`;
+      } else if (previo) {
+        // CERRADO → no-op: reescanear un papel ya cerrado no lo reabre ni lo duplica.
+        accion = `ya cerrado #${previo.id} — sin cambios`;
       } else {
-        id = await glpi.createTicket({
+        // AUSENTE → AUTO-SANACIÓN (D2): crear ya `status: 5` (Solved) y adjuntar. Se cuenta
+        // aparte de los cerrados de un pedido previo (`pedidos.ts`).
+        const id = await glpi.createTicket({
           name: nombre,
           content: contenido,
           // El shim sembró entidades 0/1; un GLPI real recién instalado suele tener SOLO
           // la raíz (id 0) — crear contra una entidad inexistente revienta el envío.
           entities_id: urlReal && tokenReal ? Number(process.env.GLPI_ENTITY_ID ?? 0) : 1,
-          status: 1,
+          status: 5,
           priority: 3,
           urgency: 3,
           impact: 2,
@@ -489,24 +641,9 @@ async function main(): Promise<void> {
           cliente_id: t.destino.cliente_id,
           tipo_documento: tipo,
         });
-        existentes.set(nombre, id);
-        accion = `creado #${id}`;
-      }
-      // Evidencia visual SOLO al crear: adjuntarla en cada actualización duplicaba la
-      // misma hoja en `glpi_documento_adjunto` (medido por el verificador: 4 copias de
-      // 745 KB tras 3 corridas). La lectura de ESTA corrida vive en `content`, que sí se
-      // actualiza siempre; el papel escaneado es el mismo archivo.
-      if (!idPrevio) {
-        try {
-          await glpi.attachDocument(id, basename(t.imagen), readFileSync(t.imagen));
-        } catch (e) {
-          // Medido en el OpenAPI de GLPI 12 (2026-12-10): su API HL no expone NINGÚN
-          // endpoint de binarios (0 multipart en 1214 rutas; filename/filepath son
-          // readOnly). En el gestor real la evidencia queda en `content` y el aviso es
-          // explícito; fuera del modo real (shim) un fallo de adjunto NO se perdona.
-          if (!(urlReal && tokenReal)) throw e;
-          console.warn(`aviso: sin adjunto en el gestor real — ${String((e as Error).message).split('\n')[0]}`);
-        }
+        await adjuntar(id, t.imagen);
+        porNombre.set(nombre, { id, status: 5 });
+        accion = `auto-sanado #${id} (creado y cerrado)`;
       }
       const fila = filas.find((f) => f.hoja === t.hoja);
       if (fila) fila.ticket = accion;
@@ -525,10 +662,11 @@ function imprimir(filas: Fila[]): void {
   for (const f of filas) {
     console.log(`${f.archivo} · ${f.hoja.veredicto} · ${f.destino} · ${f.ticket}`);
   }
-  // Solo cuentan las filas que el gestor TOCÓ de verdad: las «seco (…)» son anuncio,
-  // no escritura (el verificador midió el resumen mintiendo en modo seco).
+  // Solo cuentan las filas que el gestor TOCÓ de verdad: las «seco (…)» son anuncio y las
+  // «ya cerrado …» son no-op, ni una ni otra son escritura (el verificador midió el resumen
+  // mintiendo en modo seco). Tocadas = cerrado o auto-sanado.
   const ticketeados = filas.filter(
-    (f) => f.ticket.startsWith('creado') || f.ticket.startsWith('actualizado'),
+    (f) => f.ticket.startsWith('cerrado') || f.ticket.startsWith('auto-sanado'),
   ).length;
   console.log(`\nhojas: ${filas.length} · tocadas en el gestor: ${ticketeados}`);
 }
