@@ -69,6 +69,7 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `docs/INDICE.md` | `vigente` | vivo (el índice de vigencia) | Dueño / acordado con agentes |
 | `docs/INFORME-PERFIL-A13.md` | `vigente` | referencia (medición en hardware real) | Informe técnico de agente («solo lectura») |
 | `docs/PENDIENTES.md` | `vigente` | vivo (backlog con corte 2026-12-10; nada de lo que lista bloquea lo subido) | Dueño (pedidos textuales) + agente (medición) |
+| `docs/PLAN-AUTONOMIA.md` | `vigente` | vivo (plan de trabajo del envío automático, decisión del dueño 2026-12-12; se cierra con sus filas #107–#112) | Dueño (decisión textual) → agente |
 | `docs/PLAN-DESARROLLO.md` | `vigente` | vivo (plan de noviembre, cierres a 2026-11-26) | Agente sobre conversación de mejora |
 | `docs/PROBAR-EN-EL-CEL.md` | `vigente` | vivo (guía de prueba) | Dueño (regla citada) / guía de agente |
 | `docs/PROMPT-MOLDE-CHAT.md` | `vigente` | vivo (es la copia de la guía pública) | Equipo (para chats de IA externos) |
