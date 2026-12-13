@@ -197,6 +197,42 @@ Lo que queda para la demo física son **insumos del dueño** (ninguno lo puede c
 5. Sin llave primaria declarada no hay envío por construcción (score máx 0.25 < umbral
    0.75): es seguro, no es un bug (D5/C7 del veredicto del plan).
 
+**Actualización 2026-12-12 (e2e del plan de autonomía, `scripts/gestor/e2e-destino.ts`):**
+el orquestador nuevo (--modo real contra el GLPI 12 de XAMPP vía HL Bearer; --modo shim
+sobre `glpi-shim.ts`) quedó medido en esta máquina: **real 14/14 PASS**, **shim 12 PASS /
+1 FAIL**. El FAIL es un hallazgo, no del script: **el proxy `services/gestor-glpi` en modo
+V1 nunca abre sesión** — su `crearCliente` no llama `initSession` y el shim (igual que el
+apirest real) exige sesión para todo: `/buscar` y `/enviar` responden 502 con
+`ERROR_SESSION_TOKEN_MISSING` (medido con cliente sin sesión contra shim en `%TEMP%`).
+Esta ronda era «solo verificar» (el plan prohíbe tocar el proxy), así que la cadena shim
+se verificó EN PROCESO con los mismos `handlers.ts` que el proxy monta: buscar→score
+0,75→`enviado`→`updateTicket`→adjunto +1/+1 (`listSubItems` + SQL acotado al ticket)→
+dedupe del llamador→negativos. **Arreglo pendiente (fuera de alcance de esta ronda):**
+`index.ts` debe abrir la sesión V1 al arrancar (o perezosamente en el primer `/buscar`).
+
+Tres hallazgos más, todos medidos y documentados en el propio script:
+
+1. **El password grant de GLPI 12 exige `scope=api` explícito:** sin ese parámetro el
+   JWT sale con `scopes: []` y TODA la HL responde 403 `ERROR_RIGHT_MISSING` aunque el
+   client OAuth declare `["api","user","email"]`. El token viejo de `%TEMP%`
+   (`glpi-token.txt`) nació con ese defecto.
+2. **La brecha crudo↔normalizado existe en la base demo:** los tickets reusados de
+   `scripts/resultados/glpi-demo/empresa.db` traen solo la forma cruda (`REC-2024-…`);
+   el e2e añade la forma normalizada al `content` de cada reusado (idempotente, solo en
+   la copia de `%TEMP%` — la base fuente no se toca).
+3. **`GEN-REC-F-01` sale `DATOS_FALTANTES` en el arnés, no `ENVIADA`:** el fixture
+   `recibo_pago.molde.json` exige `firma_emisor`/`firma_pagador` y la hoja sintética no
+   cruza el umbral de tinta. No afecta la cadena de destino (los identificadores salen
+   `ok` con conf ≥0,9), pero la rama «F = ENVIADA» del documento del dueño no se
+   reproduce con ese fixture — o el banco GEN necesita rúbricas pintadas, o el veredicto
+   esperado de las hojas F se midió con otro molde.
+
+Gates de la ronda: `bunx tsc -p scripts/tsconfig.json --noEmit` 0 · `bun test
+scripts/gestor` 49/0 · `bun run verificar` (números en la fila #114 de `docs/CAMBIOS.md`).
+XAMPP (MySQL + Apache) se apagó al cerrar la ronda por la regla por defecto del plan;
+para re-medir: arrancar `mysqld.exe --defaults-file=C:\xampp\mysql\bin\my.ini` y
+`httpd.exe -DFOREGROUND`, y correr `bun scripts/gestor/e2e-destino.ts --modo real`.
+
 ## 6. Cabos sueltos medidos el 2026-12-10
 
 - ~~**Fichas desactualizadas sobre el A56.**~~ **Corregido el 2026-12-10 (r21):** r17–r20 llevan
