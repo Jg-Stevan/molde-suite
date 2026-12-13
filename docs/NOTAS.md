@@ -67,6 +67,7 @@ valen como contrato aunque su zona sea otra. Los números de versión del matiz 
 | `docs/CAMBIOS.md` | `vigente` | vivo (log append; rotación D9 2026-12-06: lo ≤2026-11-30 vive en `historial/2026-12-06-cambios-rotados.md` con los mismos números) | Mixta: texto del dueño citado literalmente + ejecución de agentes + auditorías |
 | `docs/DECISION-rapidocr-fallback.md` | `vigente` | referencia (decisión del 25-11) | Cierre de entrega de agente |
 | `docs/DLA-INTEGRACION.md` | `vigente` | referencia (blueprint implementado) | Informe técnico de agente |
+| `docs/ENSAYO-A56.md` | `vigente` | vivo (registro de ensayo en el A56 del 2026-12-13: importación y cola de entregas medidas, cierre de cámara pendiente) | Agente (medición) sobre pedido del dueño |
 | `docs/INDICE.md` | `vigente` | vivo (el índice de vigencia) | Dueño / acordado con agentes |
 | `docs/INFORME-PERFIL-A13.md` | `vigente` | referencia (medición en hardware real) | Informe técnico de agente («solo lectura») |
 | `docs/PENDIENTES.md` | `vigente` | vivo (backlog con corte 2026-12-10; nada de lo que lista bloquea lo subido) | Dueño (pedidos textuales) + agente (medición) |
