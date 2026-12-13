@@ -52,30 +52,53 @@ describe("catálogo de moldes empaquetados", () => {
     expect((m.campos ?? []).some((c: any) => c.tipo === "firma" && c.obligatorio)).toBe(true);
   });
 
-  test("las dos firmas del recibo anclan en OCCURRENICIAS distintas del mismo rótulo", () => {
-    // El papel imprime una sola raya continua y dos veces «Firma»: si los dos campos
-    // anclan en la misma palabra, `marcarColisiones` manda ambos a revisión y ninguna
-    // firma se cierra nunca. La separación se declara por `ancla.rect` — y se comprueba
-    // aquí, no en el dispositivo.
+  test("las dos firmas del recibo reducida no pisan sus cajas de tinta", () => {
+    // v11 (2026-12-13): el recibo empaquetado es la versión REDUCIDA 2.8.0 —
+    // las firmas ya no se separan por dos rótulos «Firma» distintos, sino por
+    // CAJAS que no se disputan: ambos campos anclan en los mismos rótulos del
+    // pie pero su `zona` queda en mitades opuestas de la hoja. Si las cajas se
+    // solapan, `marcarColisiones` (IoU > 0,8) manda ambas a revisión y ninguna
+    // firma se cierra nunca. Se comprueba aquí, no en el dispositivo.
     const m = JSON.parse(
       readFileSync(join(CARPETA_MOLDES, "recibo_pago_copia.molde.json"), "utf8"),
     );
     const firmas = (m.campos ?? []).filter((c: any) => c.tipo === "firma");
-    expect(firmas.map((c: any) => c.id).sort()).toEqual(["firma_emisor", "firma_receptor"]);
+    expect(firmas.map((c: any) => c.id).sort()).toEqual(["firma_emisor", "firma_pagador"]);
+    for (const f of firmas) {
+      expect(f.obligatorio).toBe(true);
+      expect(f.min_trazos).toBe(1);
+      // Varias anclas del mismo pie, cada una con su caja derivada.
+      expect((f.anclas ?? []).length).toBeGreaterThan(1);
+    }
     const [a, b] = firmas;
-    expect(a.ancla.texto).toBe(b.ancla.texto);
-    expect(Math.abs(a.ancla.rect.x - b.ancla.rect.x)).toBeGreaterThan(0.3);
-    const caja = (f: any) => ({
-      x0: f.ancla.rect.x + f.zona.x,
-      x1: f.ancla.rect.x + f.zona.x + f.zona.w,
-    });
-    const [izq, der] = [caja(a), caja(b)].sort((p, q) => p.x0 - q.x0);
-    // Espejo del mismo reparto sobre cada rótulo: lo que importa es que la franja
-    // que ambos recortes se disputan sea despreciable (1 punto porcentual de hoja) —
-    // `marcarColisiones` cortaría en IoU > 0,8, y con 0,375 de separación no cerca.
-    expect(der.x0 - izq.x0).toBeGreaterThan(0.35);
-    expect(Math.max(0, izq.x1 - der.x0)).toBeLessThanOrEqual(0.01);
-    for (const f of firmas) expect(f.min_trazos).toBe(1);
+    expect(a.anclas.map((x: any) => x.texto)).toEqual(b.anclas.map((x: any) => x.texto));
+    const cajas = (f: any) =>
+      f.anclas.map((ancla: any) => ({ x0: ancla.zona.x, x1: ancla.zona.x + ancla.zona.w }));
+    const [izq, der] = [cajas(a), cajas(b)].sort((p, q) => p[0].x0 - q[0].x0);
+    // Espejo del mismo reparto sobre cada rótulo: la franja que ambos recortes
+    // se disputan debe ser despreciable.
+    expect(der[0].x0 - izq[0].x0).toBeGreaterThan(0.35);
+    for (let i = 0; i < izq.length; i++) {
+      expect(Math.max(0, izq[i].x1 - der[i].x0)).toBeLessThanOrEqual(0.01);
+    }
+  });
+
+  test("el comprobante reducido viaja empaquetado, sin autoría y con su firma obligatoria", () => {
+    expect([...CATALOGO_NOMBRES]).toContain("comprobante_entrega");
+    const ruta = join(CARPETA_MOLDES, "comprobante_entrega.molde.json");
+    const m = JSON.parse(readFileSync(ruta, "utf8"));
+    expect(m.tipo).toBe("universal");
+    expect(Array.isArray(m.campos) && m.campos.length > 0).toBe(true);
+    // La guarda de privacidad (#5 de verificar-dato-personal.mjs): nada que ate
+    // el JSON a un disco concreto o a la hoja del dueño.
+    const CLAVES_AUTORIA = ["imagen", "imagenHash", "ocrRef"];
+    expect(CLAVES_AUTORIA.some((k) => k in m)).toBe(false);
+    for (const ref of m.paginasRef ?? []) {
+      expect(Object.keys(ref).sort()).toEqual(["pagina", "votosRef"]);
+    }
+    const firma = (m.campos ?? []).find((c: any) => c.tipo === "firma");
+    expect(firma?.id).toBe("firma_comprador");
+    expect(firma?.obligatorio).toBe(true);
   });
 
   test("toda entrada del catálogo tiene su .molde.json empaquetado", () => {

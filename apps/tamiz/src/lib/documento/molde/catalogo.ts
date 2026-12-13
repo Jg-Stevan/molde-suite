@@ -58,16 +58,24 @@ import { borrarMolde, guardarMolde, listarMoldes, mismoPapel } from './almacen';
  * (0,312 / 0,688): cada campo ancla en el suyo y su caja mide 0,376 de ancho sin pisar la vecina.
  * Medido con el motor de campo sobre las tres hojas del banco: anclas 0,2917/0,6673 y 0,2240/0,6424
  * en el recorte desplazado, 0 colisiones.
+ *
+ * v11 (2026-12-13): el catálogo demo pasa a los MOLDES REDUCIDOS de destino GLPI
+ * (generados por `scripts/gestor/preparar-moldes-demo.ts --destino`): el recibo
+ * `2.8.0` reemplaza al `3.10.0-dos-firmas` y entra el comprobante `1.5.3` como
+ * segundo molde, disponible también sin conexión (`sw.js` clasifica `/moldes/`
+ * como estático cache-first). Ninguno trae imágenes de referencia ni datos del
+ * banco de prueba — la guarda `verificar-dato-personal.mjs` lo comprueba.
  */
-export const CATALOGO_VERSION = 10;
+export const CATALOGO_VERSION = 11;
 
 const CLAVE_MARCA = 'tamiz.catalogoMoldes.v1';
 
-// Retirados el 2026-11-29 porque se rehacían desde cero; vuelve a haber
-// empaquetados a partir del recibo recalibrado del 2026-12-08 (anclas de puerta
-// por parte). El archivo NO puede traer `paginasRef.imagen/imagenHash/ocrRef`:
+// Retirados el 2026-11-29 porque se rehacían desde cero; desde el 2026-12-13 el
+// catálogo demo son los dos moldes REDUCIDOS de destino GLPI (recibo `2.8.0`,
+// comprobante `1.5.3`) generados por `scripts/gestor/preparar-moldes-demo.ts
+// --destino`. El archivo NO puede traer `paginasRef.imagen/imagenHash/ocrRef`:
 // eso es autoría de Studio y `traeAutoria` la rechaza en la importación.
-export const CATALOGO_NOMBRES = ['recibo_pago_copia'] as const;
+export const CATALOGO_NOMBRES = ['recibo_pago_copia', 'comprobante_entrega'] as const;
 
  interface DecisionSiembra {
   /** ¿Hace falta tocar la red? (falso = catálogo ya aplicado en el dispositivo) */

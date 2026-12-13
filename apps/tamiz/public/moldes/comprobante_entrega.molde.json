@@ -1,0 +1,384 @@
+{
+  "tipo": "universal",
+  "version": "1.5.3",
+  "nombre": "Comprobante de entrega del producto",
+  "descripcion": "Destino GLPI por operación y documento del comprador. Exige la firma del comprador o autorizado.",
+  "documento": "generico/comprobante_entrega",
+  "idioma": "es",
+  "identificacion": {
+    "anclas": [
+      {
+        "texto": "COMPROBANTE DE ENTREGA DEL PRODUCTO"
+      },
+      {
+        "texto": "DATOS DE LA COMPRA"
+      },
+      {
+        "texto": "N.º Operación",
+        "variantes": [
+          "No. Operacion",
+          "N° Operación",
+          "N.9 Operación"
+        ]
+      },
+      {
+        "texto": "Firma del comprador o autorizado"
+      },
+      {
+        "texto": "Dirección de entrega"
+      },
+      {
+        "texto": "Nombre y apellido:",
+        "rect": {
+          "x": 0.10356,
+          "y": 0.135,
+          "w": 0.13107,
+          "h": 0.01625
+        }
+      },
+      {
+        "texto": "Teléfono:",
+        "rect": {
+          "x": 0.50809,
+          "y": 0.17813,
+          "w": 0.06392,
+          "h": 0.00812
+        }
+      },
+      {
+        "texto": "Descripción:",
+        "rect": {
+          "x": 0.10356,
+          "y": 0.3575,
+          "w": 0.08738,
+          "h": 0.01125
+        }
+      }
+    ],
+    "minimo": 4,
+    "pagina": 1
+  },
+  "huella": {
+    "frasesClave": [
+      "COMPROBANTE DE ENTREGA DEL PRODUCTO",
+      "DATOS DEL COMPRADOR",
+      "Dirección de entrega",
+      "DATOS DE LA COMPRA"
+    ],
+    "paginas": 1,
+    "franja": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 0.32
+    },
+    "minFrases": 2
+  },
+  "validaciones": [],
+  "campos": [
+    {
+      "id": "documento_comprador",
+      "etiqueta": "Número de Documento",
+      "pagina": 1,
+      "tipo": "texto",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Datos del comprador",
+      "patron": "^(?:CC|CE|TI|PE|PPT)\\s*(?:\\d{1,3}(?:[.,]\\d{3}){2,3}|\\d{7,12})$",
+      "nota": "CRÍTICO: acredita la identidad del receptor. El OCR de campo entrega «Número de Documento: Teléfono:» en UNA línea, así que el faro es la fila (R8) y la columna la cierra el rótulo vecino: `textoEnRect` recorta por centro de PALABRA, así que el teléfono queda fuera de la lectura. `limpiar_valor` quita el prefijo de tipo de documento (CC/TP/NIT) que viaja pegado al número en la misma línea de datos. Recalibrado 2026-12-07: el patrón capturaba solo dígitos y el papel imprime el TIPO («CC 92.508.554») — la verdad de terreno lo lleva con prefijo y el cotejo daba inventado 10/10. Ahora captura el tipo cuando está impreso. zona.x → 0 para contener el prefijo. Ronda 4 (2026-12-07): el limpiar_valor histórico extraía SOLO los dígitos y deshacía el patron nuevo que captura el tipo; ahora el grupo de captura lleva el valor entero (con o sin prefijo, «m[1] ?? m[0]» del motor).",
+      "estrategia": "ancla_relacional",
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.40554,
+        "h": 0.021
+      },
+      "zona_busqueda": {
+        "x": 0.09446,
+        "y": 0.09,
+        "w": 0.46954,
+        "h": 0.24
+      },
+      "limpiar_valor": "^\\s*((?:CC|CE|TI|PE|PPT)\\s*(?:\\d{1,3}(?:[.,]\\d{3}){2,3}|\\d{7,12}))\\s*$",
+      "relacion": {
+        "direccion": "abajo",
+        "que": "zona",
+        "orden": "mas_cercano"
+      },
+      "ancla": {
+        "texto": "Número de Documento:",
+        "rect": {
+          "x": 0.10356,
+          "y": 0.17813,
+          "w": 0.16424,
+          "h": 0.00812
+        }
+      },
+      "rescate_ancla": {
+        "causa": "El render Chrome del banco (y del held-out) desplaza las líneas hasta ±0,03 del fotograma de referencia del molde 1.4.0; el rescate textual con rótulo único desambigua sin memorizar posición.",
+        "veredicto": "ok_si_corroborado"
+      },
+      "esIdentificadorDestino": true,
+      "normalizador": "solo_digitos",
+      "confianzaOcrMinima": 0.7,
+      "extraccion": {
+        "modo": "siguiente_linea",
+        "radio": 0.055
+      }
+    },
+    {
+      "id": "numero_operacion",
+      "etiqueta": "N.º Operación",
+      "pagina": 1,
+      "tipo": "texto",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Datos de la compra",
+      "patron": "^OP-\\d{4}-\\d{6}$",
+      "nota": "CRÍTICO: enlaza el papel con la transacción y el pago con tarjeta frente a un contracargo. El OCR lee «N.ºOperación:» pegado, «N.*» o «N.9»; la comparación normalizada casa las grafías y `ancla_respaldo` cubre el caso en que el prefijo se pierda. Última columna de la fila: la banda cierra en el borde de la celda.",
+      "estrategia": "ancla_relacional",
+      "zona": {
+        "x": 0.469,
+        "y": 0,
+        "w": 0.32354,
+        "h": 0.03
+      },
+      "zona_busqueda": {
+        "x": 0.113,
+        "y": 0.22,
+        "w": 0.79254,
+        "h": 0.34
+      },
+      "relacion": {
+        "direccion": "abajo",
+        "que": "zona",
+        "orden": "mas_cercano"
+      },
+      "ancla": {
+        "texto": "N.º Operación:",
+        "rect": {
+          "x": 0.59061,
+          "y": 0.3175,
+          "w": 0.09951,
+          "h": 0.01062
+        }
+      },
+      "ancla_respaldo": "Operación",
+      "rescate_ancla": {
+        "causa": "El render Chrome del banco (y del held-out) desplaza las líneas hasta ±0,03 del fotograma de referencia del molde 1.4.0; el rescate textual con rótulo único desambigua sin memorizar posición.",
+        "veredicto": "ok_si_corroborado"
+      },
+      "esIdentificadorDestino": true,
+      "normalizador": "alfanumerico_mayus",
+      "confianzaOcrMinima": 0.7,
+      "extraccion": {
+        "modo": "siguiente_linea",
+        "radio": 0.055
+      }
+    },
+    {
+      "id": "firma_comprador",
+      "etiqueta": "Firma del comprador o autorizado",
+      "pagina": 1,
+      "tipo": "firma",
+      "obligatorio": true,
+      "grupo": "Cierre",
+      "nota": "CRÍTICO. El rótulo va DEBAJO de la raya (al revés que en el recibo). La caja está MEDIDA EN EL MARCO DE LA PÁGINA (R10): el lote real pone el rótulo de cierre en y 0,505..0,533, la firma manuscrita ocupa la franja que va del pie del cuadro (0,434) a la raya (~0,50) y la frase «Al firmar el comprobante…» arranca en 0,533. La caja toma 0,445..0,50 (publicada como offset desde el rótulo: `zona.y -0,0728`, `h 0,055`) y su pie queda ~0,008 POR ENCIMA de la raya impresa, así que el trazo de la raya ya no entra en la caja. La versión anterior (y 0,5435) venía del marco de la foto y caía ENCIMA de «Al firmar…» y de «IMPORTANTE:»: texto impreso dentro de la caja de tinta, la trampa R2 exacta que T5 existe para cazar. FALSADOR MEDIDO en las 10 hojas del lote con `buscarRubrica` sobre la caja proyectada desde el rótulo de cada hoja: las 7 sin firma (a-01..a-04, b-01, c-01, c-02) dan CERO candidatos dentro de la banda (trazos ≤0,038); las 3 firmadas (b-02, b-03, c-03) dan candidato en banda con trazos 2/2/1. c-03 con un solo trazo cae bajo el piso de la casa (RUBRICA_FIRMA_MIN_TRAZOS = 2) y queda en revisión humana, no en ok silencioso: es el comportamiento honesto para una firma de lazo continuo.",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": -0.49,
+        "y": -0.074,
+        "w": 0.29,
+        "h": 0.062
+      },
+      "ancla": {
+        "texto": "Fecha de entrega",
+        "rect": {
+          "x": 0.64,
+          "y": 0.526,
+          "w": 0.11,
+          "h": 0.012
+        }
+      },
+      "umbral": 0.02,
+      "margen_muestra": [
+        0.15,
+        0.09,
+        0.2,
+        0.48
+      ],
+      "anclas": [
+        {
+          "texto": "Fecha de entrega",
+          "rect": {
+            "x": 0.64,
+            "y": 0.526,
+            "w": 0.11,
+            "h": 0.012
+          },
+          "zona": {
+            "x": -0.49,
+            "y": -0.07400000000000001,
+            "w": 0.29,
+            "h": 0.062
+          }
+        },
+        {
+          "texto": "Firma del comprador o autorizado",
+          "rect": {
+            "x": 0.196,
+            "y": 0.525,
+            "w": 0.22,
+            "h": 0.012
+          },
+          "zona": {
+            "x": -0.04600000000000001,
+            "y": -0.07300000000000001,
+            "w": 0.29,
+            "h": 0.062
+          }
+        },
+        {
+          "texto": "Al firmar el comprobante",
+          "rect": {
+            "x": 0.105,
+            "y": 0.552,
+            "w": 0.149,
+            "h": 0.011
+          },
+          "zona": {
+            "x": 0.045,
+            "y": -0.10000000000000003,
+            "w": 0.29,
+            "h": 0.062
+          }
+        },
+        {
+          "texto": "IMPORTANTE",
+          "rect": {
+            "x": 0.105,
+            "y": 0.579,
+            "w": 0.092,
+            "h": 0.011
+          },
+          "zona": {
+            "x": 0.045,
+            "y": -0.12699999999999995,
+            "w": 0.29,
+            "h": 0.062
+          }
+        },
+        {
+          "texto": "Nombre y apellido:",
+          "rect": {
+            "x": 0.10356,
+            "y": 0.135,
+            "w": 0.13107,
+            "h": 0.01625
+          },
+          "zona": {
+            "x": 0.046439999999999995,
+            "y": 0.317,
+            "w": 0.29,
+            "h": 0.062
+          }
+        },
+        {
+          "texto": "Teléfono:",
+          "rect": {
+            "x": 0.50809,
+            "y": 0.17813,
+            "w": 0.06392,
+            "h": 0.00812
+          },
+          "zona": {
+            "x": -0.35809,
+            "y": 0.27387,
+            "w": 0.29,
+            "h": 0.062
+          }
+        }
+      ]
+    }
+  ],
+  "paginasRef": [
+    {
+      "pagina": 1,
+      "votosRef": [
+        {
+          "texto": "COMPROBANTE DE ENTREGA DEL PRODUCTO",
+          "x": 0.3485,
+          "y": 0.10681114551083591,
+          "senalada": true
+        },
+        {
+          "texto": "Nombre y apellido:",
+          "x": 0.1825,
+          "y": 0.16021671826625386,
+          "senalada": true
+        },
+        {
+          "texto": "Número de Documento:",
+          "x": 0.198,
+          "y": 0.1946594427244582,
+          "senalada": true
+        },
+        {
+          "texto": "Dirección de entrega",
+          "x": 0.1875,
+          "y": 0.23103715170278638,
+          "senalada": true
+        },
+        {
+          "texto": "CALLE",
+          "x": 0.144,
+          "y": 0.25193498452012386,
+          "senalada": true
+        },
+        {
+          "texto": "N.º Operación:",
+          "x": 0.6295,
+          "y": 0.3208204334365325,
+          "senalada": true
+        },
+        {
+          "texto": "Descripción:",
+          "x": 0.159,
+          "y": 0.35797213622291024,
+          "senalada": true
+        },
+        {
+          "texto": "Firma del comprador o autorizado",
+          "x": 0.304,
+          "y": 0.521671826625387,
+          "senalada": true
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "origen": "operador",
+    "orden": 50,
+    "estado": "validando",
+    "etiquetaCampos": "Campos",
+    "resumen": {
+      "campos": [
+        "documento_comprador",
+        "numero_operacion",
+        "firma_comprador"
+      ]
+    }
+  },
+  "herencia": {
+    "texto": {
+      "umbral": 0.03
+    },
+    "firma": {
+      "umbral": 0.03
+    }
+  },
+  "umbralTriangulacion": 0.75,
+  "margenDesempate": 0.05,
+  "maxPalabrasClaveRescate": 3,
+  "envioAutomatico": true
+}
