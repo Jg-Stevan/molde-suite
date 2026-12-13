@@ -7,6 +7,16 @@
   ],
   "archivos": [
     {
+      "destino": "public/models/htr/614ffc2d/rec.onnx",
+      "url": "https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/latin/rec.onnx",
+      "sha256": "614ffc2d6d3902d360fad7f1b0dd455ee45e877069d14c4e51a99dc4ef144409"
+    },
+    {
+      "destino": "public/models/htr/614ffc2d/dict.txt",
+      "url": "https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/latin/dict.txt",
+      "sha256": "3c0a8a79b612653c25f765271714f71281e4e955962c153e272b7b8c1d2b13ff"
+    },
+    {
       "destino": "public/vendor/opencv-4.12.0-core.js",
       "url": "https://unpkg.com/@techstark/opencv-js@4.12.0-release.1/dist/opencv.js",
       "sha256": "bd0c3e6448043de04f6a64a12cb7b759f78c3ab8f7c35c9f2e0f71c88bb17103"

@@ -2,8 +2,8 @@
  * Service Worker de Tamiz — offline-first a mano (SIN Workbox).
  *
  * Estrategia (PLAN-AGENTE-LAYOUT F5):
- *  · App shell: NO se precachea la lista de assets hasheados de Next (cambia
- *    en cada build) — se usa RUNTIME CACHING: /_next/static/ (hashed,
+ *  · El export estático precarga los recursos de la versión con SHA-256.
+ *    Para el resto se usa caché en ejecución: /_next/static/ (hashed,
  *    inmutable), /vendor/ y /scanner/ (el motor que materializa `bun run
  *    preparar`: Tesseract core/lenguajes, OpenCV, workers), fuentes y cualquier
  *    .wasm (ONNX Runtime viene de un chunk o de CDN) entran a `tamiz-shell-v1`
@@ -20,6 +20,7 @@
  */
 
 const CACHE_SHELL = 'tamiz-shell-v2';
+const RECURSOS = /* PRECARGA */ [];
 const CACHE_MODELOS = 'tamiz-modelos-v1';
 /** Nombres de cache VIVOS — los caches viejos de Tamiz se borran en activate. */
 const CACHES_VIVOS = [CACHE_SHELL, CACHE_MODELOS];
@@ -41,6 +42,18 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_SHELL);
+      if (RECURSOS.length) {
+        // addAll es atómico. Una instalación incompleta conserva la versión anterior.
+        await cache.addAll(RECURSOS.map(([ruta, integrity]) =>
+          new Request(rutaPublica(ruta), { cache: 'reload', integrity })));
+        await self.skipWaiting();
+        return;
+      }
+      const modelos = await caches.open(CACHE_MODELOS);
+      await Promise.allSettled([
+        '/models/htr/614ffc2d/rec.onnx',
+        '/models/htr/614ffc2d/dict.txt',
+      ].map((url) => modelos.add(rutaPublica(url))));
       // Bloque 2.7 — los workers IIFE del núcleo entran al respaldo mínimo
       // (allSettled: un 404 momentáneo NO aborta la instalación del SW).
       await Promise.allSettled(
@@ -78,6 +91,13 @@ self.addEventListener('activate', (event) => {
  *  (el banner de PwaRegister ofrece "RECARGAR AHORA"). */
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data === 'ESTADO_OFFLINE' && event.ports[0]) {
+    event.waitUntil((async () => {
+      const cache = await caches.open(CACHE_SHELL);
+      const urls = new Set((await cache.keys()).map(r => new URL(r.url).pathname));
+      event.ports[0].postMessage(RECURSOS.length > 0 && RECURSOS.every(([ruta]) => urls.has(rutaPublica(ruta))));
+    })());
+  }
 });
 
 // ── Clasificación de peticiones ────────────────────────────────────────────
@@ -193,6 +213,14 @@ self.addEventListener('fetch', (event) => {
   if (request.headers.has('range')) return; // rango (video/partial): passthrough
   const url = new URL(request.url);
   if (url.pathname.startsWith(rutaPublica('/api/'))) return;
+  if (url.origin === self.location.origin &&
+      RECURSOS.some(([ruta]) => url.pathname === rutaPublica(ruta))) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_SHELL);
+      return (await cache.match(url.pathname)) || fetch(request);
+    })());
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(manejarNavegacion(request));

@@ -44,6 +44,24 @@ function conRed(...respuestas: Respuesta[]) {
 const cliente = (extra: Record<string, unknown> = {}) =>
   crearClienteHl({ baseUrl: RAIZ, accessToken: 'jwt-de-prueba', ...extra } as any);
 
+test('V1 entrega el manifiesto a PHP como texto y la imagen como archivo', async () => {
+  conRed({ status: 201, cuerpo: { id: 7 } }, { status: 201, cuerpo: { id: 8 } });
+  const api = crearCliente({ baseUrl: RAIZ });
+  await api.attachDocument(5, 'foto.jpg', new Uint8Array([255, 216, 255]));
+  const form = llamadas[0].cuerpo as FormData;
+  expect(form.get('uploadManifest')).toBe(JSON.stringify({ input: { name: 'foto.jpg', _filename: ['foto.jpg'] } }));
+  expect((form.get('filename[0]') as File).name).toBe('foto.jpg');
+  expect(llamadas[1].cuerpo.input.items_id).toBe(5);
+});
+
+test('la clave de XAMPP no viaja a un servidor ajeno', async () => {
+  conRed();
+  const api = crearCliente({ baseUrl: RAIZ, userToken: '', usuarioLocal: 'demo', claveLocal: 'ficticia' });
+  const rechazo = await api.initSession().then(() => false, (error: Error) => error.message.includes('GLPI_USER_TOKEN'));
+  expect(rechazo).toBe(true);
+  expect(llamadas).toHaveLength(0);
+});
+
 afterAll(() => { globalThis.fetch = fetchOriginal; });
 
 // ── sesión: no la hay, y eso es lo que hace initSession ────────────────────────

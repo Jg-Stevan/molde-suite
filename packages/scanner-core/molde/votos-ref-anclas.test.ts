@@ -16,6 +16,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   ARNES_REF_MAX,
   buscarAncla,
+  resolverRectCampo,
   vocabDeRotulos,
   votosAnclasRef,
   votosDeArnés,
@@ -40,6 +41,27 @@ function linea(texto: string, x0: number, y: number): LineaOcr {
   }));
   return { texto, bbox: [x0, y - 13, x0 + pals.length * 90, y + 13], palabras };
 }
+
+test('la banda de firma sigue la escala, el giro y el desplazamiento medidos en tres rótulos', () => {
+  const rotulos = [['Origen', 200, 300], ['Destino', 800, 350], ['Importe', 300, 1100]] as const;
+  const anclas = rotulos.map(([texto, x, y]) => ({
+    texto, rect: { x: x/W, y: y/H, w: 90/W, h: 26/H },
+    zona: { x: (500-x)/W, y: (1200-y)/H, w: 300/W, h: 80/H },
+  }));
+  const campo: CampoUniversal = {
+    id: 'rubrica', etiqueta: 'Rúbrica', pagina: 1, obligatorio: true, tipo: 'firma',
+    estrategia: 'ancla_relativa', ancla: anclas[0], anclas, zona: anclas[0].zona,
+  };
+  for (const [a,b,dx,dy] of [[1,0,0,0],[0.94,0.04,35,15],[1.06,-0.03,-25,-40]]) {
+    const lineas = rotulos.map(([texto,x,y]) => linea(texto, a*x-b*y+dx, b*x+a*y+dy+13));
+    const r = resolverRectCampo(campo, lineas, W, H);
+    expect(r?.ancla_consensuada).toBe(true);
+    expect(r!.rect.x*W).toBeCloseTo(a*500-b*1200+dx-Math.max(0,b*80), 4);
+    expect(r!.rect.y*H).toBeCloseTo(b*500+a*1200+dy+Math.min(0,b*300), 4);
+    expect(r!.rect.w*W).toBeCloseTo(a*300+Math.abs(b)*80, 4);
+  }
+  expect(resolverRectCampo(campo, [], W, H)?.ancla_encontrada).not.toBe(true);
+});
 
 // --- La hoja de referencia de Studio: el recibo YA IMPRESO CON DATOS ----------
 // Es exactamente el caso que hizo el daño: una hoja legible cuyo OCR contiene el

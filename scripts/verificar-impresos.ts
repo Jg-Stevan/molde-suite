@@ -74,12 +74,14 @@ import {
   lineaDelAncla,
   valorRelacionalDe,
 } from '@molde-suite/scanner-core/molde/valor-relacional';
-import { nuncaOk, sinConfianza } from '@molde-suite/scanner-core/molde/veredicto-campo';
+import { nuncaOk, sinConfianza, validacionBloquea } from '@molde-suite/scanner-core/molde/veredicto-campo';
 import { binarizeNoLines, fraccionNegro, inkRatio, otsuThreshold, PISO_NO_PAPEL } from '@molde-suite/scanner-core/molde/imageproc';
 import { aplicarRespaldos } from '@molde-suite/scanner-core/molde/respaldos';
 import { metricasFirmaDesdeGrises } from '@molde-suite/scanner-core/molde/marca';
 import {
   dictaminarCampo,
+  celdasVecinas,
+  lineasCortadasEnRect,
   endurecerFallbackNoVerificado,
   evaluarValidaciones,
   limpiarValor,
@@ -603,6 +605,7 @@ export function evaluarCampoTexto(
   /** r16 (I5): testigo del estado que devolvió `guiaRenglon` para este campo (medición
    *  del arnés, no bandera del motor). Sin callback no cambia nada. */
   alGuiar?: (estado: 'confirmado' | 'guiado' | 'incoherente' | 'sin_renglon') => void,
+  camposPagina: CampoUniversal[] = [],
 ): ResultadoCampoUniversal {
   const W = img.w;
   const H = img.h;
@@ -717,10 +720,14 @@ export function evaluarCampoTexto(
   // el camino guiado `ancla_encontrada` puede ser true (rótulo visto, relación sin
   // candidato) y entonces no se empuja — igual que `universal-engine.evaluarCampo`.
   if (guiado && rr && !rr.ancla_encontrada) banderas.push('ancla_no_encontrada');
+  if (texto && rr?.rect && (!campo.extraccion || campo.extraccion.modo === 'rect') &&
+      lineasCortadasEnRect(lineas, rr.rect, W, H, rr.ancla_encontrada && rr.ancla_rect
+        ? celdasVecinas(campo, camposPagina, lineas, W, H, rotulos) : [])) banderas.push('valor_cortado');
+  if (campo.htr) banderas.push('htr_manual');
   const estado =
     banderas.includes('patron_no_cumple') || banderas.includes('patron_invalido')
       ? 'requiere_revision'
-      : dictaminarCampo(false, campo.obligatorio === true, conf, banderas).estado;
+      : dictaminarCampo(!!campo.htr, campo.obligatorio === true, conf, banderas).estado;
   const fila: ResultadoCampoUniversal = {
     id: campo.id,
     etiqueta: campo.etiqueta,
@@ -878,12 +885,13 @@ function construirResumen(
     score,
     requiereRevision:
       obligatoriosFaltantes.length > 0 ||
-      validaciones.some((v) => v.ok !== true) ||
+      validaciones.some(validacionBloquea) ||
       filas.some((f) => f.estado === 'requiere_revision'),
     obligatoriosFaltantes,
     banderas,
     tiempos: { render_ms: 0, ocr_ms: Math.round(ocrMs), motor_ms: Math.round(motorMs) },
     campos,
+    politica: molde.meta?.politica,
     enrutado: true,
     identificado: true,
     identificacionAnclas: {
@@ -1005,7 +1013,7 @@ async function evaluarCamposPagina(
   const filas = molde.campos.map((c) =>
     c.tipo === 'firma'
       ? evaluarCampoFirma(c, lineas, img, vocabDeRotulos(molde, c.pagina ?? 1), molde.herencia)
-      : evaluarCampoTexto(c, lineas, img, vocabDeRotulos(molde, c.pagina ?? 1), zonaDe(c), aviso(c)),
+      : evaluarCampoTexto(c, lineas, img, vocabDeRotulos(molde, c.pagina ?? 1), zonaDe(c), aviso(c), molde.campos),
   );
   // SEGUNDO PASE PSM6 POR CAMPO (2026-12-07): el PSM 3 pierde rótulos y celdas de la
   // fila de dirección cuando segmenta la tabla por sus bordes (medido en el corpus
@@ -1019,7 +1027,7 @@ async function evaluarCamposPagina(
     const camposNoEncontrados = new Set(filas.filter((f) => f.tipo !== 'firma' && f.estado === 'no_encontrado').map((f) => f.id));
     const re6 = molde.campos
       .filter((c) => camposNoEncontrados.has(c.id) && c.tipo !== 'firma')
-      .map((c) => evaluarCampoTexto(c, lineas6, img, vocabDeRotulos(molde, c.pagina ?? 1), zonaDe(c), aviso(c)));
+      .map((c) => evaluarCampoTexto(c, lineas6, img, vocabDeRotulos(molde, c.pagina ?? 1), zonaDe(c), aviso(c), molde.campos));
     for (const f6 of re6) {
       const i = filas.findIndex((f) => f.id === f6.id);
       if (i < 0) continue;
@@ -1444,6 +1452,7 @@ function describirFila(f: ResultadoCampoUniversal): string {
 async function principal(): Promise<void> {
   const corpus = argOpt('--corpus');
   const dirImagenes = argOpt('--imagenes');
+  const archivoImagen = argOpt('--archivo');
   const rutaMolde = argOpt('--molde');
   const controlArg = argOpt('--control');
   const sinControl = process.argv.includes('--sin-control');
@@ -1457,6 +1466,10 @@ async function principal(): Promise<void> {
   }
   if (dirImagenes && !rutaMolde) {
     console.error('Con --imagenes falta --molde "<ruta del .molde.json>"');
+    process.exit(2);
+  }
+  if (archivoImagen && (!dirImagenes || path.basename(archivoImagen) !== archivoImagen)) {
+    console.error('--archivo exige --imagenes y el nombre exacto de una imagen de esa carpeta');
     process.exit(2);
   }
   const corpusAbs = corpus ? path.resolve(corpus) : '';
@@ -1573,6 +1586,7 @@ async function principal(): Promise<void> {
       // MISMA extensión que cuenta el censo: si aquí se filtrara distinto, el denominador
       // publicado («21 hojas») no sería el de las hojas que corrieron.
       .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
+      .filter((f) => !archivoImagen || f === archivoImagen)
       .sort();
     if (imagenes.length === 0) {
       // Una carpeta vacía DENTRO del banco del dueño es un hecho del banco (el E26 real no

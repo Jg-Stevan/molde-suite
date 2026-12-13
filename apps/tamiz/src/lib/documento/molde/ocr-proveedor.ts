@@ -27,7 +27,7 @@ import { getWorker, marcarReconocimientoTesseract } from '../bridge/ocr-worker';
  *  `psm` de RECORTE van intactos (el recorte ya lo amplía el motor). */
 export async function ocrLines(
   canvas: HTMLCanvasElement,
-  opts?: { psm?: '6' | '7' | '8' | '13'; lado?: number },
+  opts?: { psm?: '3' | '6' | '7' | '8' | '13'; lado?: number },
 ): Promise<{
   lines: LineaOcr[];
   conf: number | null;

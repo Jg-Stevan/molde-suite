@@ -1,5 +1,15 @@
 # Plan de autonomía — reconocimiento con segunda pasada y triangulación a destino
 
+## Envío pendiente para la demo de campo (decisión posterior)
+
+Tamiz conserva en IndexedDB la imagen ya verificada y los dos identificadores de destino para
+completar una entrega GLPI aun si se cierra Chrome. El motor de lectura no consulta esta cola.
+La entrega elimina el registro solo tras comprobar en GLPI el enlace al ticket, recuperar los
+mismos bytes y confirmar el estado cerrado. El operador puede cancelar un pendiente retenido.
+Esta excepción de salida temporal sustituye la decisión anterior de reintento manual para
+la demo habilitada con `NEXT_PUBLIC_TAMIZ_COLA_DEMO=1`. Fuera de ese modo se conserva el flujo
+existente. Ver la configuración y las pruebas en `services/gestor-glpi/README.md`.
+
 > **Clase:** `vigente` (plan de trabajo; se cierra con sus filas en `docs/CAMBIOS.md`, #107–#113).
 > **Origen:** decisión del dueño (2026-12-12): el objetivo del producto pasa a **enviar automáticamente**
 > el documento al destino correcto (ticket GLPI). La BD de tickets deja de ser solo destino y pasa a

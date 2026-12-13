@@ -645,7 +645,9 @@ async function manejar(req: Request, db: Database, appToken: string, sesiones: M
         // `uploadManifest` (APIRest.php decodifica ahí y rellena _filename[]).
         const form = await req.formData();
         const man = form.get('uploadManifest');
-        cuerpo = { input: JSON.parse(typeof man === 'string' && man ? man : '{}') };
+        if (typeof man !== 'string' || !man) return error(400, 'ERROR_BAD_ARRAY');
+        cuerpo = JSON.parse(man);
+        if (!cuerpo?.input || typeof cuerpo.input !== 'object') return error(400, 'ERROR_BAD_ARRAY');
         const fichero = form.get('filename[0]');
         if (fichero && typeof fichero !== 'string') {
           const f = fichero as File;

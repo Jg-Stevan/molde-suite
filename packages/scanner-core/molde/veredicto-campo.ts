@@ -18,6 +18,14 @@
 // salida del motor aquí. `veredicto-campo.test.ts` falla si alguien empuja una bandera
 // nueva y no la declara aquí, que es lo que la prosa no podía garantizar.
 
+import type { ResultadoValidacion } from './universal-types';
+
+/** Una advertencia incumplida y una regla no aplicable no bloquean el documento. */
+export function validacionBloquea(v: Pick<ResultadoValidacion, 'ok' | 'aplicable' | 'severidad'>): boolean {
+  if (v.ok === false) return (v.severidad ?? 'bloqueante') === 'bloqueante';
+  return v.ok === null && v.aplicable !== false;
+}
+
 /**
  * Umbral de confianza. Ocho literales `0.5` vivían en el motor con tres
  * tratamientos distintos del `null`: `confFinal === null || confFinal < 0.5`,

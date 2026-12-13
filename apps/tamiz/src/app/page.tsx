@@ -29,6 +29,8 @@ import { useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useDocumentoStore } from "@/lib/documento/store";
 import { TopBar } from "@/components/documento/TopBar";
+import { ColaEntregas } from "@/components/documento/ColaEntregas";
+import { COLA_DEMO } from "@/lib/documento/destino/cola";
 import { BottomNav } from "@/components/documento/BottomNav";
 import { SideNav } from "@/components/documento/SideNav";
 import { ScanView } from "@/components/documento/screens/ScanView"; // vista inicial — EAGER
@@ -181,6 +183,7 @@ export default function Page() {
 
         <div className="flex-1 min-w-0 flex flex-col relative">
           {vista === "revision" && <TopBar />}
+          {COLA_DEMO && <ColaEntregas />}
 
           <main className="flex-1 min-h-0 flex flex-col relative overflow-hidden">
             <div

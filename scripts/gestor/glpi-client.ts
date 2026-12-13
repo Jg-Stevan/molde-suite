@@ -28,7 +28,10 @@ export interface ClienteGlpi {
   listSubItems(ticketId: number, subitemtype: string): Promise<any[]>;
 }
 
-export function crearCliente(opts?: { baseUrl?: string; userToken?: string; appToken?: string }): ClienteGlpi {
+export function crearCliente(opts?: { baseUrl?: string; userToken?: string; appToken?: string; usuarioLocal?: string; claveLocal?: string }): ClienteGlpi & {
+  getDocument(id: number): Promise<{ filename?: string; name?: string }>;
+  descargarDocumento(id: number): Promise<Uint8Array>;
+} {
   const baseUrl = (opts?.baseUrl ?? BASE_URL).replace(/\/$/, '');
   const userToken = opts?.userToken ?? USER_TOKEN;
   const appToken = opts?.appToken ?? APP_TOKEN;
@@ -62,11 +65,15 @@ export function crearCliente(opts?: { baseUrl?: string; userToken?: string; appT
   return {
     baseUrl,
     async initSession() {
-      if (!userToken) throw new Error('falta GLPI_USER_TOKEN (remote access key)');
+      const local = opts?.usuarioLocal && opts.claveLocal &&
+        /^http:\/\/(127\.0\.0\.1|localhost):8080\/(api\.php\/v1|apirest\.php)$/.test(baseUrl);
+      if (!userToken && !local) throw new Error('falta GLPI_USER_TOKEN (remote access key)');
       const res = await fetch(`${baseUrl}/initSession`, {
+        redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `user_token ${userToken}`,
+          Authorization: userToken ? `user_token ${userToken}`
+            : 'Basic ' + Buffer.from(`${opts?.usuarioLocal}:${opts?.claveLocal}`).toString('base64'),
           ...(appToken ? { 'App-Token': appToken } : {}),
         },
       });
@@ -94,15 +101,23 @@ export function crearCliente(opts?: { baseUrl?: string; userToken?: string; appT
       const res = await pedir('PATCH', `/Ticket/${id}`, JSON.stringify({ input }));
       return oError(res, [200]);
     },
+    async getDocument(id) {
+      return oError(await pedir('GET', `/Document/${id}`), [200]);
+    },
+    async descargarDocumento(id) {
+      const res = await pedir('GET', `/Document/${id}?alt=media`, undefined, { Accept: 'application/octet-stream' });
+      if (!res.ok) await oError(res, [200]);
+      return new Uint8Array(await res.arrayBuffer());
+    },
     async attachDocument(ticketId, nombre, bytes) {
       // Verbatim del caso especial de apirest.md: uploadManifest (JSON string
       // con input.name e input._filename) + el archivo en filename[0].
       const fd = new FormData();
-      fd.append('uploadManifest', new Blob(
-        [JSON.stringify({ input: { name: nombre, _filename: [nombre] } })],
-        { type: 'application/json' },
-      ));
-      fd.append('filename[0]', new Blob([bytes as any], { type: 'text/plain' }), nombre);
+      // PHP lee uploadManifest como campo de texto. Un Blob lo coloca entre
+      // los archivos y GLPI V1 devuelve 500 antes de interpretar el JSON.
+      fd.append('uploadManifest', JSON.stringify({ input: { name: nombre, _filename: [nombre] } }));
+      const tipo = nombre.endsWith('.jpg') ? 'image/jpeg' : nombre.endsWith('.png') ? 'image/png' : 'application/octet-stream';
+      fd.append('filename[0]', new Blob([bytes as any], { type: tipo }), nombre);
       const headers: Record<string, string> = {};
       if (appToken) headers['App-Token'] = appToken;
       if (sesion) headers['Session-Token'] = sesion;

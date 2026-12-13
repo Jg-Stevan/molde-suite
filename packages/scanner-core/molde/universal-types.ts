@@ -267,6 +267,9 @@ export interface CampoUniversal {
    */
   zona: RectNorm;
   ancla?: AnclaUniversal;
+  /** Márgenes de contexto [izquierda, arriba, derecha, abajo] en fracciones
+   * del ancho/alto de la zona medida. No aportan tinta ni texto al dictamen. */
+  margen_muestra?: [number, number, number, number];
   /** Texto de ancla alternativo si la principal no aparece por OCR. */
   ancla_respaldo?: string;
   /**
@@ -1408,6 +1411,11 @@ function erroresLayout(l: unknown, idsCampos: Set<string>): string[] {
  * `ancla.texto` no esté vacío. Un molde malformado se rechaza aquí (API 400 /
  * editor) en vez de tumbar la corrida con IndexSizeError en runtime.
  */
+function margenValido(m: unknown): boolean {
+  return m === undefined || (Array.isArray(m) && m.length === 4 &&
+    m.every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1));
+}
+
 export function esMoldeUniversal(obj: unknown): obj is MoldeUniversal {
   if (typeof obj !== 'object' || obj === null) return false;
   const m = obj as Record<string, unknown>;
@@ -1461,6 +1469,7 @@ export function esMoldeUniversal(obj: unknown): obj is MoldeUniversal {
       return false;
     }
     if (!esRectValido(f.zona)) return false;
+    if (!margenValido(f.margen_muestra)) return false;
     // FASE 9 (herencia): umbral opcional — presente debe ser finito en [0,1];
     // ausente solo es válido si la herencia del tipo lo cubre (validado aquí
     // contra m.herencia; sin herencia, esMoldeUniversal lo rechaza).
@@ -1789,6 +1798,7 @@ export function erroresMolde(obj: unknown): string[] {
       errores.push('envioAutomatico debe ser booleano (false = modo asistido con pre-asignación de 1 clic)');
     }
     if (!esRectValido(f.zona)) errores.push(`${donde}: zona inválida (x/y/w/h finitos)`);
+    if (!margenValido(f.margen_muestra)) errores.push(`${donde}: margen_muestra requiere cuatro fracciones entre 0 y 1`);
     // FASE 9 (herencia): umbral presente ∈ [0,1]; ausente exige herencia del
     // tipo (mensaje accionable, sin default silencioso en tinta).
     if (f.umbral !== undefined) {

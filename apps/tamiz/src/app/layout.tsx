@@ -1,28 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 // KIT remediacion-movil-v1 (D3 — #13 · P2): script inline del observer
 // LCP/CLS — IIFE JS plano (sin imports) que corre en <head> ANTES de
 // hidratar (requisito del plan: instalación temprana).
 import { SCRIPT_LCP_CLS } from "@/lib/documento/obs/sensores";
 import { rutaPublica } from "@/lib/rutas";
-
-/** Estructura (SPEC-redesign-stitch §1): Inter (TODO el texto,
- *  400–800) + JetBrains Mono (scores, chips, códigos, horas, banner).
- *  Vía next/font/google — 0 peticiones a fonts.googleapis en runtime
- *  (AC12). El Caveat manuscrita del mock NO se porta (§1: la tarjeta
- *  muestra la FOTO del acta, no el formulario dibujado). */
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-});
-
-const jbmono = JetBrains_Mono({
-  variable: "--font-jbmono",
-  subsets: ["latin"],
-  weight: ["500", "700", "800"],
-});
 
 export const metadata: Metadata = {
   title: "Digitalizador de Documentos — Precisión documental",
@@ -84,7 +66,7 @@ export default function RootLayout({
         <meta name="referrer" content="strict-origin-when-cross-origin" />
       </head>
       <body
-        className={`${inter.variable} ${jbmono.variable} antialiased bg-ink-1 text-tinta-1 font-sans`}
+        className="antialiased bg-ink-1 text-tinta-1 font-sans"
         suppressHydrationWarning
       >
         {children}

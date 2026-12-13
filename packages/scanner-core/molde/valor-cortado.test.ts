@@ -35,6 +35,19 @@ function palabra(cx: number): [number, number, number, number] {
 }
 
 describe('lineasCortadasEnRect — un fragmento no se certifica', () => {
+  test('una columna separada solo explica las palabras que contiene completas', () => {
+    const vecina = { x: 0.45, y: 0.2, w: 0.15, h: 0.02 };
+    const l = linea([225, 201, 525, 219], [palabra(250), palabra(500)]);
+    expect(lineasCortadasEnRect([l], RECT, W, H)).toBe(true);
+    expect(lineasCortadasEnRect([l], RECT, W, H, [vecina])).toBe(false);
+    expect(lineasCortadasEnRect([l], RECT, W, H, [vecina, vecina])).toBe(true);
+    expect(lineasCortadasEnRect([l], RECT, W, H, [{ ...vecina, x: 0.49 }])).toBe(true);
+    const fragmento = linea([225, 201, 525, 219], [palabra(250), palabra(390), palabra(500)]);
+    expect(lineasCortadasEnRect([fragmento], RECT, W, H, [vecina])).toBe(true);
+    const pegada = linea([325, 201, 475, 219], [palabra(375), palabra(430)]);
+    expect(lineasCortadasEnRect([pegada], RECT, W, H, [{ ...vecina, x: 0.4 }])).toBe(true);
+  });
+
   test('palabras dentro y fuera con sobrante grande: CORTADA', () => {
     // La banda toma dos palabras; la línea sigue a izquierda y derecha.
     const l = linea([100, 201, 600, 219], [palabra(150), palabra(250), palabra(350), palabra(500)]);

@@ -1,0 +1,17 @@
+{
+  "tipo": "universal",
+  "version": "1.0.0",
+  "nombre": "Celda con r?tulo externo",
+  "campos": [{
+    "id": "trazo",
+    "etiqueta": "Trazo",
+    "pagina": 1,
+    "tipo": "firma",
+    "estrategia": "ancla_relativa",
+    "ancla": {"texto": "Referencia"},
+    "zona": {"x": 0.05, "y": 0.04, "w": 0.25, "h": 0.05},
+    "margen_muestra": [0.1, 0, 0.1, 0.5],
+    "umbral": 0.01,
+    "obligatorio": true
+  }]
+}

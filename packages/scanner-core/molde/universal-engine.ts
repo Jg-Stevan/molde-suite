@@ -52,7 +52,7 @@ import { bandasDeTinta } from './perfil';
 import { letrasANumero, repararNumeroAmbiguo } from './letras-numero';
 import { parsearNumeroEs } from './numero';
 import { normalizarSimbolo, plegarDiacriticos } from './texto';
-import { lecturaVerificada, type EvidenciaDeCampo } from './veredicto-campo';
+import { lecturaVerificada, validacionBloquea, type EvidenciaDeCampo } from './veredicto-campo';
 // r16 (K3): la zona del grupo y la reubicación por renglón viven en UNA función
 // pura compartida con los arneses (`puntaje-fotos.ts`, `verificar-impresos.ts`);
 // el motor solo la llama. Lógica duplicada aquí = deriva en el diff on/off.
@@ -677,6 +677,8 @@ function contextoPresente(
 
 /** Un voto: una ancla del campo encontró su etiqueta (y pasó su contexto). */
 interface VotoAncla {
+  referencia?: RectNorm;
+  objetivo?: RectNorm;
   /** Rect FINAL del campo (zona offseteada desde el hit de esta ancla). */
   rect: RectNorm;
   /** Rect del HIT del ancla (overlay azul). */
@@ -716,6 +718,96 @@ function rectConsensuado(votos: VotoAncla[]): RectNorm {
     { x: 0, y: 0, w: 0, h: 0 },
   );
   return media;
+}
+
+// Al perder el pie de página cambian las escalas normalizadas de los dos
+// ejes de manera distinta. Tres puntos definen la transformación afín y
+// un cuarto debe confirmarla. El contrato limita la búsqueda a 20 ternas.
+function ajustarPorAnclasDispersas(votos: VotoAncla[], zona: RectNorm): boolean {
+  if (votos.length < 4) return false;
+  const pts = votos.map(v => ({ ...v.referencia!, u: v.anclaRect.x, v: v.anclaRect.y }));
+  let mejor: { rect: RectNorm; indices: number[]; error: number } | undefined;
+  for (let i = 0; i < pts.length - 2; i++) {
+    for (let j = i + 1; j < pts.length - 1; j++) {
+      for (let k = j + 1; k < pts.length; k++) {
+        const p = pts[i], q = pts[j], r = pts[k];
+        const dx = q.x-p.x, dy = q.y-p.y, ex = r.x-p.x, ey = r.y-p.y;
+        const det = dx*ey - dy*ex;
+        if (Math.abs(det) < 0.035) continue;
+        const a = ((q.u-p.u)*ey - (r.u-p.u)*dy)/det;
+        const b = ((r.u-p.u)*dx - (q.u-p.u)*ex)/det;
+        const c = ((q.v-p.v)*ey - (r.v-p.v)*dy)/det;
+        const d = ((r.v-p.v)*dx - (q.v-p.v)*ex)/det;
+        if (a < 0.6 || d < 0.6 || a > 2.2 || d > 2.2 || Math.abs(b) > 0.2 || Math.abs(c) > 0.2) continue;
+        const X = (x: number,y: number) => p.u + a*(x-p.x) + b*(y-p.y);
+        const Y = (x: number,y: number) => p.v + c*(x-p.x) + d*(y-p.y);
+        const indices: number[] = [];
+        let error = 0;
+        for (const [l, t] of pts.entries()) {
+          const distancia = Math.hypot(X(t.x,t.y)-t.u,Y(t.x,t.y)-t.v);
+          if (distancia > 0.012) continue;
+          indices.push(l);
+          error += distancia;
+        }
+        if (indices.length < 4 || indices.length * 2 <= pts.length) continue;
+        if (!indices.some(l => Math.abs(pts[l].y - zona.y - zona.h/2) < 0.15)) continue;
+        if (mejor && (indices.length < mejor.indices.length ||
+            (indices.length === mejor.indices.length && error >= mejor.error))) continue;
+        const { cx, cy } = centroDe(zona);
+        const w = a*zona.w + Math.abs(b)*zona.h, h = Math.abs(c)*zona.w + d*zona.h;
+        const x = X(cx,cy)-w/2, y = Y(cx,cy)-h/2;
+        if (x < 0 || y < 0 || x+w > 1 || y+h > 1) continue;
+        mejor = { rect: {x,y,w,h}, indices, error };
+      }
+    }
+  }
+  if (!mejor) return false;
+  const { rect, indices } = mejor;
+  const aceptados = indices.map(i => ({...votos[i], rect}));
+  votos.splice(0, votos.length, ...aceptados);
+  return true;
+}
+
+/** Ajuste de semejanza en píxeles. Las anclas declaran la misma caja en
+ * referencia. La tercera comprueba el giro y la escala de las otras dos.
+ * Solo ubica el recorte, el veredicto sigue requiriendo lectura de tinta. */
+function transformarVotos(votos: VotoAncla[], w: number, h: number) {
+  if (votos.length < 3 || new Set(votos.map(v => normTxt(v.texto))).size !== votos.length) return;
+  const zona = votos[0].objetivo;
+  if (!zona || w <= 0 || h <= 0) return;
+  const puntos: { x: number; y: number; u: number; v: number }[] = [];
+  for (const v of votos) {
+    const r = v.referencia;
+    const z = v.objetivo;
+    if (!r || !z || Math.max(Math.abs(z.x-zona.x), Math.abs(z.y-zona.y),
+      Math.abs(z.w-zona.w), Math.abs(z.h-zona.h)) > 0.002) return;
+    puntos.push({ x: r.x*w, y: r.y*h, u: v.anclaRect.x*w, v: v.anclaRect.y*h });
+  }
+  if (ajustarPorAnclasDispersas(votos, zona)) return;
+  const n = puntos.length;
+  const media = (k: keyof typeof puntos[number]) => puntos.reduce((s,p) => s+p[k],0)/n;
+  const x = media('x'), y = media('y'), u = media('u'), v = media('v');
+  let d = 0, a = 0, b = 0;
+  for (const p of puntos) {
+    const dx = p.x-x, dy = p.y-y;
+    d += dx*dx + dy*dy;
+    a += dx*(p.u-u) + dy*(p.v-v);
+    b += dx*(p.v-v) - dy*(p.u-u);
+  }
+  // Rótulos muy próximos o discrepantes no justifican extrapolar el giro.
+  if (d < (0.1*Math.min(w,h))**2) return;
+  a /= d;
+  b /= d;
+  if (a < 0.8 || a > 1.2 || Math.abs(b) > 0.15) return;
+  const X = (px: number, py: number) => u + a*(px-x) - b*(py-y);
+  const Y = (px: number, py: number) => v + b*(px-x) + a*(py-y);
+  if (puntos.some(p => Math.hypot(X(p.x,p.y)-p.u,Y(p.x,p.y)-p.v) > 0.006*Math.min(w,h))) return;
+  const {cx,cy} = centroDe(zona);
+  const ancho = Math.abs(a)*zona.w + Math.abs(b)*zona.h*h/w;
+  const alto = Math.abs(a)*zona.h + Math.abs(b)*zona.w*w/h;
+  const rect = { x: X(cx*w,cy*h)/w-ancho/2, y: Y(cx*w,cy*h)/h-alto/2, w: ancho, h: alto };
+  if (rect.x < 0 || rect.y < 0 || rect.x+ancho > 1 || rect.y+alto > 1) return;
+  for (const voto of votos) voto.rect = rect;
 }
 
 /**
@@ -767,6 +859,8 @@ function resolverPorVoto(
     }
     votos.push({
       rect: aplicarOffset(hit.rect, a.zona ?? campo.zona),
+      referencia: a.rect,
+      objetivo: a.rect && a.zona ? aplicarOffset(a.rect, a.zona) : undefined,
       anclaRect: hit.rect,
       score: hit.score,
       texto: a.texto,
@@ -774,6 +868,7 @@ function resolverPorVoto(
     });
   }
   if (votos.length >= 2) {
+    if (!campo.x_absoluto && (campo.tipo === 'firma' || campo.htr)) transformarVotos(votos, canvasW, canvasH);
     // r19 (2026-12-10): el rótulo PROPIO (`campo.ancla`) manda sobre el mejor
     // voto cuando está entre los que coincidieron — es el que se descuenta al
     // medir tinta y el que semilla el ancla local. Sin él, el mejor del clúster.
@@ -1892,12 +1987,26 @@ function aplicarEncuadreVisual(
   previews: boolean,
   k: EncuadrePagina | null,
 ): void {
-  if (!k || !encuadreDifiere(k)) return;
   const porId = new Map(campos.map((c) => [c.id, c]));
   for (const r of resultados) {
     const def = porId.get(r.id);
     if (!def || !r.rect || !r.ancla_rect || !campoEsDeTinta(def)) continue;
     if (r.fuente === 'arnes' || r.banderas.includes('rotulo_hermanado')) continue;
+    if (def.margen_muestra && r.fuente === 'ancla') {
+      // Las anclas ya desplazaron y escalaron la zona. Una segunda escala
+      // respecto del rótulo movería la celda vecina una segunda vez.
+      const [iz, ar, de, ab] = def.margen_muestra;
+      const { x, y, w, h } = r.rect;
+      const x0 = Math.max(0, x - iz*w), y0 = Math.max(0, y - ar*h);
+      r.rect_muestra = { x: x0, y: y0, w: Math.min(1, x+(1+de)*w)-x0, h: Math.min(1, y+(1+ab)*h)-y0 };
+      if (previews) {
+        const cap = cropDataUrl(def.htr ? canvas : fuenteParaTinta(canvas, canvasTinta, def), r.rect_muestra);
+        r.crop = cap?.crop ?? null;
+        r.crop_dims = cap?.dims ?? null;
+      }
+      continue;
+    }
+    if (!k || !encuadreDifiere(k)) continue;
     const plantilla = def.ancla?.rect && def.zona
       ? { x: def.ancla.rect.x + def.zona.x, y: def.ancla.rect.y + def.zona.y, w: def.zona.w, h: def.zona.h }
       : null;
@@ -2077,6 +2186,7 @@ export function lineasCortadasEnRect(
   rect: RectNorm,
   canvasW: number,
   canvasH: number,
+  vecinas: RectNorm[] = [],
 ): boolean {
   const x0 = rect.x * canvasW;
   const y0 = rect.y * canvasH;
@@ -2102,9 +2212,43 @@ export function lineasCortadasEnRect(
     }
     if (dentro === 0 || fuera === 0) continue;
     const medioAncho = anchoMedio / l.palabras.length / 2;
-    if (x0 - lx0 > medioAncho || lx1 - x1 > medioAncho) return true;
+    if (x0 - lx0 <= medioAncho && lx1 - x1 <= medioAncho) continue;
+    if (!vecinas.length) return true;
+    // Una fila OCR puede abarcar varias celdas. Solo separar palabras completas
+    // con espacio visible y una segunda celda corroborada por su propio rótulo.
+    const fila = l.palabras.filter(({ bbox: [, a, , b] }) => (a+b)/2 >= y0 && (a+b)/2 <= y1);
+    const propias = fila.filter(({ bbox: [a, , b] }) => (a+b)/2 >= x0 && (a+b)/2 <= x1);
+    const izquierda = Math.min(...propias.map(p => p.bbox[0]));
+    const derecha = Math.max(...propias.map(p => p.bbox[2]));
+    if (izquierda < x0 || derecha > x1) return true;
+    for (const p of fila) {
+      if (propias.includes(p)) continue;
+      const [a, t, b, d] = p.bbox;
+      if (Math.max(izquierda - b, a - derecha) < 1.5 * (d - t)) return true;
+      const cy = (t + d) / (2 * canvasH);
+      if (vecinas.filter(v => cy >= v.y && cy <= v.y + v.h &&
+        a >= v.x * canvasW && b <= (v.x + v.w) * canvasW &&
+        (v.x * canvasW >= derecha || (v.x + v.w) * canvasW <= izquierda)).length !== 1) return true;
+    }
   }
   return false;
+}
+
+export function celdasVecinas(campo: CampoUniversal, campos: CampoUniversal[], lineas: LineaOcr[],
+  w: number, h: number, rotulos?: string[]): RectNorm[] {
+  if (campo.estrategia !== 'ancla_relacional' || campo.relacion?.que !== 'zona' ||
+      campo.relacion.direccion !== 'abajo') return [];
+  const celdas: RectNorm[] = [];
+  for (const otro of campos) {
+    if (otro.id === campo.id || otro.pagina !== campo.pagina || otro.tipo !== 'texto' ||
+        otro.estrategia !== 'ancla_relacional' || otro.relacion?.que !== 'zona' ||
+        otro.relacion.direccion !== 'abajo' || otro.ancla?.texto === campo.ancla?.texto) continue;
+    const r = resolverRectCampo(otro, lineas, w, h, undefined, rotulos);
+    if (r?.ancla_encontrada && r.ancla_rect && r.rect && r.fuente === 'ancla' &&
+        (!r.ancla_solo_textual || otro.rescate_ancla?.veredicto === 'ok_si_corroborado') &&
+        !r.ambiguo && !r.desambiguacion_fallida) celdas.push(r.rect);
+  }
+  return celdas;
 }
 
 /** Compila el patrón del campo ANCLADO a la cadena completa (G-8).
@@ -2216,7 +2360,7 @@ export function dictaminarCampo(
   if (obligatorio && (confFinal === null || confFinal < 0.5)) {
     return { estado: 'requiere_revision' };
   }
-  if (banderas.includes('relacion_ambigua')) {
+  if (banderas.includes('relacion_ambigua') || banderas.includes('valor_cortado')) {
     return { estado: 'requiere_revision' };
   }
   if (banderas.includes('valor_es_rotulo')) {
@@ -2233,6 +2377,9 @@ export function dictaminarCampo(
   }
   return { estado: 'ok' };
 }
+
+type LectorManuscrito = (canvas: HTMLCanvasElement, rect: RectNorm) =>
+  Promise<{ texto: string; conf: number } | null>;
 
 async function evaluarCampo(
   campo: CampoUniversal,
@@ -2275,6 +2422,8 @@ async function evaluarCampo(
    * decisión geométrica corre en ese tramo).
    */
   zonaRenglon?: RectNorm | null,
+  camposPagina: CampoUniversal[] = [],
+  leerManuscrito?: LectorManuscrito,
 ): Promise<ResultadoCampoUniversal> {
   const base: ResultadoCampoUniversal = {
     id: campo.id,
@@ -2383,7 +2532,19 @@ async function evaluarCampo(
   // no se mueve, se nombra y se paga con revisión (:4350).
   let anclaLocalIncoherente = false;
   if (campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa' && resuelto.ancla_rect) {
-    const local = anclaLocal(tintaFuente, resuelto.rect, 'firma', resuelto.ancla_rect);
+    // Una etiqueta externa ubica la celda por desplazamiento. Las reglas
+    // que rodean esa etiqueta pertenecen a otra fila o a otra columna.
+    const ancla = resuelto.ancla_rect;
+    const zona = resuelto.rect;
+    const externa = ancla.x + ancla.w <= zona.x || ancla.x >= zona.x + zona.w ||
+      ancla.y + ancla.h <= zona.y || ancla.y >= zona.y + zona.h;
+    const propuesta = externa && resuelto.ancla_consensuada
+      ? null : anclaLocal(tintaFuente, zona, 'firma', ancla);
+    // Un marco de la fila de referencia puede rodear al propio rótulo.
+    // No sustituir una banda consensuada por una sin superficie para medir.
+    const local = propuesta && resuelto.ancla_consensuada && !propuesta.confirmada &&
+      !rectTintaEfectivoMultiple(propuesta.caja, resuelto.anclas_rects ?? [resuelto.ancla_rect])
+      ? null : propuesta;
     if (local) {
       base.recorteDelta = local.delta;
       if (local.confirmada) {
@@ -2409,7 +2570,7 @@ async function evaluarCampo(
   // el rótulo propio cuando están pegados; la medición sigue sobre la caja
   // guiada (sin la impresión).
   const rectExhibicion =
-    campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa'
+    campo.tipo === 'firma' && campo.estrategia === 'ancla_relativa' && !campo.margen_muestra
       ? rectExhibicionConRotulo(resuelto.rect, resuelto.ancla_rect)
       : resuelto.rect;
   if (rectExhibicion !== resuelto.rect) base.rect = rectExhibicion;
@@ -2688,10 +2849,29 @@ async function evaluarCampo(
   // Guard de honestidad: si la banda deja palabras de la MISMA línea fuera del
   // rect, el valor leído es un fragmento. Con `extraccion` declarada el sufijo
   // de la línea es intencional y el guard no aplica.
+  let consenso = false;
+  if (campo.htr && patronRe && leerManuscrito && resuelto.ancla_encontrada &&
+      resuelto.fuente === 'ancla' && (!campo.extraccion || campo.extraccion.modo === 'rect')) {
+    const lectura = await leerManuscrito(canvas, resuelto.rect);
+    if (lectura && lectura.conf >= 0.93 && lectura.conf <= 1 && cumplePatron(lectura.texto)) {
+      if (valorFinal && cumplePatron(valorFinal) && norm(valorFinal) !== norm(lectura.texto)) {
+        base.banderas.push('relacion_ambigua');
+      } else {
+        consenso = true;
+        valorFinal = lectura.texto;
+        confFinal = lectura.conf;
+        const evidencia = previews ? cropDataUrl(canvas, resuelto.rect) : null;
+        base.crop = evidencia?.crop ?? null;
+        base.crop_dims = evidencia?.dims ?? null;
+      }
+    }
+  }
   const valorCortado =
     !!valorFinal &&
     (!campo.extraccion || campo.extraccion.modo === 'rect') &&
-    lineasCortadasEnRect(lineas, resuelto.rect, canvas.width, canvas.height);
+    lineasCortadasEnRect(lineas, resuelto.rect, canvas.width, canvas.height,
+      resuelto.ancla_encontrada && resuelto.ancla_rect
+        ? celdasVecinas(campo, camposPagina, lineas, canvas.width, canvas.height, rotulos) : []);
   if (valorCortado) base.banderas.push('valor_cortado');
   base.conf = confFinal;
   // Overlay por palabra (ADITIVO 2026-12-08): publica las palabras OCR reales
@@ -2718,7 +2898,7 @@ async function evaluarCampo(
     const piezasAncla = textoEnRect(
       lineas, resuelto.ancla_rect, canvas.width, canvas.height,
     ).piezas;
-    const piezasValor = valorDeRel && rel ? rel.palabras : global.piezas;
+    const piezasValor = consenso ? [] : valorDeRel && rel ? rel.palabras : global.piezas;
     const palabras = [
       ...piezasAncla.map((p) => aPalabra(p, 'ancla')),
       ...piezasValor.map((p) => aPalabra(p, 'valor')),
@@ -2765,20 +2945,16 @@ async function evaluarCampo(
   ) {
     base.banderas.push('valor_es_rotulo');
   }
-  // Fase 2.5 (opción C): los manuscritos SIEMPRE pasan por el humano.
-  if (campo.htr) base.banderas.push('htr_manual');
+  if (campo.htr && !consenso) base.banderas.push('htr_manual');
   const dictamen = dictaminarCampo(
     campo.htr === true,
     campo.obligatorio === true,
     confFinal,
     base.banderas,
-    htrConfDictamen,
+    consenso ? Math.max(0.93, htrConfDictamen ?? 0) : htrConfDictamen,
   );
   if (dictamen.bandera) base.banderas.push(dictamen.bandera);
   base.estado = dictamen.estado;
-  // Un fragmento de línea no se certifica: el patrón puede cumplirse por
-  // casualidad sobre el corte (medido: «…suministro de . .» del concepto).
-  if (valorCortado && base.estado === 'ok') base.estado = 'requiere_revision';
   return base;
 }
 
@@ -4976,6 +5152,7 @@ export async function evaluarDocumentoUniversal(
     /** Dictamen HTR por confianza (null = regla histórica: htr obligatorio
      *  siempre a revisión). Ver `evaluarCampo`. */
     htrConfDictamen?: number | null;
+    leerManuscrito?: LectorManuscrito;
     /**
      * RECORTE DE TINTA EN B/W (petición del dueño, 2026-11-30): canvas del
      * filtro de Tamiz (unsharp + sombras + Bradley-Roth + despeckle) por
@@ -5132,7 +5309,7 @@ export async function evaluarDocumentoUniversal(
       const r = await evaluarCampo(c, canvas, ocr.lines, previews,
         molde.herencia, opts?.htrConfDictamen ?? null, pageTinta,
         medicionBruta, rotulosPagina,
-        zonasRenglon && c.grupo ? zonasRenglon.get(c.grupo) ?? null : undefined);
+        zonasRenglon && c.grupo ? zonasRenglon.get(c.grupo) ?? null : undefined, camposPagina, opts?.leerManuscrito);
       // FASE 1b (plan extracción relacional): el fallback silencioso ya no
       // produce 'ok' en obligatorios (fin del falso positivo de firmas).
       endurecerFallbackNoVerificado(c, r);
@@ -5362,11 +5539,7 @@ export async function evaluarDocumentoUniversal(
     obligatoriosFaltantes.length > 0 ||
     // v2.7.0: `ok:null` + `aplicable:false` no es un fallo; un `ok:false` de
     // severidad 'advertencia' tampoco bloquea (queda en banderas).
-    validaciones.some((v) =>
-      v.ok === false
-        ? (v.severidad ?? 'bloqueante') === 'bloqueante'
-        : v.ok === null && v.aplicable !== false,
-    ) ||
+    validaciones.some(validacionBloquea) ||
     todos.some((r) => r.estado === 'requiere_revision') ||
     todos.some((r) => r.banderas.includes('respaldo_obligatorio_ausente')) ||
     paginasEquivocadas.length > 0;

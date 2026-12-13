@@ -22,8 +22,17 @@ import {
   motivosContraOk,
   nuncaOk,
   sinConfianza,
+  validacionBloquea,
 } from './veredicto-campo';
 import { dictaminarCampo } from './universal-engine';
+
+test('solo un fallo bloqueante o una regla aplicable sin evaluar detienen el veredicto', () => {
+  expect(validacionBloquea({ ok: false, severidad: 'advertencia' })).toBe(false);
+  expect(validacionBloquea({ ok: null, aplicable: false })).toBe(false);
+  expect(validacionBloquea({ ok: true })).toBe(false);
+  expect(validacionBloquea({ ok: false })).toBe(true);
+  expect(validacionBloquea({ ok: null, aplicable: true })).toBe(true);
+});
 
 describe('motivosContraOk — regla 2 sobre campo ok', () => {
   for (const bandera of BANDERAS_NO_LECTURA) {

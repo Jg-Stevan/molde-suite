@@ -43,7 +43,7 @@ const COPIAS = [
 // añade una variante, el vendor la recibe sola y el importScripts no 404).
 function nucleosLstm(dirCore) {
   return readdirSync(dirCore)
-    .filter((f) => /^tesseract-core-.*-lstm\.wasm\.js$/.test(f))
+    .filter((f) => /^tesseract-core(?:-.*)?-lstm\.wasm\.js$/.test(f))
     .map((f) => ({ paquete: "tesseract.js-core", origen: f, destino: `public/vendor/tesseract/${f}` }));
 }
 

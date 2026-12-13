@@ -195,6 +195,7 @@ const DBS_PERMITIDAS = new Set([
                      // copia sus registros y la borra; jamás se crea nueva
   'tamiz-jornada-v1', // archivo del turno: SALIDA consultable, jamás fuente de verdad
                       // (renombrada desde e14-jornada-v1, misma causa)
+  'tamiz-entregas-pendientes-v1', // salida de entrega GLPI aprobada para la demo, nunca leída por el motor
   'keyval-store',    // caché de tesseract.js (./spa.traineddata): modelo, no documento
   'molde-studio',    // laboratorio de autoría: el papel fuente se necesita PARA calibrar;
                      // `pruebas.resultadoJson` es salida histórica, no alimenta un veredicto nuevo
@@ -233,6 +234,9 @@ for (const ruta of tracked) {
   for (const m of texto.matchAll(/indexedDB\.open\(\s*['"`]([^'"`]+)['"`]/g)) nombres.add(m[1]);
   for (const m of texto.matchAll(/const\s+(?:DB_NOMBRE|DB_NAME|NOMBRE_DB)\s*=\s*['"`]([^'"`]+)['"`]/g)) nombres.add(m[1]);
   for (const n of nombres) {
+    if (n === 'tamiz-entregas-pendientes-v1' && ruta !== 'apps/tamiz/src/lib/documento/destino/cola.ts') {
+      fallos.push(`acceso fuera de la frontera de entrega GLPI: ${ruta}`);
+    }
     if (!DBS_PERMITIDAS.has(n)) {
       fallos.push(
         `almacén IndexedDB nuevo sin autorizar: '${n}' en ${ruta}. Regla 6: si guarda dato de documento, no se hace; ` +

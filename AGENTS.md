@@ -2,6 +2,13 @@
 
 ## Objetivo del proyecto (léelo antes que nada)
 
+**Excepción de entrega aprobada para la demo GLPI:** Tamiz puede conservar en
+IndexedDB una salida pendiente, con la foto ya verificada y los identificadores
+mínimos, para entregarla al volver la conexión. La cola borra la copia al
+confirmar adjunto y cierre o al cancelar. Ningún contenido de la cola alimenta
+una evaluación documental. Esta excepción de salida sobrevive al cierre de
+Chrome y no autoriza persistir OCR, evidencia diagnóstica ni cachés de lectura.
+
 Molde Suite es una **plataforma genérica de validación documental**, no una app
 de actas E-14 ni de un formulario concreto:
 

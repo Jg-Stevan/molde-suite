@@ -24,8 +24,9 @@
 // para los bytes; con solo HL, actualiza el ticket y falla HONESTO en el adjunto.
 // Sin credenciales el servicio levanta pero responde 503 con el motivo.
 
-import { crearCliente, crearClienteHl, type ClienteGlpi } from '../../scripts/gestor/glpi-client.ts';
-import { crearManejadores, type ClienteEnvio } from './handlers.ts';
+import { crearCliente, crearClienteHl } from '../../scripts/gestor/glpi-client.ts';
+import { crearManejadores } from './handlers.ts';
+import { crearEntrega } from './entrega.ts';
 
 const PUERTO = Number(process.env.PUERTO_GESTOR_GLPI ?? 3290);
 // El default ESCUCHA SOLO en localhost: el proxy puede adjuntar documentos —
@@ -47,32 +48,57 @@ function cabecerasCors(origin: string | null): Record<string, string> {
 
 /** Cliente según el entorno (misma decisión que `scripts/gestor/envio.ts`:
  *  HL con `GLPI_ACCESS_TOKEN`, V1 con `GLPI_USER_TOKEN`, nada → null honesto). */
-function clientePorEntorno(): { cliente: ClienteEnvio; modo: 'hl' | 'v1' } | null {
+function clientePorEntorno() {
   const url = (process.env.GLPI_URL ?? '').replace(/\/+$/, '');
   const accessToken = process.env.GLPI_ACCESS_TOKEN ?? '';
   const userToken = process.env.GLPI_USER_TOKEN ?? '';
   const appToken = process.env.GLPI_APP_TOKEN ?? '';
   if (url && accessToken) {
-    return { cliente: crearClienteHl({ baseUrl: url, accessToken }), modo: 'hl' };
+    return { cliente: crearClienteHl({ baseUrl: url, accessToken }), modo: 'hl' as const };
   }
   if (url && userToken) {
-    return { cliente: crearCliente({ baseUrl: url, userToken, appToken }), modo: 'v1' };
+    return { cliente: crearCliente({ baseUrl: url, userToken, appToken }), modo: 'v1' as const };
+  }
+  const { GLPI_USUARIO_LOCAL: usuarioLocal, GLPI_CLAVE_LOCAL: claveLocal } = process.env;
+  if (url && usuarioLocal && claveLocal && HOST === '127.0.0.1' &&
+      process.env.GLPI_TICKETS_DEMO && process.env.TAMIZ_ORIGEN_DEMO) {
+    return { cliente: crearCliente({ baseUrl: url, usuarioLocal, claveLocal, appToken }), modo: 'v1' as const };
   }
   return null;
 }
 
-const manejadores = (() => {
-  const c = clientePorEntorno();
-  if (!c) return null;
-  return crearManejadores(c);
-})();
+const conexion = clientePorEntorno();
+const manejadores = conexion ? crearManejadores(conexion) : null;
+const permitidos = new Set((process.env.GLPI_TICKETS_DEMO ?? '').split(',').map(Number).filter((id) => Number.isSafeInteger(id) && id > 0));
+const origenDemo = process.env.TAMIZ_ORIGEN_DEMO;
+const entregar = conexion?.modo === 'v1' && manejadores && permitidos.size
+  ? crearEntrega(conexion.cliente, manejadores.buscar, permitidos, process.env.GLPI_LOTE_DEMO)
+  : null;
+let sesion: Promise<string> | undefined;
+
+async function asegurarSesion() {
+  if (conexion?.modo !== 'v1') return;
+  sesion ??= conexion.cliente.initSession();
+  const actual = sesion;
+  try {
+    await actual;
+  } catch (error) {
+    if (sesion === actual) sesion = undefined;
+    throw error;
+  }
+}
 
 Bun.serve({
   port: PUERTO,
+  idleTimeout: entregar ? 195 : 60,
   hostname: HOST,
+  maxRequestBodySize: 16_500_000,
   async fetch(req) {
     const ruta = new URL(req.url).pathname;
     const origin = req.headers.get('origin');
+    if (permitidos.size && (!origenDemo || origin !== origenDemo)) {
+      return new Response('Origen de demo no autorizado', { status: 403 });
+    }
     if (req.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: cabecerasCors(origin) });
     }
@@ -88,15 +114,21 @@ Bun.serve({
       );
     }
     try {
+      await asegurarSesion();
       const cuerpo = req.body ? await req.json() : {};
       if (ruta === '/buscar') {
         return Response.json(await manejadores.buscar(cuerpo), { headers: cabecerasCors(origin) });
       }
       if (ruta === '/enviar') {
+        if (permitidos.size) return new Response('Usa /entregar en el entorno de demo', { status: 403, headers: cabecerasCors(origin) });
         return Response.json(await manejadores.enviar(cuerpo), { headers: cabecerasCors(origin) });
+      }
+      if (ruta === '/entregar' && entregar) {
+        return Response.json(await entregar(cuerpo), { headers: cabecerasCors(origin) });
       }
       return new Response('ruta desconocida', { status: 404, headers: cabecerasCors(origin) });
     } catch (e) {
+      if (/ERROR_SESSION_TOKEN_(?:INVALID|MISSING)/.test((e as Error).message)) sesion = undefined;
       // El error textual del cliente GLPI (ERROR_* del servidor) sale completo:
       // es el diagnóstico que el operador necesita, jamás se maquilla a éxito.
       return Response.json({ error: (e as Error).message }, { status: 502, headers: cabecerasCors(origin) });

@@ -99,6 +99,26 @@ async function razonTinta(dataUrl: string): Promise<number> {
   return razonTintaDePixeles({ w: d.width, h: d.height, data: d.data }, W);
 }
 
+/** Una hoja ya binarizada puede contener marcos interiores más nítidos que
+ * su perímetro. El muestreo sin interpolar distingue tinta de tonos de foto. */
+async function paginaBinaria(url: string) {
+  const img = await loadImageMemo(url);
+  const lienzo = document.createElement('canvas');
+  lienzo.width = lienzo.height = 256;
+  const ctx = lienzo.getContext('2d');
+  if (!ctx) return false;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, 0, 0, 256, 256);
+  const { data } = ctx.getImageData(0, 0, 256, 256);
+  let negros = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const v = data[i];
+    if (data[i+3] !== 255 || (v !== 0 && v !== 255) || data[i+1] !== v || data[i+2] !== v) return false;
+    if (!v) negros++;
+  }
+  return negros > 0 && negros < 256 * 256 / 2;
+}
+
 export async function correrPipelineL2(
   opciones: OpcionesEscaneoConTimeout,
   entrada: EntradaPipeline,
@@ -124,9 +144,14 @@ export async function correrPipelineL2(
   // pasan por el detector — antes usaban quad identidad y la «procesada» era
   // el fotograma entero con fondo. Sin bordes, el detector degrada a identidad.
   try {
-    const detalle = await detectarQuadDeFoto(fotoOriginal);
-    quad = detalle.quad;
-    origenDeteccion = detalle.origen;
+    if (opciones.fuente === 'ARCHIVO' && await paginaBinaria(fotoOriginal)) {
+      quad = defaultQuad();
+      origenDeteccion = 'pagina-binaria';
+    } else {
+      const detalle = await detectarQuadDeFoto(fotoOriginal);
+      quad = detalle.quad;
+      origenDeteccion = detalle.origen;
+    }
   } catch {
     quad = defaultQuad(); // degradación honesta: la foto entera es el documento
   }

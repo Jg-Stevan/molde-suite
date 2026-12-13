@@ -48,8 +48,8 @@
   --radius-xl: calc(var(--radius) + 4px);
 
   /* Tipografía Stitch */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", monospace;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", monospace;
 
   /* Superficies */
   --color-surface: var(--st-surface);

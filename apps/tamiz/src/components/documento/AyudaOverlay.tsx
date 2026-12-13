@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
+import { COLA_DEMO } from "@/lib/documento/destino/cola";
 // KIT a11y-diálogos-v1 (plan 4.2.2 — U5): focus-trap del diálogo (Tab cíclico,
 // Escape cierra, foco inicial a [data-autofocus], retorno del foco al cerrar).
 import { useDialogFocus } from "./hooks/useDialogFocus";
@@ -66,8 +67,9 @@ const PASOS = [
     // C-12 (Vía B — copys honestos): DATOS FALTANTES no tiene CTA de envío
     // manual (el botón se retiró con el gate-v2): lo real es repetir la foto
     // (o revisión humana tras varios intentos).
-    detalle:
-      "Los documentos óptimos se envían solos; en los demás te pedimos repetir la foto (o revisión humana tras varios intentos). Sin conexión, se acumulan en cola.",
+    detalle: COLA_DEMO
+      ? "Tamiz conserva las capturas verificadas como pendientes y las entrega a GLPI cuando vuelve la conexión."
+      : "Revisa el resultado en pantalla y las opciones de guardado de la captura.",
   },
 ];
 
@@ -75,7 +77,11 @@ const PASOS = [
  *  a dónde y cuánto se retiene. Lenguaje de operador, no jurídico. El
  *  documento fuente es SECURITY.md (rol de responsable, política de
  *  retención de 30 días, esquema de auth del receptor). */
-const PRIVACIDAD: [string, string][] = [
+const PRIVACIDAD: [string, string][] = COLA_DEMO ? [
+  ["QUÉ SE ENVÍA", "La foto procesada y el número de documento y de cliente que confirman el destino."],
+  ["A DÓNDE VA", "Al ticket autorizado en el GLPI de prueba."],
+  ["CUÁNTO SE RETIENE", "La copia pendiente se borra del celular al confirmar el adjunto y cierre en GLPI o al cancelar el pendiente."],
+] : [
   [
     "QUÉ SE ENVÍA",
     "La FOTO del documento ya procesado (enderezado y legible) y los datos de cabecera que lee la plantilla (ubicación, número y tipo de formulario).",
@@ -99,7 +105,7 @@ const NIVELES = [
     chip: "ENVIADA",
     rango: "score ≥ 8.5",
     color: "text-marca border-marca/40 bg-marca/10",
-    accion: "Se envía automáticamente.",
+    accion: COLA_DEMO ? "La entrega se confirma en la cola de GLPI." : "Documento verificado.",
   },
   {
     chip: "DATOS FALTANTES",

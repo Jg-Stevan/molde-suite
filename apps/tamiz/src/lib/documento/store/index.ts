@@ -3,6 +3,7 @@
 
 import { create } from 'zustand';
 import type { Documento, ProgresoAnalisis } from '@molde-suite/scanner-core/dominio/types';
+import { COLA_DEMO, datosDeEntrega, encolarCaptura } from '../destino/cola';
 import type { PageFilter } from '@molde-suite/scanner-core/core/types';
 import { getBridge } from '../get-bridge';
 import { rotarDataUrl90 } from '@molde-suite/scanner-core/core/canvas-imagen';
@@ -484,6 +485,19 @@ function crearCaptura(
       //    flag apagado → NO auto-guarda (excepciones del plan).
       // Al enviar: status ENVIADA para que REVISIÓN muestre el banner
       // «GUARDADO AUTOMÁTICAMENTE» + CTA SEGUIR ESCANEANDO.
+      if (COLA_DEMO) {
+        set({ vista: 'revision', progresoAnalisis: null, analisisResuelto: false });
+        const datos = datosDeEntrega(documentoActual);
+        if (datos) {
+          try {
+            await encolarCaptura(documentoActual);
+          } catch {
+            window.dispatchEvent(new Event('tamiz-cola-error'));
+          }
+        }
+        reciclarWorkersPostEscaneo();
+        return;
+      }
       const decision = decidirAutoGuardado(datosDeActa(documentoActual), leerFlags().autoGuardado);
       if (decision.autoEnviar) {
         try {

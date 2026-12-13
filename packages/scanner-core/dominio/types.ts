@@ -60,6 +60,7 @@ export interface PaginaActa {
  */
 export interface ResumenMoldeDocumento {
   moldeNombre: string;
+  entregaAutomatica?: { version: string; llaveCampo: string; clienteCampo: string };
   total: number;
   ok: number;
   /** Score 0-100 del motor (campos ok / total). */

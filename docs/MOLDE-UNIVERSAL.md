@@ -657,3 +657,6 @@ bun scripts/verificar-impresos.ts --corpus "C:/ruta/al/corpus"
   con la tabla de fichas condensadas (D5 2026-12-06); sustituyen al retirado
   `MOLDE-SPEC.md`. Regla de documentación: un molde solo se documenta
   cuando funciona y está verificado en Tamiz.
+### Contexto de los recortes por ancla
+
+En firmas y campos manuscritos con ancla, `margen_muestra` admite cuatro fracciones entre 0 y 1 en orden izquierda, arriba, derecha y abajo. Se multiplican por el ancho o el alto de la zona localizada en la foto. Por ejemplo, `[0.1, 0, 0.1, 0.5]` extiende el recorte visible un 10 % a cada lado y un 50 % hacia abajo para incluir la línea y el rótulo. La zona interior determina la lectura. El contexto visible se limita al borde de la foto y no aporta tinta al dictamen. Sin esta propiedad se conserva el encuadre anterior.

@@ -37,6 +37,7 @@ import { downloadBlob } from "@/lib/documento/core/pdf-export";
 import { QuadEditor } from "../QuadEditor";
 import { ZoomableVisor } from "@/lib/documento/ui/ZoomableVisor";
 import { DOCUMENTO_NO_RECONOCIDO, notaDelBanner, tituloDelAviso } from "@/lib/documento/ui/banner";
+import { COLA_DEMO, datosDeEntrega } from "@/lib/documento/destino/cola";
 import { tonoDeStatus } from "@/lib/documento/checklist";
 // VERIFICACIÓN DOCUMENTAL (mock del mantenedor, 2026-11-16) — P4 del plan
 // PLAN-AJUSTES-VISUALES (adaptación visual del zip): overlay sobre la foto con
@@ -831,7 +832,7 @@ export function ReviewView() {
     // el valor ANTES de los caps del sitio) salió de la pantalla, y el nombre
     // del documento se fue a la TopBar.
     if (status === "ENVIADA") {
-      return { texto: `${acta.score.toFixed(1)}/10 ENVIADA`, tono: "ok" as const };
+      return { texto: `${acta.score.toFixed(1)}/10 ${COLA_DEMO ? "VERIFICADO" : "ENVIADA"}`, tono: "ok" as const };
     }
     return null;
   })();
@@ -951,11 +952,13 @@ export function ReviewView() {
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-marca font-bold text-s5 shrink-0">✓</span>
           <span className="text-marca font-bold text-s4 uppercase tracking-wider truncate">
-            {acta.enviadoAutomaticamente ? "GUARDADO AUTOMÁTICAMENTE" : "ENVIADO CORRECTAMENTE"}
+            {COLA_DEMO ? "DOCUMENTO VERIFICADO"
+              : acta.enviadoAutomaticamente ? "GUARDADO AUTOMÁTICAMENTE" : "ENVIADO CORRECTAMENTE"}
           </span>
         </div>
         <span className="font-mono text-s4 text-white font-bold bg-ink-1 px-2.5 py-1 rounded-md border border-linea shrink-0">
-          {acta.enviadoAutomaticamente ?? "--:--"}
+          {COLA_DEMO ? (datosDeEntrega(acta) ? "VER ESTADO EN GLPI" : "SIN ENVÍO AUTOMÁTICO")
+            : acta.enviadoAutomaticamente ?? "--:--"}
         </span>
       </div>
     );

@@ -11,7 +11,7 @@
 // Regla V6: fixture sintético — ningún dato ni píxel de papel real aquí.
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { evaluarDocumentoUniversal, rectExhibicionConRotulo } from './universal-engine';
+import { evaluarDocumentoUniversal, rectExhibicionConRotulo, resolverRectCampo } from './universal-engine';
 import { configurarProveedorOcr, type LineaOcr } from './ocr-tipos';
 import { comoCanvas, lienzo, montarDomFalso, pincel } from './canvas-falso';
 import type { MoldeUniversal, RectNorm, ResultadoCampoUniversal } from './universal-types';
@@ -85,6 +85,25 @@ function linea(texto: string, r: RectNorm, dy = 0): LineaOcr {
     }),
   };
 }
+
+test('pie recortado: las referencias dispersas ajustan la altura e ignoran un rótulo desplazado', () => {
+  const referencias = [
+    ...molde.campos[0].anclas!,
+    ...['CLIENTE', 'CONTACTO', 'NOTA'].map((texto, i) => {
+      const rect = { x: [0.1, 0.55, 0.11][i], y: [0.19, 0.21, 0.77][i], w: 0.12, h: 0.01 };
+      return { texto, rect, zona: offsetHacia(rect) };
+    }),
+  ];
+  const campo = { ...molde.campos[0], anclas: referencias };
+  const lineas = referencias.map(({ texto, rect }, i) => {
+    const r = rect!;
+    return linea(texto, { ...r, y: 1.28*r.y - 0.08 + 0.02*r.x + (i === 2 ? -0.15 : 0) });
+  });
+  const resultado = resolverRectCampo(campo, lineas, CW, CH);
+  expect(resultado?.anclas_rects?.length).toBe(5);
+  expect(Math.abs(resultado!.rect.y - (1.28*CAJA.y - 0.08 + 0.02*CAJA.x))).toBeLessThan(0.004);
+  expect(Math.abs(resultado!.rect.h - (1.28*CAJA.h + 0.02*CAJA.w))).toBeLessThan(0.004);
+});
 
 function hoja(conTintaImpresa = false): HTMLCanvasElement {
   const c = lienzo(CW, CH, 255);

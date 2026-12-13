@@ -64,6 +64,7 @@ apps/tamiz/public/vendor/opencv-4.12.0-core.js
 apps/tamiz/public/vendor/tesseract/
 apps/tamiz/public/vendor/onnxruntime/
 apps/tamiz/public/models/tess/
+apps/tamiz/public/models/htr/
 apps/tamiz/public/models/rapidocr/
 # Los IIFE se COMPILAN desde packages/scanner-core/workers/*.ts en `preparar`
 # (scripts/construir-workers.mjs). heartbeat.worker.js es un artefacto huérfano:

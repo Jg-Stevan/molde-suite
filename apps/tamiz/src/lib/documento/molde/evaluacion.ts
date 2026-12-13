@@ -29,6 +29,7 @@ import {
 import { evidenciaDeCampo } from '@molde-suite/scanner-core/molde/evidencia';
 import { configurarProveedorOcr } from '@molde-suite/scanner-core/molde/ocr-tipos';
 import { canvasDesdeDataUrl } from '@molde-suite/scanner-core/core/canvas-imagen';
+import { leerFechaLocal } from './fecha-local';
 import { evaluarIdentificacion } from '@molde-suite/scanner-core/molde/identificacion-molde';
 import type { ResumenMoldeDocumento, ResumenMoldeCampo } from '@molde-suite/scanner-core/dominio/types';
 import { proveedorOcrTamiz, ocrLines } from './ocr-proveedor';
@@ -242,8 +243,14 @@ export function resumir(
 ): ResumenMoldeDocumento {
   const banderas = banderasAgregadas(resultado)
     .filter((b) => !b.startsWith('forma_fill_'));
+  const identificadores = molde.campos.filter((c) => c.obligatorio && c.esIdentificadorDestino);
+  const llave = identificadores.find((c) => c.normalizador === 'alfanumerico_mayus');
+  const cliente = identificadores.find((c) => c.normalizador === 'solo_digitos');
   return {
     moldeNombre: molde.nombre,
+    ...(molde.envioAutomatico && identificadores.length === 2 && llave && cliente
+      ? { entregaAutomatica: { version: molde.version, llaveCampo: llave.id, clienteCampo: cliente.id } }
+      : {}),
     total: resultado.total,
     ok: resultado.ok_count,
     score: resultado.score,
@@ -390,13 +397,29 @@ export async function evaluarMoldeEnActa(
     }
   }
 
-  // UNA pasada de OCR de página (la del router): alimenta el prefilo por
+  // El mapa OCR seleccionado por el router alimenta el prefiltro por
   // anclas, la telemetría de ratios y —vía opts.lineas— al motor, que ya NO
   // lanza un segundo Tesseract de página completa (Fase 4: menos latencia).
   // Plan 2026-11-29: el reuso de líneas del cascade RapidOCR se retiró con el
   // motor único — el router lee con SU Tesseract (mismo motor, worker caliente).
   const tOcr = performance.now();
-  const ocr = await ocrLines(canvasAnalisis);
+  let ocr = await ocrLines(canvasAnalisis);
+  // En escaneos ya binarizados el segundo filtrado puede borrar párrafos.
+  // Comparar mapas completos sobre la misma página, sin mezclar lecturas.
+  if (ocr.lines.length < 10 && moldes.length) {
+    const elegir = (mapa: typeof ocr) =>
+      elegirCandidato(moldes, mapa.lines, canvasAnalisis.width, canvasAnalisis.height);
+    const base = elegir(ocr);
+    try {
+      const directo = await ocrLines(canvasAnalisis, { psm: '3' });
+      const alterno = elegir(directo);
+      if (alterno?.identificacion && (!base?.identificacion || base.molde === alterno.molde) &&
+          alterno.identificacion.hits > (base?.identificacion?.hits ?? 0) &&
+          directo.lines.length > ocr.lines.length) ocr = directo;
+    } catch {
+      logger.warn('[molde] no se pudo comparar el OCR directo, se conserva el mapa inicial');
+    }
+  }
   const ocrRouterMs = Math.round(performance.now() - tOcr);
 
   // Telemetría de ratios ANTES de elegir: así se ve por qué la identificación
@@ -457,6 +480,7 @@ export async function evaluarMoldeEnActa(
   // derecha eso es extrapolar: la tinta jamás se reubicaba en el teléfono.
   const refPaginas = votosRefPorPaginaDe(molde);
   const optsComunes = {
+    leerManuscrito: leerFechaLocal,
     previews: true,
     ...(canvasTinta ? { canvasesBw: [canvasTinta] } : {}),
     ...(senalRecorte ? { recortes: [senalRecorte] } : {}),
@@ -596,6 +620,33 @@ export async function evaluarMoldeEnActa(
   // otra pasada (doctrina de una sola pasada).
   // Sin faltantes no cuesta nada.
   let ocrUsado = ocr;
+  // La binarización puede unir caracteres pequeños. Probar el original del
+  // mismo cuadro solo si falla texto impreso. Mantener juntos mapa y lectura.
+  const camposIniciales = resultado.paginas.flatMap(p => p.campos);
+  if (canvasTinta && camposIniciales.some(c => c.estado !== 'ok' &&
+      moldeFinal.campos.some(f => f.id === c.id && f.tipo === 'texto' && f.obligatorio && !f.htr))) {
+    try {
+      const directo = await ocrLines(canvasAnalisis, { psm: '3' });
+      const ruta = elegirCandidato(moldes, directo.lines, canvasAnalisis.width, canvasAnalisis.height);
+      if (ruta?.identificacion && ruta.molde === moldeFinal) {
+        const alt = await evaluarDocumentoUniversal([canvasAnalisis], moldeFinal, moldeFinal.nombre,
+          undefined, renderMs, { ...optsComunes, lineas: directo.lines, ocrConf: directo.conf ?? undefined,
+            refPaginas: votosRefPorPaginaDe(moldeFinal) });
+        const conservaDestino = moldeFinal.campos.filter(f => f.esIdentificadorDestino).every(f => {
+          const anterior = camposIniciales.find(c => c.id === f.id);
+          return anterior?.estado !== 'ok' || alt.paginas.flatMap(p => p.campos).some(c =>
+            c.id === f.id && c.estado === 'ok' && c.valor === anterior.valor);
+        });
+        if (conservaDestino && alt.obligatorios_faltantes.length < resultado.obligatorios_faltantes.length &&
+            alt.ok_count > resultado.ok_count) {
+          resultado = alt;
+          ocrUsado = directo;
+        }
+      }
+    } catch {
+      logger.warn('[molde] no se pudo verificar el texto del original');
+    }
+  }
   if (resultado.obligatorios_faltantes.length > 0) {
     const LADO_ALTA = 2200;
     try {

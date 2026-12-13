@@ -124,11 +124,12 @@ test('search por status (campo 12) sobre el sobre {totalcount,count,range,data,r
 
 test('Document multipart (uploadManifest) + Document_Item + descarga octet-stream', async () => {
   const fd = new FormData();
-  fd.append('uploadManifest', new Blob(
-    [JSON.stringify({ input: { name: 'evidencia.txt', _filename: ['evidencia.txt'] } })],
-    { type: 'application/json' },
-  ));
+  const manifiesto = JSON.stringify({ input: { name: 'evidencia.txt', _filename: ['evidencia.txt'] } });
+  fd.append('uploadManifest', new Blob([manifiesto], { type: 'application/json' }));
   fd.append('filename[0]', new Blob(['lectura fallida de muestra'], { type: 'text/plain' }), 'evidencia.txt');
+  const invalido = await fetch(`${api}/Document/`, { method: 'POST', headers: { 'Session-Token': sesion }, body: fd });
+  expect(invalido.status).toBe(400);
+  fd.set('uploadManifest', manifiesto);
   const res = await fetch(`${api}/Document/`, { method: 'POST', headers: { 'Session-Token': sesion }, body: fd });
   expect(res.status).toBe(201);
   const doc = await res.json();

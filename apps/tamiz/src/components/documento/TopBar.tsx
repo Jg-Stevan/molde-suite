@@ -16,6 +16,7 @@
  */
 import { useCallback, useState } from "react";
 import { useDocumentoStore } from "@/lib/documento/store";
+import { COLA_DEMO } from "@/lib/documento/destino/cola";
 import type { Documento, EstadoDocumento } from "@/lib/documento/fachada";
 import { textoDelBanner } from "@/lib/documento/ui/banner";
 import { moldeActivo } from "@/lib/documento/molde/registry";
@@ -127,7 +128,7 @@ export function TopBar() {
   // re-ejecutaría el trap y rompería el retorno del foco al cerrar.
   const cerrarDiag = useCallback(() => setDiagAbierto(false), []);
 
-  const nube = acta ? nubeTransmision(acta.status, online) : null;
+  const nube = acta && !COLA_DEMO ? nubeTransmision(acta.status, online) : null;
 
   return (
     <header className="relative z-30 pt-safe shrink-0 bg-ink-1/95 backdrop-blur border-b border-linea/60">

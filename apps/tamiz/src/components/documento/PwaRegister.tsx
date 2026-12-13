@@ -39,8 +39,12 @@ export function PwaRegister() {
     let vivo = true;
     void registrarSw().then((r) => {
       if (!r || !vivo) return;
+      if (!r.active) return;
       r.addEventListener('updatefound', () => {
-        if (vivo) setActualizacion(true);
+        const nuevo = r.installing;
+        nuevo?.addEventListener('statechange', () => {
+          if (vivo && nuevo.state === 'activated') setActualizacion(true);
+        });
       });
     });
     return () => {

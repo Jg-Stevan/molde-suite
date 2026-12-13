@@ -329,11 +329,8 @@ export async function main(argv: string[]): Promise<number> {
     marca('proxy', listo ? 'PASS' : 'FAIL', listo ? `proxy en ${proxyUrl} responde` : `proxy no levanta en ${proxyUrl}`);
     if (!listo) return 1;
 
-    // ── Defecto medido del camino V1 del proxy (modo shim): `index.ts` no abre
-    // sesión alguna y el shim (igual que el apirest real) la exige para todo. El
-    // plan prohíbe tocar el proxy: queda como hallazgo FAIL y la cadena sigue EN
-    // PROCESO con los mismos `handlers.ts` que el proxy monta (el defecto es del
-    // cableado de index.ts, no de la lógica de handlers).
+    // El cliente directo sin sesión sirve de control negativo. El proxy debe
+    // responder usando su propia sesión, sin compartir la del sembrador.
     if (op.modo === 'shim') {
       const clienteSinSesion = crearCliente({ baseUrl: `http://127.0.0.1:${shim!.port}/apirest.php`, userToken: 'token-demo-e2e' });
       let causa = 'no falló sin sesión — re-medición requerida';
@@ -345,13 +342,12 @@ export async function main(argv: string[]): Promise<number> {
       const http = await postProxy(proxyUrl, '/buscar', { identificadores: [{ rol: 'llave_primaria', valorNormalizado: 'REC99990000' }] });
       marca(
         'proxy-v1-http',
-        'FAIL',
-        `proxy V1 no abre initSession: /buscar → ${http.status} (${String(http.json?.error ?? '').slice(0, 100)}); causa directa: ${causa}`,
+        http.status === 200 && causa.includes('ERROR_SESSION_TOKEN_MISSING') ? 'PASS' : 'FAIL',
+        `proxy V1 /buscar → ${http.status}; control sin sesión: ${causa}`,
       );
     }
 
     async function buscarRegistros(ids: { rol: RolIdentificador; valorNormalizado: string }[]): Promise<RegistroTicket[]> {
-      if (op.modo === 'shim') return (await manejadoresShim!.buscar({ identificadores: ids })) as RegistroTicket[];
       const r = await postProxy(proxyUrl, '/buscar', { identificadores: ids });
       if (r.status !== 200) throw new Error(`proxy /buscar → ${r.status}`);
       return (r.json ?? []) as RegistroTicket[];
@@ -432,7 +428,8 @@ export async function main(argv: string[]): Promise<number> {
     marca('buscar', candidatos.length > 0 ? 'PASS' : 'FAIL', `${candidatos.length} candidato(s) · ${formaBusqueda}`);
     marca(
       'decidir',
-      decision.motivo === 'enviado' && decision.ticketId === ticketId ? 'PASS' : 'FAIL',
+      (decision.motivo === 'enviado' || decision.motivo === 'enviado_por_confianza') && decision.ticketId === ticketId
+        ? 'PASS' : 'FAIL',
       `motivo=${decision.motivo} score=${decision.score1 ?? '—'} ticket=${decision.ticketId ?? '—'} esperado=${ticketId ?? '—'}`,
     );
     if (decision.motivo !== 'enviado') return 1;

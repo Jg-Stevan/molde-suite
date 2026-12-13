@@ -233,3 +233,7 @@ Toda página (foto o PDF) se renderiza a **1000 px de ancho** antes de evaluar
 (`pdf-client.ts`); el editor calibra y alinea sobre ese MISMO render. Una foto
 de 640 px se evalúa al mismo tamaño de calibración (antes el clamp `Math.min(1,…)`
 la dejaba pequeña y las medidas no eran comparables).
+
+### Contexto de los recortes por ancla
+
+En firmas y campos manuscritos con ancla, `margen_muestra` admite cuatro fracciones entre 0 y 1 en orden izquierda, arriba, derecha y abajo. Se multiplican por el ancho o el alto de la zona localizada en la foto. Por ejemplo, `[0.1, 0, 0.1, 0.5]` extiende el recorte visible un 10 % a cada lado y un 50 % hacia abajo para incluir la línea y el rótulo. La zona interior determina la lectura. El contexto visible se limita al borde de la foto y no aporta tinta al dictamen. Sin esta propiedad se conserva el encuadre anterior.
