@@ -89,6 +89,7 @@ import { refrescarFlags } from "@/lib/documento/flags";
 // silencioso) — retoma la sesión activa si quedó de una recarga. La sesión
 // se activa/detiene desde el modo desarrollador (PanelDev §9).
 import { iniciarRastreo } from "@/lib/documento/rastreo/motor";
+import { sembrarCatalogo } from "@/lib/documento/molde/catalogo";
 
 export default function Page() {
   const vista = useDocumentoStore((s) => s.vista);
@@ -104,6 +105,15 @@ export default function Page() {
   useEffect(() => {
     void arrancarJornada();
   }, [arrancarJornada]);
+
+  // Catálogo demo (v11, 2026-12-13): los moldes empaquetados se siembran TAMBIÉN
+  // al abrir la app, no solo al evaluar: en Pages el operador ve «Recibo de pago»
+  // y «Comprobante de entrega del producto» en el Panel MOLDES sin haber escaneado
+  // nunca. Best-effort: si la red falla, la llamada de `evaluacion.ts` reintenta
+  // en el siguiente escaneo y el molde del operador nunca se pisa.
+  useEffect(() => {
+    void sembrarCatalogo();
+  }, []);
 
   // KIT observabilidad-v1 (A1-C7): bootstrap del rastreo — UNA vez por
   // carga, TODAS las piezas idempotentes. El muestreo de salud NO crea

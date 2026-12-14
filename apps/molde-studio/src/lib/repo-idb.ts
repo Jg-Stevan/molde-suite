@@ -129,12 +129,13 @@ async function revocarArchivo(key: string | null | undefined): Promise<void> {
   await pedir('archivos', 'readwrite', (s) => s.delete(key)).catch(() => undefined);
 }
 
-// ---- Biblioteca vacía por diseño (2026-11-29) ----
-// Los moldes se rehacen desde cero, así que el modo estático (GitHub Pages)
-// NO siembra nada: la biblioteca arranca vacía y el usuario crea o importa sus
-// moldes desde el Editor. Los documentos subidos y sus páginas de referencia
-// viven en el store `archivos` de IndexedDB (por dispositivo), nunca en git —
-// regla V6 en AGENTS.md.
+// ---- Biblioteca vacía por diseño (2026-11-29), demo predeterminada desde 2026-12-13 ----
+// Los moldes se rehacen desde cero, así que el modo estático (GitHub Pages) no
+// sembraba nada. Desde el pedido del dueño del 2026-12-13, `demo-estatico.ts`
+// siembra UNA vez los dos moldes REDUCIDOS publicados (`public/moldes/`), sin
+// pisar nunca lo que el usuario ya tenga. Los documentos subidos y sus páginas
+// de referencia siguen viviendo en el store `archivos` de IndexedDB (por
+// dispositivo), nunca en git — regla V6 en AGENTS.md.
 
 export const repoIdb: Repo = {
   esEstatico: true,

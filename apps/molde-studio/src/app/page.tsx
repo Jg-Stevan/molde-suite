@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog';
 import MoldesTab from '@/components/studio/MoldesTab';
 import { MODO_ESTATICO } from '@/lib/repo';
+import { sembrarDemoEstatico } from '@/lib/demo-estatico';
 import { useStudio, type Pestana } from '@/lib/studio-store';
 
 // P2 (diagnóstico 2026-11-21, seccion 3): dividir el bundle del editor — la
@@ -59,7 +60,13 @@ export default function Home() {
   const { resolvedTheme, setTheme } = useTheme();
 
   useEffect(() => {
-    cargarMoldes();
+    // Pages (build estático): la biblioteca trae predeterminados los dos moldes
+    // demo reducidos ANTES del primer listado; en modo servidor no se siembra
+    // nada (la BD SQLite del dueño manda). Ver `src/lib/demo-estatico.ts`.
+    void (async () => {
+      await sembrarDemoEstatico();
+      cargarMoldes();
+    })();
   }, [cargarMoldes]);
 
   // El módulo Editor vive en tema oscuro permanente (diseño Stitch screen 2).

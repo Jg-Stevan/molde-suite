@@ -294,6 +294,10 @@ const GEOMETRIA_REF_PERMITIDA = new Set([
   // las firmas vacías. Viajan porque `votosRefPorPaginaDe` solo mira `geometriaRef`: sin la
   // clave, el arnés del teléfono queda ciego de votos y no reubica el pie de página.
   'apps/tamiz/public/moldes/recibo_pago_copia.molde.json',
+  // Biblioteca demo del Studio estático (2026-12-13): copia exacta del anterior,
+  // sembrada por `demo-estatico.ts` en Pages. Mismos 9 rótulos declarados, cero
+  // lecturas de documento.
+  'apps/molde-studio/public/moldes/recibo_pago.molde.json',
 ]);
 for (const ruta of tracked) {
   if (!/\.molde\.json$/.test(ruta)) continue;

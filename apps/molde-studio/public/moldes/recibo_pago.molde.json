@@ -1,0 +1,440 @@
+{
+  "tipo": "universal",
+  "version": "2.8.0",
+  "nombre": "Recibo de pago",
+  "descripcion": "Destino GLPI por número de recibo y documento del pagador. Exige ambas firmas.",
+  "documento": "generico/recibo_pago",
+  "idioma": "es",
+  "identificacion": {
+    "anclas": [
+      {
+        "texto": "En concepto de:",
+        "rect": {
+          "x": 0.122,
+          "y": 0.369,
+          "w": 0.1084,
+          "h": 0.014
+        }
+      },
+      {
+        "texto": "Forma de pago:",
+        "rect": {
+          "x": 0.127,
+          "y": 0.76,
+          "w": 0.113,
+          "h": 0.014
+        }
+      },
+      {
+        "texto": "Fecha de pago:",
+        "rect": {
+          "x": 0.125,
+          "y": 0.788,
+          "w": 0.1084,
+          "h": 0.014
+        }
+      },
+      {
+        "texto": "N.º Recibo:",
+        "variantes": [
+          "N.* Recibo",
+          "N.? Recibo",
+          "N.9 Recibo"
+        ]
+      },
+      {
+        "texto": "Recibí de:",
+        "variantes": [
+          "Recibi de"
+        ]
+      },
+      {
+        "texto": "La suma de:",
+        "rect": {
+          "x": 0.122,
+          "y": 0.333,
+          "w": 0.0817,
+          "h": 0.015
+        }
+      },
+      {
+        "texto": "RECIBO DE PAGO",
+        "rect": {
+          "x": 0.405,
+          "y": 0.062,
+          "w": 0.19,
+          "h": 0.018
+        }
+      }
+    ],
+    "minimo": 3,
+    "pagina": 1
+  },
+  "huella": {
+    "frasesClave": [
+      "RECIBO DE PAGO",
+      "La suma de",
+      "En concepto de",
+      "Forma de pago"
+    ],
+    "paginas": 1,
+    "franja": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 0.5
+    },
+    "minFrases": 2
+  },
+  "validaciones": [
+    {
+      "id": "pagador_dni_valido",
+      "regla": "identidad",
+      "expresion": "pagador_dni",
+      "severidad": "advertencia",
+      "descripcion": "La letra del DNI/NIE del pagador debe superar el checksum"
+    }
+  ],
+  "campos": [
+    {
+      "id": "numero_recibo",
+      "etiqueta": "N.º de recibo",
+      "pagina": 1,
+      "tipo": "texto",
+      "obligatorio": true,
+      "destacado": true,
+      "grupo": "Cabecera",
+      "patron": "REC[-\\s]?\\d{4}[-\\s]?\\d{4}",
+      "nota": "v2.7.1: ancla en el token real «N.ºRecibo» (medido: el OCR une «N.º» y «Recibo» sin espacio) con respaldo «Recibo» para los impresos que los separan; el valor sale del resto de la línea con su patrón REC-.",
+      "estrategia": "ancla_relacional",
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.13,
+        "h": 0.028
+      },
+      "zona_busqueda": {
+        "x": 0.55,
+        "y": 0.15,
+        "w": 0.35,
+        "h": 0.055
+      },
+      "limpiar_valor": "(REC[ ._-]?\\d{4}[ ._-]?\\d{4})",
+      "relacion": {
+        "direccion": "derecha",
+        "que": "linea_del_rotulo",
+        "orden": "mas_cercano"
+      },
+      "ancla": {
+        "texto": "N.ºRecibo",
+        "rect": {
+          "x": 0.675,
+          "y": 0.162,
+          "w": 0.12,
+          "h": 0.011
+        }
+      },
+      "rescate_ancla": {
+        "causa": "El paso de línea y el hueco impreso entre bloques difieren entre el escaneo plano y la foto del MISMO papel (181 px frente a 660 px medidos, docs/CAMBIOS.md #45): el faro no es cota absoluta, solo desambigua cuál de las apariciones del rótulo es la debida.",
+        "veredicto": "ok_si_corroborado"
+      },
+      "extraccion": {
+        "modo": "resto_linea"
+      },
+      "ancla_respaldo": "Recibo",
+      "esIdentificadorDestino": true,
+      "normalizador": "alfanumerico_mayus",
+      "confianzaOcrMinima": 0.7
+    },
+    {
+      "id": "pagador_dni",
+      "etiqueta": "Pagador · DNI",
+      "pagina": 1,
+      "tipo": "texto",
+      "obligatorio": true,
+      "grupo": "Partes",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0,
+        "y": 0,
+        "w": 0.07,
+        "h": 0.018
+      },
+      "patron": "^(?:\\d{1,3}(?:[.,]\\d{3}){1,2}|\\d[.,]\\d{3}[.,]\\d{3}[.,]\\d{3}|\\d{7,10})[A-Za-z]?$",
+      "nota": "v2.7.2: pieza ATÓMICA con recorte fino alineado a su propia banda; extracción declarada (una banda deliberada no dispara valor_cortado) y el valor sale del grupo 1 de limpiar_valor, con limpiar tolerante a las ligaduras del OCR («D,», «DN]»).",
+      "limpiar_valor": "^\\s*Recib[ií]\\s+de\\b[^;]*?\\b(?:DN[I1J\\]\\)\\}]|C\\.?\\s?C\\.?|NIF|NIE)\\s*[:.]?\\s*((?:\\d[.,:]?){6,11}\\d)",
+      "extraccion": {
+        "modo": "linea_ancla"
+      },
+      "esIdentificadorDestino": true,
+      "normalizador": "solo_digitos",
+      "confianzaOcrMinima": 0.7,
+      "ancla": {
+        "texto": "Recibí de"
+      }
+    },
+    {
+      "id": "firma_emisor",
+      "etiqueta": "Firma emisor (receptor)",
+      "pagina": 1,
+      "tipo": "firma",
+      "obligatorio": true,
+      "grupo": "Cierre",
+      "nota": "v2.7.2: rótulo «Firma» (plantilla medida) con respaldo «Firma»; la banda de TINTA cubre la caja impresa izquierda sin tocar sus bordes (≈y 0,77–0,892) y descuenta la franja del rótulo. Sin trazo → revisión, jamás ok. La rúbrica manda la caja al trazo medido.",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.018,
+        "y": 0.026,
+        "w": 0.326,
+        "h": 0.052
+      },
+      "ancla": {
+        "texto": "Fecha de pago",
+        "rect": {
+          "x": 0.129,
+          "y": 0.768,
+          "w": 0.11,
+          "h": 0.012
+        }
+      },
+      "umbral": 0.02,
+      "min_trazos": 1,
+      "margen_muestra": [
+        0.074,
+        0.14,
+        0.074,
+        0.55
+      ],
+      "anclas": [
+        {
+          "texto": "Fecha de pago",
+          "rect": {
+            "x": 0.129,
+            "y": 0.768,
+            "w": 0.11,
+            "h": 0.012
+          },
+          "zona": {
+            "x": 0.017999999999999988,
+            "y": 0.026000000000000023,
+            "w": 0.326,
+            "h": 0.052
+          }
+        },
+        {
+          "texto": "Forma de pago",
+          "rect": {
+            "x": 0.13,
+            "y": 0.74,
+            "w": 0.11,
+            "h": 0.013
+          },
+          "zona": {
+            "x": 0.016999999999999987,
+            "y": 0.05400000000000005,
+            "w": 0.326,
+            "h": 0.052
+          }
+        },
+        {
+          "texto": "En concepto de",
+          "rect": {
+            "x": 0.117,
+            "y": 0.372,
+            "w": 0.106,
+            "h": 0.012
+          },
+          "zona": {
+            "x": 0.029999999999999985,
+            "y": 0.42200000000000004,
+            "w": 0.326,
+            "h": 0.052
+          }
+        }
+      ]
+    },
+    {
+      "id": "firma_pagador",
+      "etiqueta": "Firma pagador",
+      "pagina": 1,
+      "tipo": "firma",
+      "obligatorio": true,
+      "grupo": "Cierre",
+      "nota": "v2.7.7: banda de búsqueda = caja impresa derecha (sin tocar sus bordes). MEDIDO en la hoja del dueño: su rúbrica cruza el rótulo «Firma» (el OCR no lo lee) y se fusiona con el marco impreso; ampliar la banda hacía que el escalón aceptara el marco entero como «trazo». Con la caja exacta el campo queda en revisión (rubrica_fuera_de_banda): hay tinta, no hay ubicación fiable. Sin trazo aislado → revisión, jamás ok.",
+      "estrategia": "ancla_relativa",
+      "zona": {
+        "x": 0.398,
+        "y": 0.026,
+        "w": 0.326,
+        "h": 0.052
+      },
+      "ancla": {
+        "texto": "Fecha de pago",
+        "rect": {
+          "x": 0.129,
+          "y": 0.768,
+          "w": 0.11,
+          "h": 0.012
+        }
+      },
+      "umbral": 0.02,
+      "min_trazos": 1,
+      "margen_muestra": [
+        0.105,
+        0.38,
+        0.05,
+        0.55
+      ],
+      "anclas": [
+        {
+          "texto": "Fecha de pago",
+          "rect": {
+            "x": 0.129,
+            "y": 0.768,
+            "w": 0.11,
+            "h": 0.012
+          },
+          "zona": {
+            "x": 0.398,
+            "y": 0.026000000000000023,
+            "w": 0.326,
+            "h": 0.052
+          }
+        },
+        {
+          "texto": "Forma de pago",
+          "rect": {
+            "x": 0.13,
+            "y": 0.74,
+            "w": 0.11,
+            "h": 0.013
+          },
+          "zona": {
+            "x": 0.397,
+            "y": 0.05400000000000005,
+            "w": 0.326,
+            "h": 0.052
+          }
+        },
+        {
+          "texto": "En concepto de",
+          "rect": {
+            "x": 0.117,
+            "y": 0.372,
+            "w": 0.106,
+            "h": 0.012
+          },
+          "zona": {
+            "x": 0.41000000000000003,
+            "y": 0.42200000000000004,
+            "w": 0.326,
+            "h": 0.052
+          }
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "origen": "operador",
+    "orden": 10,
+    "estado": "validando",
+    "etiquetaCampos": "Campos",
+    "etiquetas": {
+      "texto": "Texto",
+      "presencia": "Presencia",
+      "firma": "Firma",
+      "checkbox": "Casilla"
+    },
+    "resumen": {
+      "campos": [
+        "numero_recibo",
+        "pagador_dni",
+        "firma_emisor",
+        "firma_pagador"
+      ],
+      "etiquetas": {
+        "numero_recibo": "N.º recibo",
+        "pagador_dni": "Pagador · DNI",
+        "firma_emisor": "Firma emisor",
+        "firma_pagador": "Firma pagador"
+      }
+    },
+    "politica": {
+      "scoreMinimo": 85,
+      "autoGuardado": true
+    }
+  },
+  "herencia": {
+    "texto": {
+      "umbral": 0.03
+    },
+    "firma": {
+      "umbral": 0.02
+    }
+  },
+  "geometriaRef": [
+    {
+      "pagina": 1,
+      "votos": [
+        {
+          "texto": "RECIBO DE PAGO",
+          "x": 0.5,
+          "y": 0.071,
+          "senalada": true
+        },
+        {
+          "texto": "N.º Recibo",
+          "x": 0.7755,
+          "y": 0.1675,
+          "senalada": true
+        },
+        {
+          "texto": "Recibí de",
+          "x": 0.156,
+          "y": 0.2755,
+          "senalada": true
+        },
+        {
+          "texto": "La suma de",
+          "x": 0.163,
+          "y": 0.3405,
+          "senalada": true
+        },
+        {
+          "texto": "En concepto de",
+          "x": 0.176,
+          "y": 0.376,
+          "senalada": true
+        },
+        {
+          "texto": "Forma de pago",
+          "x": 0.1835,
+          "y": 0.767,
+          "senalada": true
+        },
+        {
+          "texto": "Fecha de pago",
+          "x": 0.179,
+          "y": 0.795,
+          "senalada": true
+        },
+        {
+          "texto": "Firma Emisor",
+          "x": 0.312,
+          "y": 0.879,
+          "senalada": true
+        },
+        {
+          "texto": "Firma Receptor",
+          "x": 0.687,
+          "y": 0.879,
+          "senalada": true
+        }
+      ]
+    }
+  ],
+  "umbralTriangulacion": 0.75,
+  "margenDesempate": 0.05,
+  "maxPalabrasClaveRescate": 3,
+  "envioAutomatico": true
+}
